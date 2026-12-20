@@ -71,6 +71,8 @@ _LAZY_SUBMODULES = frozenset({
     "survival",
     "recommender",
     "scale",
+    # Automated Transfer Learning & Multimodal Fine-Tuning
+    "transfer",
 })
 
 _LAZY_ATTRS: Dict[str, Tuple[str, str]] = {
@@ -170,6 +172,23 @@ _LAZY_ATTRS: Dict[str, Tuple[str, str]] = {
     "ACDSOOutOfCoreTrainer": ("acdso.scale", "ACDSOOutOfCoreTrainer"),
     "iter_file_chunks": ("acdso.scale", "iter_file_chunks"),
     "reservoir_sample_file": ("acdso.scale", "reservoir_sample_file"),
+    # Automated Transfer Learning & Multimodal Fine-Tuning
+    "ACDSOTransferLearner": ("acdso.transfer.learner", "ACDSOTransferLearner"),
+    "PretrainedTextFeaturizer": ("acdso.transfer.featurizers", "PretrainedTextFeaturizer"),
+    "PretrainedImageFeaturizer": ("acdso.transfer.featurizers", "PretrainedImageFeaturizer"),
+    "ModalityProfile": ("acdso.transfer.modalities", "ModalityProfile"),
+    "TransferConfigRecommendation": ("acdso.transfer.modalities", "TransferConfigRecommendation"),
+    "detect_image_columns": ("acdso.transfer.modalities", "detect_image_columns"),
+    "detect_audio_columns": ("acdso.transfer.modalities", "detect_audio_columns"),
+    "detect_modalities": ("acdso.transfer.modalities", "detect_modalities"),
+    "get_available_transfer_backends": ("acdso.transfer.modalities", "get_available_transfer_backends"),
+    "recommend_transfer_config": ("acdso.transfer.modalities", "recommend_transfer_config"),
+    "AutoGluonMultiModalAdapter": ("acdso.transfer.adapters", "AutoGluonMultiModalAdapter"),
+    "LudwigAdapter": ("acdso.transfer.adapters", "LudwigAdapter"),
+    "HuggingFaceTransferAdapter": ("acdso.transfer.adapters", "HuggingFaceTransferAdapter"),
+    "HuggingFaceAutoTrainAdapter": ("acdso.transfer.adapters", "HuggingFaceAutoTrainAdapter"),
+    "VisionTransferAdapter": ("acdso.transfer.adapters", "VisionTransferAdapter"),
+    "UnslothAdapter": ("acdso.transfer.adapters", "UnslothAdapter"),
 }
 
 
@@ -302,5 +321,23 @@ __all__ = [
     "survival",
     "recommender",
     "scale",
+    # Automated Transfer Learning & Multimodal Fine-Tuning
+    "transfer",
+    "ACDSOTransferLearner",
+    "PretrainedTextFeaturizer",
+    "PretrainedImageFeaturizer",
+    "ModalityProfile",
+    "TransferConfigRecommendation",
+    "detect_image_columns",
+    "detect_audio_columns",
+    "detect_modalities",
+    "get_available_transfer_backends",
+    "recommend_transfer_config",
+    "AutoGluonMultiModalAdapter",
+    "LudwigAdapter",
+    "HuggingFaceTransferAdapter",
+    "HuggingFaceAutoTrainAdapter",
+    "VisionTransferAdapter",
+    "UnslothAdapter",
 ]
 

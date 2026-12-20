@@ -543,6 +543,11 @@ class _ACDSOEngineV3:
         max_in_memory_rows: Optional[int] = 200_000,
         text_cols: Optional[List[str]] = None,
         text_method: str = "tfidf",
+        enable_transfer_learning: bool = False,
+        transfer_backend: str = "auto",
+        transfer_backbone: Optional[str] = None,
+        transfer_strategy: str = "auto",
+        image_cols: Optional[List[str]] = None,
     ):
         self.task = task
         self.scorer = scorer  # Will be adjusted in fit() based on y
@@ -559,6 +564,11 @@ class _ACDSOEngineV3:
         self.max_in_memory_rows = max_in_memory_rows
         self.text_cols = text_cols
         self.text_method = text_method
+        self.enable_transfer_learning = bool(enable_transfer_learning)
+        self.transfer_backend = transfer_backend
+        self.transfer_backbone = transfer_backbone
+        self.transfer_strategy = transfer_strategy
+        self.image_cols = image_cols
 
         self.max_train_time_s = max_train_time_s
         self.max_peak_mem_mb = max_peak_mem_mb
@@ -577,6 +587,7 @@ class _ACDSOEngineV3:
         self.cv_strategy_: str = str(cv_strategy)
         self._groups: Optional[np.ndarray] = None
         self._text_cols_: List[Any] = []
+        self._image_cols_: List[Any] = []
 
     def _log(self, msg: str) -> None:
         """Log message if verbose mode is enabled."""
@@ -606,27 +617,48 @@ class _ACDSOEngineV3:
     def _resolve_columns_and_preprocessor(
         self, X: Any
     ) -> Tuple[List[Any], List[Any], List[Any], Any]:
-        """Resolve numeric, categorical, and free-text columns and build preprocessor."""
+        """Resolve numeric, categorical, free-text, and image columns and build preprocessor."""
         df = X if isinstance(X, pd.DataFrame) else pd.DataFrame(X)
+        eff_image_cols: List[Any] = []
+        if self.image_cols is not None:
+            missing_img = [c for c in self.image_cols if c not in df.columns]
+            if missing_img:
+                raise ValueError(f"image_cols not found in input DataFrame: {missing_img}")
+            eff_image_cols = list(self.image_cols)
+        elif self.enable_transfer_learning:
+            from acdso.transfer.modalities import detect_image_columns
+
+            eff_image_cols = detect_image_columns(df)
+        img_set = set(eff_image_cols)
+
         if self.text_cols is not None:
             missing = [c for c in self.text_cols if c not in df.columns]
             if missing:
                 raise ValueError(f"text_cols not found in input DataFrame: {missing}")
-            eff_text_cols = list(self.text_cols)
+            eff_text_cols = [c for c in self.text_cols if c not in img_set]
             num_cols, cat_cols = split_columns(df, detect_text=False)
-            text_set = set(eff_text_cols)
-            num_cols = [c for c in num_cols if c not in text_set]
-            cat_cols = [c for c in cat_cols if c not in text_set]
+            claimed = set(eff_text_cols) | img_set
+            num_cols = [c for c in num_cols if c not in claimed]
+            cat_cols = [c for c in cat_cols if c not in claimed]
         else:
-            num_cols, cat_cols, eff_text_cols = split_columns(df, detect_text=True)
+            df_no_img = df.drop(columns=list(img_set), errors="ignore") if img_set else df
+            num_cols, cat_cols, eff_text_cols = split_columns(df_no_img, detect_text=True)
 
         self._text_cols_ = list(eff_text_cols)
+        self._image_cols_ = list(eff_image_cols)
         text_method_norm = str(self.text_method).strip().lower()
         pre = build_preprocessor(
             num_cols,
             cat_cols,
             text_cols=eff_text_cols or None,
             text_method=text_method_norm,
+            image_cols=eff_image_cols or None,
+            text_backbone=self.transfer_backbone if eff_text_cols else None,
+            image_backbone=(
+                self.transfer_backbone
+                if (eff_image_cols and not eff_text_cols)
+                else None
+            ),
         )
         return num_cols, cat_cols, eff_text_cols, pre
 
@@ -753,17 +785,25 @@ class _ACDSOEngineV3:
             c_default = 0.1 if more_features_than_samples else 1.0
             c_weak = 0.01 if more_features_than_samples else 0.1
             
-            lr_l2 = LogisticRegression(max_iter=2000, penalty='l2', C=c_default, random_state=self.random_state)
-            lr_weak = LogisticRegression(max_iter=2000, penalty='l2', C=c_weak, random_state=self.random_state)
+            lr_l2 = LogisticRegression(max_iter=2000, C=c_default, random_state=self.random_state)
+            lr_weak = LogisticRegression(max_iter=2000, C=c_weak, random_state=self.random_state)
             
             # Add more linear model variants for linear datasets
             if is_linear:
+                import inspect as _inspect
                 # Additional regularization strengths for linear data
-                lr_strong = LogisticRegression(max_iter=2000, penalty='l2', C=10.0, random_state=self.random_state)
-                lr_elastic = LogisticRegression(
-                    max_iter=2000, penalty='elasticnet', solver='saga',
-                    l1_ratio=0.5, C=1.0, random_state=self.random_state
-                )
+                lr_strong = LogisticRegression(max_iter=2000, C=10.0, random_state=self.random_state)
+                _lr_params = _inspect.signature(LogisticRegression.__init__).parameters
+                _en_kwargs: Dict[str, Any] = {
+                    "max_iter": 2000,
+                    "solver": "saga",
+                    "l1_ratio": 0.5,
+                    "C": 1.0,
+                    "random_state": self.random_state,
+                }
+                if "penalty" in _lr_params:
+                    _en_kwargs["penalty"] = "elasticnet"
+                lr_elastic = LogisticRegression(**_en_kwargs)
             
             # Random Forest with adaptive configurations
             rf_shallow = RandomForestClassifier(
@@ -987,6 +1027,75 @@ class _ACDSOEngineV3:
                 steps.append(("select", selector))
             steps.append(("model", model))
             candidates.append((name, Pipeline(steps=steps)))
+
+        # Opt-in automated transfer learning candidates competing on the same Pareto front
+        if self.enable_transfer_learning:
+            try:
+                from acdso.transfer.learner import _PyTorchTransferEstimator
+                from acdso.transfer.modalities import _find_spec_safe
+
+                eff_img_cols = list(getattr(self, "_image_cols_", []))
+                # 1) Frozen pretrained multimodal pipeline (uses distinct step name so
+                #    fold-cache stays isolated from classical TF-IDF pipelines)
+                if (eff_text_cols or eff_img_cols) and str(self.text_method).strip().lower() != "pretrained":
+                    tl_pre = build_preprocessor(
+                        num_cols,
+                        cat_cols,
+                        sparse_threshold=0.0,
+                        text_cols=eff_text_cols or None,
+                        text_method="pretrained",
+                        image_cols=eff_img_cols or None,
+                        text_backbone=self.transfer_backbone if eff_text_cols else None,
+                        image_backbone=(
+                            self.transfer_backbone
+                            if (eff_img_cols and not eff_text_cols)
+                            else None
+                        ),
+                    )
+                    tl_head = (
+                        LogisticRegression(max_iter=1000, random_state=self.random_state)
+                        if self.task == "classification"
+                        else Ridge(alpha=1.0, random_state=self.random_state)
+                    )
+                    candidates.append(
+                        (
+                            "TransferFrozen_Linear",
+                            Pipeline(steps=[("transfer_pre", tl_pre), ("model", tl_head)]),
+                        )
+                    )
+
+                # 2) Fine-tuned / LoRA PyTorch transfer candidate when torch is installed
+                strat_norm = str(self.transfer_strategy or "auto").strip().lower()
+                backend_norm = str(self.transfer_backend or "auto").strip().lower()
+                if (
+                    _find_spec_safe("torch")
+                    and strat_norm != "frozen"
+                    and backend_norm != "feature_extraction"
+                    and (eff_img_cols or not eff_text_cols or backend_norm in ("hf_transformers", "hf_lora"))
+                ):
+                    eff_strat = (
+                        "lora"
+                        if (strat_norm == "auto" and _find_spec_safe("peft"))
+                        else ("linear_probe" if strat_norm == "auto" else strat_norm)
+                    )
+                    torch_est = _PyTorchTransferEstimator(
+                        task=self.task,
+                        backbone=self.transfer_backbone,
+                        strategy=eff_strat,
+                        epochs=2,
+                        batch_size=16,
+                        text_cols=eff_text_cols,
+                        image_cols=eff_img_cols,
+                        random_state=self.random_state,
+                    )
+                    candidates.append(
+                        (
+                            f"TransferPyTorch_{eff_strat}",
+                            Pipeline(steps=[("model", torch_est)]),
+                        )
+                    )
+            except Exception as exc:
+                self._log(f"Skipping optional transfer candidate generation: {type(exc).__name__}: {exc}")
 
         return candidates
 
@@ -2508,10 +2617,10 @@ class _ACDSOEngineV3:
                     f"max_in_memory_rows must be a positive integer or None, got {self.max_in_memory_rows!r}."
                 )
         text_method_norm = str(self.text_method).strip().lower()
-        if text_method_norm not in ("tfidf", "ngram", "lda", "nmf", "combined"):
+        if text_method_norm not in ("tfidf", "ngram", "lda", "nmf", "combined", "pretrained"):
             raise ValueError(
                 f"Invalid text_method {self.text_method!r}; expected one of "
-                "('tfidf', 'ngram', 'lda', 'nmf', 'combined')."
+                "('tfidf', 'ngram', 'lda', 'nmf', 'combined', 'pretrained')."
             )
 
         groups_arr: Optional[np.ndarray] = None
@@ -3084,6 +3193,13 @@ class _ACDSOEngineV3:
             "n_groups": int(len(np.unique(groups_arr))) if groups_arr is not None else None,
             "text_cols": [c if isinstance(c, (str, int)) else str(c) for c in getattr(self, "_text_cols_", [])],
             "text_method": text_method_norm,
+            "image_cols": [c if isinstance(c, (str, int)) else str(c) for c in getattr(self, "_image_cols_", [])],
+            "transfer_learning": {
+                "enabled": bool(self.enable_transfer_learning),
+                "backend": self.transfer_backend,
+                "backbone": self.transfer_backbone,
+                "strategy": self.transfer_strategy,
+            },
             "scale_guard": {
                 "max_in_memory_rows": int(self.max_in_memory_rows) if self.max_in_memory_rows is not None else None,
                 "subsampled": bool(was_subsampled),
@@ -3204,6 +3320,11 @@ class ACDSOClassifier(BaseEstimator, ClassifierMixin):
         max_in_memory_rows: Optional[int] = 200_000,
         text_cols: Optional[List[str]] = None,
         text_method: str = "tfidf",
+        enable_transfer_learning: bool = False,
+        transfer_backend: str = "auto",
+        transfer_backbone: Optional[str] = None,
+        transfer_strategy: str = "auto",
+        image_cols: Optional[List[str]] = None,
     ) -> None:
         self.scorer = scorer
         self.cv = cv
@@ -3224,6 +3345,11 @@ class ACDSOClassifier(BaseEstimator, ClassifierMixin):
         self.max_in_memory_rows = max_in_memory_rows
         self.text_cols = text_cols
         self.text_method = text_method
+        self.enable_transfer_learning = enable_transfer_learning
+        self.transfer_backend = transfer_backend
+        self.transfer_backbone = transfer_backbone
+        self.transfer_strategy = transfer_strategy
+        self.image_cols = image_cols
 
         # Fitted attributes
         self.best_estimator_: Optional[Pipeline] = None
@@ -3287,6 +3413,11 @@ class ACDSOClassifier(BaseEstimator, ClassifierMixin):
             max_in_memory_rows=self.max_in_memory_rows,
             text_cols=self.text_cols,
             text_method=self.text_method,
+            enable_transfer_learning=self.enable_transfer_learning,
+            transfer_backend=self.transfer_backend,
+            transfer_backbone=self.transfer_backbone,
+            transfer_strategy=self.transfer_strategy,
+            image_cols=self.image_cols,
         ).fit(X, y, groups=groups, cv_strategy=eff_strategy)
 
         assert self._engine.best_result_ is not None
@@ -3470,6 +3601,11 @@ class ACDSORegressor(BaseEstimator, RegressorMixin):
         max_in_memory_rows: Optional[int] = 200_000,
         text_cols: Optional[List[str]] = None,
         text_method: str = "tfidf",
+        enable_transfer_learning: bool = False,
+        transfer_backend: str = "auto",
+        transfer_backbone: Optional[str] = None,
+        transfer_strategy: str = "auto",
+        image_cols: Optional[List[str]] = None,
     ) -> None:
         self.scorer = scorer
         self.cv = cv
@@ -3490,6 +3626,11 @@ class ACDSORegressor(BaseEstimator, RegressorMixin):
         self.max_in_memory_rows = max_in_memory_rows
         self.text_cols = text_cols
         self.text_method = text_method
+        self.enable_transfer_learning = enable_transfer_learning
+        self.transfer_backend = transfer_backend
+        self.transfer_backbone = transfer_backbone
+        self.transfer_strategy = transfer_strategy
+        self.image_cols = image_cols
 
         # Fitted attributes
         self.best_estimator_: Optional[Pipeline] = None
@@ -3547,6 +3688,11 @@ class ACDSORegressor(BaseEstimator, RegressorMixin):
             max_in_memory_rows=self.max_in_memory_rows,
             text_cols=self.text_cols,
             text_method=self.text_method,
+            enable_transfer_learning=self.enable_transfer_learning,
+            transfer_backend=self.transfer_backend,
+            transfer_backbone=self.transfer_backbone,
+            transfer_strategy=self.transfer_strategy,
+            image_cols=self.image_cols,
         ).fit(X, y, groups=groups, cv_strategy=eff_strategy)
 
         assert self._engine.best_result_ is not None

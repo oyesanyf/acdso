@@ -930,16 +930,24 @@ class AutoPreprocessor(BaseEstimator, TransformerMixin):
                 ]
             transformers.append(("target_encoded", Pipeline(target_steps), plan.target_encode_columns))
 
-        # Classical NLP free-text featurization pipeline
+        # Classical NLP or pretrained transfer free-text featurization pipeline
         if plan.text_columns and self.handle_text:
-            from acdso.nlp import TextFeaturizer
+            if str(self.text_method).strip().lower() == "pretrained":
+                from acdso.transfer.featurizers import PretrainedTextFeaturizer
 
-            text_featurizer = TextFeaturizer(
-                method=self.text_method,
-                ngram_range=tuple(self.text_ngram_range),
-                max_features=self.text_max_features,
-                n_topics=self.text_n_topics,
-            )
+                text_featurizer = PretrainedTextFeaturizer(
+                    output_dim=self.text_max_features if self.text_max_features else 64,
+                    fallback_to_hashing=True,
+                )
+            else:
+                from acdso.nlp import TextFeaturizer
+
+                text_featurizer = TextFeaturizer(
+                    method=self.text_method,
+                    ngram_range=tuple(self.text_ngram_range),
+                    max_features=self.text_max_features,
+                    n_topics=self.text_n_topics,
+                )
             transformers.append(("text", text_featurizer, plan.text_columns))
         
         # Build transformer

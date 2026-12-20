@@ -115,6 +115,7 @@ FLAGS: tuple[Flag, ...] = (
             "ranking",
             "survival",
             "recommender",
+            "transfer",
         ),
         group="Target", tier="core",
     ),
@@ -139,10 +140,56 @@ FLAGS: tuple[Flag, ...] = (
     ),
     Flag(
         "nlp_method", "--nlp-method", "choice", "NLP method",
-        "Classical NLP featurization method.",
+        "NLP featurization method (classical TF-IDF/LDA/NMF or pretrained embeddings).",
         default="auto",
-        choices=("auto", "tfidf", "ngram", "lda", "nmf", "combined"),
+        choices=("auto", "tfidf", "ngram", "lda", "nmf", "combined", "pretrained"),
         group="NLP", tier="advanced",
+    ),
+    # --- Automated Transfer Learning & Multimodal ------------------------
+    Flag(
+        "transfer_learning", "--transfer-learning", "bool", "Enable transfer learning",
+        "Include pretrained transfer-learning candidates inside classification/regression runs.",
+        default=False, group="Transfer Learning", tier="advanced",
+    ),
+    Flag(
+        "transfer_backend", "--transfer-backend", "choice", "Transfer backend",
+        "Automated transfer learning backend.",
+        default="auto",
+        choices=(
+            "auto",
+            "hf_transformers",
+            "hf_lora",
+            "feature_extraction",
+            "vision",
+            "autogluon_multimodal",
+            "ludwig",
+            "hf_autotrain",
+            "autokeras",
+            "unsloth",
+        ),
+        group="Transfer Learning", tier="advanced",
+    ),
+    Flag(
+        "transfer_backbone", "--transfer-backbone", "text", "Transfer backbone",
+        "Pretrained backbone ID or local path (e.g., distilbert-base-uncased, resnet18).",
+        default=None, group="Transfer Learning", tier="advanced",
+    ),
+    Flag(
+        "transfer_strategy", "--transfer-strategy", "choice", "Transfer strategy",
+        "Fine-tuning freeze/unfreeze or PEFT/LoRA strategy.",
+        default="auto",
+        choices=("auto", "frozen", "linear_probe", "partial_unfreeze", "lora", "full_finetune"),
+        group="Transfer Learning", tier="advanced",
+    ),
+    Flag(
+        "transfer_epochs", "--transfer-epochs", "int", "Transfer epochs",
+        "Number of fine-tuning epochs (>= 1) for neural transfer learning.",
+        default=3, group="Transfer Learning", tier="advanced",
+    ),
+    Flag(
+        "image_cols", "--image-cols", "columns", "Image columns",
+        "Comma-separated image file path columns for vision/multimodal transfer learning.",
+        group="Transfer Learning", tier="advanced",
     ),
     # --- Clustering ------------------------------------------------------
     Flag(
@@ -1192,7 +1239,7 @@ def build_argv(payload: dict[str, Any], data_file: Path | None) -> list[str]:
             ival = int(num)
             if flag.name == "n_clusters" and ival < 2:
                 raise ValueError(f"{flag.label}: must be >= 2")
-            if flag.name in ("chunk_size", "horizon", "time_budget") and ival < 1:
+            if flag.name in ("chunk_size", "horizon", "time_budget", "transfer_epochs") and ival < 1:
                 raise ValueError(f"{flag.label}: must be >= 1")
             argv += [flag.cli, str(ival)]
         elif flag.kind == "float":
@@ -2052,6 +2099,7 @@ def create_app() -> Flask:
             "treatment": _as_list(payload.get("treatment"), "treatment"),
             "group_col": _as_list(payload.get("group_col"), "group_col"),
             "text_cols": _as_list(payload.get("text_cols"), "text_cols"),
+            "image_cols": _as_list(payload.get("image_cols"), "image_cols"),
             "event_col": _as_list(payload.get("event_col"), "event_col"),
             "time_col": _as_list(payload.get("time_col"), "time_col"),
             "query_col": _as_list(payload.get("query_col"), "query_col"),

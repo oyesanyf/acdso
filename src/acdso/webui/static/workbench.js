@@ -714,7 +714,7 @@
   /* ── column-role validation & horizon suggestion ────────────────────── */
   const ROLE_FIELDS = [
     'f_predict', 'f_target', 'f_exclude', 'f_datetime_col', 'f_treatment',
-    'f_group_col', 'f_text_cols', 'f_time_col', 'f_event_col',
+    'f_group_col', 'f_text_cols', 'f_image_cols', 'f_time_col', 'f_event_col',
     'f_query_col', 'f_user_col', 'f_item_col', 'f_rating_col',
   ];
   let columnCheckTimer = null;
@@ -752,6 +752,7 @@
       treatment: collectColumnValues('f_treatment'),
       group_col: collectColumnValues('f_group_col'),
       text_cols: collectColumnValues('f_text_cols'),
+      image_cols: collectColumnValues('f_image_cols'),
       time_col: collectColumnValues('f_time_col'),
       event_col: collectColumnValues('f_event_col'),
       query_col: collectColumnValues('f_query_col'),
@@ -761,7 +762,7 @@
     };
     const hasAnyRole = [
       'predict', 'target', 'exclude', 'datetime_col', 'treatment',
-      'group_col', 'text_cols', 'time_col', 'event_col',
+      'group_col', 'text_cols', 'image_cols', 'time_col', 'event_col',
       'query_col', 'user_col', 'item_col', 'rating_col',
     ].some((k) => roles[k].length > 0);
     if (!hasAnyRole) {
@@ -877,6 +878,9 @@
       ['Item column', plan.item_col],
       ['Rating column', plan.rating_col],
       ['Scale mode', plan.scale_mode],
+      ['Image columns', plan.image_cols],
+      ['Transfer backend', plan.transfer_backend],
+      ['Transfer strategy', plan.transfer_strategy],
     ].map(([lbl, v]) => {
       const text = Array.isArray(v) ? v.join(', ') : (v || '');
       return text ? '<strong>' + esc(lbl) + ':</strong> ' + esc(text) + '<br>' : '';
@@ -926,6 +930,7 @@
     setColumnSelect('f_datetime_col', plan.datetime_col);
     setColumnSelect('f_group_col', plan.group_col);
     setColumnSelect('f_text_cols', plan.text_cols);
+    setColumnSelect('f_image_cols', plan.image_cols);
     setColumnSelect('f_time_col', plan.time_col);
     setColumnSelect('f_event_col', plan.event_col);
     setColumnSelect('f_query_col', plan.query_col);
@@ -939,6 +944,8 @@
     if ($('f_cluster_metric')) $('f_cluster_metric').value = plan.cluster_metric || 'silhouette';
     if ($('f_anomaly_algo')) $('f_anomaly_algo').value = plan.anomaly_algo || 'auto';
     if ($('f_scale_mode')) $('f_scale_mode').value = plan.scale_mode || 'auto';
+    if ($('f_transfer_backend')) $('f_transfer_backend').value = plan.transfer_backend || 'auto';
+    if ($('f_transfer_strategy')) $('f_transfer_strategy').value = plan.transfer_strategy || 'auto';
     if ($('f_n_clusters')) $('f_n_clusters').value = plan.n_clusters != null ? String(plan.n_clusters) : '';
     if ($('f_contamination')) $('f_contamination').value = plan.contamination != null ? String(plan.contamination) : '';
     if ($('nlPlanStatus')) {

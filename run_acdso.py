@@ -5010,6 +5010,12 @@ def _run_autonomous_custom_file(
     nlp_method: str = "auto",
     chunk_size: int = 50000,
     scale_mode: str = "auto",
+    transfer_learning: bool = False,
+    transfer_backend: str = "auto",
+    transfer_backbone: Optional[str] = None,
+    transfer_strategy: str = "auto",
+    transfer_epochs: int = 3,
+    image_cols: Optional[List[str]] = None,
 ):
     """
     Run comprehensive autonomous analysis on a USER'S CUSTOM FILE.
@@ -5357,17 +5363,28 @@ def _run_autonomous_custom_file(
             all_results.append(("AutoML", "SKIPPED: Time-series-only dataset", time.time() - phase4_start))
             _emit_progress(p4, total_phases, "AutoML Training", "done", detail="skipped: no tabular features")
         else:
-            # Keep free-text columns raw for TextFeaturizer; encode non-text categoricals safely
-            if text_cols is not None:
-                eff_text_cols = [c for c in text_cols if c in X.columns]
+            # Keep image & free-text columns raw for featurizers; encode non-text/non-image categoricals safely
+            if image_cols is not None:
+                eff_image_cols = [c for c in image_cols if c in X.columns]
+            elif transfer_learning:
+                from acdso.transfer.modalities import detect_image_columns
+                eff_image_cols = [str(c) for c in detect_image_columns(X)]
             else:
-                eff_text_cols = [str(c) for c in detect_text_columns(X)]
+                eff_image_cols = []
+            image_col_set = set(eff_image_cols)
+
+            if text_cols is not None:
+                eff_text_cols = [c for c in text_cols if c in X.columns and c not in image_col_set]
+            else:
+                eff_text_cols = [str(c) for c in detect_text_columns(X, exclude_cols=image_col_set)]
             text_col_set = set(eff_text_cols)
             analysis_outputs['text_cols'] = eff_text_cols
+            analysis_outputs['image_cols'] = eff_image_cols
 
+            raw_modality_set = text_col_set | image_col_set
             cat_cols = [
                 c for c in X.select_dtypes(include=['object', 'category', 'string']).columns.tolist()
-                if c not in text_col_set
+                if c not in raw_modality_set
             ]
             if cat_cols:
                 X_encoded, enc_meta = _encode_categoricals_safe(X, cat_cols, return_meta=True)
@@ -5411,6 +5428,11 @@ def _run_autonomous_custom_file(
                     cv_strategy=cv_strategy,
                     text_cols=eff_text_cols or None,
                     text_method=eff_nlp_method,
+                    enable_transfer_learning=transfer_learning,
+                    transfer_backend=transfer_backend,
+                    transfer_backbone=transfer_backbone,
+                    transfer_strategy=transfer_strategy,
+                    image_cols=eff_image_cols or None,
                 )
             else:
                 model = ACDSORegressor(
@@ -5422,6 +5444,11 @@ def _run_autonomous_custom_file(
                     cv_strategy=cv_strategy,
                     text_cols=eff_text_cols or None,
                     text_method=eff_nlp_method,
+                    enable_transfer_learning=transfer_learning,
+                    transfer_backend=transfer_backend,
+                    transfer_backbone=transfer_backbone,
+                    transfer_strategy=transfer_strategy,
+                    image_cols=eff_image_cols or None,
                 )
             
             model.fit(X_train, y_train, groups=groups_train, cv_strategy=cv_strategy)
@@ -5476,6 +5503,7 @@ def _run_autonomous_custom_file(
                 'group_col': group_col,
                 'cv_strategy': cv_strategy,
                 'text_cols': eff_text_cols,
+                'image_cols': eff_image_cols,
                 'text_method': eff_nlp_method,
                 'exclude': effective_exclude,
                 'categorical_encoding': enc_meta,
@@ -6108,6 +6136,12 @@ def run_autonomous_demo(
     nlp_method: str = "auto",
     chunk_size: int = 50000,
     scale_mode: str = "auto",
+    transfer_learning: bool = False,
+    transfer_backend: str = "auto",
+    transfer_backbone: Optional[str] = None,
+    transfer_strategy: str = "auto",
+    transfer_epochs: int = 3,
+    image_cols: Optional[List[str]] = None,
 ):
     """
     Run EVERYTHING autonomously - the complete ACDSO v3 showcase.
@@ -6223,6 +6257,12 @@ def run_autonomous_demo(
             nlp_method=nlp_method,
             chunk_size=chunk_size,
             scale_mode=scale_mode,
+            transfer_learning=transfer_learning,
+            transfer_backend=transfer_backend,
+            transfer_backbone=transfer_backbone,
+            transfer_strategy=transfer_strategy,
+            transfer_epochs=transfer_epochs,
+            image_cols=image_cols,
         )
     
     # =========================================================================
@@ -9688,6 +9728,7 @@ def _save_r7_artifacts(
     scale_info: Optional[Dict[str, Any]] = None,
     clustering_info: Optional[Dict[str, Any]] = None,
     anomaly_info: Optional[Dict[str, Any]] = None,
+    transfer_info: Optional[Dict[str, Any]] = None,
 ) -> tuple[str, str]:
     """Populate task blocks and write strict RFC 8259 JSON + balanced HTML reports."""
     os.makedirs("reports", exist_ok=True)
@@ -9706,6 +9747,7 @@ def _save_r7_artifacts(
         nlp_info=nlp_info,
         specialized_info=specialized_info,
         scale_info=scale_info,
+        transfer_info=transfer_info,
     )
     combined_report["html_report_path"] = os.path.abspath(html_path)
     combined_report["json_report_path"] = os.path.abspath(json_path)
@@ -11348,6 +11390,237 @@ def _run_recommender_pipeline(
     return True
 
 
+def _run_transfer_pipeline(
+    *,
+    file_path: str,
+    target: Optional[str],
+    predict: Optional[str],
+    exclude: Optional[List[str]] = None,
+    group_col: Optional[str] = None,
+    cv_strategy: str = "auto",
+    text_cols: Optional[List[str]] = None,
+    image_cols: Optional[List[str]] = None,
+    datetime_col: Optional[str] = None,
+    transfer_backend: str = "auto",
+    transfer_backbone: Optional[str] = None,
+    transfer_strategy: str = "auto",
+    transfer_epochs: int = 3,
+    selection_mode: str = "knee_point",
+) -> bool:
+    """Execute automated transfer learning & multimodal fine-tuning pipeline."""
+    _ensure_ml_deps()
+    from acdso.transfer import ACDSOTransferLearner
+
+    t0 = time.time()
+    total_phases = 4
+    eff_target = predict or target
+    _render_phase_banner(1, total_phases, "Data Loading")
+    _emit_progress(1, total_phases, "Data Loading", "running", detail=os.path.basename(file_path))
+
+    try:
+        df = load_user_file(file_path)
+        _validate_dataframe_nonempty(df, file_path)
+    except Exception as exc:
+        print(f"\n  [X] ERROR: Failed to load dataset: {exc}")
+        _emit_progress(1, total_phases, "Data Loading", "error", detail=str(exc))
+        return False
+
+    if not eff_target or eff_target not in df.columns:
+        print(f"\n  [X] ERROR: Target column '{eff_target}' not found in dataset.")
+        print(f"      Available columns: {list(df.columns)}")
+        _emit_progress(1, total_phases, "Data Loading", "error", detail="target not found")
+        return False
+
+    df = df.dropna(subset=[eff_target]).reset_index(drop=True)
+    if len(df) < 6:
+        print("\n  [X] ERROR: Insufficient non-null rows for transfer learning (need >= 6).")
+        _emit_progress(1, total_phases, "Data Loading", "error", detail="insufficient rows")
+        return False
+
+    groups_arr = None
+    n_unique_groups = None
+    if group_col:
+        if group_col not in df.columns:
+            print(f"\n  [X] ERROR: Group column '{group_col}' not found in dataset.")
+            _emit_progress(1, total_phases, "Data Loading", "error", detail="group_col not found")
+            return False
+        groups_arr = df[group_col].to_numpy()
+        n_unique_groups = int(pd.Series(groups_arr).nunique(dropna=True))
+
+    drop_cols = [eff_target] + list(exclude or [])
+    if group_col:
+        drop_cols.append(group_col)
+    if datetime_col and datetime_col in df.columns:
+        drop_cols.append(datetime_col)
+    X = df.drop(columns=[c for c in drop_cols if c in df.columns], errors="ignore")
+    y = df[eff_target].to_numpy()
+
+    eff_text_cols = [c for c in text_cols if c in X.columns] if text_cols is not None else None
+    eff_image_cols = [c for c in image_cols if c in X.columns] if image_cols is not None else None
+    _emit_progress(1, total_phases, "Data Loading", "done", detail=f"{X.shape[0]} rows x {X.shape[1]} features")
+
+    _render_phase_banner(2, total_phases, "Transfer Learning Training")
+    _emit_progress(2, total_phases, "Transfer Learning Training", "running", detail=transfer_backend)
+    try:
+        learner = ACDSOTransferLearner(
+            task="auto",
+            backend=transfer_backend,
+            backbone=transfer_backbone,
+            strategy=transfer_strategy,
+            cv=3,
+            cv_strategy=cv_strategy,
+            selection_mode=selection_mode,
+            epochs=max(1, int(transfer_epochs)),
+            text_cols=eff_text_cols,
+            image_cols=eff_image_cols,
+            random_state=42,
+            verbose=1,
+            fallback_to_offline=True,
+        )
+        learner.fit(X, y, groups=groups_arr, cv_strategy=cv_strategy)
+    except Exception as exc:
+        print(f"\n  [X] ERROR: Transfer learning failed: {exc}")
+        _emit_progress(2, total_phases, "Transfer Learning Training", "error", detail=str(exc))
+        return False
+
+    summary = learner.get_transfer_summary()
+    _emit_progress(
+        2,
+        total_phases,
+        "Transfer Learning Training",
+        "done",
+        detail=str(summary.get("selected_candidate", "transfer")),
+    )
+
+    _render_phase_banner(3, total_phases, "Predictions & Model Export")
+    _emit_progress(3, total_phases, "Predictions & Model Export", "running")
+    os.makedirs("reports", exist_ok=True)
+    base_name = os.path.splitext(os.path.basename(file_path))[0]
+    target_suffix = f"_{eff_target}"
+
+    model_path = f"reports/model_{base_name}{target_suffix}.pkl"
+    model_payload = {
+        "model": learner,
+        "target": eff_target,
+        "task": "transfer",
+        "feature_columns": list(X.columns),
+        "datetime_col": datetime_col,
+        "group_col": group_col,
+        "cv_strategy": cv_strategy,
+        "text_cols": summary.get("modalities", {}).get("text_cols", []),
+        "image_cols": summary.get("modalities", {}).get("image_cols", []),
+        "exclude": list(exclude or []),
+    }
+    try:
+        import joblib
+        joblib.dump(model_payload, model_path)
+    except Exception:
+        import pickle
+        with open(model_path, "wb") as f:
+            pickle.dump(model_payload, f)
+
+    preds = learner.predict(X)
+    pred_out = f"reports/predictions_{base_name}{target_suffix}_full_dataset.csv"
+    out_df = df.copy()
+    out_df[f"{eff_target}_predicted"] = preds
+    if learner.task_ == "classification" and hasattr(learner, "predict_proba"):
+        try:
+            proba = learner.predict_proba(X)
+            if proba.ndim == 2 and proba.shape[1] == 2:
+                out_df[f"{eff_target}_probability"] = proba[:, 1]
+            elif proba.ndim == 2:
+                for ci in range(proba.shape[1]):
+                    out_df[f"{eff_target}_prob_class_{ci}"] = proba[:, ci]
+        except Exception:
+            pass
+    out_df.to_csv(pred_out, index=False)
+    _emit_progress(3, total_phases, "Predictions & Model Export", "done", detail=os.path.abspath(pred_out))
+
+    _render_phase_banner(4, total_phases, "Report Generation")
+    _emit_progress(4, total_phases, "Report Generation", "running")
+    total_time = time.time() - t0
+    sel_info = learner.audit_trail_.get("selected", {})
+    eval_metrics = {
+        "best_cv_metric": _json_safe_scalar(sel_info.get("metric")),
+        "train_time_s": _json_safe_scalar(sel_info.get("train_time_s")),
+        "latency_ms_per_row": _json_safe_scalar(sel_info.get("latency_ms_per_row")),
+    }
+    eval_metrics = {k: v for k, v in eval_metrics.items() if v is not None}
+
+    combined_report: Dict[str, Any] = {
+        "timestamp": datetime.now().isoformat(),
+        "acdso_version": "3.0.0",
+        "task": "transfer",
+        "configuration": {
+            "input_file": file_path,
+            "target": eff_target,
+            "task": "transfer",
+            "transfer_backend": transfer_backend,
+            "transfer_backbone": transfer_backbone,
+            "transfer_strategy": transfer_strategy,
+            "transfer_epochs": int(transfer_epochs),
+        },
+        "selected_model": {
+            "name": str(summary.get("selected_candidate", "ACDSOTransferLearner")),
+            "type": "ACDSOTransferLearner",
+            "metrics": sel_info,
+        },
+        "model_path": os.path.abspath(model_path),
+        "audit_trail": learner.audit_trail_,
+        "predictions": {
+            "target_column": eff_target,
+            "total_predictions": int(len(preds)),
+            "output_file": os.path.abspath(pred_out),
+            "task": learner.task_,
+        },
+        "summary": {
+            "total_time_s": total_time,
+            "rows": int(len(df)),
+            "primary_modality": summary.get("primary_modality"),
+            "backend_used": summary.get("backend_used"),
+            "strategy_applied": summary.get("strategy_applied"),
+        },
+        "phase_results": {
+            "All Phases": [
+                {"name": "Data Loading", "status": "SUCCESS", "time": 0.0, "model_name": None},
+                {
+                    "name": "Transfer Learning Training",
+                    "status": "SUCCESS",
+                    "time": total_time,
+                    "model_name": str(summary.get("selected_candidate", "ACDSOTransferLearner")),
+                },
+                {"name": "Predictions & Model Export", "status": "SUCCESS", "time": 0.0, "model_name": None},
+                {"name": "Report Generation", "status": "SUCCESS", "time": 0.0, "model_name": None},
+            ]
+        },
+    }
+    cv_info = (
+        {
+            "group_col": group_col,
+            "cv_strategy": learner.cv_strategy_,
+            "n_unique_groups": n_unique_groups,
+            "leakage_validated": bool(groups_arr is not None),
+        }
+        if (group_col or cv_strategy != "auto")
+        else None
+    )
+    json_abs, html_abs = _save_r7_artifacts(
+        file_path=file_path,
+        target_suffix=target_suffix,
+        combined_report=combined_report,
+        estimator=learner,
+        metrics=eval_metrics,
+        cv_info=cv_info,
+        transfer_info=summary,
+    )
+    print(f"\n  [OK] Transfer model saved:   {os.path.abspath(model_path)}")
+    print(f"  [OK] Predictions CSV:        {os.path.abspath(pred_out)}")
+    print(f"  [OK] Combined JSON:          {json_abs}")
+    print(f"  [OK] HTML Report:            {html_abs}")
+    _emit_progress(4, total_phases, "Report Generation", "done", detail=html_abs)
+    return True
+
+
 def main():
     """Main entry point with argument parsing."""
     import argparse
@@ -11567,9 +11840,10 @@ Supported file formats:
             "ranking",
             "survival",
             "recommender",
+            "transfer",
         ],
         default="auto",
-        help="Task type: auto, classification, regression, clustering, anomaly, multilabel, ranking, survival, recommender",
+        help="Task type: auto, classification, regression, clustering, anomaly, multilabel, ranking, survival, recommender, transfer",
     )
     parser.add_argument(
         "--group-col",
@@ -11593,9 +11867,57 @@ Supported file formats:
     parser.add_argument(
         "--nlp-method",
         type=str,
-        choices=["auto", "tfidf", "ngram", "lda", "nmf", "combined"],
+        choices=["auto", "tfidf", "ngram", "lda", "nmf", "combined", "pretrained"],
         default="auto",
-        help="Classical NLP featurization method.",
+        help="NLP featurization method (classical TF-IDF/LDA/NMF or pretrained transformer embeddings).",
+    )
+    parser.add_argument(
+        "--transfer-learning",
+        action="store_true",
+        help="Enable automated transfer learning candidates inside classification/regression pipelines.",
+    )
+    parser.add_argument(
+        "--transfer-backend",
+        type=str,
+        choices=[
+            "auto",
+            "hf_transformers",
+            "hf_lora",
+            "feature_extraction",
+            "vision",
+            "autogluon_multimodal",
+            "ludwig",
+            "hf_autotrain",
+            "autokeras",
+            "unsloth",
+        ],
+        default="auto",
+        help="Automated transfer learning backend (auto, hf_transformers, hf_lora, feature_extraction, vision, autogluon_multimodal, ludwig, hf_autotrain, autokeras, unsloth).",
+    )
+    parser.add_argument(
+        "--transfer-backbone",
+        type=str,
+        default=None,
+        help="Pretrained model backbone ID or local path (e.g., distilbert-base-uncased, resnet18, google/vit-base-patch16-224).",
+    )
+    parser.add_argument(
+        "--transfer-strategy",
+        type=str,
+        choices=["auto", "frozen", "linear_probe", "partial_unfreeze", "lora", "full_finetune"],
+        default="auto",
+        help="Fine-tuning strategy: auto, frozen, linear_probe, partial_unfreeze, lora, or full_finetune.",
+    )
+    parser.add_argument(
+        "--transfer-epochs",
+        type=int,
+        default=3,
+        help="Number of fine-tuning epochs (>= 1) for neural transfer learning.",
+    )
+    parser.add_argument(
+        "--image-cols",
+        type=str,
+        default=None,
+        help="Comma-separated image file path columns for vision/multimodal transfer learning.",
     )
     parser.add_argument(
         "--cluster-algo",
@@ -11845,6 +12167,9 @@ Supported file formats:
     if args.chunk_size is not None and args.chunk_size < 1:
         print(f"\n  [X] ERROR: --chunk-size must be >= 1 (got {args.chunk_size})")
         sys.exit(1)
+    if args.transfer_epochs is not None and args.transfer_epochs < 1:
+        print(f"\n  [X] ERROR: --transfer-epochs must be >= 1 (got {args.transfer_epochs})")
+        sys.exit(1)
     if str(args.contamination).strip().lower() != "auto":
         try:
             _contam = float(args.contamination)
@@ -11879,6 +12204,10 @@ Supported file formats:
         elif args.task == "multilabel":
             if not (args.predict or args.target):
                 print("\n  [X] ERROR: --task multilabel requires --target or --predict.")
+                sys.exit(1)
+        elif args.task == "transfer":
+            if not (args.predict or args.target):
+                print("\n  [X] ERROR: --task transfer requires --target or --predict.")
                 sys.exit(1)
     
     # Import heavy scientific/ML dependencies only after CLI flags & paths pass preflight
@@ -11958,6 +12287,7 @@ Supported file formats:
             print("=" * 80 + "\n")
         
         parsed_text_cols = _parse_csv_cols(getattr(args, "text_cols", None))
+        parsed_image_cols = _parse_csv_cols(getattr(args, "image_cols", None))
         parsed_exclude = _parse_csv_cols(getattr(args, "exclude", None))
 
         # Out-of-core scale dispatch (chunked/subsample or auto > 200k rows) BEFORE in-memory loads
@@ -12074,6 +12404,26 @@ Supported file formats:
                     user_col=args.user_col,
                     item_col=args.item_col,
                     rating_col=args.rating_col,
+                )
+                if not ok:
+                    sys.exit(1)
+                return
+            if args.task == "transfer":
+                ok = _run_transfer_pipeline(
+                    file_path=args.file,
+                    target=args.target,
+                    predict=args.predict,
+                    exclude=parsed_exclude,
+                    group_col=args.group_col,
+                    cv_strategy=args.cv_strategy,
+                    text_cols=parsed_text_cols,
+                    image_cols=parsed_image_cols,
+                    datetime_col=args.datetime_col,
+                    transfer_backend=args.transfer_backend,
+                    transfer_backbone=args.transfer_backbone,
+                    transfer_strategy=args.transfer_strategy,
+                    transfer_epochs=int(args.transfer_epochs),
+                    selection_mode="best_score" if getattr(args, "best_score", False) else "knee_point",
                 )
                 if not ok:
                     sys.exit(1)
@@ -12196,6 +12546,12 @@ Supported file formats:
                         nlp_method=args.nlp_method,
                         chunk_size=args.chunk_size,
                         scale_mode=args.scale_mode,
+                        transfer_learning=bool(getattr(args, 'transfer_learning', False)),
+                        transfer_backend=args.transfer_backend,
+                        transfer_backbone=args.transfer_backbone,
+                        transfer_strategy=args.transfer_strategy,
+                        transfer_epochs=int(args.transfer_epochs),
+                        image_cols=parsed_image_cols,
                     )
                     if target_res is None:
                         print(f"\n  [X] ERROR: Autonomous training failed for target '{target}'")
@@ -12254,6 +12610,8 @@ Supported file formats:
                     datetime_col_saved = model_data.get('datetime_col')
                     saved_group_col = model_data.get('group_col')
                     saved_text_cols = set(model_data.get('text_cols') or [])
+                    saved_image_cols = set(model_data.get('image_cols') or [])
+                    saved_raw_modal_cols = saved_text_cols | saved_image_cols
                     
                     # Prepare features
                     drop_cols = [target] + list(exclude_cols)
@@ -12264,7 +12622,7 @@ Supported file formats:
                     X = df.drop(columns=drop_cols, errors='ignore')
                     cat_cols = [
                         c for c in X.select_dtypes(include=['object', 'category', 'string']).columns.tolist()
-                        if c not in saved_text_cols
+                        if c not in saved_raw_modal_cols
                     ]
                     if cat_cols:
                         X = _encode_categoricals_safe(
@@ -12403,6 +12761,12 @@ Supported file formats:
                 nlp_method=args.nlp_method,
                 chunk_size=args.chunk_size,
                 scale_mode=args.scale_mode,
+                transfer_learning=bool(getattr(args, 'transfer_learning', False)),
+                transfer_backend=args.transfer_backend,
+                transfer_backbone=args.transfer_backbone,
+                transfer_strategy=args.transfer_strategy,
+                transfer_epochs=int(args.transfer_epochs),
+                image_cols=parsed_image_cols,
             )
             if train_res is None:
                 print("\n  [X] ERROR: Training pipeline failed before predictions.")
@@ -12466,6 +12830,8 @@ Supported file formats:
                 exclude = model_data.get('exclude') or []  # Handle None
                 saved_group_col = model_data.get('group_col')
                 saved_text_cols = set(model_data.get('text_cols') or [])
+                saved_image_cols = set(model_data.get('image_cols') or [])
+                saved_raw_modal_cols = saved_text_cols | saved_image_cols
                 
                 print(f"  Original training target: {original_target}")
                 print(f"  Task type: {task}")
@@ -12497,7 +12863,7 @@ Supported file formats:
                 # Encode categorical columns consistently with training (keeping free-text raw)
                 cat_cols = [
                     c for c in X.select_dtypes(include=['object', 'category', 'string']).columns.tolist()
-                    if c not in saved_text_cols
+                    if c not in saved_raw_modal_cols
                 ]
                 if cat_cols:
                     X_encoded = _encode_categoricals_safe(
@@ -12712,6 +13078,12 @@ Supported file formats:
                     nlp_method=args.nlp_method,
                     chunk_size=args.chunk_size,
                     scale_mode=args.scale_mode,
+                    transfer_learning=bool(getattr(args, 'transfer_learning', False)),
+                    transfer_backend=args.transfer_backend,
+                    transfer_backbone=args.transfer_backbone,
+                    transfer_strategy=args.transfer_strategy,
+                    transfer_epochs=int(args.transfer_epochs),
+                    image_cols=parsed_image_cols,
                 )
                 if res is None:
                     sys.exit(1)
@@ -12748,6 +13120,12 @@ Supported file formats:
                 nlp_method=args.nlp_method,
                 chunk_size=args.chunk_size,
                 scale_mode=args.scale_mode,
+                transfer_learning=bool(getattr(args, 'transfer_learning', False)),
+                transfer_backend=args.transfer_backend,
+                transfer_backbone=args.transfer_backbone,
+                transfer_strategy=args.transfer_strategy,
+                transfer_epochs=int(args.transfer_epochs),
+                image_cols=parsed_image_cols,
             )
             if res is None:
                 sys.exit(1)

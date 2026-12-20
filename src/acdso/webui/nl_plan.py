@@ -31,6 +31,7 @@ _TASK_CHOICES = (
     "ranking",
     "survival",
     "recommender",
+    "transfer",
 )
 _TARGETLESS_TASKS = {"clustering", "anomaly", "survival", "recommender"}
 _WORD_RE = re.compile(r"[a-z0-9]+")
@@ -157,7 +158,7 @@ def _llm_plan(prompt: str, frame: pd.DataFrame, columns: list[str]) -> dict[str,
             f"Available columns:\n{col_info}\n\n"
             "Respond with exactly this JSON shape:\n"
             '{"predict": ["<column>", ...], '
-            '"task": "auto|classification|regression|clustering|anomaly|multilabel|ranking|survival|recommender", '
+            '"task": "auto|classification|regression|clustering|anomaly|multilabel|ranking|survival|recommender|transfer", '
             '"exclude": ["<column>", ...], "datetime_col": ["<column>"] or [], '
             '"group_col": ["<column>"] or [], "text_cols": ["<column>", ...], '
             '"time_col": ["<column>"] or [], "event_col": ["<column>"] or [], '
@@ -248,6 +249,8 @@ def _rule_based_plan(prompt: str, frame: pd.DataFrame, columns: list[str]) -> di
     nlp_method = None
     cv_strategy = None
     scale_mode = None
+    transfer_backend = None
+    transfer_strategy = None
 
     has_explicit_cluster_cue = any(
         k in intent_prompt_lower
@@ -321,6 +324,49 @@ def _rule_based_plan(prompt: str, frame: pd.DataFrame, columns: list[str]) -> di
         task = "ranking"
     elif any(k in intent_prompt_lower for k in ("multilabel", "multi-label", "multi label", "multiple labels")):
         task = "multilabel"
+    elif any(
+        k in intent_prompt_lower
+        for k in (
+            "transfer learning",
+            "fine-tune",
+            "finetune",
+            "fine tune",
+            "pretrained",
+            "pre-trained",
+            "autogluon multimodal",
+            "multimodal",
+            "ludwig",
+            "autotrain",
+            "unsloth",
+            "autokeras",
+            "lora",
+            "peft",
+        )
+    ):
+        task = "transfer"
+        if "autogluon" in intent_prompt_lower:
+            transfer_backend = "autogluon_multimodal"
+        elif "ludwig" in intent_prompt_lower:
+            transfer_backend = "ludwig"
+        elif "autotrain" in intent_prompt_lower:
+            transfer_backend = "hf_autotrain"
+        elif "unsloth" in intent_prompt_lower:
+            transfer_backend = "unsloth"
+        elif "autokeras" in intent_prompt_lower:
+            transfer_backend = "autokeras"
+        elif "lora" in intent_words or "peft" in intent_words:
+            transfer_backend = "hf_lora"
+            transfer_strategy = "lora"
+        elif "image" in intent_words or "vision" in intent_words:
+            transfer_backend = "vision"
+        if "frozen" in intent_words:
+            transfer_strategy = "frozen"
+        elif "linear probe" in intent_prompt_lower:
+            transfer_strategy = "linear_probe"
+        elif "unfreeze" in intent_words:
+            transfer_strategy = "partial_unfreeze"
+        elif "full finetune" in intent_prompt_lower or "full fine-tune" in intent_prompt_lower:
+            transfer_strategy = "full_finetune"
     elif "classification" in intent_words or "classify" in intent_words or "classifier" in intent_words:
         task = "classification"
     elif "regression" in intent_words or "regress" in intent_words or "regressor" in intent_words:
@@ -573,4 +619,8 @@ def _rule_based_plan(prompt: str, frame: pd.DataFrame, columns: list[str]) -> di
         plan["cv_strategy"] = cv_strategy
     if scale_mode:
         plan["scale_mode"] = scale_mode
+    if transfer_backend:
+        plan["transfer_backend"] = transfer_backend
+    if transfer_strategy:
+        plan["transfer_strategy"] = transfer_strategy
     return plan

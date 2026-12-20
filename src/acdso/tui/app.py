@@ -26,6 +26,7 @@ TASK_CHOICES: tuple[str, ...] = (
     "ranking",
     "survival",
     "recommender",
+    "transfer",
 )
 TARGETLESS_TASKS: frozenset[str] = frozenset({"clustering", "anomaly", "survival", "recommender"})
 CV_STRATEGIES: tuple[str, ...] = (
@@ -36,12 +37,32 @@ CV_STRATEGIES: tuple[str, ...] = (
     "stratified_group_kfold",
     "temporal",
 )
-NLP_METHODS: tuple[str, ...] = ("auto", "tfidf", "ngram", "lda", "nmf", "combined")
+NLP_METHODS: tuple[str, ...] = ("auto", "tfidf", "ngram", "lda", "nmf", "combined", "pretrained")
 CLUSTER_ALGOS: tuple[str, ...] = ("auto", "kmeans", "hdbscan", "gmm")
 DIM_REDUCE_MODES: tuple[str, ...] = ("none", "pca", "umap")
 CLUSTER_METRICS: tuple[str, ...] = ("silhouette", "davies_bouldin")
 ANOMALY_ALGOS: tuple[str, ...] = ("auto", "isolation_forest", "lof", "ocsvm")
 SCALE_MODES: tuple[str, ...] = ("auto", "in_memory", "chunked", "subsample")
+TRANSFER_BACKENDS: tuple[str, ...] = (
+    "auto",
+    "hf_transformers",
+    "hf_lora",
+    "feature_extraction",
+    "vision",
+    "autogluon_multimodal",
+    "ludwig",
+    "hf_autotrain",
+    "autokeras",
+    "unsloth",
+)
+TRANSFER_STRATEGIES: tuple[str, ...] = (
+    "auto",
+    "frozen",
+    "linear_probe",
+    "partial_unfreeze",
+    "lora",
+    "full_finetune",
+)
 
 
 def has_textual() -> bool:
@@ -111,6 +132,12 @@ def profile_dataset(file_path: str | Path, max_rows: int = 2000) -> dict[str, An
     except Exception:
         text_cols = []
 
+    try:
+        from acdso.transfer.modalities import detect_image_columns
+        image_cols = [str(c) for c in detect_image_columns(sample)]
+    except Exception:
+        image_cols = []
+
     cols: list[dict[str, Any]] = []
     for c in sample.columns:
         s = sample[c]
@@ -135,6 +162,7 @@ def profile_dataset(file_path: str | Path, max_rows: int = 2000) -> dict[str, An
         "columns": cols,
         "predictable": predictable,
         "text_cols": text_cols,
+        "image_cols": image_cols,
     }
 
 
@@ -177,6 +205,9 @@ def _validate_before_run(
     n_clusters: int | None = None,
     contamination: float | str | None = None,
     chunk_size: int | None = None,
+    transfer_backend: str = "auto",
+    transfer_strategy: str = "auto",
+    transfer_epochs: int | None = None,
 ) -> tuple[bool, str]:
     """Validate dataset, task, and required R1-R6 columns before launching CLI."""
     if not str(file_path or "").strip():
@@ -219,6 +250,22 @@ def _validate_before_run(
             return False, f"chunk_size must be an integer >= 1 (got {chunk_size!r})."
         if cs_val < 1:
             return False, f"chunk_size must be >= 1 (got {chunk_size!r})."
+
+    tb_norm = str(transfer_backend or "auto").strip().lower()
+    if transfer_backend and tb_norm not in TRANSFER_BACKENDS:
+        return False, f"Invalid transfer_backend '{transfer_backend}'."
+    ts_norm = str(transfer_strategy or "auto").strip().lower()
+    if transfer_strategy and ts_norm not in TRANSFER_STRATEGIES:
+        return False, f"Invalid transfer_strategy '{transfer_strategy}'."
+    if transfer_epochs is not None:
+        if isinstance(transfer_epochs, bool) or (isinstance(transfer_epochs, float) and not math.isfinite(transfer_epochs)):
+            return False, f"transfer_epochs must be >= 1 (got {transfer_epochs!r})."
+        try:
+            te_val = int(transfer_epochs)
+        except (TypeError, ValueError, OverflowError):
+            return False, f"transfer_epochs must be an integer >= 1 (got {transfer_epochs!r})."
+        if te_val < 1:
+            return False, f"transfer_epochs must be >= 1 (got {transfer_epochs!r})."
 
     clean_target = str(target or "").strip()
     if task_norm in ("clustering", "anomaly"):
@@ -287,6 +334,12 @@ def build_cli_command(
     exclude: str | list[str] | tuple[str, ...] | None = None,
     datetime_col: str | None = None,
     horizon: int | None = None,
+    transfer_learning: bool = False,
+    transfer_backend: str | None = None,
+    transfer_backbone: str | None = None,
+    transfer_strategy: str | None = None,
+    transfer_epochs: int | None = None,
+    image_cols: str | list[str] | tuple[str, ...] | None = None,
 ) -> list[str]:
     """Construct exact ``run_acdso.py`` argv matching CLI and WebUI contracts."""
     argv = [sys.executable, "-u", str(RUNNER), "--file", str(file_path)]
@@ -306,6 +359,8 @@ def build_cli_command(
         argv.append("--best-score")
     if force:
         argv.append("--force")
+    if transfer_learning:
+        argv.append("--transfer-learning")
 
     str_flags: tuple[tuple[str, str | None], ...] = (
         ("--group-col", group_col),
@@ -323,6 +378,9 @@ def build_cli_command(
         ("--rating-col", rating_col),
         ("--scale-mode", scale_mode),
         ("--datetime-col", datetime_col),
+        ("--transfer-backend", transfer_backend),
+        ("--transfer-backbone", transfer_backbone),
+        ("--transfer-strategy", transfer_strategy),
     )
     for flag, raw_val in str_flags:
         if raw_val is not None and str(raw_val).strip():
@@ -331,6 +389,9 @@ def build_cli_command(
     tcols_str = _normalize_csv_arg(text_cols)
     if tcols_str:
         argv.extend(["--text-cols", tcols_str])
+    icols_str = _normalize_csv_arg(image_cols)
+    if icols_str:
+        argv.extend(["--image-cols", icols_str])
     excl_str = _normalize_csv_arg(exclude)
     if excl_str:
         argv.extend(["--exclude", excl_str])
@@ -343,6 +404,8 @@ def build_cli_command(
         argv.extend(["--chunk-size", str(int(chunk_size))])
     if horizon is not None and not isinstance(horizon, bool):
         argv.extend(["--horizon", str(int(horizon))])
+    if transfer_epochs is not None and not isinstance(transfer_epochs, bool):
+        argv.extend(["--transfer-epochs", str(int(transfer_epochs))])
 
     return argv
 

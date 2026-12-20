@@ -138,7 +138,11 @@ class _NumericSanitizer(BaseEstimator, TransformerMixin):
                 if pd.api.types.is_datetime64_any_dtype(s.dtype):
                     arr = _datetime_series_to_epoch(s)
                 else:
-                    arr = pd.to_numeric(s, errors="coerce").to_numpy(dtype=np.float64, na_value=np.nan)
+                    arr = pd.to_numeric(s, errors="coerce").to_numpy(
+                        dtype=np.float64, na_value=np.nan, copy=True
+                    )
+                if not arr.flags.writeable:
+                    arr = arr.copy()
                 arr[~np.isfinite(arr)] = np.nan
                 cols.append(arr)
             return np.column_stack(cols)
@@ -327,14 +331,22 @@ def build_preprocessor(
     text_method: str = "tfidf",
     ngram_range: Tuple[int, int] = (1, 2),
     n_topics: int = 10,
+    image_cols: Optional[List[str]] = None,
+    text_backbone: Optional[str] = None,
+    image_backbone: Optional[str] = None,
+    image_size: int = 224,
 ) -> ColumnTransformer:
     """
-    Build a preprocessing ColumnTransformer for numeric, categorical, and text columns.
+    Build a preprocessing ColumnTransformer for numeric, categorical, text, and image columns.
 
     The preprocessor applies:
     - Numeric: Median imputation + StandardScaler (without centering for sparse compatibility)
     - Categorical: Mode imputation + OneHotEncoder
-    - Text (when ``text_cols`` is non-empty): Classical NLP featurization via ``TextFeaturizer``
+    - Text (when ``text_cols`` is non-empty): Classical NLP via ``TextFeaturizer``
+      or pretrained transformer embeddings via ``PretrainedTextFeaturizer`` when
+      ``text_method="pretrained"``
+    - Images (when ``image_cols`` is non-empty): Pretrained vision feature extraction
+      via ``PretrainedImageFeaturizer``
 
     Parameters
     ----------
@@ -347,11 +359,21 @@ def build_preprocessor(
     text_cols : List[str], optional
         Optional list of free-text column names.
     text_method : str, default="tfidf"
-        Text featurization method (``"tfidf"``, ``"ngram"``, ``"lda"``, ``"nmf"``, ``"combined"``).
+        Text featurization method (``"tfidf"``, ``"ngram"``, ``"lda"``, ``"nmf"``,
+        ``"combined"``, or ``"pretrained"``).
     ngram_range : tuple of (int, int), default=(1, 2)
         N-gram range passed to ``TextFeaturizer``.
     n_topics : int, default=10
         Topic count passed to ``TextFeaturizer`` for topic-modeling modes.
+    image_cols : List[str], optional
+        Optional list of image file path / PIL / array column names.
+    text_backbone : str, optional
+        Pretrained Hugging Face / sentence-transformers model ID when
+        ``text_method="pretrained"``.
+    image_backbone : str, optional
+        Pretrained vision backbone name for ``PretrainedImageFeaturizer``.
+    image_size : int, default=224
+        Target square image resolution when ``image_cols`` is non-empty.
 
     Returns
     -------
@@ -376,17 +398,48 @@ def build_preprocessor(
     ]
 
     if text_cols:
-        from acdso.nlp import TextFeaturizer
+        if str(text_method).strip().lower() == "pretrained":
+            from acdso.transfer.featurizers import PretrainedTextFeaturizer
+
+            transformers.append(
+                (
+                    "text",
+                    PretrainedTextFeaturizer(
+                        model_name=text_backbone or "distilbert-base-uncased",
+                        output_dim=64,
+                        fallback_to_hashing=True,
+                    ),
+                    list(text_cols),
+                )
+            )
+        else:
+            from acdso.nlp import TextFeaturizer
+
+            transformers.append(
+                (
+                    "text",
+                    TextFeaturizer(
+                        method=text_method,
+                        ngram_range=ngram_range,
+                        n_topics=n_topics,
+                    ),
+                    list(text_cols),
+                )
+            )
+
+    if image_cols:
+        from acdso.transfer.featurizers import PretrainedImageFeaturizer
 
         transformers.append(
             (
-                "text",
-                TextFeaturizer(
-                    method=text_method,
-                    ngram_range=ngram_range,
-                    n_topics=n_topics,
+                "image",
+                PretrainedImageFeaturizer(
+                    model_name=image_backbone or "builtin_vision",
+                    image_size=image_size,
+                    output_dim=64,
+                    fallback_to_builtin=True,
                 ),
-                list(text_cols),
+                list(image_cols),
             )
         )
 

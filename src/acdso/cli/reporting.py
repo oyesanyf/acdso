@@ -148,6 +148,8 @@ def _infer_estimator_task(estimator: Any, explicit_task: Optional[str] = None) -
         return "survival"
     if cls_name == "ACDSORecommender":
         return "recommender"
+    if cls_name == "ACDSOTransferLearner":
+        return "transfer"
     if cls_name == "ACDSOOutOfCoreTrainer":
         t = getattr(estimator, "task_", None) or getattr(estimator, "task", None)
         return str(t).lower() if t else "classification"
@@ -174,6 +176,7 @@ def populate_task_summary_blocks(
     nlp_info: Optional[Dict[str, Any]] = None,
     specialized_info: Optional[Dict[str, Any]] = None,
     scale_info: Optional[Dict[str, Any]] = None,
+    transfer_info: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """Populate canonical R1-R6 task and summary blocks on a combined report dict."""
     resolved_task = _infer_estimator_task(estimator, explicit_task=task or report.get("task"))
@@ -252,6 +255,19 @@ def populate_task_summary_blocks(
     elif isinstance(audit_dict.get("scale_guard"), dict):
         report["scale"] = dict(audit_dict["scale_guard"])
 
+    # Automated Transfer Learning & Multimodal Fine-Tuning
+    if transfer_info:
+        report["transfer"] = dict(transfer_info)
+    elif cls_name == "ACDSOTransferLearner" and hasattr(estimator, "get_transfer_summary"):
+        try:
+            report["transfer"] = dict(estimator.get_transfer_summary())
+        except Exception:
+            pass
+    elif isinstance(audit_dict.get("transfer"), dict):
+        report["transfer"] = dict(audit_dict["transfer"])
+    elif isinstance(audit_dict.get("transfer_learning"), dict) and audit_dict["transfer_learning"].get("enabled"):
+        report["transfer"] = dict(audit_dict["transfer_learning"])
+
     # Specialized Supervised (R5)
     if specialized_info:
         report["specialized"] = dict(specialized_info)
@@ -315,6 +331,7 @@ def generate_combined_report(
     nlp_info: Optional[Dict[str, Any]] = None,
     specialized_info: Optional[Dict[str, Any]] = None,
     scale_info: Optional[Dict[str, Any]] = None,
+    transfer_info: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """
     Generate a comprehensive combined report that includes everything shown in console
@@ -459,6 +476,7 @@ def generate_combined_report(
         nlp_info=nlp_info,
         specialized_info=specialized_info,
         scale_info=scale_info,
+        transfer_info=transfer_info,
     )
     return report
 
@@ -1002,6 +1020,40 @@ def generate_html_report_from_combined(report: Dict[str, Any], output_path: str 
                     </tr>
 """
                 html += """                </tbody>
+            </table>
+        </div>
+"""
+
+    # Add Transfer Learning & Multimodal Summary section if available
+    if isinstance(report.get('transfer'), dict) and report['transfer']:
+        tl = report['transfer']
+        modalities = tl.get('modalities') if isinstance(tl.get('modalities'), dict) else {}
+        t_cols_str = ", ".join(str(c) for c in (modalities.get('text_cols') or [])) or "None"
+        i_cols_str = ", ".join(str(c) for c in (modalities.get('image_cols') or [])) or "None"
+        a_cols_str = ", ".join(str(c) for c in (modalities.get('audio_cols') or [])) or "None"
+        trainable_p = tl.get('trainable_params')
+        total_p = tl.get('total_params')
+        pct_p = tl.get('trainable_pct')
+        params_str = (
+            f"{trainable_p:,} / {total_p:,} ({pct_p:.2f}%)"
+            if isinstance(trainable_p, int) and isinstance(total_p, int) and isinstance(pct_p, (int, float))
+            else "N/A (frozen feature extraction / external adapter)"
+        )
+        html += f"""
+        <div class="card">
+            <h2>Transfer Learning &amp; Multimodal Summary</h2>
+            <p class="info-text">Automated modality detection, pretrained backbone selection, and fine-tuning strategy.</p>
+            <table>
+                <tr><th>Primary Modality</th><td class="model-name">{_esc(tl.get('primary_modality', 'multimodal'))}</td></tr>
+                <tr><th>Backend Used</th><td>{_esc(tl.get('backend_used', tl.get('backend', 'auto')))}</td></tr>
+                <tr><th>Backbone</th><td><code>{_esc(tl.get('backbone', 'auto'))}</code></td></tr>
+                <tr><th>Fine-Tuning Strategy</th><td>{_esc(tl.get('strategy_applied', tl.get('strategy', 'auto')))}</td></tr>
+                <tr><th>LoRA / PEFT Applied</th><td>{'Yes' if tl.get('lora_applied') else 'No'}</td></tr>
+                <tr><th>Trainable Parameters</th><td>{_esc(params_str)}</td></tr>
+                <tr><th>Device</th><td>{_esc(tl.get('device', 'cpu'))}</td></tr>
+                <tr><th>Text Columns</th><td>{_esc(t_cols_str)}</td></tr>
+                <tr><th>Image Columns</th><td>{_esc(i_cols_str)}</td></tr>
+                <tr><th>Audio Columns</th><td>{_esc(a_cols_str)}</td></tr>
             </table>
         </div>
 """

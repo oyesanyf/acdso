@@ -98,6 +98,7 @@
               <option value="ranking">ranking</option>
               <option value="survival">survival</option>
               <option value="recommender">recommender</option>
+              <option value="transfer">transfer</option>
             </select>
           </div>
           <div class="field">
@@ -356,6 +357,7 @@
                   <option value="lda">lda</option>
                   <option value="nmf">nmf</option>
                   <option value="combined">combined</option>
+                  <option value="pretrained">pretrained</option>
                 </select>
               </div>
               <div class="field">
@@ -371,6 +373,50 @@
                 <label for="f_chunk_size">Chunk size <code class="inline">--chunk-size</code></label>
                 <input id="f_chunk_size" name="chunk_size" data-kind="int" type="number" min="1" value="" placeholder="50000">
               </div>
+              <div class="field">
+                <label for="f_image_cols">Image columns <code class="inline">--image-cols</code></label>
+                <select id="f_image_cols" name="image_cols" data-kind="columns" data-columns="1" multiple></select>
+              </div>
+              <div class="field">
+                <label for="f_transfer_backend">Transfer backend <code class="inline">--transfer-backend</code></label>
+                <select id="f_transfer_backend" name="transfer_backend" data-kind="choice">
+                  <option value="auto" selected>auto</option>
+                  <option value="hf_transformers">hf_transformers</option>
+                  <option value="hf_lora">hf_lora</option>
+                  <option value="feature_extraction">feature_extraction</option>
+                  <option value="vision">vision</option>
+                  <option value="autogluon_multimodal">autogluon_multimodal</option>
+                  <option value="ludwig">ludwig</option>
+                  <option value="hf_autotrain">hf_autotrain</option>
+                  <option value="autokeras">autokeras</option>
+                  <option value="unsloth">unsloth</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="f_transfer_strategy">Transfer strategy <code class="inline">--transfer-strategy</code></label>
+                <select id="f_transfer_strategy" name="transfer_strategy" data-kind="choice">
+                  <option value="auto" selected>auto</option>
+                  <option value="frozen">frozen</option>
+                  <option value="linear_probe">linear_probe</option>
+                  <option value="partial_unfreeze">partial_unfreeze</option>
+                  <option value="lora">lora</option>
+                  <option value="full_finetune">full_finetune</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="f_transfer_backbone">Transfer backbone <code class="inline">--transfer-backbone</code></label>
+                <input id="f_transfer_backbone" name="transfer_backbone" data-kind="text" type="text" value="" placeholder="distilbert-base-uncased">
+              </div>
+              <div class="field">
+                <label for="f_transfer_epochs">Transfer epochs <code class="inline">--transfer-epochs</code></label>
+                <input id="f_transfer_epochs" name="transfer_epochs" data-kind="int" type="number" min="1" value="" placeholder="3">
+              </div>
+            </div>
+            <div class="check">
+              <input type="checkbox" id="f_transfer_learning" name="transfer_learning" data-kind="bool">
+              <label for="f_transfer_learning">Enable transfer learning <code class="inline">--transfer-learning</code>
+                <div class="hint">Include pretrained transfer-learning candidates alongside classical models.</div>
+              </label>
             </div>
             <div class="check">
               <input type="checkbox" id="f_autonomous" name="autonomous" data-kind="bool" checked disabled>

@@ -40,6 +40,15 @@ pip install acdso[openai_compatible]  # Any OpenAI-compatible endpoint
 pip install acdso[flaml]       # Microsoft FLAML
 pip install acdso[automl]      # All AutoML integrations
 
+# Automated Transfer Learning & Multimodal Fine-Tuning
+pip install acdso[transfer]              # PyTorch + Hugging Face Transformers + PEFT/LoRA + Pillow
+pip install acdso[autogluon-multimodal]  # Amazon AutoGluon MultiModalPredictor
+pip install acdso[ludwig]                # Ludwig declarative YAML transfer learning
+pip install acdso[vision-transfer]       # timm + torchvision + Pillow
+pip install acdso[autokeras]             # AutoKeras / Keras vision transfer learning
+pip install acdso[autotrain]             # Hugging Face AutoTrain
+pip install acdso[unsloth]               # Unsloth 4-bit QLoRA (CUDA GPU)
+
 # Everything
 pip install acdso[all]
 
@@ -496,7 +505,41 @@ print(meta.get_source_summary())
 | TPOT | `TPOTAdapter` | sklearn-native |
 | FLAML | `FLAMLAdapter` | sklearn-friendly |
 | H2O AutoML | `H2OAdapter` | external (wrapped) |
-| AutoGluon | `AutoGluonAdapter` | external (wrapped) |
+| AutoGluon Tabular | `AutoGluonAdapter` | external (wrapped) |
+| AutoGluon MultiModal | `AutoGluonMultiModalAdapter` | transfer / multimodal |
+| Ludwig | `LudwigAdapter` | declarative YAML transfer |
+| Hugging Face + PEFT/LoRA | `HuggingFaceTransferAdapter` | native PyTorch transfer |
+| Hugging Face AutoTrain | `HuggingFaceAutoTrainAdapter` | external transfer |
+| Vision (timm / torchvision / AutoKeras / Keras) | `VisionTransferAdapter` | vision transfer |
+| Unsloth | `UnslothAdapter` | CUDA QLoRA LLM transfer |
+
+---
+
+## 🧠 Automated Transfer Learning & Multimodal Fine-Tuning
+
+ACDSO integrates automated transfer learning across **text, images, audio, and mixed tabular data** while keeping ACDSO's multi-objective Pareto & risk guardrails:
+
+```python
+from acdso import ACDSOTransferLearner, get_available_transfer_backends
+
+print(get_available_transfer_backends())
+
+learner = ACDSOTransferLearner(
+    backend="auto",          # hf_lora, hf_transformers, feature_extraction, autogluon_multimodal, ludwig, vision, hf_autotrain, autokeras, unsloth
+    strategy="auto",         # frozen, linear_probe, partial_unfreeze, lora, full_finetune
+    max_latency_ms_per_row=25.0,
+)
+learner.fit(X_train, y_train)
+preds = learner.predict(X_test)
+```
+
+Or via CLI:
+
+```bash
+python run_acdso.py --file dataset.csv --task transfer --predict label --transfer-strategy lora --simple
+```
+
+See **[docs/transfer_learning.md](docs/transfer_learning.md)** for full details and framework examples.
 
 ### Wrapping Custom Models
 

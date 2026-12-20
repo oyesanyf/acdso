@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import time
 import warnings
+import weakref
 from typing import Any, Callable, Dict, List, Optional
 
 import numpy as np
@@ -479,7 +480,7 @@ class AutoGluonAdapter(ExternalAutoMLAdapter):
                                 return pred.predict_proba(pd.DataFrame(X_input), model=model).values
                         return predict_proba_fn
 
-                    candidates.append(self.wrap_external_model(
+                    cand = self.wrap_external_model(
                         predict_fn=make_predict_fn(predictor, model_name),
                         name=f"autogluon_{model_name}",
                         rank=rank,
@@ -491,17 +492,25 @@ class AutoGluonAdapter(ExternalAutoMLAdapter):
                             "model_name": model_name,
                             "score": float(leaderboard.iloc[rank]['score_val']),
                         },
-                    ))
+                    )
+                    cand.estimator._predictor_ref = predictor
+                    candidates.append(cand)
+
+                if candidates:
+                    # Keep temp_dir alive until the shared predictor is garbage-collected
+                    weakref.finalize(predictor, shutil.rmtree, temp_dir, ignore_errors=True)
+                    temp_dir = None
 
                 self._log(f"Generated {len(candidates)} candidates in {self._generation_time:.1f}s")
                 return candidates
 
             finally:
-                # Cleanup temporary directory
-                try:
-                    shutil.rmtree(temp_dir)
-                except Exception:
-                    pass
+                # Cleanup temporary directory if no candidates kept it alive
+                if temp_dir is not None:
+                    try:
+                        shutil.rmtree(temp_dir)
+                    except Exception:
+                        pass
 
         except Exception as e:
             self._log(f"AutoGluon failed: {type(e).__name__}: {e}")

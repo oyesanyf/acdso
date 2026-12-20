@@ -43,6 +43,9 @@ Example Usage:
     >>> print(meta.audit_trail_)
 """
 
+import importlib
+from typing import Dict, Tuple
+
 from acdso.integrations.base import (
     BaseAutoMLAdapter,
     ExternalModelWrapper,
@@ -63,6 +66,26 @@ from acdso.integrations.external import (
     GenericModelWrapper,
 )
 
+_LAZY_TRANSFER_ADAPTERS: Dict[str, Tuple[str, str]] = {
+    "AutoGluonMultiModalAdapter": ("acdso.transfer.adapters", "AutoGluonMultiModalAdapter"),
+    "LudwigAdapter": ("acdso.transfer.adapters", "LudwigAdapter"),
+    "HuggingFaceTransferAdapter": ("acdso.transfer.adapters", "HuggingFaceTransferAdapter"),
+    "HuggingFaceAutoTrainAdapter": ("acdso.transfer.adapters", "HuggingFaceAutoTrainAdapter"),
+    "VisionTransferAdapter": ("acdso.transfer.adapters", "VisionTransferAdapter"),
+    "UnslothAdapter": ("acdso.transfer.adapters", "UnslothAdapter"),
+}
+
+
+def __getattr__(name: str):
+    if name in _LAZY_TRANSFER_ADAPTERS:
+        mod_name, attr_name = _LAZY_TRANSFER_ADAPTERS[name]
+        mod = importlib.import_module(mod_name)
+        val = getattr(mod, attr_name)
+        globals()[name] = val
+        return val
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
 __all__ = [
     # Base classes
     "BaseAutoMLAdapter",
@@ -78,5 +101,12 @@ __all__ = [
     "H2OAdapter",
     "AutoGluonAdapter",
     "GenericModelWrapper",
+    # Automated Transfer Learning & Multimodal adapters
+    "AutoGluonMultiModalAdapter",
+    "LudwigAdapter",
+    "HuggingFaceTransferAdapter",
+    "HuggingFaceAutoTrainAdapter",
+    "VisionTransferAdapter",
+    "UnslothAdapter",
 ]
 

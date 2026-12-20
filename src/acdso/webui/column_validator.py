@@ -37,6 +37,7 @@ ROLE_LABELS = {
     "treatment": "treatment column",
     "group_col": "entity/group column",
     "text_cols": "free-text column",
+    "image_cols": "image path column",
     "time_col": "survival time column",
     "event_col": "survival event column",
     "query_col": "ranking query group column",
@@ -406,6 +407,13 @@ def _rule_based_validate(
             issues.append(ColumnIssue(
                 column=col, role="text_cols", severity="warn",
                 message=f"'{col}' is numeric/boolean rather than unstructured text.",
+            ))
+
+    for col in roles.get("image_cols", []):
+        if col in df.columns and (pd.api.types.is_numeric_dtype(df[col]) or pd.api.types.is_bool_dtype(df[col])):
+            issues.append(ColumnIssue(
+                column=col, role="image_cols", severity="warn",
+                message=f"'{col}' is numeric/boolean rather than image paths.",
             ))
 
     for role in ("predict", "target"):
