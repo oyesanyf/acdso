@@ -1,0 +1,142 @@
+name: Release (Cross-OS Wheels, Windows MSI, macOS DMG/PKG, Linux DEB/Tarball)
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version (e.g. 2.1.0)"
+        required: false
+        default: "2.1.0"
+
+permissions:
+  contents: write
+
+jobs:
+  build-wheels:
+    name: Build Python Wheels (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64
+          - os: macos-latest
+            target: aarch64
+          - os: windows-latest
+            target: x64
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Build abi3 wheels via maturin
+        uses: PyO3/maturin-action@v1
+        with:
+          command: build
+          args: --release --out dist/wheels --interpreter python3.11
+          manylinux: auto
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wheels-${{ matrix.os }}
+          path: dist/wheels/*.whl
+
+  build-windows-msi:
+    name: Build Windows MSI (Per-User, Browser Auto-Launch)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Build Rust launcher, extension & MSI
+        shell: pwsh
+        run: |
+          $ver = if ("${{ github.ref_name }}" -match '^v(.+)$') { $Matches[1] } else { "${{ inputs.version || '2.1.0' }}" }
+          cargo build --release -p acdso-launcher -p acdso-py
+          dotnet tool install --global wix --version 5.0.2 --add-source https://api.nuget.org/v3/index.json
+          $wixBin = Join-Path $env:USERPROFILE ".dotnet\tools\wix.exe"
+          & $wixBin extension add -g WixToolset.UI.wixext/5.0.2
+          $py = (Get-Command python).Source
+          & .\packaging\windows\build_msi.ps1 -Version $ver -PythonExe $py -WixExe $wixBin
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer-windows
+          path: dist/installers/*.msi
+
+  build-macos-installers:
+    name: Build macOS DMG & PKG
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Build macOS bundle, DMG, and PKG
+        run: |
+          VER="${GITHUB_REF_NAME#v}"
+          if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
+            VER="${{ inputs.version || '2.1.0' }}"
+          fi
+          cargo build --release -p acdso-py
+          chmod +x packaging/macos/build_macos.sh
+          ./packaging/macos/build_macos.sh "${VER}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer-macos
+          path: |
+            dist/installers/*.dmg
+            dist/installers/*.pkg
+
+  build-linux-installers:
+    name: Build Linux DEB & Tarball
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Build Linux DEB and portable tarball
+        run: |
+          VER="${GITHUB_REF_NAME#v}"
+          if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
+            VER="${{ inputs.version || '2.1.0' }}"
+          fi
+          cargo build --release -p acdso-py
+          chmod +x packaging/linux/build_linux.sh
+          ./packaging/linux/build_linux.sh "${VER}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer-linux
+          path: |
+            dist/installers/*.deb
+            dist/installers/*.tar.gz
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [build-wheels, build-windows-msi, build-macos-installers, build-linux-installers]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+      - name: Generate SHA256SUMS.txt
+        run: |
+          cd release-assets
+          sha256sum * > SHA256SUMS.txt
+      - name: Upload Release Assets
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: release-assets/*

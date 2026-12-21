@@ -675,6 +675,19 @@ def _vif_numeric(
     X_arr = df_num[cols].astype(np.float64, copy=False).to_numpy(dtype=np.float64, copy=True)
     X_arr[~np.isfinite(X_arr)] = np.nan
 
+    if X_arr.shape[0] >= 3:
+        from acdso._rust_accel import get_rust_core
+
+        rs = get_rust_core()
+        if rs is not None:
+            try:
+                vif_max_rs, _vifs_rs, high_idx = rs.compute_vif_numeric(
+                    np.ascontiguousarray(X_arr, dtype=np.float64)
+                )
+                return float(vif_max_rs), [str(cols[int(i)]) for i in high_idx]
+            except Exception:
+                pass
+
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", RuntimeWarning)
         medians = np.nanmedian(X_arr, axis=0)

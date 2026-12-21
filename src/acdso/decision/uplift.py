@@ -496,8 +496,9 @@ def qini_score(
     with np.errstate(divide='ignore', invalid='ignore'):
         qini_curve = cum_y_t - cum_y_c * (cum_n_t / (cum_n_c + 1e-10))
     
-    # Compute area under Qini curve (normalized)
-    qini_area = np.trapz(qini_curve) / n
+    # Compute area under Qini curve (normalized); NumPy 2.x uses trapezoid
+    _trapz = getattr(np, "trapezoid", getattr(np, "trapz", None))
+    qini_area = _trapz(qini_curve) / n
     
     # Random targeting baseline
     random_area = (cum_y_t[-1] - cum_y_c[-1] * (n_t / n_c)) * 0.5
@@ -552,8 +553,9 @@ def auuc_score(
         control_rate = cum_resp_control / (cum_control + 1e-10)
         uplift_curve_vals = treated_rate - control_rate
     
-    # Area under curve
-    auuc = np.trapz(uplift_curve_vals) / n
+    # Area under curve (NumPy 2.x uses trapezoid)
+    _trapz = getattr(np, "trapezoid", getattr(np, "trapz", None))
+    auuc = _trapz(uplift_curve_vals) / n
     
     return float(auuc)
 
@@ -668,7 +670,7 @@ class UpliftModeler:
         if not feature_cols:
             return np.empty((len(df), 0), dtype=np.float64)
         X = df[feature_cols].apply(pd.to_numeric, errors="coerce").to_numpy(
-            dtype=np.float64, na_value=np.nan
+            dtype=np.float64, na_value=np.nan, copy=True
         )
         X[~np.isfinite(X)] = np.nan
         return X

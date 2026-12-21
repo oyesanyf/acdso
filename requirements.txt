@@ -1,13 +1,16 @@
-# ACDSO v2.0 - Complete Requirements
-# ===================================
-# Install with: pip install -r requirements.txt
-# 
-# Note: Some AutoML tools have conflicting dependencies.
-# For best results, install in a fresh virtual environment:
+# ACDSO v2.1 - Complete Requirements (Including Optional Benchmarks)
+# ==================================================================
+# For fast, zero-conflict core ML, WebUI, TUI fallback, and installer runtime
+# dependencies, use `docs/requirements.txt`:
+#   python -m pip install -r docs/requirements.txt
+#
+# This root file lists the complete set including optional third-party AutoML,
+# forecasting, and decision-intelligence benchmark frameworks. For best results,
+# install in a fresh virtual environment:
 #   python -m venv acdso_env
 #   acdso_env\Scripts\activate  (Windows)
 #   source acdso_env/bin/activate  (Linux/Mac)
-#   pip install -r requirements.txt
+#   python -m pip install -r requirements.txt
 
 # ===================================
 # Core Dependencies (Required)
@@ -15,13 +18,17 @@
 numpy>=1.21.0
 pandas>=1.3.0
 scikit-learn>=1.0.0
+scipy>=1.7.0
+joblib>=1.0.0
 seaborn>=0.12.0  # For demo datasets
 
 # ===================================
-# Web GUI (python start.py)
+# Unified Web GUI & Terminal TUI Fallback
 # ===================================
 flask>=3.0.0
 waitress>=2.1.0  # production WSGI server for the web GUI (Windows-friendly)
+textual>=0.80.0
+rich>=13.0.0
 
 # ===================================
 # Optional Dependencies (Recommended)

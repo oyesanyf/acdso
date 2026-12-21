@@ -2714,6 +2714,8 @@ def create_app() -> Flask:
 
     @app.get("/api/health")
     def health():
+        from acdso._rust_accel import rust_backend_info
+
         active = manager.active_job
         return jsonify(
             ok=True,
@@ -2722,6 +2724,7 @@ def create_app() -> Flask:
             runner_present=RUNNER.is_file(),
             active_job=active.id if active and active.status == "running" else None,
             queue_length=len(manager.list_queue()),
+            rust_backend=rust_backend_info(),
         )
 
     @app.errorhandler(HTTPException)

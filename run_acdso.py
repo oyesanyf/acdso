@@ -5212,8 +5212,16 @@ def _run_autonomous_custom_file(
     # Auto-detect task type
     detected_task = task
     if not detected_task or detected_task == 'auto':
-        n_unique = df[detected_target].nunique()
-        if n_unique <= 10 and (df[detected_target].dtype in ['int64', 'int32', 'object', 'bool'] or str(df[detected_target].dtype) in ['category', 'string']):
+        _t_ser = df[detected_target]
+        n_unique = _t_ser.nunique()
+        _is_cls_dtype = (
+            pd.api.types.is_string_dtype(_t_ser.dtype)
+            or pd.api.types.is_object_dtype(_t_ser.dtype)
+            or pd.api.types.is_bool_dtype(_t_ser.dtype)
+            or pd.api.types.is_integer_dtype(_t_ser.dtype)
+            or isinstance(_t_ser.dtype, pd.CategoricalDtype)
+        )
+        if n_unique <= 10 and _is_cls_dtype:
             detected_task = 'classification'
         else:
             detected_task = 'regression'
@@ -12142,14 +12150,20 @@ Supported file formats:
     parser.add_argument(
         "--tui",
         action="store_true",
-        help="Launch the interactive full-screen ACDSO Terminal UI (Textual with stdlib fallback)."
+        help="Launch the unified ACDSO WebUI in your browser (add --terminal for Textual/stdlib terminal TUI)."
+    )
+
+    parser.add_argument(
+        "--terminal",
+        action="store_true",
+        help="When combined with --tui, run the terminal TUI fallback instead of opening the WebUI."
     )
     
     args = parser.parse_args()
 
     if getattr(args, "tui", False):
         from acdso.tui import launch_tui
-        sys.exit(launch_tui(initial_file=args.file))
+        sys.exit(launch_tui(initial_file=args.file, terminal=bool(getattr(args, "terminal", False))))
     
     # Cheap preflight argument validation BEFORE importing heavy ML deps
     if args.horizon is not None and args.horizon <= 0:

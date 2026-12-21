@@ -18,9 +18,21 @@ Unlike traditional AutoML that only maximizes accuracy, ACDSO optimizes across *
 
 ## 📦 Installation
 
-### Basic Installation
+> Full cross-OS installer details and requirements documentation live in **[docs/INSTALLATION.md](docs/INSTALLATION.md)** and **[docs/requirements.txt](docs/requirements.txt)**.
+
+### Native OS Installers (Auto-Installs Packages & Opens WebUI)
+
+- **Windows (`.msi`)**: Per-user installer (`%LOCALAPPDATA%\Programs\ACDSO`, Zero-Touch PATH). Automatically installs `docs/requirements.txt` into an isolated `.venv` during installation and launches ACDSO WebUI in your default browser on Finish.
+- **macOS (`.pkg` / `.dmg`)**: Installs `ACDSO.app` into `/Applications`; `.pkg` `postinstall` and first launch automatically install `docs/requirements.txt` into `~/.acdso/venv` and open the WebUI.
+- **Linux (`.deb` / `.rpm` / `.AppImage` / `.tar.gz`)**: Installs to `/opt/acdso` with an `acdso.desktop` entry; `DEBIAN/postinst` and RPM `%post` automatically install `docs/requirements.txt` into an isolated venv.
+
+### Python / Requirements File Install
 
 ```bash
+# Fast, zero-conflict core ML + WebUI + TUI + I/O runtime dependencies
+python -m pip install -r docs/requirements.txt
+
+# Or install package directly
 pip install acdso
 ```
 
@@ -59,9 +71,11 @@ pip install acdso[dev]
 ### From Source
 
 ```bash
-git clone https://github.com/ds-tui/acdso.git
+git clone https://github.com/oyesanyf/acdso.git
 cd acdso
-pip install -e ".[all]"
+python -m pip install -r docs/requirements.txt
+python -m pip install "maturin>=1.7,<2.0"
+python -m maturin develop --release
 ```
 
 ---

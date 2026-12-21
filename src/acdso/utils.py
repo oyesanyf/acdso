@@ -52,44 +52,41 @@ def sanitize_features(X: Any) -> Any:
                 copied = True
             return df
 
+        def _set_col(idx: int, values: Any, target_dtype: Any = None) -> None:
+            nonlocal df
+            _ensure_copy()
+            ser = pd.Series(values, index=df.index, name=df.columns[idx], dtype=target_dtype)
+            if not df.columns.has_duplicates:
+                df[df.columns[idx]] = ser
+            else:
+                cols_list = [df.iloc[:, j] if j != idx else ser for j in range(df.shape[1])]
+                df = pd.concat(cols_list, axis=1)
+
         for i in range(X.shape[1]):
             s = X.iloc[:, i]
             dtype = s.dtype
             if pd.api.types.is_datetime64_any_dtype(dtype):
-                _ensure_copy()
                 epoch_vals = _datetime_series_to_epoch(s)
-                if not df.columns.has_duplicates:
-                    df[df.columns[i]] = pd.Series(epoch_vals, index=df.index, dtype=np.float64)
-                else:
-                    df = df.copy()
-                    cols_list = [df.iloc[:, j] if j != i else pd.Series(epoch_vals, index=df.index, name=df.columns[i], dtype=np.float64) for j in range(df.shape[1])]
-                    df = pd.concat(cols_list, axis=1)
+                _set_col(i, epoch_vals, np.float64)
             elif pd.api.types.is_bool_dtype(dtype):
                 if isinstance(dtype, pd.api.extensions.ExtensionDtype) or s.isna().any():
-                    _ensure_copy()
-                    df.iloc[:, i] = s.to_numpy(dtype=np.float64, na_value=np.nan)
+                    _set_col(i, s.to_numpy(dtype=np.float64, na_value=np.nan), np.float64)
             elif pd.api.types.is_numeric_dtype(dtype):
                 if isinstance(dtype, pd.api.extensions.ExtensionDtype):
-                    _ensure_copy()
-                    arr = s.to_numpy(dtype=np.float64, na_value=np.nan)
+                    arr = s.to_numpy(dtype=np.float64, na_value=np.nan, copy=True)
                     arr[~np.isfinite(arr)] = np.nan
-                    df.iloc[:, i] = arr
+                    _set_col(i, arr, np.float64)
                 elif np.issubdtype(dtype, np.floating):
                     arr = s.to_numpy(dtype=np.float64, copy=False)
                     if np.isinf(arr).any():
-                        _ensure_copy()
                         arr_c = arr.copy()
                         arr_c[np.isinf(arr_c)] = np.nan
-                        df.iloc[:, i] = arr_c
+                        _set_col(i, arr_c, np.float64)
             elif isinstance(dtype, pd.StringDtype):
-                _ensure_copy()
-                df.iloc[:, i] = s.astype(object).where(s.notna(), np.nan)
+                _set_col(i, s.astype(object).where(s.notna(), np.nan).to_numpy(dtype=object), object)
             elif dtype == object or isinstance(dtype, pd.CategoricalDtype):
-                if s.isna().any():
-                    # Normalize pd.NA / None inside object/categorical columns
-                    if dtype == object:
-                        _ensure_copy()
-                        df.iloc[:, i] = s.where(s.notna(), np.nan)
+                if s.isna().any() and dtype == object:
+                    _set_col(i, s.where(s.notna(), np.nan).to_numpy(dtype=object), object)
         return df
 
     arr = np.asarray(X)

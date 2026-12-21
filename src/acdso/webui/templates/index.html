@@ -12,7 +12,12 @@
 <header>
   <h1>ACDSO</h1>
   <span class="sub">risk-aware AutoML &mdash; upload a dataset, pick a target, monitor live phases, inspect &amp; compare reports</span>
-  <span class="sub" style="margin-inline-start:auto">{{ repo_root }}</span>
+  <div class="header-tools">
+    <span id="rustBadge" class="pill rust-badge" style="display:none"></span>
+    <button type="button" id="denseModeBtn" class="sm" aria-pressed="false" title="Toggle compact TUI-style dense layout (d)">Dense Mode</button>
+    <button type="button" id="shortcutsBtn" class="sm" title="Keyboard shortcuts (?)">Shortcuts <kbd>?</kbd></button>
+    <span class="sub repo-path">{{ repo_root }}</span>
+  </div>
 </header>
 
 <div id="tableSortStatus" class="sr-only" role="status" aria-live="polite"></div>
@@ -580,6 +585,28 @@
     </div>
   </section>
 </main>
+
+<dialog id="shortcutsDialog" class="shortcuts-dialog" closedby="any" aria-labelledby="shortcutsTitle">
+  <div class="shortcuts-header">
+    <h1 id="shortcutsTitle">Keyboard Shortcuts (TUI Workbench Mode)</h1>
+  </div>
+  <p class="hint" style="margin-top:0">Single-key shortcuts are active whenever focus is outside a text field or dropdown.</p>
+  <table class="shortcuts-table">
+    <tbody>
+      <tr><td><kbd>r</kbd></td><td>Run pipeline</td></tr>
+      <tr><td><kbd>x</kbd></td><td>Stop active run</td></tr>
+      <tr><td><kbd>s</kbd></td><td>Suggest best target column</td></tr>
+      <tr><td><kbd>/</kbd></td><td>Focus column search box</td></tr>
+      <tr><td><kbd>1</kbd> &ndash; <kbd>5</kbd></td><td>Switch Results Inspector tabs (Overview, Models &amp; Pareto, Risk, EDA, Predictions)</td></tr>
+      <tr><td><kbd>d</kbd></td><td>Toggle Dense Mode (compact TUI layout)</td></tr>
+      <tr><td><kbd>?</kbd></td><td>Open or close this shortcuts reference</td></tr>
+      <tr><td><kbd>Esc</kbd></td><td>Dismiss dialog (or click outside)</td></tr>
+    </tbody>
+  </table>
+  <form method="dialog" class="shortcuts-actions">
+    <button type="submit" value="close" class="primary sm" autofocus>Close</button>
+  </form>
+</dialog>
 
 <script>window.__ACDSO_FLAG_META__ = {{ flag_meta | safe }};</script>
 <script src="/static/charts.js"></script>

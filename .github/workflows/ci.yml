@@ -1,0 +1,160 @@
+name: CI (Rust + Python + WebUI + Windows MSI)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  webui-js-check:
+    name: WebUI JavaScript Syntax Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Check static JS syntax
+        run: |
+          node --check src/acdso/webui/static/charts.js
+          node --check src/acdso/webui/static/workbench.js
+
+  transfer-learning-tests:
+    name: Transfer Learning & Multimodal Suite (CPU PyTorch)
+    runs-on: ubuntu-latest
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install core runtime + CPU PyTorch transfer extras
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r docs/requirements.txt "pytest>=7.0"
+          python -m pip install --extra-index-url https://download.pytorch.org/whl/cpu torch "transformers>=4.36.0" "peft>=0.7.0" "accelerate>=0.25.0"
+      - name: Run full transfer learning & multimodal test suite
+        env:
+          PYTHONPATH: src
+        run: |
+          pytest tests/test_transfer.py -q
+
+  rust-and-python:
+    name: Rust + Python (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      CARGO_TERM_COLOR: always
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+          cache-dependency-path: "pyproject.toml"
+
+      - name: Rust format, clippy, unit tests & release launcher build
+        shell: bash
+        run: |
+          cargo fmt --all -- --check
+          cargo clippy --workspace --all-targets -- -D warnings
+          cargo test --workspace
+          cargo build --release -p acdso-launcher
+
+      - name: Install Python dependencies & compile PyO3 extension via maturin
+        shell: bash
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "maturin>=1.7,<2.0" "pytest>=7.0"
+          python -m pip install -r docs/requirements.txt
+          python -m maturin develop --release
+
+      - name: Verify native Rust core loads in Python & launcher health check
+        shell: bash
+        run: |
+          python -B -c "import acdso; info = acdso.rust_backend_info(); print('RUST_INFO:', info); assert info['available'] is True and info['rayon_threads'] >= 1"
+          if [ "${RUNNER_OS}" = "Windows" ]; then
+            ./target/release/acdso-launcher.exe --health-check
+          else
+            ./target/release/acdso-launcher --health-check
+          fi
+
+      - name: Run full pytest suite (Python + Rust parity + TUI + WebUI + Packaging)
+        shell: bash
+        run: |
+          pytest tests/ -q
+
+      - name: Build & audit Windows MSI (Zero-Touch PATH verification)
+        if: matrix.os == 'windows-latest'
+        shell: pwsh
+        run: |
+          dotnet tool install --global wix --version 5.0.2 --add-source https://api.nuget.org/v3/index.json
+          $wixBin = Join-Path $env:USERPROFILE ".dotnet\tools\wix.exe"
+          & $wixBin extension add -g WixToolset.UI.wixext/5.0.2
+          $py = (Get-Command python).Source
+          & .\packaging\windows\build_msi.ps1 -Version "2.1.0" -PythonExe $py -WixExe $wixBin
+
+          $msi = Get-Item ".\dist\installers\ACDSO-2.1.0-win-x64.msi"
+          Write-Host "MSI built: $($msi.FullName) ($($msi.Length) bytes)"
+
+          # Record HKCU & HKLM PATH verbatim before silent install
+          $userBefore = [Environment]::GetEnvironmentVariable("PATH", "User")
+          $machineBefore = [Environment]::GetEnvironmentVariable("PATH", "Machine")
+
+          # Skip network pip during fast silent MSI smoke test, then verify bootstrap check explicitly
+          $env:ACDSO_SKIP_AUTO_INSTALL = "1"
+          $inst = Start-Process msiexec.exe -ArgumentList @("/i", "`"$($msi.FullName)`"", "/qn", "/norestart") -Wait -PassThru
+          if ($inst.ExitCode -ne 0) { throw "Silent MSI install failed with exit $($inst.ExitCode)" }
+
+          $installedLauncher = Join-Path $env:LOCALAPPDATA "Programs\ACDSO\acdso-launcher.exe"
+          $installedReqs = Join-Path $env:LOCALAPPDATA "Programs\ACDSO\docs\requirements.txt"
+          if (-not (Test-Path $installedLauncher)) {
+            throw "Expected installed launcher missing at $installedLauncher"
+          }
+          if (-not (Test-Path $installedReqs)) {
+            throw "Expected docs/requirements.txt missing from MSI install at $installedReqs"
+          }
+          & $installedLauncher --health-check
+          if ($LASTEXITCODE -ne 0) { throw "Installed acdso-launcher --health-check failed" }
+          Remove-Item Env:ACDSO_SKIP_AUTO_INSTALL -ErrorAction SilentlyContinue
+          & $installedLauncher --bootstrap-deps --check-only
+          if ($LASTEXITCODE -ne 0) { throw "Installed acdso-launcher --bootstrap-deps --check-only failed" }
+
+          $userAfterInstall = [Environment]::GetEnvironmentVariable("PATH", "User")
+          $machineAfterInstall = [Environment]::GetEnvironmentVariable("PATH", "Machine")
+          if ($userBefore -cne $userAfterInstall -or $machineBefore -cne $machineAfterInstall) {
+            throw "ZERO-TOUCH PATH VIOLATION: PATH changed during MSI install!"
+          }
+
+          $uninst = Start-Process msiexec.exe -ArgumentList @("/x", "`"$($msi.FullName)`"", "/qn", "/norestart") -Wait -PassThru
+          if ($uninst.ExitCode -ne 0) { throw "Silent MSI uninstall failed with exit $($uninst.ExitCode)" }
+
+          $userAfterUninstall = [Environment]::GetEnvironmentVariable("PATH", "User")
+          $machineAfterUninstall = [Environment]::GetEnvironmentVariable("PATH", "Machine")
+          if ($userBefore -cne $userAfterUninstall -or $machineBefore -cne $machineAfterUninstall) {
+            throw "ZERO-TOUCH PATH VIOLATION: PATH changed during MSI uninstall!"
+          }
+          Write-Host "Windows MSI silent install, launcher health-check, uninstall, and Zero-Touch PATH immutability PASSED."

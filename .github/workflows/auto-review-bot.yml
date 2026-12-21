@@ -1,0 +1,102 @@
+name: Auto Review Bot (Solo-Developer Security Gate)
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  security-and-invariants:
+    name: Security & Zero-Touch PATH Invariants
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout PR head
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Audit committed files for private keys, PATH mutations, and hermetic builds
+        shell: python
+        run: |
+          import pathlib
+          import re
+          import subprocess
+          import sys
+
+          root = pathlib.Path(".")
+          errors = []
+
+          # 1. Zero private key material tracked in repository
+          tracked = subprocess.check_output(["git", "ls-files"], text=True).splitlines()
+          forbidden_exts = (".pem", ".pfx", ".key", ".p12")
+          for rel in tracked:
+              if rel.lower().endswith(forbidden_exts):
+                  errors.append(f"Forbidden key/certificate file tracked: {rel}")
+
+          # 2. Strict Zero-Touch PATH invariant across all WiX XML files
+          for rel in tracked:
+              if rel.lower().endswith((".wxs", ".wxi")):
+                  text = (root / rel).read_text(encoding="utf-8", errors="replace")
+                  if re.search(r"<\s*Environment\b", text, re.IGNORECASE):
+                      errors.append(f"ZERO-TOUCH PATH VIOLATION: <Environment> tag found in {rel}")
+                  if "LaunchAcdsoWebUI" not in text and rel.endswith("acdso.wxs"):
+                      errors.append(f"Missing LaunchAcdsoWebUI custom action in {rel}")
+
+          # 3. Forbid setx / Registry Environment PATH mutation in packaging & scripts
+          env_mut_patterns = [
+              r"\bsetx\b",
+              r"HKCU\\Environment",
+              r"HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment",
+              r"SetEnvironmentVariable\([^)]*['\"](User|Machine)['\"]",
+          ]
+          for rel in tracked:
+              if rel.startswith(("packaging/", "scripts/", "crates/")):
+                  text = (root / rel).read_text(encoding="utf-8", errors="replace")
+                  for line_no, line in enumerate(text.splitlines(), 1):
+                      stripped = line.strip()
+                      if stripped.startswith(("#", "//", "<!--", "*")):
+                          continue
+                      for pat in env_mut_patterns:
+                          if re.search(pat, line, re.IGNORECASE):
+                              errors.append(f"Forbidden PATH/Registry mutation in {rel}:{line_no}: {stripped}")
+
+          # 4. Hermetic build.rs guard (no network calls inside any build.rs)
+          for rel in tracked:
+              if pathlib.Path(rel).name == "build.rs":
+                  text = (root / rel).read_text(encoding="utf-8", errors="replace")
+                  if re.search(r"(reqwest|curl|http://|https://)", text, re.IGNORECASE):
+                      errors.append(f"Non-hermetic network call detected in {rel}")
+
+          # 5. Repository boundary guard in solo_pr_ship.ps1
+          ship_script = root / "scripts" / "solo_pr_ship.ps1"
+          if ship_script.is_file():
+              text = ship_script.read_text(encoding="utf-8")
+              if "oyesanyf/acdso" not in text:
+                  errors.append("scripts/solo_pr_ship.ps1 missing fail-closed oyesanyf/acdso origin check")
+
+          if errors:
+              for err in errors:
+                  print(f"::error::{err}")
+              sys.exit(1)
+          print("All security, Zero-Touch PATH, and repository boundary invariants passed.")
+
+      - name: Auto-approve authorized solo-developer PR
+        if: github.event.pull_request.user.login == 'oyesanyf' && startsWith(github.head_ref, 'pr/solo-')
+        uses: actions/github-script@v7
+        with:
+          script: |
+            try {
+              await github.rest.pulls.createReview({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                pull_number: context.issue.number,
+                event: 'APPROVE',
+                body: 'Automated solo-developer review: security, Zero-Touch PATH, and repository boundary invariants verified.'
+              });
+            } catch (err) {
+              core.info(`Could not submit APPROVE review (may require repo Actions approval setting): ${err.message}`);
+            }

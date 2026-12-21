@@ -158,25 +158,27 @@ def detect_frequency(
     except Exception:
         pass
     
-    # Manual detection based on median difference
+    # Manual detection based on median difference (unit-agnostic across s/ms/us/ns)
     if len(datetime_index) < 2:
         return 'unknown', True
     
-    diffs = np.diff(datetime_index.astype(np.int64))
-    median_diff = np.median(diffs)
+    diffs_s = pd.Series(datetime_index).diff().dropna().dt.total_seconds().to_numpy(dtype=np.float64)
+    if diffs_s.size == 0:
+        return 'unknown', True
+    median_diff_s = float(np.median(diffs_s))
     
-    # Map to common frequencies (in nanoseconds)
+    # Map to common frequencies (in seconds)
     freq_map = {
-        60 * 1e9: 'T',           # minute
-        3600 * 1e9: 'H',         # hour
-        86400 * 1e9: 'D',        # day
-        7 * 86400 * 1e9: 'W',    # week
-        30 * 86400 * 1e9: 'M',   # month (approx)
-        365 * 86400 * 1e9: 'Y',  # year (approx)
+        60.0: 'T',             # minute
+        3600.0: 'H',           # hour
+        86400.0: 'D',          # day
+        7.0 * 86400.0: 'W',    # week
+        30.0 * 86400.0: 'M',   # month (approx)
+        365.0 * 86400.0: 'Y',  # year (approx)
     }
     
     for threshold, freq in freq_map.items():
-        if abs(median_diff - threshold) < threshold * 0.1:
+        if abs(median_diff_s - threshold) < threshold * 0.1:
             return freq, True
     
     return 'unknown', True

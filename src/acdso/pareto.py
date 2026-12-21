@@ -21,6 +21,8 @@ from typing import Any, Dict, List, Tuple, Sequence
 import math
 import numpy as np
 
+from acdso._rust_accel import get_rust_core
+
 
 # Objective directions: True = maximize, False = minimize
 # Index: 0=metric, 1=train_time, 2=memory, 3=latency, 4=risk, 5=robustness_drop
@@ -198,6 +200,18 @@ def pareto_front(candidates: List[CandidateResult]) -> List[CandidateResult]:
     List[CandidateResult]
         Pareto-optimal candidates.
     """
+    if len(candidates) <= 1:
+        return list(candidates)
+
+    rs = get_rust_core()
+    if rs is not None:
+        try:
+            objs = [[float(v) for v in c.objectives] for c in candidates]
+            idx = rs.pareto_front_indices(objs, list(OBJECTIVE_DIRECTIONS))
+            return [candidates[i] for i in idx]
+        except Exception:
+            pass
+
     front: List[CandidateResult] = []
     for c in candidates:
         # Check if any other candidate dominates this one
@@ -247,6 +261,27 @@ def knee_point_selection(
 
     if len(front) == 1:
         return front[0]
+
+    rs = get_rust_core()
+    if rs is not None:
+        try:
+            payload = [
+                (
+                    str(c.name),
+                    float(c.metric),
+                    float(c.train_time_s),
+                    float(c.peak_mem_mb),
+                    float(c.latency_ms_per_row),
+                    float(c.risk_penalty),
+                    float(c.robustness_drop),
+                )
+                for c in front
+            ]
+            best_idx = int(rs.knee_point_index(payload, str(preference or "balanced")))
+            if 0 <= best_idx < len(front):
+                return front[best_idx]
+        except Exception:
+            pass
 
     # Prefer candidates with finite metric (and ideally all-finite objectives) so
     # NaN-metric candidates cannot beat valid finite candidates.

@@ -64,21 +64,34 @@ def _parse_dates(series: pd.Series) -> pd.Series:
         warnings.simplefilter("ignore", FutureWarning)
         try:
             parsed = pd.to_datetime(series, format="mixed", errors="coerce")
-        except TypeError:
-            parsed = pd.to_datetime(series, errors="coerce")
-
-    if isinstance(parsed.dtype, pd.DatetimeTZDtype):
-        return parsed.dt.tz_convert("UTC").dt.tz_localize(None)
-
-    if not pd.api.types.is_datetime64_any_dtype(parsed):
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore", UserWarning)
+        except ValueError:
             try:
                 parsed = pd.to_datetime(series, format="mixed", utc=True, errors="coerce")
             except TypeError:
                 parsed = pd.to_datetime(series, utc=True, errors="coerce")
-        if isinstance(parsed.dtype, pd.DatetimeTZDtype):
-            return parsed.dt.tz_convert("UTC").dt.tz_localize(None)
+        except TypeError:
+            try:
+                parsed = pd.to_datetime(series, errors="coerce")
+            except ValueError:
+                parsed = pd.to_datetime(series, utc=True, errors="coerce")
+
+    if isinstance(parsed.dtype, pd.DatetimeTZDtype):
+        return parsed.dt.tz_convert("UTC").dt.tz_localize(None)
+
+    raw_non_null = int(series.notna().sum())
+    parsed_non_null = int(parsed.notna().sum()) if pd.api.types.is_datetime64_any_dtype(parsed) else 0
+    if not pd.api.types.is_datetime64_any_dtype(parsed) or parsed_non_null < raw_non_null:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", UserWarning)
+            warnings.simplefilter("ignore", FutureWarning)
+            try:
+                parsed_utc = pd.to_datetime(series, format="mixed", utc=True, errors="coerce")
+            except TypeError:
+                parsed_utc = pd.to_datetime(series, utc=True, errors="coerce")
+        if isinstance(parsed_utc.dtype, pd.DatetimeTZDtype):
+            parsed_utc = parsed_utc.dt.tz_convert("UTC").dt.tz_localize(None)
+        if not pd.api.types.is_datetime64_any_dtype(parsed) or int(parsed_utc.notna().sum()) > parsed_non_null:
+            parsed = parsed_utc
 
     return parsed
 

@@ -144,11 +144,39 @@ def ndcg_at_k(
             f"y_true ({len(rel_all)}) and y_score ({len(scr_all)}) must have equal length."
         )
 
+    from acdso._rust_accel import get_rust_core
+
+    rs = get_rust_core()
+
     if groups is None:
+        if rs is not None:
+            try:
+                return float(
+                    rs.ndcg_at_k(
+                        np.ascontiguousarray(rel_all, dtype=np.float64),
+                        np.ascontiguousarray(scr_all, dtype=np.float64),
+                        None,
+                        eff_k,
+                    )
+                )
+            except Exception:
+                pass
         return _query_ndcg_at_k(rel_all, scr_all, eff_k)
 
     groups_arr = validate_groups(groups, n_samples=len(rel_all), min_unique=1)
     codes, _ = pd.factorize(pd.Series(groups_arr, dtype=object), sort=False)
+    if rs is not None:
+        try:
+            return float(
+                rs.ndcg_at_k(
+                    np.ascontiguousarray(rel_all, dtype=np.float64),
+                    np.ascontiguousarray(scr_all, dtype=np.float64),
+                    np.ascontiguousarray(codes, dtype=np.int64),
+                    eff_k,
+                )
+            )
+        except Exception:
+            pass
     order = np.argsort(codes, kind="mergesort")
     sorted_codes = codes[order]
     split_pts = np.flatnonzero(np.diff(sorted_codes)) + 1

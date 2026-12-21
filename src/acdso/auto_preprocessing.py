@@ -691,8 +691,9 @@ class AutoPreprocessor(BaseEstimator, TransformerMixin):
             numeric_df = X[active_num].astype(float)
             if len(numeric_df) > 10:
                 try:
-                    corr_matrix = numeric_df.corr().abs()
-                    np.fill_diagonal(corr_matrix.values, 0)
+                    corr_vals = numeric_df.corr().abs().to_numpy(dtype=np.float64, copy=True)
+                    np.fill_diagonal(corr_vals, 0.0)
+                    corr_matrix = pd.DataFrame(corr_vals, index=active_num, columns=active_num)
 
                     group_id = 0
                     assigned = set()

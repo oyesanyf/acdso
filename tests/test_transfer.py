@@ -47,9 +47,15 @@ import pandas as pd
 from PIL import Image
 import pytest
 from sklearn.base import clone
-import torch
-import torch.nn as nn
-from transformers import BertConfig, BertForSequenceClassification, BertModel
+
+torch = pytest.importorskip("torch", reason="optional transfer extra (pip install acdso[transfer]) not installed")
+nn = torch.nn
+_transformers = pytest.importorskip(
+    "transformers", reason="optional transfer extra (pip install acdso[transfer]) not installed"
+)
+BertConfig = _transformers.BertConfig
+BertForSequenceClassification = _transformers.BertForSequenceClassification
+BertModel = _transformers.BertModel
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 RUNNER = REPO_ROOT / "run_acdso.py"

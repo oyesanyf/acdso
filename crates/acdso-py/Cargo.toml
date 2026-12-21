@@ -1,0 +1,19 @@
+[package]
+name = "acdso-py"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "PyO3 / maturin Python extension exposing acdso-core-rs as acdso._rust_core"
+
+[lib]
+name = "_rust_core"
+crate-type = ["cdylib"]
+test = false
+doctest = false
+
+[dependencies]
+acdso-core-rs = { path = "../acdso-core-rs" }
+numpy = "0.22"
+pyo3 = { version = "0.22", features = ["extension-module", "abi3-py39", "generate-import-lib"] }
+rayon = "1.10"

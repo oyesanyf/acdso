@@ -32,7 +32,7 @@ from acdso.cli.io import _widen_chunk_dtype, iter_file_chunks, sample_file_bound
 from acdso.nlp import detect_text_columns
 from acdso.utils import _datetime_series_to_epoch, build_preprocessor, infer_target_type, split_columns
 
-__all__ = ["iter_file_chunks", "reservoir_sample_file", "ACDSOOutOfCoreTrainer"]
+__all__ = ["iter_file_chunks", "reservoir_sample_file", "stream_profile_csv", "ACDSOOutOfCoreTrainer"]
 
 _VALID_TASKS = frozenset({"auto", "classification", "regression", "clustering", "dim_reduction", "pca"})
 _VALID_MODES = frozenset({"auto", "partial_fit", "chunked", "subsample"})
@@ -83,6 +83,115 @@ def reservoir_sample_file(
         return_total=True,
     )
     return sample_df, int(total_rows)
+
+
+def stream_profile_csv(
+    path: Union[str, os.PathLike[str]],
+    buf_bytes: int = 262_144,
+) -> Dict[str, Any]:
+    """Profile a CSV file in constant O(n_cols) memory using the Rust Rayon/streaming
+    kernel when available, falling back seamlessly to a pure-Python Welford streamer.
+    """
+    import csv as _csv
+
+    from acdso._rust_accel import get_rust_core
+
+    path_str = str(path)
+    rs = get_rust_core()
+    if rs is not None:
+        try:
+            return dict(rs.stream_profile_csv(path_str, int(buf_bytes)))
+        except ValueError:
+            raise
+        except Exception:
+            pass
+
+    missing_tokens = frozenset({"", "na", "nan", "null", "none"})
+    max_tracked = 10_000
+    with open(path_str, "r", encoding="utf-8", errors="replace", newline="") as fh:
+        reader = _csv.reader(fh)
+        try:
+            headers = next(reader)
+        except StopIteration:
+            return {"path": path_str, "rows": 0, "cols": 0, "columns": []}
+
+        col_names = [h.strip() or f"col_{i}" for i, h in enumerate(headers)]
+        n_cols = len(col_names)
+        total_cnt = [0] * n_cols
+        missing_cnt = [0] * n_cols
+        num_cnt = [0] * n_cols
+        means = [0.0] * n_cols
+        m2s = [0.0] * n_cols
+        mins = [math.inf] * n_cols
+        maxs = [-math.inf] * n_cols
+        uniques: List[set[str]] = [set() for _ in range(n_cols)]
+        capped = [False] * n_cols
+
+        rows = 0
+        for row in reader:
+            rows += 1
+            for c in range(n_cols):
+                raw = row[c].strip() if c < len(row) else ""
+                total_cnt[c] += 1
+                if raw.lower() in missing_tokens:
+                    missing_cnt[c] += 1
+                    continue
+                if not capped[c]:
+                    if raw not in uniques[c]:
+                        if len(uniques[c]) >= max_tracked:
+                            capped[c] = True
+                        else:
+                            uniques[c].add(raw)
+                try:
+                    v = float(raw)
+                except ValueError:
+                    continue
+                if math.isfinite(v):
+                    num_cnt[c] += 1
+                    n = float(num_cnt[c])
+                    delta = v - means[c]
+                    means[c] += delta / n
+                    delta2 = v - means[c]
+                    m2s[c] += delta * delta2
+                    if v < mins[c]:
+                        mins[c] = v
+                    if v > maxs[c]:
+                        maxs[c] = v
+
+    columns = []
+    for c in range(n_cols):
+        non_missing = max(0, total_cnt[c] - missing_cnt[c])
+        inferred_num = non_missing > 0 and num_cnt[c] == non_missing
+        if num_cnt[c] > 0:
+            var = m2s[c] / float(num_cnt[c] - 1) if num_cnt[c] > 1 else 0.0
+            mean_v: Optional[float] = means[c]
+            std_v: Optional[float] = math.sqrt(max(0.0, var))
+            min_v: Optional[float] = mins[c]
+            max_v: Optional[float] = maxs[c]
+        else:
+            mean_v = std_v = min_v = max_v = None
+        columns.append(
+            {
+                "name": col_names[c],
+                "total_count": total_cnt[c],
+                "missing_count": missing_cnt[c],
+                "numeric_count": num_cnt[c],
+                "inferred_numeric": inferred_num,
+                "mean": mean_v,
+                "std": std_v,
+                "min": min_v,
+                "max": max_v,
+                "n_unique_approx": len(uniques[c]),
+                "unique_capped": capped[c],
+            }
+        )
+
+    return {
+        "path": path_str,
+        "rows": rows,
+        "cols": n_cols,
+        "columns": columns,
+    }
 
 
 class _StreamingNumericScaler:

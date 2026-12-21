@@ -1,0 +1,32 @@
+# ACDSO v2.1 — Core Runtime & Installer Requirements
+# ==================================================
+# Used automatically by the Windows MSI, macOS PKG/DMG, Linux DEB/RPM/AppImage
+# installers, `acdso-launcher --bootstrap-deps`, and `python start.py`.
+#
+# Manual install (recommended inside a virtual environment):
+#   python -m pip install -r docs/requirements.txt
+#
+# For full optional third-party AutoML / Time-Series / Causal benchmarking
+# frameworks (AutoGluon, FLAML, TPOT, H2O, Prophet, DoWhy, EconML, etc.), see
+# the repository root `requirements.txt` or `pip install "acdso[all]"`.
+
+# Core Numerical & Traditional ML Engine (R1-R6)
+numpy>=1.21.0
+pandas>=1.3.0
+scikit-learn>=1.0.0
+scipy>=1.7.0
+joblib>=1.0.0
+psutil>=5.9.0
+
+# Unified WebUI Workbench (default desktop & browser interface)
+flask>=3.0.0
+waitress>=2.1.0
+
+# Terminal TUI Fallback (headless / SSH `--terminal` mode)
+textual>=0.80.0
+rich>=13.0.0
+
+# File I/O, Multimodal Image Loading & Out-of-Core Parquet / Excel Support
+pyarrow>=12.0.0
+openpyxl>=3.1.0
+pillow>=9.0.0

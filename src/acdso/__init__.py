@@ -45,7 +45,7 @@ from __future__ import annotations
 import importlib
 from typing import Dict, Tuple
 
-__version__ = "2.0.0"
+__version__ = "2.1.0"
 __author__ = "DS-TUI Development Team"
 __license__ = "MIT"
 
@@ -168,10 +168,12 @@ _LAZY_ATTRS: Dict[str, Tuple[str, str]] = {
     "ACDSOSurvivalAnalyzer": ("acdso.survival", "ACDSOSurvivalAnalyzer"),
     "concordance_index": ("acdso.survival", "concordance_index"),
     "ACDSORecommender": ("acdso.recommender", "ACDSORecommender"),
-    # Single-machine out-of-core / chunked scale (R6 / M5)
+    # Out-of-core scale (R6 / M5) & Rust acceleration info
     "ACDSOOutOfCoreTrainer": ("acdso.scale", "ACDSOOutOfCoreTrainer"),
     "iter_file_chunks": ("acdso.scale", "iter_file_chunks"),
     "reservoir_sample_file": ("acdso.scale", "reservoir_sample_file"),
+    "stream_profile_csv": ("acdso.scale", "stream_profile_csv"),
+    "rust_backend_info": ("acdso._rust_accel", "rust_backend_info"),
     # Automated Transfer Learning & Multimodal Fine-Tuning
     "ACDSOTransferLearner": ("acdso.transfer.learner", "ACDSOTransferLearner"),
     "PretrainedTextFeaturizer": ("acdso.transfer.featurizers", "PretrainedTextFeaturizer"),
@@ -307,10 +309,12 @@ __all__ = [
     "ACDSOSurvivalAnalyzer",
     "concordance_index",
     "ACDSORecommender",
-    # Out-of-Core Scale (R6 / M5)
+    # Out-of-Core Scale (R6 / M5) & Rust acceleration
     "ACDSOOutOfCoreTrainer",
     "iter_file_chunks",
     "reservoir_sample_file",
+    "stream_profile_csv",
+    "rust_backend_info",
     # M1-M5 lazy submodules
     "cv",
     "nlp",

@@ -132,6 +132,21 @@ def concordance_index(
     if n < 2 or int(np.sum(e_arr)) == 0:
         return 0.5
 
+    from acdso._rust_accel import get_rust_core
+
+    rs = get_rust_core()
+    if rs is not None:
+        try:
+            return float(
+                rs.concordance_index(
+                    np.ascontiguousarray(t_arr, dtype=np.float64),
+                    np.ascontiguousarray(s_arr, dtype=np.float64),
+                    np.ascontiguousarray(e_arr, dtype=np.int64),
+                )
+            )
+        except Exception:
+            pass
+
     _, s_ranks = np.unique(s_arr, return_inverse=True)
     ranks_1b = s_ranks.astype(np.intp) + 1
     m_ranks = int(ranks_1b.max())

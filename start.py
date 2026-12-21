@@ -22,6 +22,8 @@ from __future__ import annotations
 
 import argparse
 import importlib.util
+import os
+import subprocess
 import sys
 import threading
 import webbrowser
@@ -35,16 +37,52 @@ if SRC.is_dir() and str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
 
-def _check_dependencies() -> None:
-    missing = []
-    for module, pip_name in (("flask", "flask"), ("pandas", "pandas")):
-        if importlib.util.find_spec(module) is None:
-            missing.append(pip_name)
-    if missing:
-        print("Missing dependencies for the web GUI: " + ", ".join(missing))
-        print("Install them with:\n")
-        print(f"    {Path(sys.executable).name} -m pip install " + " ".join(missing))
-        sys.exit(1)
+def _check_dependencies(auto_install: bool = True) -> None:
+    hard_required = (
+        ("flask", "flask"),
+        ("pandas", "pandas"),
+        ("numpy", "numpy"),
+        ("sklearn", "scikit-learn"),
+        ("scipy", "scipy"),
+    )
+    auto_recommended = hard_required + (("waitress", "waitress"),)
+    missing = [pip_name for module, pip_name in auto_recommended if importlib.util.find_spec(module) is None]
+    if not missing:
+        return
+
+    skip_env = os.environ.get("ACDSO_SKIP_AUTO_INSTALL", "").strip().lower() in ("1", "true", "yes")
+    if auto_install and not skip_env:
+        req_file = REPO_ROOT / "docs" / "requirements.txt"
+        if not req_file.is_file():
+            req_file = REPO_ROOT / "requirements.txt"
+        print("Missing dependencies for ACDSO: " + ", ".join(missing))
+        if req_file.is_file():
+            print(f"Auto-installing packages from {req_file} ...")
+            proc = subprocess.run(
+                [sys.executable, "-m", "pip", "install", "--disable-pip-version-check", "--prefer-binary", "-r", str(req_file)],
+                cwd=str(REPO_ROOT),
+                check=False,
+            )
+        else:
+            print("Auto-installing packages: " + " ".join(missing))
+            proc = subprocess.run(
+                [sys.executable, "-m", "pip", "install", "--disable-pip-version-check", "--prefer-binary", *missing],
+                cwd=str(REPO_ROOT),
+                check=False,
+            )
+        if proc.returncode == 0:
+            missing = [pip_name for module, pip_name in hard_required if importlib.util.find_spec(module) is None]
+            if not missing:
+                return
+
+    hard_missing = [pip_name for module, pip_name in hard_required if importlib.util.find_spec(module) is None]
+    if not hard_missing:
+        return
+
+    print("Missing dependencies for the web GUI: " + ", ".join(hard_missing))
+    print("Install them with:\n")
+    print(f"    {Path(sys.executable).name} -m pip install -r docs/requirements.txt")
+    sys.exit(1)
 
 
 def _serve(app, host: str, port: int, debug: bool) -> None:
@@ -81,9 +119,11 @@ def main(argv: list[str] | None = None) -> int:
                         help="Do not open a browser window on startup")
     parser.add_argument("--debug", action="store_true",
                         help="Flask debug mode with auto-reload")
+    parser.add_argument("--no-auto-install", action="store_true",
+                        help="Disable automatic pip install of missing packages from docs/requirements.txt")
     args = parser.parse_args(argv)
 
-    _check_dependencies()
+    _check_dependencies(auto_install=not args.no_auto_install)
 
     runner = REPO_ROOT / "run_acdso.py"
     if not runner.is_file():

@@ -600,14 +600,31 @@ class ACDSOClusterer(BaseEstimator, ClusterMixin):
             X_v = X_eval[valid_mask]
             y_v = labels_arr[valid_mask]
             if np.any(np.ptp(X_v, axis=0) > 1e-12):
+                from acdso._rust_accel import get_rust_core
+
+                rs = get_rust_core()
+                X_v_c = np.ascontiguousarray(X_v, dtype=np.float64) if rs is not None else X_v
+                y_v_i64 = np.ascontiguousarray(y_v, dtype=np.int64) if rs is not None else y_v
                 try:
-                    sil = _finite_float(silhouette_score(X_v, y_v))
+                    if rs is not None:
+                        sil = _finite_float(rs.silhouette_score(X_v_c, y_v_i64))
+                    else:
+                        sil = _finite_float(silhouette_score(X_v, y_v))
                 except Exception:
-                    sil = None
+                    try:
+                        sil = _finite_float(silhouette_score(X_v, y_v))
+                    except Exception:
+                        sil = None
                 try:
-                    db = _finite_float(davies_bouldin_score(X_v, y_v))
+                    if rs is not None:
+                        db = _finite_float(rs.davies_bouldin_score(X_v_c, y_v_i64))
+                    else:
+                        db = _finite_float(davies_bouldin_score(X_v, y_v))
                 except Exception:
-                    db = None
+                    try:
+                        db = _finite_float(davies_bouldin_score(X_v, y_v))
+                    except Exception:
+                        db = None
 
         return {
             "n_clusters": n_clusters,

@@ -74,7 +74,7 @@ def _sanitize_json_obj(obj: Any) -> Any:
     return str(obj)
 
 
-class _SafeBinaryClassifier(BaseEstimator, ClassifierMixin):
+class _SafeBinaryClassifier(ClassifierMixin, BaseEstimator):
     """Picklable binary classifier wrapper handling constant-class labels safely.
 
     Prevents ``LogisticRegression`` or ``ClassifierChain`` from raising

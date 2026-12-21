@@ -1845,8 +1845,120 @@
   if ($('reportRefresh')) $('reportRefresh').addEventListener('click', loadReportHistory);
   if ($('reportDeleteAll')) $('reportDeleteAll').addEventListener('click', deleteAllReports);
 
+  /* ── TUI-ported keyboard shortcuts, dense mode & native <dialog> ───── */
+  function setDenseMode(enabled) {
+    const on = Boolean(enabled);
+    if (document.body) document.body.classList.toggle('dense-mode', on);
+    const btn = $('denseModeBtn');
+    if (btn) btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    try { localStorage.setItem('acdso.denseMode', on ? '1' : '0'); } catch (_) {}
+  }
+
+  function initShortcutsAndDenseMode() {
+    let savedDense = false;
+    try { savedDense = localStorage.getItem('acdso.denseMode') === '1'; } catch (_) {}
+    setDenseMode(savedDense);
+
+    const denseBtn = $('denseModeBtn');
+    if (denseBtn) {
+      denseBtn.addEventListener('click', () => {
+        const isOn = document.body && document.body.classList.contains('dense-mode');
+        setDenseMode(!isOn);
+      });
+    }
+
+    const dlg = $('shortcutsDialog');
+    const shortcutsBtn = $('shortcutsBtn');
+
+    function toggleShortcutsDialog() {
+      if (!dlg) return;
+      if (dlg.open) {
+        dlg.close();
+      } else if (typeof dlg.showModal === 'function') {
+        dlg.showModal();
+      }
+    }
+
+    if (shortcutsBtn && dlg) {
+      shortcutsBtn.addEventListener('click', toggleShortcutsDialog);
+      dlg.addEventListener('close', () => { dlg.returnValue = ''; });
+
+      // Light-dismiss fallback for browsers lacking <dialog closedby="any">
+      if (typeof HTMLDialogElement !== 'undefined' && !('closedBy' in HTMLDialogElement.prototype)) {
+        const outside = (e) => {
+          const r = dlg.getBoundingClientRect();
+          return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+        };
+        let pressedOutside = false;
+        dlg.addEventListener('pointerdown', (e) => { pressedOutside = outside(e); });
+        dlg.addEventListener('pointerup', (e) => {
+          if (pressedOutside && outside(e)) dlg.close();
+        });
+      }
+    }
+
+    const tabOrder = ['overview', 'models', 'risk', 'eda', 'predictions'];
+    document.addEventListener('keydown', (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const tgt = e.target;
+      const tag = tgt && tgt.tagName ? tgt.tagName.toUpperCase() : '';
+      const inEditable =
+        tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (tgt && tgt.isContentEditable);
+      if (inEditable) return;
+
+      if (e.key === '?') {
+        e.preventDefault();
+        toggleShortcutsDialog();
+        return;
+      }
+      if (dlg && dlg.open) return;
+
+      if (e.key === '/') {
+        const search = $('targetSearch');
+        if (search) {
+          e.preventDefault();
+          search.focus();
+          search.select();
+        }
+      } else if (e.key === 'r' || e.key === 'R') {
+        const btn = $('runBtn');
+        if (btn && !btn.disabled) { e.preventDefault(); btn.click(); }
+      } else if (e.key === 'x' || e.key === 'X') {
+        const btn = $('stopBtn');
+        if (btn && !btn.disabled) { e.preventDefault(); btn.click(); }
+      } else if (e.key === 's' || e.key === 'S') {
+        const btn = $('suggestTargetBtn');
+        if (btn && !btn.disabled) { e.preventDefault(); btn.click(); }
+      } else if (e.key === 'd' || e.key === 'D') {
+        e.preventDefault();
+        const isOn = document.body && document.body.classList.contains('dense-mode');
+        setDenseMode(!isOn);
+      } else if (/^[1-5]$/.test(e.key)) {
+        const tabName = tabOrder[Number(e.key) - 1];
+        const tabBtn = document.querySelector('.tab-btn[data-tab="' + tabName + '"]');
+        if (tabBtn) { e.preventDefault(); tabBtn.click(); }
+      }
+    });
+  }
+
+  function renderRustBadge(rustInfo) {
+    const badge = $('rustBadge');
+    if (!badge || !rustInfo) return;
+    badge.style.display = 'inline-block';
+    if (rustInfo.available) {
+      badge.className = 'pill rust-badge';
+      badge.textContent = 'Rust Rayon (' + (rustInfo.rayon_threads || 1) + 'T)';
+      badge.title = 'Native acdso-core-rs v' + (rustInfo.version || '2.1.0') + ' active';
+    } else {
+      badge.className = 'pill rust-badge fallback';
+      badge.textContent = 'Python Core';
+      badge.title = 'Pure-Python numerical fallback active';
+    }
+  }
+
   /* ── workbench initialization & active-job reconnect ───────────────── */
   async function initWorkbench() {
+    initShortcutsAndDenseMode();
     syncTaskOptsVisibility();
     refreshCommand();
     const [healthRes] = await Promise.all([
@@ -1855,13 +1967,15 @@
       loadReportHistory(),
       loadQueue(),
     ]);
-    if (healthRes.ok && healthRes.data && healthRes.data.active_job) {
-      startJobTracking(healthRes.data.active_job);
+    if (healthRes.ok && healthRes.data) {
+      if (healthRes.data.rust_backend) renderRustBadge(healthRes.data.rust_backend);
+      if (healthRes.data.active_job) startJobTracking(healthRes.data.active_job);
     }
   }
 
   // Expose testable functions for Node VM tests & inspection
   globalScope.state = state;
+  globalScope.setDenseMode = setDenseMode;
   globalScope.renderInspector = renderInspector;
   globalScope.renderForecast = renderForecast;
   globalScope.collectPayload = collectPayload;
