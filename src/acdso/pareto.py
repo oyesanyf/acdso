@@ -446,7 +446,7 @@ def knee_point_selection(
             ]
             max_sd = max(sdists)
             if max_sd > 0.01:
-                near_best = [i for i, sd in enumerate(sdists) if sd >= max_sd - 1e-9]
+                near_best = [i for i, sd in enumerate(sdists) if sd >= max_sd - 0.015]
                 best_i = min(near_best, key=tie_key)
                 return front[best_i]
 

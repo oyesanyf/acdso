@@ -1296,8 +1296,11 @@ def build_argv(payload: dict[str, Any], data_file: Path | None) -> list[str]:
             if flag.name == "output":
                 if "\x00" in text:
                     raise ValueError("Output path contains invalid NUL byte")
+                norm_out = text.replace("\\", "/")
+                if text.startswith(("\\\\", "//")) or ".." in [p for p in norm_out.split("/") if p]:
+                    raise ValueError("Output path must stay inside the reports/ directory")
                 base = REPORTS_DIR.resolve()
-                cand = Path(text)
+                cand = Path(norm_out)
                 resolved = cand.resolve() if cand.is_absolute() else (base / cand).resolve()
                 if resolved == base or base not in resolved.parents or "webui_logs" in resolved.relative_to(base).parts:
                     raise ValueError("Output path must stay inside the reports/ directory")
@@ -1484,8 +1487,20 @@ def _resolve_report_target(rel: str) -> tuple[Path | None, tuple[str, int] | Non
     if "\x00" in rel:
         return None, ("Invalid path", 400)
 
+    # OS-independent path traversal, UNC, drive-letter, and ADS rejection
+    # (critical on POSIX where backslashes and Windows drive prefixes are literal chars).
+    norm = rel.replace("\\", "/")
+    if (
+        rel.startswith(("\\\\", "//"))
+        or norm.startswith("/")
+        or re.match(r"^[A-Za-z]:", norm)
+        or ":" in norm
+        or ".." in [part for part in norm.split("/") if part]
+    ):
+        return None, ("Path outside the reports directory", 403)
+
     base = REPORTS_DIR.resolve()
-    target = (base / rel).resolve()
+    target = (base / norm).resolve()
     if target == base:
         return None, ("Access to reports root is forbidden", 403)
     if base not in target.parents:

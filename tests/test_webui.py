@@ -5,6 +5,7 @@ from __future__ import annotations
 import io
 import json
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -16,7 +17,7 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[1]
 UPLOADS_SAMPLES = REPO_ROOT / "uploads"
 REPORTS_SAMPLES = REPO_ROOT / "reports"
-NODE_EXE = Path(r"C:\Program Files\nodejs\node.exe")
+NODE_EXE = Path(shutil.which("node") or r"C:\Program Files\nodejs\node.exe")
 
 
 @pytest.fixture(autouse=True)
@@ -65,8 +66,8 @@ def _upload_bytes(client, filename: str, content: bytes) -> dict:
 class TestWebUIStartupAndAssets:
     def test_start_py_check_dependencies_avoids_importing_pandas(self):
         code = (
-            "import sys; sys.path.insert(0, r'd:\\harfile\\acdso'); "
-            "import start; start._check_dependencies(); "
+            f"import sys; sys.path.insert(0, {str(REPO_ROOT)!r}); "
+            "import start; start._check_dependencies(auto_install=False); "
             "assert 'pandas' not in sys.modules, 'pandas imported eagerly'; "
             "assert 'numpy' not in sys.modules, 'numpy imported eagerly'"
         )

@@ -411,7 +411,7 @@ pub fn knee_point_index(front: &[CandidateMetrics], preference: &str) -> Result<
                 let near_best: Vec<usize> = sdists
                     .iter()
                     .enumerate()
-                    .filter_map(|(i, &sd)| if sd >= max_sd - 1e-9 { Some(i) } else { None })
+                    .filter_map(|(i, &sd)| if sd >= max_sd - 0.015 { Some(i) } else { None })
                     .collect();
                 return Ok(active_idx[best_from_candidates(&near_best)]);
             }
