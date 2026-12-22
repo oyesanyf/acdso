@@ -90,7 +90,9 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install "maturin>=1.7,<2.0" "pytest>=7.0"
           python -m pip install -r docs/requirements.txt
-          python -m maturin develop --release
+          PY_EXE="$(python -c 'import sys; print(sys.executable)')"
+          python -m maturin build --release --out dist/wheels --interpreter "${PY_EXE}"
+          python -m pip install --force-reinstall --no-deps dist/wheels/*.whl
 
       - name: Verify native Rust core loads in Python & launcher health check
         shell: bash

@@ -1,7 +1,7 @@
 //! PyO3 native extension module (`acdso._rust_core`) exposing Rayon-parallelized
 //! Rust numerical & streaming kernels from `acdso-core-rs` to Python.
 
-// PyO3 0.22 #[pyfunction] macro generates PyErr -> PyErr `.into()` conversions.
+// PyO3 #[pyfunction] macro can generate PyErr -> PyErr `.into()` conversions.
 #![allow(clippy::useless_conversion)]
 
 use std::borrow::Cow;
@@ -52,7 +52,7 @@ fn array2_f64_row_major<'a>(arr: &'a PyReadonlyArray2<'a, f64>) -> (Cow<'a, [f64
 /// Return diagnostic metadata about the native Rust extension.
 #[pyfunction]
 fn rust_backend_info(py: Python<'_>) -> PyResult<Py<PyDict>> {
-    let info = PyDict::new_bound(py);
+    let info = PyDict::new(py);
     info.set_item("engine", "acdso-core-rs")?;
     info.set_item("version", env!("CARGO_PKG_VERSION"))?;
     info.set_item("rayon_threads", rayon::current_num_threads())?;
@@ -67,7 +67,7 @@ fn pareto_front_indices(
     objectives: Vec<Vec<f64>>,
     directions: Vec<bool>,
 ) -> Vec<usize> {
-    py.allow_threads(|| rs_pareto::pareto_front_indices(&objectives, &directions))
+    py.detach(|| rs_pareto::pareto_front_indices(&objectives, &directions))
 }
 
 /// Return selected knee-point index matching `acdso.pareto.knee_point_selection`.
@@ -105,7 +105,7 @@ fn knee_point_index(
         )
         .collect();
 
-    py.allow_threads(|| rs_pareto::knee_point_index(&metrics, &pref))
+    py.detach(|| rs_pareto::knee_point_index(&metrics, &pref))
         .map_err(PyValueError::new_err)
 }
 
@@ -119,7 +119,7 @@ fn compute_vif_numeric(
 ) -> (f64, Vec<f64>, Vec<usize>) {
     let (buf, n_rows, n_cols) = array2_f64_row_major(&data);
     let owned = buf.into_owned();
-    py.allow_threads(|| rs_risk::compute_vif_numeric(&owned, n_rows, n_cols))
+    py.detach(|| rs_risk::compute_vif_numeric(&owned, n_rows, n_cols))
 }
 
 /// Rayon-parallelized pairwise Pearson correlation filter (`|r| >= threshold`).
@@ -132,7 +132,7 @@ fn pearson_corr_pairs(
 ) -> Vec<(usize, usize, f64)> {
     let (buf, n_rows, n_cols) = array2_f64_row_major(&data);
     let owned = buf.into_owned();
-    py.allow_threads(|| rs_risk::pearson_corr_pairs(&owned, n_rows, n_cols, threshold))
+    py.detach(|| rs_risk::pearson_corr_pairs(&owned, n_rows, n_cols, threshold))
 }
 
 /// O(n log n) Harrell's concordance index matching `acdso.survival.concordance_index`.
@@ -146,7 +146,7 @@ fn concordance_index(
     let t = array1_f64_cow(&event_times).into_owned();
     let s = array1_f64_cow(&predicted_scores).into_owned();
     let e = array1_i64_cow(&event_observed).into_owned();
-    py.allow_threads(|| rs_metrics::concordance_index(&t, &s, &e))
+    py.detach(|| rs_metrics::concordance_index(&t, &s, &e))
 }
 
 /// Rayon-parallelized tie-aware grouped NDCG@k matching `acdso.ranking.ndcg_at_k`.
@@ -162,7 +162,7 @@ fn ndcg_at_k(
     let rel = array1_f64_cow(&y_true).into_owned();
     let scr = array1_f64_cow(&y_score).into_owned();
     let codes = group_codes.map(|g| array1_i64_cow(&g).into_owned());
-    py.allow_threads(|| rs_metrics::ndcg_at_k_grouped(&rel, &scr, codes.as_deref(), k))
+    py.detach(|| rs_metrics::ndcg_at_k_grouped(&rel, &scr, codes.as_deref(), k))
 }
 
 /// Rayon-parallelized Euclidean Silhouette score.
@@ -175,7 +175,7 @@ fn silhouette_score(
     let (buf, n_rows, n_cols) = array2_f64_row_major(&data);
     let owned = buf.into_owned();
     let lbl = array1_i64_cow(&labels).into_owned();
-    py.allow_threads(|| rs_metrics::silhouette_score_euclidean(&owned, n_rows, n_cols, &lbl))
+    py.detach(|| rs_metrics::silhouette_score_euclidean(&owned, n_rows, n_cols, &lbl))
         .map_err(PyValueError::new_err)
 }
 
@@ -189,7 +189,7 @@ fn davies_bouldin_score(
     let (buf, n_rows, n_cols) = array2_f64_row_major(&data);
     let owned = buf.into_owned();
     let lbl = array1_i64_cow(&labels).into_owned();
-    py.allow_threads(|| rs_metrics::davies_bouldin_score(&owned, n_rows, n_cols, &lbl))
+    py.detach(|| rs_metrics::davies_bouldin_score(&owned, n_rows, n_cols, &lbl))
         .map_err(PyValueError::new_err)
 }
 
@@ -199,17 +199,17 @@ fn davies_bouldin_score(
 fn stream_profile_csv(py: Python<'_>, path: &str, buf_bytes: usize) -> PyResult<Py<PyDict>> {
     let owned_path = path.to_string();
     let prof = py
-        .allow_threads(|| rs_stream::stream_profile_csv(&owned_path, buf_bytes))
+        .detach(|| rs_stream::stream_profile_csv(&owned_path, buf_bytes))
         .map_err(PyValueError::new_err)?;
 
-    let out = PyDict::new_bound(py);
+    let out = PyDict::new(py);
     out.set_item("path", prof.path)?;
     out.set_item("rows", prof.rows)?;
     out.set_item("cols", prof.cols)?;
 
-    let cols_list = PyList::empty_bound(py);
+    let cols_list = PyList::empty(py);
     for col in prof.columns {
-        let d = PyDict::new_bound(py);
+        let d = PyDict::new(py);
         d.set_item("name", col.name)?;
         d.set_item("total_count", col.total_count)?;
         d.set_item("missing_count", col.missing_count)?;
