@@ -563,7 +563,7 @@ class DimensionalContract:
                     {"column": col, "rule": "missing_column", "message": f"Required physical column {col!r} missing."}
                 )
                 continue
-            vals = pd.to_numeric(df[col], errors="coerce").to_numpy(dtype=float)
+            vals = np.asarray(pd.to_numeric(df[col], errors="coerce"), dtype=float)
             if self.require_finite and not bool(np.isfinite(vals).all()):
                 bad_cnt = int(np.sum(~np.isfinite(vals)))
                 violations.append(
@@ -644,7 +644,7 @@ class DimensionalContract:
         out = df.copy()
         for col, parsed in self.parsed_units().items():
             if col in out.columns:
-                vals = pd.to_numeric(out[col], errors="coerce").to_numpy(dtype=float)
+                vals = np.asarray(pd.to_numeric(out[col], errors="coerce"), dtype=float)
                 out[col] = parsed.convert_array_to_si(vals)
         return out
 
