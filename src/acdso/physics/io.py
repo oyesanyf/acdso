@@ -49,8 +49,9 @@ def _normalize_df_endianness(df: pd.DataFrame) -> pd.DataFrame:
     for col in out.columns:
         dt = out[col].dtype
         bo = getattr(dt, "byteorder", "=")
-        if (bo == ">" and sys.byteorder == "little") or (bo == "<" and sys.byteorder == "big"):
-            out[col] = out[col].to_numpy().astype(dt.newbyteorder("="))
+        new_bo_fn = getattr(dt, "newbyteorder", None)
+        if callable(new_bo_fn) and ((bo == ">" and sys.byteorder == "little") or (bo == "<" and sys.byteorder == "big")):
+            out[col] = out[col].to_numpy().astype(new_bo_fn("="))
     return out
 
 
@@ -66,9 +67,10 @@ def _parse_fits_header_cards(header_bytes: bytes) -> Dict[str, Any]:
         raw_val = card[10:]
         # Strip inline comment outside single quotes
         val_str = raw_val.strip()
+        val: Any
         if val_str.startswith("'"):
             end_q = val_str.find("'", 1)
-            val: Any = val_str[1:end_q].strip() if end_q != -1 else val_str.strip("' ")
+            val = val_str[1:end_q].strip() if end_q != -1 else val_str.strip("' ")
         else:
             if "/" in val_str:
                 val_str = val_str.split("/", 1)[0].strip()

@@ -421,7 +421,7 @@ class ACDSOPhysicsInformedRegressor(_SklearnRegressorBase):
             lo_p = np.min(X_arr, axis=0)
             hi_p = np.max(X_arr, axis=0)
             if d == 1:
-                X_col = np.linspace(lo_p[0], hi_p[0], max(32, int(self.n_collocation))).reshape(-1, 1)
+                X_col = np.linspace(float(lo_p[0]), float(hi_p[0]), max(32, int(self.n_collocation))).reshape(-1, 1)
             else:
                 X_col = rng.uniform(lo_p, hi_p, size=(max(48, int(self.n_collocation)), d))
 

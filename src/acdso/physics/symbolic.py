@@ -279,14 +279,15 @@ def _build_physics_candidate_library(
                     if k == i or k == j:
                         continue
                     ni, nj, nk = feature_names[i], feature_names[j], feature_names[k]
+                    dim_div: Optional[DimensionVector] = None
+                    dim_div2: Optional[DimensionVector] = None
+                    dim_mul: Optional[DimensionVector] = None
                     if feature_dims is not None:
                         d_ij = feature_dims[i] * feature_dims[j]
                         dk = feature_dims[k]
                         dim_div = d_ij / dk
                         dim_div2 = d_ij / (dk**2)
                         dim_mul = d_ij * dk
-                    else:
-                        dim_div = dim_div2 = dim_mul = None
                     _add(
                         f"({ni}*{nj})/{nk}",
                         ((OP_VAR, float(i)), (OP_VAR, float(j)), (OP_MUL, 0.0), (OP_VAR, float(k)), (OP_DIV, 0.0)),

@@ -266,14 +266,14 @@ class ACDSOUncertaintyRegressor(_SklearnRegressorBase):
                 raise ValueError("y_err must be finite, strictly positive, and match len(y).")
             self._empirical_noise_scale_ = False
 
+        sigma_x: Optional[np.ndarray[Any, Any]] = None
         if X_err is not None:
-            sigma_x: Optional[np.ndarray[Any, Any]] = np.asarray(X_err, dtype=float)
-            if sigma_x.ndim == 1:
-                sigma_x = sigma_x.reshape(-1, 1)
-            if sigma_x.shape != X_arr.shape or bool(np.any(sigma_x < 0.0)) or not bool(np.isfinite(sigma_x).all()):
+            sx_arr = np.asarray(X_err, dtype=float)
+            if sx_arr.ndim == 1:
+                sx_arr = sx_arr.reshape(-1, 1)
+            if sx_arr.shape != X_arr.shape or bool(np.any(sx_arr < 0.0)) or not bool(np.isfinite(sx_arr).all()):
                 raise ValueError("X_err must be finite, non-negative, and match X shape.")
-        else:
-            sigma_x = None
+            sigma_x = sx_arr
 
         prior_prec = max(1e-12, float(self.prior_precision)) * np.eye(n_params, dtype=float)
         sigma_eff2 = sigma_y * sigma_y
