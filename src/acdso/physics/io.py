@@ -16,7 +16,7 @@ import math
 import struct
 import sys
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple, Union, cast
+from typing import Any, Dict, List, Optional, Sequence, Tuple, Union, cast
 
 import numpy as np
 import pandas as pd
@@ -426,8 +426,176 @@ def load_hdf5_table(filepath: Union[str, Path], *, key: Optional[str] = None) ->
         ) from exc
 
 
-def load_root_table(filepath: Union[str, Path], *, tree: Optional[str] = None) -> pd.DataFrame:
-    """Load a CERN ROOT TTree (`.root`) via ``uproot``."""
+def _is_root_ttree(obj: Any) -> bool:
+    return hasattr(obj, "num_entries") and hasattr(obj, "arrays") and hasattr(obj, "keys")
+
+
+def _root_histogram_ndim(obj: Any) -> int:
+    if not hasattr(obj, "to_numpy") or not hasattr(obj, "axes"):
+        return 0
+    try:
+        axes = obj.axes
+        n_axes = len(axes)
+        return n_axes if n_axes in (1, 2) else 0
+    except Exception:
+        return 0
+
+
+def _root_hist_to_dataframe(obj: Any) -> pd.DataFrame:
+    """Convert a CERN ROOT TH1 or TH2 histogram into a tidy tabular DataFrame with uncertainties."""
+    np_res = obj.to_numpy(flow=False)
+    variances_fn = getattr(obj, "variances", None)
+    variances_raw: Any = None
+    if callable(variances_fn):
+        try:
+            variances_raw = variances_fn(flow=False)
+        except TypeError:
+            variances_raw = variances_fn()
+        except Exception:
+            variances_raw = None
+
+    if len(np_res) == 2:
+        values = np.asarray(np_res[0], dtype=float).ravel()
+        edges = np.asarray(np_res[1], dtype=float).ravel()
+        bin_low = edges[:-1]
+        bin_high = edges[1:]
+        if variances_raw is not None:
+            errs = np.sqrt(np.maximum(np.asarray(variances_raw, dtype=float).ravel(), 0.0))
+        else:
+            errs = np.zeros_like(values)
+        return pd.DataFrame(
+            {
+                "bin_low": bin_low,
+                "bin_high": bin_high,
+                "bin_center": 0.5 * (bin_low + bin_high),
+                "bin_width": bin_high - bin_low,
+                "value": values,
+                "error": errs,
+            }
+        )
+
+    if len(np_res) == 3:
+        values_2d = np.asarray(np_res[0], dtype=float)
+        x_edges = np.asarray(np_res[1], dtype=float).ravel()
+        y_edges = np.asarray(np_res[2], dtype=float).ravel()
+        nx = len(x_edges) - 1
+        ny = len(y_edges) - 1
+        x_low = np.repeat(x_edges[:-1], ny)
+        x_high = np.repeat(x_edges[1:], ny)
+        y_low = np.tile(y_edges[:-1], nx)
+        y_high = np.tile(y_edges[1:], nx)
+        vals_flat = values_2d.reshape(nx * ny)
+        if variances_raw is not None:
+            errs_flat = np.sqrt(np.maximum(np.asarray(variances_raw, dtype=float).reshape(nx * ny), 0.0))
+        else:
+            errs_flat = np.zeros(nx * ny, dtype=float)
+        return pd.DataFrame(
+            {
+                "x_low": x_low,
+                "x_high": x_high,
+                "x_center": 0.5 * (x_low + x_high),
+                "y_low": y_low,
+                "y_high": y_high,
+                "y_center": 0.5 * (y_low + y_high),
+                "value": vals_flat,
+                "error": errs_flat,
+            }
+        )
+
+    raise ValueError(f"Unsupported ROOT histogram dimensionality (expected 1D or 2D, got tuple length {len(np_res)}).")
+
+
+def _select_scalar_root_branches(tree_obj: Any) -> Optional[List[str]]:
+    """Return 1D scalar branch names for a ROOT TTree when jagged/object branches are present."""
+    try:
+        all_names = list(tree_obj.keys())
+    except Exception:
+        return None
+    if not all_names:
+        return None
+    scalar_names: List[str] = []
+    saw_complex = False
+    for name in all_names:
+        try:
+            branch = tree_obj[name]
+            interp = getattr(branch, "interpretation", None)
+            interp_cls = type(interp).__name__ if interp is not None else ""
+            if any(tok in interp_cls for tok in ("Jagged", "Objects", "Group", "Strided", "STL", "Vector")):
+                saw_complex = True
+                continue
+            # Also exclude multidimensional fixed-shape branches (shape length > 1)
+            shape = getattr(getattr(interp, "inner_dtype", None), "shape", ())
+            if shape and len(shape) > 0:
+                saw_complex = True
+                continue
+            scalar_names.append(str(name))
+        except Exception:
+            saw_complex = True
+    if saw_complex and scalar_names:
+        return scalar_names
+    return None
+
+
+def list_root_keys(filepath: Union[str, Path]) -> List[Dict[str, Any]]:
+    """Inspect all top-level keys (TTrees, TH1/TH2 histograms, matrices) in a CERN ROOT file."""
+    path = Path(filepath)
+    if not path.is_file():
+        raise FileNotFoundError(f"ROOT file not found: {path}")
+    try:
+        uproot: Any = importlib.import_module("uproot")
+    except ImportError as exc:
+        raise ImportError(
+            f"Cannot inspect CERN ROOT file '{path}': 'uproot' is not installed. "
+            "Install optional physics extras: pip install acdso[physics] (uproot)."
+        ) from exc
+
+    summary: List[Dict[str, Any]] = []
+    with uproot.open(str(path)) as rf:
+        for key in rf.keys():
+            obj = rf[key]
+            classname = str(getattr(obj, "classname", type(obj).__name__))
+            if _is_root_ttree(obj):
+                summary.append(
+                    {
+                        "key": str(key),
+                        "classname": classname,
+                        "kind": "TTree",
+                        "num_entries": int(getattr(obj, "num_entries", 0)),
+                        "num_branches": len(list(obj.keys())),
+                    }
+                )
+            else:
+                h_ndim = _root_histogram_ndim(obj)
+                if h_ndim in (1, 2):
+                    axes = obj.axes
+                    bins = [int(len(ax.edges()) - 1) for ax in axes]
+                    summary.append(
+                        {
+                            "key": str(key),
+                            "classname": classname,
+                            "kind": f"TH{h_ndim}",
+                            "bins": bins,
+                        }
+                    )
+                else:
+                    summary.append({"key": str(key), "classname": classname, "kind": "other"})
+    return summary
+
+
+def load_root_table(
+    filepath: Union[str, Path],
+    *,
+    tree: Optional[str] = None,
+    branches: Optional[Sequence[str]] = None,
+    entry_stop: Optional[int] = None,
+) -> pd.DataFrame:
+    """Load a CERN ROOT TTree or TH1/TH2 histogram (`.root`) into a pandas DataFrame via ``uproot``.
+
+    When ``tree`` is omitted, automatically picks the largest ``TTree`` by entry count,
+    or falls back to the first ``TH1``/``TH2`` histogram (converting bin edges, contents,
+    and uncertainties into tabular columns). For ``TTree`` files containing jagged vector
+    branches, scalar 1D branches are auto-selected unless explicit ``branches`` are passed.
+    """
     path = Path(filepath)
     if not path.is_file():
         raise FileNotFoundError(f"ROOT file not found: {path}")
@@ -443,10 +611,39 @@ def load_root_table(filepath: Union[str, Path], *, tree: Optional[str] = None) -
         keys = list(rf.keys())
         if not keys:
             raise ValueError(f"ROOT file '{path}' contains no keys/TTrees.")
-        target_key = tree if tree is not None else keys[0]
+
+        if tree is not None:
+            target_key = tree
+        else:
+            best_tree_key: Optional[str] = None
+            best_tree_entries = -1
+            first_hist_key: Optional[str] = None
+            for k in keys:
+                cand = rf[k]
+                if _is_root_ttree(cand):
+                    n_ent = int(getattr(cand, "num_entries", 0))
+                    if n_ent > best_tree_entries:
+                        best_tree_entries = n_ent
+                        best_tree_key = str(k)
+                elif first_hist_key is None and _root_histogram_ndim(cand) in (1, 2):
+                    first_hist_key = str(k)
+            target_key = best_tree_key or first_hist_key or str(keys[0])
+
         obj = rf[target_key]
-        df_root = obj.arrays(library="pd")
-        return cast(pd.DataFrame, df_root if isinstance(df_root, pd.DataFrame) else pd.DataFrame(df_root))
+        if _is_root_ttree(obj):
+            exprs = list(branches) if branches is not None else _select_scalar_root_branches(obj)
+            df_root = obj.arrays(expressions=exprs, entry_stop=entry_stop, library="pd")
+            if isinstance(df_root, pd.DataFrame):
+                return _normalize_df_endianness(df_root)
+            return _normalize_df_endianness(pd.DataFrame(df_root))
+
+        if _root_histogram_ndim(obj) in (1, 2):
+            return _root_hist_to_dataframe(obj)
+
+        raise ValueError(
+            f"ROOT object '{target_key}' in '{path}' ({getattr(obj, 'classname', type(obj).__name__)}) "
+            "is neither a TTree nor a 1D/2D histogram (TH1/TH2)."
+        )
 
 
 def load_scientific_file(
@@ -455,6 +652,8 @@ def load_scientific_file(
     key: Optional[str] = None,
     hdu_index: Optional[int] = None,
     tree: Optional[str] = None,
+    branches: Optional[Sequence[str]] = None,
+    entry_stop: Optional[int] = None,
 ) -> pd.DataFrame:
     """Unified dispatcher for scientific file formats (`.fits`, `.fit`, `.fts`, `.nc`, `.nc4`, `.h5`, `.hdf5`, `.root`)."""
     path = Path(filepath)
@@ -466,7 +665,7 @@ def load_scientific_file(
     if ext in (".h5", ".hdf5"):
         return load_hdf5_table(path, key=key)
     if ext == ".root":
-        return load_root_table(path, tree=tree)
+        return load_root_table(path, tree=tree, branches=branches, entry_stop=entry_stop)
     raise ValueError(
         f"Unsupported scientific file suffix {ext!r}. Expected one of {sorted(SCIENTIFIC_SUFFIXES)}."
     )

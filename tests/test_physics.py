@@ -37,17 +37,25 @@ from acdso.physics import (
     DimensionalContract,
     PhysicalQuantity,
     buckingham_pi_groups,
+    build_response_matrix,
     check_equation_dimensions,
+    check_multiplicity_sum_rule,
     convert_dataframe_to_si,
+    covariance_chi2,
     eval_rpn_batch,
+    extract_differential_cross_section,
+    list_root_keys,
     load_fits_table,
     load_netcdf_table,
     load_root_table,
     load_scientific_file,
     parse_unit,
     propagate_uncertainty,
+    run_unfolding_closure_test,
     symplectic_integrate_harmonic,
     symplectic_integrate_kepler,
+    unfold_dagostini,
+    unfold_matrix_inversion,
     weighted_chi2_metrics,
     write_fits_bintable_stdlib,
 )
@@ -85,9 +93,14 @@ class TestSIDimensionalAnalysisAndBuckinghamPi:
         assert math.isclose(t_c.to("K").value, 373.15, rel_tol=1e-12)
         assert math.isclose(t_c.to("degF").value, 212.0, rel_tol=1e-12)
 
-        # High-energy physics MeV -> J
+        # High-energy physics MeV -> J, GeV/c momentum, and barn / cm^2/nucleon cross sections
         e_mev = PhysicalQuantity.from_str(1.0, "MeV")
         assert math.isclose(e_mev.to("J").value, 1.602176634e-13, rel_tol=1e-12)
+        p_gev_c = parse_unit("GeV/c")
+        assert p_gev_c.is_compatible_with(parse_unit("kg*m/s"))
+        assert parse_unit("mb").is_compatible_with(parse_unit("cm^2/nucleon"))
+        assert math.isclose(PhysicalQuantity.from_str(1.0, "barn").to("cm^2").value, 1e-24, rel_tol=1e-12)
+        assert parse_unit("cm^2/(GeV/c)^2/nucleon").is_compatible_with(parse_unit("m^2/(kg*m/s)^2"))
 
     def test_buckingham_pi_reynolds_number_and_pendulum(self):
         # Fluid mechanics: rho (kg/m^3), v (m/s), L (m), mu (Pa*s) -> 1 Pi group: Reynolds number rho*v*L/mu
@@ -436,16 +449,56 @@ class TestScientificFileLoadersAndLeanPhysicsTheorems:
         assert r_nc.status_code == 200, r_nc.get_data(as_text=True)
         assert r_nc.get_json()["rows"] == 5
 
-        # Missing optional ROOT backend raises clear ImportError with install hint (never mocks)
-        fake_root = tmp_path / "events.root"
-        fake_root.write_bytes(b"root")
+        # Real binary ROOT roundtrip when uproot is installed, otherwise clear ImportError (never mocks)
         try:
-            load_root_table(fake_root)
-        except ImportError as exc:
-            assert "uproot" in str(exc) and "acdso[physics]" in str(exc)
-        except Exception:
-            # If uproot happens to be installed, parsing dummy bytes raises a format error (also valid)
-            pass
+            import uproot  # type: ignore[import-not-found]
+        except ImportError:
+            fake_root = tmp_path / "events.root"
+            fake_root.write_bytes(b"root")
+            with pytest.raises(ImportError, match="uproot"):
+                load_root_table(fake_root)
+        else:
+            # 1) Multi-key ROOT file with TH1D flux histogram + TH2D double-differential cross section
+            hist_root = tmp_path / "minerva_flux_and_xsec.root"
+            edges_e = np.array([0.0, 2.0, 4.0, 6.0, 10.0], dtype=np.float64)
+            flux_vals = np.array([1.2e-3, 4.8e-3, 6.1e-3, 1.9e-3], dtype=np.float64)
+            x_edges = np.array([0.0, 1.5, 3.0], dtype=np.float64)
+            y_edges = np.array([0.0, 0.5, 1.0, 1.5], dtype=np.float64)
+            z_vals = np.array([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]], dtype=np.float64)
+            with uproot.recreate(str(hist_root)) as rf_out:
+                rf_out["flux_numu"] = (flux_vals, edges_e)
+                rf_out["xsec_2d"] = (z_vals, x_edges, y_edges)
+
+            keys_info = list_root_keys(hist_root)
+            kinds = {k["key"].split(";")[0]: k["kind"] for k in keys_info}
+            assert kinds["flux_numu"] == "TH1"
+            assert kinds["xsec_2d"] == "TH2"
+
+            df_h1 = load_root_table(hist_root)
+            assert len(df_h1) == 4
+            assert list(df_h1.columns) == ["bin_low", "bin_high", "bin_center", "bin_width", "value", "error"]
+            assert np.allclose(df_h1["bin_center"].to_numpy(dtype=float), [1.0, 3.0, 5.0, 8.0])
+            assert np.allclose(df_h1["value"].to_numpy(dtype=float), flux_vals)
+
+            df_h2 = load_root_table(hist_root, tree="xsec_2d")
+            assert len(df_h2) == 6
+            assert set(["x_center", "y_center", "value", "error"]).issubset(df_h2.columns)
+            assert np.allclose(df_h2["value"].to_numpy(dtype=float), z_vals.ravel())
+
+            # 2) Multi-TTree ROOT file auto-selects largest TTree & supports entry_stop/branches
+            tree_root = tmp_path / "minerva_anatuple.root"
+            with uproot.recreate(str(tree_root)) as rf_t:
+                rf_t["Meta"] = {"pot": np.array([1.0e20], dtype=np.float64)}
+                rf_t["MasterAnaDev"] = {
+                    "mc_incomingE": np.array([3.2, 5.8, 6.1, 4.4, 7.0], dtype=np.float64),
+                    "mc_Q2": np.array([0.25, 0.60, 0.90, 0.40, 1.15], dtype=np.float64),
+                }
+
+            df_auto = load_root_table(tree_root, entry_stop=3)
+            assert len(df_auto) == 3
+            assert set(["mc_incomingE", "mc_Q2"]).issubset(df_auto.columns)
+            df_branch = load_scientific_file(tree_root, branches=["mc_Q2"], entry_stop=2)
+            assert list(df_branch.columns) == ["mc_Q2"] and len(df_branch) == 2
 
     def test_lean_physics_theorems_and_lazy_top_level_exports(self):
         assert acdso.ACDSOPhysicsInformedRegressor is ACDSOPhysicsInformedRegressor
@@ -468,3 +521,106 @@ class TestScientificFileLoadersAndLeanPhysicsTheorems:
             assert thm in report.theorems_verified, f"Missing Lean physics theorem {thm}"
         assert report.sorry_count == 0
         assert report.custom_axioms == []
+
+
+class TestHEPUnfoldingAndMultiplicityGates:
+    """24-cell 2D D'Agostini vs matrix-inversion unfolding, shape-only chi2, and multiplicity sum rule."""
+
+    def test_24_cell_multiplicity_unfolding_closure_and_sum_rule(self):
+        # Simulate a realistic 4 multiplicity bins (N=0,1,2,>=3) x 6 p_T bins = 24 cells
+        n_mult, n_pt = 4, 6
+        n_cells = n_mult * n_pt
+        pt_edges = np.array([0.0, 0.25, 0.40, 0.55, 0.85, 1.25, 2.50], dtype=float)
+        pt_widths = np.diff(pt_edges)
+
+        # True MC prior vs shifted alternate-model truth (e.g. harder FSI / enhanced 2p2h)
+        base_pt = np.array([4500.0, 6200.0, 5800.0, 5100.0, 3200.0, 1400.0], dtype=float)
+        mult_fracs_mc = np.array([0.36, 0.39, 0.17, 0.08], dtype=float)
+        mult_fracs_alt = np.array([0.32, 0.37, 0.21, 0.10], dtype=float)
+        truth_mc = (mult_fracs_mc[:, None] * base_pt[None, :]).ravel()
+        truth_alt = (mult_fracs_alt[:, None] * (1.06 * base_pt)[None, :]).ravel()
+
+        # Construct realistic 24x24 detector response with bin-to-bin p_T smearing and proton-loss migration
+        R = np.zeros((n_cells, n_cells), dtype=float)
+        for nm in range(n_mult):
+            for jp in range(n_pt):
+                t_idx = nm * n_pt + jp
+                eff_t = 0.65 - 0.08 * nm  # lower efficiency at higher multiplicity
+                # Stay in same (N, p_T) cell vs lose 1 proton (N -> N-1) vs migrate +/- 1 p_T bin
+                R[t_idx, t_idx] += eff_t * 0.72
+                if nm > 0:
+                    R[(nm - 1) * n_pt + jp, t_idx] += eff_t * 0.16
+                else:
+                    R[t_idx, t_idx] += eff_t * 0.16
+                if jp > 0:
+                    R[nm * n_pt + (jp - 1), t_idx] += eff_t * 0.06
+                else:
+                    R[t_idx, t_idx] += eff_t * 0.06
+                if jp + 1 < n_pt:
+                    R[nm * n_pt + (jp + 1), t_idx] += eff_t * 0.06
+                else:
+                    R[t_idx, t_idx] += eff_t * 0.06
+
+        # Build from counts via build_response_matrix to verify normalization parity
+        mig_counts = R * truth_mc[None, :]
+        R_built, eff_built = build_response_matrix(mig_counts, truth_mc)
+        assert np.allclose(R_built, R, atol=1e-12)
+        assert np.allclose(eff_built, np.sum(R, axis=0), atol=1e-12)
+
+        # Gate 2 fake-data closure test
+        fake_reco = R @ truth_alt
+        syst_env = 0.05 * truth_alt  # 5% systematic uncertainty envelope
+        closure = run_unfolding_closure_test(
+            truth_alt,
+            R,
+            fake_reco,
+            truth_prior=truth_mc,
+            n_iterations=6,
+            syst_errors=syst_env,
+            n_mult_bins=n_mult,
+            n_kin_bins=n_pt,
+        )
+        assert closure["n_cells"] == 24
+        assert closure["max_rel_bias_inversion"] < 1e-10
+        assert closure["max_rel_bias_dagostini"] < 0.02
+        assert closure["bias_within_syst"] is True
+        assert closure["min_diagonal_fraction"] > 0.65
+        json.dumps(closure, allow_nan=False)
+
+        # Differential cross-section extraction + exact multiplicity-to-inclusive sum rule
+        dag = unfold_dagostini(fake_reco, R, truth_prior=truth_mc, n_iterations=6)
+        inv = unfold_matrix_inversion(fake_reco, R)
+        assert dag.covariance is not None and inv.covariance is not None
+        assert np.allclose(inv.unfolded, truth_alt, rtol=1e-10)
+
+        flux = 3.0e11
+        n_targets = 3.0e29
+        widths_24 = np.tile(pt_widths, n_mult)
+        xsec_24, cov_24 = extract_differential_cross_section(
+            inv.unfolded,
+            eff_built,
+            flux,
+            n_targets,
+            widths_24,
+            unfolded_cov=inv.covariance,
+            already_efficiency_corrected=True,
+        )
+        assert cov_24 is not None and cov_24.shape == (24, 24)
+        inc_truth = np.sum(truth_alt.reshape(n_mult, n_pt), axis=0) / (flux * n_targets * pt_widths)
+        inc_cov = np.diag((0.03 * inc_truth) ** 2)
+        sum_check = check_multiplicity_sum_rule(
+            xsec_24.reshape(n_mult, n_pt),
+            inc_truth,
+            inclusive_cov=inc_cov,
+            rtol=1e-9,
+        )
+        assert sum_check["within_rtol"] is True
+        assert sum_check["passes_covariance_gate"] is True
+
+        # Absolute vs shape-only full-covariance chi^2: pure normalization shift gives shape chi^2 == 0!
+        scaled_model = 1.15 * inc_truth
+        chi2_abs = covariance_chi2(inc_truth, scaled_model, inc_cov, shape_only=False)
+        chi2_shape = covariance_chi2(inc_truth, scaled_model, inc_cov, shape_only=True)
+        assert chi2_abs["chi2"] > 100.0
+        assert chi2_shape["dof"] == n_pt - 1
+        assert chi2_shape["chi2"] < 1e-12

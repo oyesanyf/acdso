@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from acdso.physics.io import (
     SCIENTIFIC_SUFFIXES,
+    list_root_keys,
     load_fits_table,
     load_hdf5_table,
     load_netcdf_table,
@@ -41,6 +42,16 @@ from acdso.physics.uncertainty import (
     UncertaintyResult,
     propagate_uncertainty,
     weighted_chi2_metrics,
+)
+from acdso.physics.unfolding import (
+    UnfoldingResult,
+    build_response_matrix,
+    check_multiplicity_sum_rule,
+    covariance_chi2,
+    extract_differential_cross_section,
+    run_unfolding_closure_test,
+    unfold_dagostini,
+    unfold_matrix_inversion,
 )
 from acdso.physics.units import (
     DIMENSIONLESS,
@@ -87,8 +98,18 @@ __all__ = [
     "ACDSOUncertaintyRegressor",
     "propagate_uncertainty",
     "weighted_chi2_metrics",
+    # 2D HEP Cross-Section Unfolding & Full-Covariance Diagnostics
+    "UnfoldingResult",
+    "build_response_matrix",
+    "unfold_dagostini",
+    "unfold_matrix_inversion",
+    "extract_differential_cross_section",
+    "covariance_chi2",
+    "check_multiplicity_sum_rule",
+    "run_unfolding_closure_test",
     # Scientific I/O
     "SCIENTIFIC_SUFFIXES",
+    "list_root_keys",
     "load_fits_table",
     "load_netcdf_table",
     "load_hdf5_table",

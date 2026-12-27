@@ -142,6 +142,11 @@ _UNIT_REGISTRY: Dict[str, Tuple[DimensionVector, float, float]] = {
     "sr": (DIMENSIONLESS, 1.0, 0.0),
     "deg": (DIMENSIONLESS, math.pi / 180.0, 0.0),
     "%": (DIMENSIONLESS, 0.01, 0.0),
+    "nucleon": (DIMENSIONLESS, 1.0, 0.0),
+    "nucleus": (DIMENSIONLESS, 1.0, 0.0),
+    "proton": (DIMENSIONLESS, 1.0, 0.0),
+    "neutron": (DIMENSIONLESS, 1.0, 0.0),
+    "POT": (DIMENSIONLESS, 1.0, 0.0),
     # Base SI
     "kg": (DimensionVector(mass=1), 1.0, 0.0),
     "g": (DimensionVector(mass=1), 1e-3, 0.0),
@@ -175,6 +180,9 @@ _UNIT_REGISTRY: Dict[str, Tuple[DimensionVector, float, float]] = {
     "bar": (DimensionVector(mass=1, length=-1, time=-2), 1e5, 0.0),
     "atm": (DimensionVector(mass=1, length=-1, time=-2), 101325.0, 0.0),
     "eV": (DimensionVector(mass=1, length=2, time=-2), 1.602176634e-19, 0.0),
+    "barn": (DimensionVector(length=2), 1e-28, 0.0),
+    "b": (DimensionVector(length=2), 1e-28, 0.0),
+    "c": (DimensionVector(length=1, time=-1), 299792458.0, 0.0),
     "cal": (DimensionVector(mass=1, length=2, time=-2), 4.184, 0.0),
     "erg": (DimensionVector(mass=1, length=2, time=-2), 1e-7, 0.0),
     "L": (DimensionVector(length=3), 1e-3, 0.0),
@@ -203,7 +211,31 @@ _METRIC_PREFIXES: Tuple[Tuple[str, float], ...] = (
 )
 
 _PREFIXABLE_UNITS = frozenset(
-    {"g", "m", "s", "A", "K", "mol", "cd", "Hz", "N", "J", "W", "Pa", "eV", "V", "Ohm", "F", "T", "Wb", "H", "C", "L"}
+    {
+        "g",
+        "m",
+        "s",
+        "A",
+        "K",
+        "mol",
+        "cd",
+        "Hz",
+        "N",
+        "J",
+        "W",
+        "Pa",
+        "eV",
+        "b",
+        "barn",
+        "V",
+        "Ohm",
+        "F",
+        "T",
+        "Wb",
+        "H",
+        "C",
+        "L",
+    }
 )
 
 _TOKEN_RE = re.compile(r"\s*(\*\*|\^|\*|/|\(|\)|[A-Za-z_%][A-Za-z0-9_%]*|[+-]?\d+)\s*")
