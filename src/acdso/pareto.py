@@ -356,9 +356,9 @@ def knee_point_selection(
 
     # Normalize all objectives (1 = better) with minimum meaningful scale floors
     mb = normalize(m, higher_better=True, min_scale=m_floor)     # metric: higher is better
-    tb = normalize(t, higher_better=False, min_scale=0.25)       # time: lower is better
+    tb = normalize(t, higher_better=False, min_scale=1.00)       # time: lower is better (aligns with 0.1s tie_key floor)
     memb = normalize(mem, higher_better=False, min_scale=0.25)   # memory: lower is better
-    latb = normalize(lat, higher_better=False, min_scale=0.10)   # latency: lower is better
+    latb = normalize(lat, higher_better=False, min_scale=0.50)   # latency: lower is better (aligns with 0.1ms tie_key floor)
     rb = normalize(r, higher_better=False, min_scale=0.03)       # risk: lower is better
     robb = normalize(rob, higher_better=False, min_scale=0.02)   # robustness: lower drop is better
 

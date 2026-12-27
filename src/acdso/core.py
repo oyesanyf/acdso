@@ -1812,7 +1812,12 @@ class _ACDSOEngineV3:
             scores_arr = np.asarray(scores_ci, dtype=float)
             metric = float(np.mean(scores_arr))
             cv_std = float(np.std(scores_arr))
-            train_time_s = float(sum(fold_times[ci]))
+            ft_ci = fold_times[ci]
+            train_time_s = (
+                float(np.median(ft_ci)) * float(len(ft_ci))
+                if len(ft_ci) >= 3
+                else float(sum(ft_ci))
+            )
             peak_mem_mb = float(max(fold_mems[ci])) if fold_mems[ci] else 0.01
 
             risk_pen = compute_risk_penalty(
