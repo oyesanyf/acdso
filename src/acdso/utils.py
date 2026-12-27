@@ -545,13 +545,21 @@ def measure_latency_ms_per_row(
         if rows <= 0:
             return 0.0
 
-        t0 = time.perf_counter()
         repeats = 5 if rows <= 256 else 1
-        for _ in range(repeats):
+        if repeats > 1:
             _ = pipeline.predict(Xs)
-        t1 = time.perf_counter()
+            samples: List[float] = []
+            for _ in range(repeats):
+                t0 = time.perf_counter()
+                _ = pipeline.predict(Xs)
+                samples.append(float(time.perf_counter() - t0))
+            elapsed_s = float(np.median(samples))
+        else:
+            t0 = time.perf_counter()
+            _ = pipeline.predict(Xs)
+            elapsed_s = float(time.perf_counter() - t0)
 
-        return float((t1 - t0) * 1000.0 / (rows * repeats))
+        return float(elapsed_s * 1000.0 / rows)
     except Exception:
         return float("inf")
 

@@ -1686,7 +1686,7 @@ class _ACDSOEngineV3:
         cand_errors: Dict[int, Exception] = {}
 
         def _eval_pair(
-            cand_idx: int, fold_idx: int
+            cand_idx: int, fold_idx: int, use_thread_cpu: bool = False
         ) -> Tuple[int, int, Optional[float], float, float, Any, Optional[np.ndarray], Optional[Exception]]:
             if self.time_budget_s is not None and (time.time() - t0) >= self.time_budget_s:
                 return cand_idx, fold_idx, None, 0.0, 0.0, None, None, None
@@ -1694,9 +1694,15 @@ class _ACDSOEngineV3:
             try:
                 model_step = clone(survivors[cand_idx][1].named_steps["model"])
                 t_start = time.perf_counter()
+                t_cpu_start = time.thread_time() if use_thread_cpu else t_start
                 model_step.fit(entry.X_tr_proc, entry.y_tr)
                 score = float(scorer_fn(model_step, entry.X_val_proc, entry.y_val))
-                elapsed = float(time.perf_counter() - t_start)
+                wall_elapsed = float(time.perf_counter() - t_start)
+                if use_thread_cpu:
+                    cpu_elapsed = float(time.thread_time() - t_cpu_start)
+                    elapsed = cpu_elapsed if cpu_elapsed > 0.0 else min(wall_elapsed, 0.015)
+                else:
+                    elapsed = wall_elapsed
                 total_bytes = entry.data_mem_bytes + _estimate_model_nbytes(model_step)
                 mem_mb = float(max(0.01, total_bytes / (1024 * 1024)))
                 keep_model = model_step if fold_idx == 0 else None
@@ -1737,7 +1743,7 @@ class _ACDSOEngineV3:
             else:
                 with ThreadPoolExecutor(max_workers=eval_workers) as pool:
                     futures = [
-                        pool.submit(_eval_pair, ci, fi)
+                        pool.submit(_eval_pair, ci, fi, True)
                         for ci in range(n_cands)
                         for fi in range(n_folds)
                     ]
@@ -2516,11 +2522,16 @@ class _ACDSOEngineV3:
             for r in results:
                 worst_drop = float(r.meta.get("stress_worst_drop", 0.0))
                 # Add candidate-level predictors
+                lat_q = (
+                    round(float(r.latency_ms_per_row), 1)
+                    if math.isfinite(float(r.latency_ms_per_row))
+                    else 0.0
+                )
                 x = np.concatenate([
                     base_feats,
                     np.array([
                         float(r.meta.get("cv_score_std", 0.0)),
-                        float(r.latency_ms_per_row)
+                        lat_q,
                     ], dtype=float),
                 ])
                 Xcal.append(x)
@@ -2548,11 +2559,16 @@ class _ACDSOEngineV3:
             return base
 
         try:
+            lat_q = (
+                round(float(res.latency_ms_per_row), 1)
+                if math.isfinite(float(res.latency_ms_per_row))
+                else 0.0
+            )
             x = np.concatenate([
                 self._risk_features(rr),
                 np.array([
                     float(res.meta.get("cv_score_std", 0.0)),
-                    float(res.latency_ms_per_row)
+                    lat_q,
                 ], dtype=float),
             ]).reshape(1, -1)
 
