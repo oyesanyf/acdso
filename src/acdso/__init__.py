@@ -76,6 +76,8 @@ _LAZY_SUBMODULES = frozenset({
     # Formal Verification, Proof-Bridge & Typed Data-Pipeline Contracts
     "formal",
     "contracts",
+    # Physics & Scientific Machine Learning Suite
+    "physics",
 })
 
 _LAZY_ATTRS: Dict[str, Tuple[str, str]] = {
@@ -223,6 +225,31 @@ _LAZY_ATTRS: Dict[str, Tuple[str, str]] = {
     "TypedPipelineGate": ("acdso.contracts", "TypedPipelineGate"),
     "validate_dataframe_contract": ("acdso.contracts", "validate_dataframe_contract"),
     "validate_with_external_adapters": ("acdso.contracts", "validate_with_external_adapters"),
+    # Physics & Scientific ML (SI Units, Buckingham-Pi, PINNs, Symplectic, Symbolic, Uncertainty, Scientific I/O)
+    "DimensionVector": ("acdso.physics", "DimensionVector"),
+    "ParsedUnit": ("acdso.physics", "ParsedUnit"),
+    "PhysicalQuantity": ("acdso.physics", "PhysicalQuantity"),
+    "DimensionalConsistencyError": ("acdso.physics", "DimensionalConsistencyError"),
+    "DimensionlessGroup": ("acdso.physics", "DimensionlessGroup"),
+    "DimensionalContract": ("acdso.physics", "DimensionalContract"),
+    "parse_unit": ("acdso.physics", "parse_unit"),
+    "check_equation_dimensions": ("acdso.physics", "check_equation_dimensions"),
+    "buckingham_pi_groups": ("acdso.physics", "buckingham_pi_groups"),
+    "convert_dataframe_to_si": ("acdso.physics", "convert_dataframe_to_si"),
+    "ACDSOPhysicsInformedRegressor": ("acdso.physics", "ACDSOPhysicsInformedRegressor"),
+    "symplectic_integrate_harmonic": ("acdso.physics", "symplectic_integrate_harmonic"),
+    "symplectic_integrate_kepler": ("acdso.physics", "symplectic_integrate_kepler"),
+    "SymbolicEquationCandidate": ("acdso.physics", "SymbolicEquationCandidate"),
+    "ACDSOSymbolicRegressor": ("acdso.physics", "ACDSOSymbolicRegressor"),
+    "UncertaintyResult": ("acdso.physics", "UncertaintyResult"),
+    "ACDSOUncertaintyRegressor": ("acdso.physics", "ACDSOUncertaintyRegressor"),
+    "propagate_uncertainty": ("acdso.physics", "propagate_uncertainty"),
+    "weighted_chi2_metrics": ("acdso.physics", "weighted_chi2_metrics"),
+    "load_scientific_file": ("acdso.physics", "load_scientific_file"),
+    "load_fits_table": ("acdso.physics", "load_fits_table"),
+    "load_netcdf_table": ("acdso.physics", "load_netcdf_table"),
+    "load_hdf5_table": ("acdso.physics", "load_hdf5_table"),
+    "load_root_table": ("acdso.physics", "load_root_table"),
 }
 
 
@@ -406,5 +433,31 @@ __all__ = [
     "TypedPipelineGate",
     "validate_dataframe_contract",
     "validate_with_external_adapters",
+    # Physics & Scientific ML
+    "physics",
+    "DimensionVector",
+    "ParsedUnit",
+    "PhysicalQuantity",
+    "DimensionalConsistencyError",
+    "DimensionlessGroup",
+    "DimensionalContract",
+    "parse_unit",
+    "check_equation_dimensions",
+    "buckingham_pi_groups",
+    "convert_dataframe_to_si",
+    "ACDSOPhysicsInformedRegressor",
+    "symplectic_integrate_harmonic",
+    "symplectic_integrate_kepler",
+    "SymbolicEquationCandidate",
+    "ACDSOSymbolicRegressor",
+    "UncertaintyResult",
+    "ACDSOUncertaintyRegressor",
+    "propagate_uncertainty",
+    "weighted_chi2_metrics",
+    "load_scientific_file",
+    "load_fits_table",
+    "load_netcdf_table",
+    "load_hdf5_table",
+    "load_root_table",
 ]
 

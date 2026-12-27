@@ -275,6 +275,10 @@ def load_user_file(filepath: str) -> "pd.DataFrame":
                 f"Cannot read '.feather' file '{filepath}': missing optional dependency ({e}). "
                 "Install 'pyarrow'."
             ) from e
+    if ext in (".fits", ".fit", ".fts", ".nc", ".nc4", ".cdf", ".h5", ".hdf5", ".root"):
+        from acdso.physics.io import load_scientific_file
+
+        return load_scientific_file(filepath)
     if ext in (".pkl", ".pickle"):
         obj = pd.read_pickle(filepath)
         if isinstance(obj, pd.DataFrame):
@@ -422,6 +426,15 @@ def iter_file_chunks(
             ".xls",
             ".pkl",
             ".pickle",
+            ".fits",
+            ".fit",
+            ".fts",
+            ".nc",
+            ".nc4",
+            ".cdf",
+            ".h5",
+            ".hdf5",
+            ".root",
         ):
             sep = "\t" if ext == ".tsv" else ","
             last_decode_err: Optional[Exception] = None
@@ -683,6 +696,15 @@ def sample_file_bounded(
             ".xls",
             ".pkl",
             ".pickle",
+            ".fits",
+            ".fit",
+            ".fts",
+            ".nc",
+            ".nc4",
+            ".cdf",
+            ".h5",
+            ".hdf5",
+            ".root",
         ):
             sep = "\t" if ext == ".tsv" else ","
             empty_df = _read_csv_sample_with_fallback(path, sep=sep, nrows=0, usecols=cols_req)
@@ -770,6 +792,15 @@ def inspect_file_schema(
             ".xls",
             ".pkl",
             ".pickle",
+            ".fits",
+            ".fit",
+            ".fts",
+            ".nc",
+            ".nc4",
+            ".cdf",
+            ".h5",
+            ".hdf5",
+            ".root",
         ):
             sep = "\t" if ext == ".tsv" else ","
             sample_df = _read_csv_sample_with_fallback(path, sep=sep, nrows=eff_sample)

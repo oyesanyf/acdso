@@ -20,6 +20,7 @@ use acdso_core_rs::contracts::{
 use acdso_core_rs::formal as rs_formal;
 use acdso_core_rs::metrics as rs_metrics;
 use acdso_core_rs::pareto::{self as rs_pareto, CandidateMetrics};
+use acdso_core_rs::physics as rs_physics;
 use acdso_core_rs::risk as rs_risk;
 use acdso_core_rs::stream as rs_stream;
 
@@ -645,6 +646,105 @@ fn distribution_drift_metrics(
     Ok(out.unbind())
 }
 
+/// Symplectic 1D harmonic oscillator integrator (Velocity Verlet or 4th-order Yoshida).
+#[pyfunction]
+#[pyo3(signature = (q0, p0, omega, dt, steps, method="yoshida4"))]
+fn symplectic_integrate_harmonic(
+    py: Python<'_>,
+    q0: f64,
+    p0: f64,
+    omega: f64,
+    dt: f64,
+    steps: usize,
+    method: &str,
+) -> PyResult<Py<PyDict>> {
+    let m = method.to_string();
+    let traj = py
+        .detach(|| rs_physics::symplectic_integrate_harmonic(q0, p0, omega, dt, steps, &m))
+        .map_err(PyValueError::new_err)?;
+    let out = PyDict::new(py);
+    out.set_item("times", traj.times)?;
+    out.set_item("q", traj.q)?;
+    out.set_item("p", traj.p)?;
+    out.set_item("energy", traj.energy)?;
+    out.set_item("initial_energy", traj.initial_energy)?;
+    out.set_item("max_abs_energy_drift", traj.max_abs_energy_drift)?;
+    out.set_item("max_rel_energy_drift", traj.max_rel_energy_drift)?;
+    Ok(out.unbind())
+}
+
+/// Symplectic 2D gravitational Kepler orbit integrator (Velocity Verlet or 4th-order Yoshida).
+#[pyfunction]
+#[pyo3(signature = (qx0, qy0, px0, py0, mu, dt, steps, method="yoshida4"))]
+fn symplectic_integrate_kepler(
+    py: Python<'_>,
+    qx0: f64,
+    qy0: f64,
+    px0: f64,
+    py0: f64,
+    mu: f64,
+    dt: f64,
+    steps: usize,
+    method: &str,
+) -> PyResult<Py<PyDict>> {
+    let m = method.to_string();
+    let traj = py
+        .detach(|| rs_physics::symplectic_integrate_kepler(qx0, qy0, px0, py0, mu, dt, steps, &m))
+        .map_err(PyValueError::new_err)?;
+    let out = PyDict::new(py);
+    out.set_item("times", traj.times)?;
+    out.set_item("qx", traj.qx)?;
+    out.set_item("qy", traj.qy)?;
+    out.set_item("px", traj.px)?;
+    out.set_item("py", traj.py)?;
+    out.set_item("energy", traj.energy)?;
+    out.set_item("angular_momentum", traj.angular_momentum)?;
+    out.set_item("initial_energy", traj.initial_energy)?;
+    out.set_item("initial_angular_momentum", traj.initial_angular_momentum)?;
+    out.set_item("max_rel_energy_drift", traj.max_rel_energy_drift)?;
+    out.set_item("max_abs_ang_mom_drift", traj.max_abs_ang_mom_drift)?;
+    Ok(out.unbind())
+}
+
+/// Rayon-parallel batch postfix (RPN) symbolic expression evaluator.
+#[pyfunction]
+fn eval_rpn_batch(
+    py: Python<'_>,
+    data: PyReadonlyArray2<'_, f64>,
+    programs: Vec<Vec<(u8, f64)>>,
+) -> PyResult<Vec<Vec<f64>>> {
+    let (buf, n_rows, n_cols) = array2_f64_row_major(&data);
+    let owned = buf.into_owned();
+    py.detach(|| rs_physics::eval_rpn_batch(&owned, n_rows, n_cols, &programs))
+        .map_err(PyValueError::new_err)
+}
+
+/// Heteroscedastic weighted chi-squared, reduced chi-squared, weighted MSE, and weighted R^2.
+#[pyfunction]
+#[pyo3(signature = (y_true, y_pred, y_err, n_params=1))]
+fn weighted_chi2_stats(
+    py: Python<'_>,
+    y_true: PyReadonlyArray1<'_, f64>,
+    y_pred: PyReadonlyArray1<'_, f64>,
+    y_err: PyReadonlyArray1<'_, f64>,
+    n_params: usize,
+) -> PyResult<Py<PyDict>> {
+    let yt = array1_f64_cow(&y_true).into_owned();
+    let yp = array1_f64_cow(&y_pred).into_owned();
+    let ye = array1_f64_cow(&y_err).into_owned();
+    let st = py
+        .detach(|| rs_physics::weighted_chi2_stats(&yt, &yp, &ye, n_params))
+        .map_err(PyValueError::new_err)?;
+    let out = PyDict::new(py);
+    out.set_item("chi2", st.chi2)?;
+    out.set_item("dof", st.dof)?;
+    out.set_item("reduced_chi2", st.reduced_chi2)?;
+    out.set_item("weighted_mse", st.weighted_mse)?;
+    out.set_item("weighted_r2", st.weighted_r2)?;
+    out.set_item("n_valid", st.n_valid)?;
+    Ok(out.unbind())
+}
+
 #[pymodule]
 fn _rust_core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(rust_backend_info, m)?)?;
@@ -665,5 +765,9 @@ fn _rust_core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(execute_typed_numeric_projection, m)?)?;
     m.add_function(wrap_pyfunction!(ks_two_sample, m)?)?;
     m.add_function(wrap_pyfunction!(distribution_drift_metrics, m)?)?;
+    m.add_function(wrap_pyfunction!(symplectic_integrate_harmonic, m)?)?;
+    m.add_function(wrap_pyfunction!(symplectic_integrate_kepler, m)?)?;
+    m.add_function(wrap_pyfunction!(eval_rpn_batch, m)?)?;
+    m.add_function(wrap_pyfunction!(weighted_chi2_stats, m)?)?;
     Ok(())
 }

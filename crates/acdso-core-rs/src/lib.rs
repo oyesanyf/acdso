@@ -4,6 +4,7 @@ pub mod contracts;
 pub mod formal;
 pub mod metrics;
 pub mod pareto;
+pub mod physics;
 pub mod risk;
 pub mod stream;
 

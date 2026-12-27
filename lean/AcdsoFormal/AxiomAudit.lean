@@ -1,6 +1,7 @@
 import AcdsoFormal.Spec
 import AcdsoFormal.SLT
 import AcdsoFormal.Privacy
+import AcdsoFormal.Physics
 import AcdsoFormal.ProofBridgeFixtures
 
 -- Foundational axiom audit for all headline theorems.
@@ -19,6 +20,16 @@ import AcdsoFormal.ProofBridgeFixtures
 #print axioms AcdsoFormal.Privacy.rdp_homogeneous_composition
 #print axioms AcdsoFormal.Privacy.rdp_to_dp_monotone_delta
 #print axioms AcdsoFormal.Privacy.rdp_to_dp_monotone_sigma
+#print axioms AcdsoFormal.Physics.dim_mul_comm
+#print axioms AcdsoFormal.Physics.dim_mul_assoc
+#print axioms AcdsoFormal.Physics.dim_mul_inv_self
+#print axioms AcdsoFormal.Physics.buckingham_pi_product_dimensionless
+#print axioms AcdsoFormal.Physics.buckingham_pi_pow_dimensionless
+#print axioms AcdsoFormal.Physics.newton_per_kg_eq_accel
+#print axioms AcdsoFormal.Physics.harmonic_energy_nonneg
+#print axioms AcdsoFormal.Physics.quadrature_variance_nonneg
+#print axioms AcdsoFormal.Physics.quadrature_variance_monotone
+#print axioms AcdsoFormal.Physics.conservation_projection_sum_exact
 #print axioms AcdsoFormal.ProofBridgeFixtures.slt_margin_chain
 #print axioms AcdsoFormal.ProofBridgeFixtures.dp_composition_chain
 #print axioms AcdsoFormal.ProofBridgeFixtures.contract_range_invariant

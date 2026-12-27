@@ -45,8 +45,25 @@ UPLOAD_DIR = REPO_ROOT / "uploads"
 REPORTS_DIR = REPO_ROOT / "reports"
 LOG_DIR = REPORTS_DIR / "webui_logs"
 
-#: Formats ``run_acdso.py`` documents as loadable.
-ALLOWED_SUFFIXES = {".csv", ".xlsx", ".xls", ".parquet", ".json", ".feather", ".pkl"}
+#: Formats ``run_acdso.py`` documents as loadable (including scientific FITS/NetCDF/HDF5/ROOT).
+ALLOWED_SUFFIXES = {
+    ".csv",
+    ".xlsx",
+    ".xls",
+    ".parquet",
+    ".json",
+    ".feather",
+    ".pkl",
+    ".fits",
+    ".fit",
+    ".fts",
+    ".nc",
+    ".nc4",
+    ".cdf",
+    ".h5",
+    ".hdf5",
+    ".root",
+}
 
 MAX_UPLOAD_BYTES = 512 * 1024 * 1024
 MAX_LOG_LINES = 40_000
@@ -481,6 +498,10 @@ def _read_frame(path: Path, nrows: int | None = 50, usecols: list[str] | None = 
         return limit(pd.read_feather(path, columns=usecols))
     if suffix == ".pkl":
         return limit(pd.read_pickle(path))
+    if suffix in {".fits", ".fit", ".fts", ".nc", ".nc4", ".cdf", ".h5", ".hdf5", ".root"}:
+        from acdso.physics.io import load_scientific_file
+
+        return limit(load_scientific_file(path))
     raise ValueError(f"Unsupported file type: {suffix}")
 
 

@@ -29,22 +29,28 @@ class TestLazyImportAndZeroSubprocessInvariants:
         env["PYTHONDONTWRITEBYTECODE"] = "1"
         env["PYTHONPATH"] = str(SRC_DIR)
         code = (
-            "import subprocess, sys, time; "
-            "orig_run = subprocess.run; "
-            "orig_popen = subprocess.Popen; "
-            "calls = []; "
-            "subprocess.run = lambda *a, **kw: calls.append(('run', a)) or orig_run(*a, **kw); "
-            "subprocess.Popen = lambda *a, **kw: calls.append(('Popen', a)) or orig_popen(*a, **kw); "
-            "t0 = time.perf_counter(); "
-            "import acdso; "
-            "dt_root = time.perf_counter() - t0; "
-            "heavy = [m for m in ('numpy', 'pandas', 'scipy', 'sklearn', 'acdso.formal', 'acdso.contracts') "
-            "if m in sys.modules]; "
-            "assert not heavy, f'Eager imports on import acdso: {heavy}'; "
-            "assert dt_root < 1.0, f'Cold import acdso took {dt_root:.3f}s'; "
-            "import acdso.formal; "
-            "assert not calls, f'Subprocess spawned during import: {calls}'; "
-            "assert 'numpy' not in sys.modules and 'pandas' not in sys.modules"
+            "import subprocess, sys, time\n"
+            "orig_run = subprocess.run\n"
+            "orig_popen = subprocess.Popen\n"
+            "calls = []\n"
+            "def _tracked_run(*a, **kw):\n"
+            "    calls.append(('run', a))\n"
+            "    return orig_run(*a, **kw)\n"
+            "class _TrackedPopen(orig_popen):\n"
+            "    def __init__(self, *a, **kw):\n"
+            "        calls.append(('Popen', a))\n"
+            "        super().__init__(*a, **kw)\n"
+            "subprocess.run = _tracked_run\n"
+            "subprocess.Popen = _TrackedPopen\n"
+            "t0 = time.perf_counter()\n"
+            "import acdso\n"
+            "dt_root = time.perf_counter() - t0\n"
+            "heavy = [m for m in ('numpy', 'pandas', 'scipy', 'sklearn', 'acdso.formal', 'acdso.contracts', 'acdso.physics') if m in sys.modules]\n"
+            "assert not heavy, f'Eager imports on import acdso: {heavy}'\n"
+            "assert dt_root < 1.0, f'Cold import acdso took {dt_root:.3f}s'\n"
+            "import acdso.formal\n"
+            "assert not calls, f'Subprocess spawned during import: {calls}'\n"
+            "assert 'numpy' not in sys.modules and 'pandas' not in sys.modules\n"
         )
         proc = subprocess.run(
             [sys.executable, "-B", "-c", code],
@@ -61,12 +67,21 @@ class TestLazyImportAndZeroSubprocessInvariants:
         env["PYTHONDONTWRITEBYTECODE"] = "1"
         env["PYTHONPATH"] = str(SRC_DIR)
         code = (
-            "import subprocess; "
-            "calls = []; "
-            "subprocess.run = lambda *a, **kw: calls.append(a); "
-            "subprocess.Popen = lambda *a, **kw: calls.append(a); "
-            "import acdso.contracts; "
-            "assert not calls, f'Subprocess spawned during import acdso.contracts: {calls}'"
+            "import numpy, pandas, subprocess\n"
+            "calls = []\n"
+            "orig_run = subprocess.run\n"
+            "orig_popen = subprocess.Popen\n"
+            "def _tracked_run(*a, **kw):\n"
+            "    calls.append(('run', a))\n"
+            "    return orig_run(*a, **kw)\n"
+            "class _TrackedPopen(orig_popen):\n"
+            "    def __init__(self, *a, **kw):\n"
+            "        calls.append(('Popen', a))\n"
+            "        super().__init__(*a, **kw)\n"
+            "subprocess.run = _tracked_run\n"
+            "subprocess.Popen = _TrackedPopen\n"
+            "import acdso.contracts, acdso.physics\n"
+            "assert not calls, f'Subprocess spawned during import acdso.contracts/physics: {calls}'\n"
         )
         proc = subprocess.run(
             [sys.executable, "-B", "-c", code],
@@ -124,6 +139,7 @@ class TestStaticTypingAndPackagingIsolation:
                 "mypy",
                 "src/acdso/contracts",
                 "src/acdso/formal",
+                "src/acdso/physics",
                 "src/acdso/_rust_accel.py",
             ],
             cwd=str(REPO_ROOT),
@@ -181,7 +197,7 @@ class TestRustHygieneCIAndBundleInclusion:
             "cargo fmt --all -- --check",
             "cargo clippy --workspace --all-targets -- -D warnings",
             "cargo test --workspace",
-            "python -m mypy src/acdso/contracts src/acdso/formal src/acdso/_rust_accel.py",
+            "python -m mypy src/acdso/contracts src/acdso/formal src/acdso/physics src/acdso/_rust_accel.py",
             "python -m pyright",
             "ZERO-TOUCH PATH VIOLATION",
         ):
