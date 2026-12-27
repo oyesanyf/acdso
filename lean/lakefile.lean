@@ -1,0 +1,11 @@
+import Lake
+open Lake DSL
+
+package acdso_formal where
+  leanOptions := #[
+    ⟨`autoImplicit, false⟩
+  ]
+
+@[default_target]
+lean_lib AcdsoFormal where
+  srcDir := "."

@@ -43,7 +43,7 @@ License: MIT
 from __future__ import annotations
 
 import importlib
-from typing import Dict, Tuple
+from typing import Any, Dict, Tuple
 
 __version__ = "2.1.0"
 __author__ = "DS-TUI Development Team"
@@ -73,6 +73,9 @@ _LAZY_SUBMODULES = frozenset({
     "scale",
     # Automated Transfer Learning & Multimodal Fine-Tuning
     "transfer",
+    # Formal Verification, Proof-Bridge & Typed Data-Pipeline Contracts
+    "formal",
+    "contracts",
 })
 
 _LAZY_ATTRS: Dict[str, Tuple[str, str]] = {
@@ -191,10 +194,39 @@ _LAZY_ATTRS: Dict[str, Tuple[str, str]] = {
     "HuggingFaceAutoTrainAdapter": ("acdso.transfer.adapters", "HuggingFaceAutoTrainAdapter"),
     "VisionTransferAdapter": ("acdso.transfer.adapters", "VisionTransferAdapter"),
     "UnslothAdapter": ("acdso.transfer.adapters", "UnslothAdapter"),
+    # Formal Verification, SLT, DP Sampling & Lean Proof-State Bridge
+    "ToolchainCapability": ("acdso.formal", "ToolchainCapability"),
+    "SLTCertificate": ("acdso.formal", "SLTCertificate"),
+    "DiscreteGaussianResult": ("acdso.formal", "DiscreteGaussianResult"),
+    "DPBudgetResult": ("acdso.formal", "DPBudgetResult"),
+    "ProofStepRecord": ("acdso.formal", "ProofStepRecord"),
+    "ProofStateRecord": ("acdso.formal", "ProofStateRecord"),
+    "LeanInteractiveStep": ("acdso.formal", "LeanInteractiveStep"),
+    "LeanVerificationReport": ("acdso.formal", "LeanVerificationReport"),
+    "certify_slt_generalization": ("acdso.formal", "certify_slt_generalization"),
+    "certify_estimator_risk": ("acdso.formal", "certify_estimator_risk"),
+    "sample_discrete_gaussian": ("acdso.formal", "sample_discrete_gaussian"),
+    "compose_dp_gaussian_budget": ("acdso.formal", "compose_dp_gaussian_budget"),
+    "privatize_aggregate": ("acdso.formal", "privatize_aggregate"),
+    "detect_lean_toolchain": ("acdso.formal", "detect_lean_toolchain"),
+    "extract_proof_states": ("acdso.formal", "extract_proof_states"),
+    "export_proof_dataset": ("acdso.formal", "export_proof_dataset"),
+    "LeanInteractiveEnv": ("acdso.formal", "LeanInteractiveEnv"),
+    "verify_lean_project": ("acdso.formal", "verify_lean_project"),
+    # Data-Pipeline Contracts & Typed Execution
+    "ColumnContract": ("acdso.contracts", "ColumnContract"),
+    "DataFrameContract": ("acdso.contracts", "DataFrameContract"),
+    "ContractViolation": ("acdso.contracts", "ContractViolation"),
+    "ContractReport": ("acdso.contracts", "ContractReport"),
+    "DataContractError": ("acdso.contracts", "DataContractError"),
+    "ValidatedTabularFrame": ("acdso.contracts", "ValidatedTabularFrame"),
+    "TypedPipelineGate": ("acdso.contracts", "TypedPipelineGate"),
+    "validate_dataframe_contract": ("acdso.contracts", "validate_dataframe_contract"),
+    "validate_with_external_adapters": ("acdso.contracts", "validate_with_external_adapters"),
 }
 
 
-def __getattr__(name: str):
+def __getattr__(name: str) -> Any:
     """Lazy import for ACDSO public symbols and submodules."""
     if name in _LAZY_ATTRS:
         mod_name, attr_name = _LAZY_ATTRS[name]
@@ -343,5 +375,36 @@ __all__ = [
     "HuggingFaceAutoTrainAdapter",
     "VisionTransferAdapter",
     "UnslothAdapter",
+    # Formal Verification, SLT, DP Sampling & Lean Proof-State Bridge
+    "formal",
+    "ToolchainCapability",
+    "SLTCertificate",
+    "DiscreteGaussianResult",
+    "DPBudgetResult",
+    "ProofStepRecord",
+    "ProofStateRecord",
+    "LeanInteractiveStep",
+    "LeanVerificationReport",
+    "certify_slt_generalization",
+    "certify_estimator_risk",
+    "sample_discrete_gaussian",
+    "compose_dp_gaussian_budget",
+    "privatize_aggregate",
+    "detect_lean_toolchain",
+    "extract_proof_states",
+    "export_proof_dataset",
+    "LeanInteractiveEnv",
+    "verify_lean_project",
+    # Data-Pipeline Contracts & Typed Execution
+    "contracts",
+    "ColumnContract",
+    "DataFrameContract",
+    "ContractViolation",
+    "ContractReport",
+    "DataContractError",
+    "ValidatedTabularFrame",
+    "TypedPipelineGate",
+    "validate_dataframe_contract",
+    "validate_with_external_adapters",
 ]
 

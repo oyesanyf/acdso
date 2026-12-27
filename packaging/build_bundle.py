@@ -25,6 +25,7 @@ EXCLUDE_DIR_NAMES = frozenset(
         ".pytest_cache",
         ".mypy_cache",
         ".git",
+        ".lake",
         "target",
         "dist",
         "build",

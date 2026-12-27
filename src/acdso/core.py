@@ -31,7 +31,7 @@ import tracemalloc
 import warnings
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import asdict, dataclass, field
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 import pandas as pd
@@ -3211,6 +3211,157 @@ class _ACDSOEngineV3:
         return self
 
 
+def _extract_target_columns(y: Any) -> List[str]:
+    """Extract target column name(s) from Series or DataFrame y, if present."""
+    if isinstance(y, pd.Series) and y.name is not None:
+        return [str(y.name)]
+    if isinstance(y, pd.DataFrame):
+        return [str(c) for c in y.columns]
+    return []
+
+
+def _coerce_X_to_dataframe(X: Any, contract_cols: List[str]) -> pd.DataFrame:
+    """Coerce X to a pandas DataFrame for contract validation."""
+    if isinstance(X, pd.DataFrame):
+        return X
+    X_arr = X.toarray() if hasattr(X, "toarray") and hasattr(X, "shape") else np.asarray(X)
+    if X_arr.ndim == 1:
+        X_arr = X_arr.reshape(-1, 1)
+    if X_arr.ndim == 2 and len(contract_cols) == X_arr.shape[1]:
+        return pd.DataFrame(X_arr, columns=contract_cols)
+    return pd.DataFrame(X_arr, columns=[f"col_{i}" for i in range(X_arr.shape[1])])
+
+
+def _validate_estimator_contract(
+    X: Any,
+    *,
+    contract: Any,
+    y: Any = None,
+    target_columns: Sequence[str] = (),
+    for_inference: bool = False,
+) -> Dict[str, Any]:
+    """Validate X (and optional y target column) against DataFrameContract."""
+    from acdso.contracts.schema import DataFrameContract
+    from acdso.contracts.validator import validate_dataframe_contract
+
+    contract_obj = (
+        DataFrameContract.from_dict(contract)
+        if isinstance(contract, dict)
+        else contract
+    )
+    t_cols = [str(c) for c in target_columns]
+
+    if for_inference:
+        eff_contract = contract_obj.for_inference(t_cols) if t_cols else contract_obj
+        df_x = _coerce_X_to_dataframe(X, eff_contract.column_names())
+        return validate_dataframe_contract(df_x, eff_contract, raise_on_error=True).to_dict()
+
+    if isinstance(X, pd.DataFrame) and t_cols:
+        missing_targets = [c for c in t_cols if c not in X.columns]
+        eff_contract = contract_obj.for_inference(missing_targets) if missing_targets else contract_obj
+    else:
+        missing_targets = [c for c in t_cols if c in contract_obj.column_names()]
+        eff_contract = contract_obj.for_inference(missing_targets) if missing_targets else contract_obj
+
+    df_x = _coerce_X_to_dataframe(X, eff_contract.column_names())
+    report = validate_dataframe_contract(df_x, eff_contract, raise_on_error=True)
+
+    # Also validate y against any target ColumnContract declared on contract_obj
+    if y is not None and missing_targets:
+        target_specs = [
+            spec for spec in contract_obj.columns if spec.name in set(missing_targets)
+        ]
+        if target_specs:
+            target_contract = DataFrameContract(
+                columns=target_specs,
+                allow_extra_columns=True,
+                min_rows=contract_obj.min_rows,
+                max_rows=contract_obj.max_rows,
+            )
+            if isinstance(y, pd.DataFrame):
+                df_y = y
+            elif isinstance(y, pd.Series):
+                t_name = str(y.name) if y.name is not None else target_specs[0].name
+                df_y = y.to_frame(name=t_name)
+            else:
+                df_y = pd.DataFrame({target_specs[0].name: np.asarray(y)})
+            validate_dataframe_contract(df_y, target_contract, raise_on_error=True)
+
+    return report.to_dict()
+
+
+def _compute_estimator_slt_certificate(
+    estimator: Pipeline,
+    X: Any,
+    y: Any,
+    *,
+    task: str,
+) -> Dict[str, Any]:
+    """Compute a Statistical Learning Theory (SLT) generalization certificate for a fitted estimator."""
+    from acdso.formal.slt import certify_estimator_risk
+
+    X_in = X.toarray() if hasattr(X, "toarray") and hasattr(X, "shape") else X
+    y_pred = np.asarray(estimator.predict(X_in))
+
+    n_samples = int(len(y_pred))
+    if isinstance(X, pd.DataFrame):
+        n_features = max(1, int(X.shape[1]))
+        num_cols = [
+            c
+            for c in X.columns
+            if pd.api.types.is_numeric_dtype(X[c].dtype) and not pd.api.types.is_bool_dtype(X[c].dtype)
+        ]
+        if num_cols:
+            X_num = np.nan_to_num(
+                X[num_cols].to_numpy(dtype=np.float64, na_value=np.nan),
+                nan=0.0,
+                posinf=0.0,
+                neginf=0.0,
+            )
+        else:
+            X_num = None
+    else:
+        X_arr = np.asarray(X_in)
+        if X_arr.ndim == 1:
+            X_arr = X_arr.reshape(-1, 1)
+        n_features = max(1, int(X_arr.shape[1]) if X_arr.ndim >= 2 else 1)
+        X_num = (
+            np.nan_to_num(X_arr.astype(np.float64), nan=0.0, posinf=0.0, neginf=0.0)
+            if np.issubdtype(X_arr.dtype, np.number)
+            else None
+        )
+
+    if task == "classification":
+        y_arr = np.asarray(y)
+        emp_risk = float(np.mean(y_arr != y_pred)) if n_samples > 0 else 0.0
+        cert = certify_estimator_risk(
+            X=X_num,
+            empirical_risk=emp_risk,
+            n_samples=max(1, n_samples),
+            n_features=n_features,
+            value_range=1.0,
+            task="classification",
+        )
+    else:
+        y_true_f = np.asarray(y, dtype=np.float64)
+        y_pred_f = np.asarray(y_pred, dtype=np.float64)
+        emp_risk = float(np.mean((y_true_f - y_pred_f) ** 2)) if n_samples > 0 else 0.0
+        val_range = float(np.ptp(y_true_f)) if y_true_f.size > 0 else 1.0
+        if not math.isfinite(val_range) or val_range <= 0.0:
+            val_range = 1.0
+        cert = certify_estimator_risk(
+            X=X_num,
+            y_true=y_true_f.tolist(),
+            y_pred=y_pred_f.tolist(),
+            empirical_risk=emp_risk,
+            n_samples=max(1, n_samples),
+            n_features=n_features,
+            value_range=val_range,
+            task="regression",
+        )
+    return cert.to_dict()
+
+
 class ACDSOClassifier(BaseEstimator, ClassifierMixin):
     """
     ACDSO v3.0 Classifier - Risk-Optimized AutoML for Classification.
@@ -3325,6 +3476,8 @@ class ACDSOClassifier(BaseEstimator, ClassifierMixin):
         transfer_backbone: Optional[str] = None,
         transfer_strategy: str = "auto",
         image_cols: Optional[List[str]] = None,
+        data_contract: Optional[Any] = None,
+        certify_slt: bool = False,
     ) -> None:
         self.scorer = scorer
         self.cv = cv
@@ -3350,6 +3503,8 @@ class ACDSOClassifier(BaseEstimator, ClassifierMixin):
         self.transfer_backbone = transfer_backbone
         self.transfer_strategy = transfer_strategy
         self.image_cols = image_cols
+        self.data_contract = data_contract
+        self.certify_slt = certify_slt
 
         # Fitted attributes
         self.best_estimator_: Optional[Pipeline] = None
@@ -3357,6 +3512,9 @@ class ACDSOClassifier(BaseEstimator, ClassifierMixin):
         self.pareto_front_: Optional[List[Dict[str, Any]]] = None
         self.audit_trail_: Optional[Dict[str, Any]] = None
         self.cv_strategy_: Optional[str] = None
+        self.contract_report_: Optional[Dict[str, Any]] = None
+        self.slt_certificate_: Optional[Dict[str, Any]] = None
+        self._target_columns_: List[str] = []
         self._engine: Optional[_ACDSOEngineV3] = None
 
     def fit(
@@ -3391,6 +3549,14 @@ class ACDSOClassifier(BaseEstimator, ClassifierMixin):
         self : ACDSOClassifier
             Fitted estimator.
         """
+        self._target_columns_ = _extract_target_columns(y)
+        self.contract_report_ = None
+        self.slt_certificate_ = None
+        if self.data_contract is not None:
+            self.contract_report_ = _validate_estimator_contract(
+                X, y=y, contract=self.data_contract, target_columns=self._target_columns_
+            )
+
         eff_strategy = self.cv_strategy if cv_strategy is None else cv_strategy
         self._engine = _ACDSOEngineV3(
             task="classification",
@@ -3426,6 +3592,13 @@ class ACDSOClassifier(BaseEstimator, ClassifierMixin):
         self.pareto_front_ = self._engine.audit_trail_.get("pareto_front")
         self.audit_trail_ = self._engine.audit_trail_
         self.cv_strategy_ = self._engine.cv_strategy_
+        if self.contract_report_ is not None:
+            self.audit_trail_["contract_report"] = self.contract_report_
+        if self.certify_slt:
+            self.slt_certificate_ = _compute_estimator_slt_certificate(
+                self.best_estimator_, X, y, task="classification"
+            )
+            self.audit_trail_["slt_certificate"] = self.slt_certificate_
         
         # Store adjusted scorer internally without mutating public estimator param `scorer`
         self._effective_scorer_ = getattr(self._engine, "_adjusted_scorer", self.scorer)
@@ -3448,6 +3621,13 @@ class ACDSOClassifier(BaseEstimator, ClassifierMixin):
         """
         if self.best_estimator_ is None:
             raise RuntimeError("ACDSOClassifier is not fitted. Call fit() first.")
+        if self.data_contract is not None:
+            _validate_estimator_contract(
+                X,
+                contract=self.data_contract,
+                target_columns=getattr(self, "_target_columns_", []),
+                for_inference=True,
+            )
         X_in = X.toarray() if hasattr(X, "toarray") and hasattr(X, "shape") else X
         return self.best_estimator_.predict(X_in)
 
@@ -3472,6 +3652,13 @@ class ACDSOClassifier(BaseEstimator, ClassifierMixin):
         """
         if self.best_estimator_ is None:
             raise RuntimeError("ACDSOClassifier is not fitted. Call fit() first.")
+        if self.data_contract is not None:
+            _validate_estimator_contract(
+                X,
+                contract=self.data_contract,
+                target_columns=getattr(self, "_target_columns_", []),
+                for_inference=True,
+            )
         if hasattr(self.best_estimator_, "predict_proba"):
             X_in = X.toarray() if hasattr(X, "toarray") and hasattr(X, "shape") else X
             return self.best_estimator_.predict_proba(X_in)
@@ -3495,6 +3682,13 @@ class ACDSOClassifier(BaseEstimator, ClassifierMixin):
         """
         if self.best_estimator_ is None:
             raise RuntimeError("ACDSOClassifier is not fitted. Call fit() first.")
+        if self.data_contract is not None:
+            _validate_estimator_contract(
+                X,
+                contract=self.data_contract,
+                target_columns=getattr(self, "_target_columns_", []),
+                for_inference=True,
+            )
         scorer_name = getattr(self, "_effective_scorer_", self.scorer)
         scorer = get_scorer(scorer_name)
         X_in = X.toarray() if hasattr(X, "toarray") and hasattr(X, "shape") else X
@@ -3606,6 +3800,8 @@ class ACDSORegressor(BaseEstimator, RegressorMixin):
         transfer_backbone: Optional[str] = None,
         transfer_strategy: str = "auto",
         image_cols: Optional[List[str]] = None,
+        data_contract: Optional[Any] = None,
+        certify_slt: bool = False,
     ) -> None:
         self.scorer = scorer
         self.cv = cv
@@ -3631,6 +3827,8 @@ class ACDSORegressor(BaseEstimator, RegressorMixin):
         self.transfer_backbone = transfer_backbone
         self.transfer_strategy = transfer_strategy
         self.image_cols = image_cols
+        self.data_contract = data_contract
+        self.certify_slt = certify_slt
 
         # Fitted attributes
         self.best_estimator_: Optional[Pipeline] = None
@@ -3638,6 +3836,9 @@ class ACDSORegressor(BaseEstimator, RegressorMixin):
         self.pareto_front_: Optional[List[Dict[str, Any]]] = None
         self.audit_trail_: Optional[Dict[str, Any]] = None
         self.cv_strategy_: Optional[str] = None
+        self.contract_report_: Optional[Dict[str, Any]] = None
+        self.slt_certificate_: Optional[Dict[str, Any]] = None
+        self._target_columns_: List[str] = []
         self._engine: Optional[_ACDSOEngineV3] = None
 
     def fit(
@@ -3666,6 +3867,14 @@ class ACDSORegressor(BaseEstimator, RegressorMixin):
         self : ACDSORegressor
             Fitted estimator.
         """
+        self._target_columns_ = _extract_target_columns(y)
+        self.contract_report_ = None
+        self.slt_certificate_ = None
+        if self.data_contract is not None:
+            self.contract_report_ = _validate_estimator_contract(
+                X, y=y, contract=self.data_contract, target_columns=self._target_columns_
+            )
+
         eff_strategy = self.cv_strategy if cv_strategy is None else cv_strategy
         self._engine = _ACDSOEngineV3(
             task="regression",
@@ -3701,6 +3910,13 @@ class ACDSORegressor(BaseEstimator, RegressorMixin):
         self.pareto_front_ = self._engine.audit_trail_.get("pareto_front")
         self.audit_trail_ = self._engine.audit_trail_
         self.cv_strategy_ = self._engine.cv_strategy_
+        if self.contract_report_ is not None:
+            self.audit_trail_["contract_report"] = self.contract_report_
+        if self.certify_slt:
+            self.slt_certificate_ = _compute_estimator_slt_certificate(
+                self.best_estimator_, X, y, task="regression"
+            )
+            self.audit_trail_["slt_certificate"] = self.slt_certificate_
         
         # Store adjusted scorer internally without mutating public estimator param `scorer`
         self._effective_scorer_ = getattr(self._engine, "_adjusted_scorer", self.scorer)
@@ -3723,6 +3939,13 @@ class ACDSORegressor(BaseEstimator, RegressorMixin):
         """
         if self.best_estimator_ is None:
             raise RuntimeError("ACDSORegressor is not fitted. Call fit() first.")
+        if self.data_contract is not None:
+            _validate_estimator_contract(
+                X,
+                contract=self.data_contract,
+                target_columns=getattr(self, "_target_columns_", []),
+                for_inference=True,
+            )
         X_in = X.toarray() if hasattr(X, "toarray") and hasattr(X, "shape") else X
         return self.best_estimator_.predict(X_in)
 
@@ -3744,6 +3967,13 @@ class ACDSORegressor(BaseEstimator, RegressorMixin):
         """
         if self.best_estimator_ is None:
             raise RuntimeError("ACDSORegressor is not fitted. Call fit() first.")
+        if self.data_contract is not None:
+            _validate_estimator_contract(
+                X,
+                contract=self.data_contract,
+                target_columns=getattr(self, "_target_columns_", []),
+                for_inference=True,
+            )
         scorer_name = getattr(self, "_effective_scorer_", self.scorer)
         scorer = get_scorer(scorer_name)
         X_in = X.toarray() if hasattr(X, "toarray") and hasattr(X, "shape") else X

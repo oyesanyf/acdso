@@ -2243,16 +2243,17 @@ def compare_datasets(
 def validate_data(
     df: pd.DataFrame,
     rules: Optional[Dict[str, Any]] = None,
+    contract: Optional[Any] = None,
 ) -> Dict[str, Any]:
     """
-    Validate data against quality rules.
+    Validate data against quality rules and an optional DataFrameContract.
     
     Parameters
     ----------
     df : pd.DataFrame
         DataFrame to validate.
     rules : Dict[str, Any], optional
-        Validation rules. If None, uses default rules.
+        Validation rules. If None (and ``contract`` is None), uses default rules.
         
         Supported rules:
         - max_missing_pct: Maximum missing percentage per column
@@ -2260,6 +2261,8 @@ def validate_data(
         - required_columns: List of required columns
         - column_types: Dict mapping columns to expected types
         - value_ranges: Dict mapping columns to (min, max) tuples
+    contract : DataFrameContract or dict, optional
+        Declarative DataFrameContract to validate against and merge into the report.
     
     Returns
     -------
@@ -2279,12 +2282,15 @@ def validate_data(
     >>> print(result['failures'])
     """
     if rules is None:
-        rules = {
-            "max_missing_pct": 0.5,
-            "max_duplicate_pct": 0.1,
-        }
+        if contract is None:
+            rules = {
+                "max_missing_pct": 0.5,
+                "max_duplicate_pct": 0.1,
+            }
+        else:
+            rules = {}
     
-    result = {
+    result: Dict[str, Any] = {
         "passed": True,
         "checks_run": 0,
         "checks_passed": 0,
@@ -2398,7 +2404,36 @@ def validate_data(
             })
         else:
             result["checks_passed"] += 1
-    
+
+    if contract is not None:
+        from acdso.contracts.schema import DataFrameContract
+        from acdso.contracts.validator import validate_dataframe_contract
+
+        contract_obj = (
+            DataFrameContract.from_dict(contract)
+            if isinstance(contract, dict)
+            else contract
+        )
+        contract_report = validate_dataframe_contract(
+            df, contract_obj, raise_on_error=False
+        )
+        result["checks_run"] += 1
+        if contract_report.passed:
+            result["checks_passed"] += 1
+        else:
+            result["passed"] = False
+            for viol in contract_report.violations:
+                result["failures"].append({
+                    "rule": f"contract:{viol.rule}",
+                    "column": viol.column,
+                    "message": viol.message,
+                    "count": viol.count,
+                    "details": viol.details,
+                })
+        for warn in contract_report.warnings:
+            result["warnings"].append(warn.message)
+        result["contract_report"] = contract_report.to_dict()
+
     return result
 
 

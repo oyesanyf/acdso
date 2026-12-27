@@ -7,23 +7,23 @@ pure-Python / NumPy / SciPy implementations with zero feature loss.
 
 from __future__ import annotations
 
+import importlib
 import os
+from types import ModuleType
 from typing import Any, Dict, Optional
 
-_RUST_CORE: Any = None
-_LOADED = False
+_RUST_CORE: Optional[ModuleType] = None
+_LOADED: bool = False
 
 
-def get_rust_core() -> Optional[Any]:
+def get_rust_core() -> Optional[ModuleType]:
     """Return the compiled ``acdso._rust_core`` module when available, else ``None``."""
     global _RUST_CORE, _LOADED
     if os.environ.get("ACDSO_DISABLE_RUST", "").strip().lower() in ("1", "true", "yes"):
         return None
     if not _LOADED:
         try:
-            from acdso import _rust_core as _rs  # type: ignore[attr-defined]
-
-            _RUST_CORE = _rs
+            _RUST_CORE = importlib.import_module("acdso._rust_core")
         except Exception:
             _RUST_CORE = None
         _LOADED = True
@@ -41,7 +41,9 @@ def rust_backend_info() -> Dict[str, Any]:
             "available": False,
         }
     try:
-        info = dict(rs.rust_backend_info())
+        info_fn = getattr(rs, "rust_backend_info")
+        raw_info = info_fn()
+        info: Dict[str, Any] = {str(k): v for k, v in dict(raw_info).items()}
         info["available"] = True
         return info
     except Exception:

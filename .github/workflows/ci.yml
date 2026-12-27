@@ -28,6 +28,32 @@ jobs:
           node --check src/acdso/webui/static/charts.js
           node --check src/acdso/webui/static/workbench.js
 
+  lean-formal-proofs:
+    name: Lean 4 Formal Proofs & Bridge
+    runs-on: ubuntu-latest
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Lean 4 formal proofs (AcdsoFormal)
+        uses: leanprover/lean-action@v1
+        with:
+          lake-package-directory: "lean"
+      - name: Run Lean 4 Axiom Audit (zero sorry / standard axioms only)
+        run: |
+          cd lean
+          lake env lean AcdsoFormal/AxiomAudit.lean
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Verify live Lean 4 proof-state bridge & interactive environment
+        env:
+          PYTHONPATH: src
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r docs/requirements.txt "pytest>=7.0"
+          pytest tests/test_formal_lean.py -v
+
   transfer-learning-tests:
     name: Transfer Learning & Multimodal Suite (CPU PyTorch)
     runs-on: ubuntu-latest
@@ -88,7 +114,7 @@ jobs:
         shell: bash
         run: |
           python -m pip install --upgrade pip
-          python -m pip install "maturin>=1.7,<2.0" "pytest>=7.0"
+          python -m pip install "maturin>=1.7,<2.0" "pytest>=7.0" "mypy>=1.8.0" "pyright>=1.1.350"
           python -m pip install -r docs/requirements.txt
           PY_EXE="$(python -c 'import sys; print(sys.executable)')"
           python -m maturin build --release --out dist/wheels --interpreter "${PY_EXE}"
@@ -103,6 +129,12 @@ jobs:
           else
             ./target/release/acdso-launcher --health-check
           fi
+
+      - name: Run Python static type checks (mypy & pyright)
+        shell: bash
+        run: |
+          python -m mypy src/acdso/contracts src/acdso/formal src/acdso/_rust_accel.py
+          python -m pyright
 
       - name: Run full pytest suite (Python + Rust parity + TUI + WebUI + Packaging)
         shell: bash

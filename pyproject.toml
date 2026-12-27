@@ -188,13 +188,28 @@ transfer-full = [
     "sentence-transformers>=2.2.0",
 ]
 
-# Development
+# Development & Typing / Contracts / Formal extras
+contracts = [
+    "pandera>=0.18.0",
+    "great-expectations>=0.18.0",
+    "polars>=0.20.0",
+]
+typing = [
+    "mypy>=1.8.0",
+    "pyright>=1.1.350",
+    "pandas-stubs>=1.5.0",
+]
+formal = [
+    "lean-dojo>=2.0.0",
+]
+
 dev = [
     "pytest>=7.0.0",
     "pytest-cov>=4.0.0",
     "black>=22.0.0",
     "isort>=5.10.0",
-    "mypy>=0.990",
+    "mypy>=1.8.0",
+    "pyright>=1.1.350",
     "flake8>=5.0.0",
 ]
 
@@ -247,10 +262,21 @@ profile = "black"
 line_length = 120
 
 [tool.mypy]
-python_version = "3.8"
+python_version = "3.9"
 warn_return_any = true
 warn_unused_configs = true
 ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = [
+    "acdso.contracts.*",
+    "acdso.formal.*",
+    "acdso._rust_accel",
+]
+strict = true
+disallow_untyped_defs = true
+disallow_any_generics = true
+warn_unreachable = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

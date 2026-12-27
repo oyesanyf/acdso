@@ -1,8 +1,10 @@
 //! PyO3 native extension module (`acdso._rust_core`) exposing Rayon-parallelized
-//! Rust numerical & streaming kernels from `acdso-core-rs` to Python.
+//! Rust numerical, formal-verification, DP sampling, and contract kernels from
+//! `acdso-core-rs` to Python.
 
 // PyO3 #[pyfunction] macro can generate PyErr -> PyErr `.into()` conversions.
 #![allow(clippy::useless_conversion)]
+#![allow(clippy::too_many_arguments)]
 
 use std::borrow::Cow;
 
@@ -11,6 +13,11 @@ use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyList};
 
+use acdso_core_rs::contracts::{
+    self as rs_contracts, ColumnConstraintSpec, ColumnDType, DTypeExpectation, TypedColumn,
+    TypedColumnData, TypedTable,
+};
+use acdso_core_rs::formal as rs_formal;
 use acdso_core_rs::metrics as rs_metrics;
 use acdso_core_rs::pareto::{self as rs_pareto, CandidateMetrics};
 use acdso_core_rs::risk as rs_risk;
@@ -47,6 +54,166 @@ fn array2_f64_row_major<'a>(arr: &'a PyReadonlyArray2<'a, f64>) -> (Cow<'a, [f64
             (Cow::Owned(out), n_rows, n_cols)
         }
     }
+}
+
+fn dict_opt<'py, T>(d: &Bound<'py, PyDict>, key: &str) -> PyResult<Option<T>>
+where
+    for<'a> T: FromPyObject<'a, 'py>,
+    for<'a> <T as FromPyObject<'a, 'py>>::Error: Into<PyErr>,
+{
+    match d.get_item(key)? {
+        Some(v) if !v.is_none() => v.extract::<T>().map(Some).map_err(Into::into),
+        _ => Ok(None),
+    }
+}
+
+type PyTypedColumnInput<'py> = (String, String, Bound<'py, PyAny>, Option<Vec<bool>>);
+
+fn parse_typed_table(columns: Vec<PyTypedColumnInput<'_>>) -> PyResult<TypedTable> {
+    let mut parsed_cols = Vec::with_capacity(columns.len());
+    for (name, dtype_str, values_any, valid_opt) in columns {
+        let dtype = ColumnDType::parse_strict(&dtype_str).map_err(PyValueError::new_err)?;
+        let data = match dtype {
+            ColumnDType::Int64 => {
+                let vals: Vec<i64> =
+                    if let Ok(arr) = values_any.extract::<PyReadonlyArray1<'_, i64>>() {
+                        array1_i64_cow(&arr).into_owned()
+                    } else {
+                        values_any.extract::<Vec<i64>>()?
+                    };
+                let valid = valid_opt.unwrap_or_else(|| vec![true; vals.len()]);
+                TypedColumnData::Int64 {
+                    values: vals,
+                    valid,
+                }
+            }
+            ColumnDType::DatetimeEpoch => {
+                let vals: Vec<i64> =
+                    if let Ok(arr) = values_any.extract::<PyReadonlyArray1<'_, i64>>() {
+                        array1_i64_cow(&arr).into_owned()
+                    } else {
+                        values_any.extract::<Vec<i64>>()?
+                    };
+                let valid = valid_opt.unwrap_or_else(|| vec![true; vals.len()]);
+                TypedColumnData::DatetimeEpoch {
+                    values: vals,
+                    valid,
+                }
+            }
+            ColumnDType::Float64 => {
+                let vals: Vec<f64> =
+                    if let Ok(arr) = values_any.extract::<PyReadonlyArray1<'_, f64>>() {
+                        array1_f64_cow(&arr).into_owned()
+                    } else {
+                        values_any.extract::<Vec<f64>>()?
+                    };
+                let valid = valid_opt.unwrap_or_else(|| vec![true; vals.len()]);
+                TypedColumnData::Float64 {
+                    values: vals,
+                    valid,
+                }
+            }
+            ColumnDType::Bool => {
+                let vals: Vec<bool> =
+                    if let Ok(arr) = values_any.extract::<PyReadonlyArray1<'_, bool>>() {
+                        match arr.as_slice() {
+                            Ok(s) => s.to_vec(),
+                            Err(_) => arr.as_array().iter().copied().collect(),
+                        }
+                    } else {
+                        values_any.extract::<Vec<bool>>()?
+                    };
+                let valid = valid_opt.unwrap_or_else(|| vec![true; vals.len()]);
+                TypedColumnData::Bool {
+                    values: vals,
+                    valid,
+                }
+            }
+            ColumnDType::Utf8 => {
+                let raw_vals: Vec<Option<String>> = values_any.extract::<Vec<Option<String>>>()?;
+                let n = raw_vals.len();
+                let mut vals = Vec::with_capacity(n);
+                let mut auto_valid = Vec::with_capacity(n);
+                for opt_s in raw_vals {
+                    match opt_s {
+                        Some(s) => {
+                            vals.push(s);
+                            auto_valid.push(true);
+                        }
+                        None => {
+                            vals.push(String::new());
+                            auto_valid.push(false);
+                        }
+                    }
+                }
+                let valid = match valid_opt {
+                    Some(mask) => {
+                        if mask.len() != auto_valid.len() {
+                            return Err(PyValueError::new_err(format!(
+                                "Column '{name}' valid mask length ({}) != value length ({})",
+                                mask.len(),
+                                auto_valid.len()
+                            )));
+                        }
+                        mask.into_iter()
+                            .zip(auto_valid)
+                            .map(|(m, a)| m && a)
+                            .collect()
+                    }
+                    None => auto_valid,
+                };
+                TypedColumnData::Utf8 {
+                    values: vals,
+                    valid,
+                }
+            }
+        };
+        parsed_cols.push(TypedColumn { name, data });
+    }
+    TypedTable::try_new(parsed_cols).map_err(PyValueError::new_err)
+}
+
+fn parse_constraint_specs(specs: Vec<Bound<'_, PyDict>>) -> PyResult<Vec<ColumnConstraintSpec>> {
+    let mut out = Vec::with_capacity(specs.len());
+    for d in specs {
+        let name: String = dict_opt(&d, "name")?
+            .ok_or_else(|| PyValueError::new_err("Each column spec dict must include 'name'"))?;
+        let dtype = match dict_opt::<String>(&d, "dtype")? {
+            Some(s) => Some(DTypeExpectation::parse(&s).map_err(PyValueError::new_err)?),
+            None => None,
+        };
+        let reference_values = match d.get_item("reference_values")? {
+            Some(v) if !v.is_none() => {
+                if let Ok(arr) = v.extract::<PyReadonlyArray1<'_, f64>>() {
+                    Some(array1_f64_cow(&arr).into_owned())
+                } else {
+                    Some(v.extract::<Vec<f64>>()?)
+                }
+            }
+            _ => None,
+        };
+
+        out.push(ColumnConstraintSpec {
+            name,
+            dtype,
+            required: dict_opt::<bool>(&d, "required")?.unwrap_or(true),
+            nullable: dict_opt::<bool>(&d, "nullable")?.unwrap_or(true),
+            max_missing_ratio: dict_opt::<f64>(&d, "max_missing_ratio")?,
+            allow_inf: dict_opt::<bool>(&d, "allow_inf")?.unwrap_or(false),
+            min_value: dict_opt::<f64>(&d, "min_value")?,
+            max_value: dict_opt::<f64>(&d, "max_value")?,
+            allowed_values: dict_opt::<Vec<String>>(&d, "allowed_values")?,
+            unique: dict_opt::<bool>(&d, "unique")?.unwrap_or(false),
+            mean_range: dict_opt::<(f64, f64)>(&d, "mean_range")?,
+            std_range: dict_opt::<(f64, f64)>(&d, "std_range")?,
+            reference_values,
+            ks_alpha: dict_opt::<f64>(&d, "ks_alpha")?,
+            max_psi: dict_opt::<f64>(&d, "max_psi")?,
+            max_js_divergence: dict_opt::<f64>(&d, "max_js_divergence")?,
+            n_bins: dict_opt::<usize>(&d, "n_bins")?.unwrap_or(10),
+        });
+    }
+    Ok(out)
 }
 
 /// Return diagnostic metadata about the native Rust extension.
@@ -227,6 +394,257 @@ fn stream_profile_csv(py: Python<'_>, path: &str, buf_bytes: usize) -> PyResult<
     Ok(out.unbind())
 }
 
+// ---------------------------------------------------------------------------
+// Formal Verification, DP Sampling & Data-Pipeline Contract Exports
+// ---------------------------------------------------------------------------
+
+/// Sample exact CKS20 Discrete Gaussian noise `N_Z(0, sigma^2)` with DP budget certificate.
+#[pyfunction]
+#[pyo3(signature = (count, sigma, sensitivity=1.0, delta=1e-5, rdp_alpha=None, seed=None))]
+fn sample_discrete_gaussian(
+    py: Python<'_>,
+    count: usize,
+    sigma: f64,
+    sensitivity: f64,
+    delta: f64,
+    rdp_alpha: Option<f64>,
+    seed: Option<u64>,
+) -> PyResult<Py<PyDict>> {
+    let res = py
+        .detach(|| {
+            rs_formal::sample_discrete_gaussian_certified(
+                count,
+                sigma,
+                sensitivity,
+                delta,
+                rdp_alpha,
+                seed,
+            )
+        })
+        .map_err(PyValueError::new_err)?;
+
+    let out = PyDict::new(py);
+    out.set_item("samples", res.samples)?;
+    out.set_item("sigma", res.sigma)?;
+    out.set_item("sensitivity", res.sensitivity)?;
+    out.set_item("delta", res.delta)?;
+    out.set_item("rdp_alpha", res.rdp_alpha)?;
+    out.set_item("rdp_epsilon", res.rdp_epsilon)?;
+    out.set_item("dp_epsilon", res.dp_epsilon)?;
+    out.set_item("empirical_mean", res.empirical_mean)?;
+    out.set_item("empirical_variance", res.empirical_variance)?;
+    out.set_item("theoretical_variance_upper", res.theoretical_variance_upper)?;
+    out.set_item("acceptance_rate", res.acceptance_rate)?;
+    out.set_item("lean_theorem_ref", res.lean_theorem_ref)?;
+    out.set_item("backend", res.backend)?;
+    out.set_item("certificate_sha256", res.certificate_sha256)?;
+    Ok(out.unbind())
+}
+
+/// Compute Rényi-DP optimal alpha* and `(eps, delta)`-DP budget for Discrete Gaussian noise.
+#[pyfunction]
+#[pyo3(signature = (sigma, sensitivity=1.0, delta=1e-5, rdp_alpha=None))]
+fn compute_dp_privacy_budget(
+    py: Python<'_>,
+    sigma: f64,
+    sensitivity: f64,
+    delta: f64,
+    rdp_alpha: Option<f64>,
+) -> PyResult<Py<PyDict>> {
+    let res = py
+        .detach(|| rs_formal::compute_dp_privacy_budget(sigma, sensitivity, delta, rdp_alpha))
+        .map_err(PyValueError::new_err)?;
+
+    let out = PyDict::new(py);
+    out.set_item("sigma", res.sigma)?;
+    out.set_item("sensitivity", res.sensitivity)?;
+    out.set_item("delta", res.delta)?;
+    out.set_item("rdp_alpha", res.rdp_alpha)?;
+    out.set_item("rdp_epsilon", res.rdp_epsilon)?;
+    out.set_item("dp_epsilon", res.dp_epsilon)?;
+    out.set_item("theoretical_variance_upper", res.theoretical_variance_upper)?;
+    out.set_item("lean_theorem_ref", res.lean_theorem_ref)?;
+    out.set_item("backend", res.backend)?;
+    out.set_item("certificate_sha256", res.certificate_sha256)?;
+    Ok(out.unbind())
+}
+
+/// Evaluate SLT generalization gap, minimax rate, and Weyl stability certificate.
+#[pyfunction]
+#[pyo3(signature = (
+    n_samples,
+    n_features,
+    hypothesis_complexity,
+    empirical_risk,
+    confidence_delta=0.05,
+    value_range=1.0,
+    min_singular_value=1.0,
+    perturbation_frobenius=0.0
+))]
+fn compute_slt_certificate(
+    py: Python<'_>,
+    n_samples: usize,
+    n_features: usize,
+    hypothesis_complexity: f64,
+    empirical_risk: f64,
+    confidence_delta: f64,
+    value_range: f64,
+    min_singular_value: f64,
+    perturbation_frobenius: f64,
+) -> PyResult<Py<PyDict>> {
+    let cert = py
+        .detach(|| {
+            rs_formal::compute_slt_certificate(
+                n_samples,
+                n_features,
+                hypothesis_complexity,
+                empirical_risk,
+                confidence_delta,
+                value_range,
+                min_singular_value,
+                perturbation_frobenius,
+            )
+        })
+        .map_err(PyValueError::new_err)?;
+
+    let out = PyDict::new(py);
+    out.set_item("n_samples", cert.n_samples)?;
+    out.set_item("n_features", cert.n_features)?;
+    out.set_item("hypothesis_complexity", cert.hypothesis_complexity)?;
+    out.set_item("empirical_risk", cert.empirical_risk)?;
+    out.set_item("confidence_delta", cert.confidence_delta)?;
+    out.set_item("value_range", cert.value_range)?;
+    out.set_item("generalization_gap_bound", cert.generalization_gap_bound)?;
+    out.set_item("risk_upper_bound", cert.risk_upper_bound)?;
+    out.set_item("minimax_rate_bound", cert.minimax_rate_bound)?;
+    out.set_item("min_singular_value", cert.min_singular_value)?;
+    out.set_item("perturbation_frobenius", cert.perturbation_frobenius)?;
+    out.set_item(
+        "perturbed_stability_margin",
+        cert.perturbed_stability_margin,
+    )?;
+    out.set_item("matrix_stable", cert.matrix_stable)?;
+    out.set_item("certified", cert.certified)?;
+    out.set_item("lean_theorem_ref", cert.lean_theorem_ref)?;
+    out.set_item("backend", cert.backend)?;
+    out.set_item("certificate_sha256", cert.certificate_sha256)?;
+    Ok(out.unbind())
+}
+
+/// Validate a 1D float64 array for NaN/Inf/bounds and compute Welford moments and quartiles.
+#[pyfunction]
+#[pyo3(signature = (values, min_value=None, max_value=None))]
+fn validate_numeric_column(
+    py: Python<'_>,
+    values: PyReadonlyArray1<'_, f64>,
+    min_value: Option<f64>,
+    max_value: Option<f64>,
+) -> PyResult<Py<PyDict>> {
+    let owned = array1_f64_cow(&values).into_owned();
+    let s = py.detach(|| rs_contracts::validate_numeric_column_slice(&owned, min_value, max_value));
+
+    let out = PyDict::new(py);
+    out.set_item("total_count", s.total_count)?;
+    out.set_item("finite_count", s.finite_count)?;
+    out.set_item("nan_count", s.nan_count)?;
+    out.set_item("inf_count", s.inf_count)?;
+    out.set_item("out_of_range_count", s.out_of_range_count)?;
+    out.set_item("mean", s.mean)?;
+    out.set_item("std", s.std)?;
+    out.set_item("min", s.min)?;
+    out.set_item("max", s.max)?;
+    out.set_item("q25", s.q25)?;
+    out.set_item("median", s.median)?;
+    out.set_item("q75", s.q75)?;
+    Ok(out.unbind())
+}
+
+/// Validate a typed columnar table against contract specs via Rayon-parallelized Rust kernels.
+#[pyfunction]
+#[pyo3(signature = (columns, specs, allow_extra=true, strict_order=false))]
+fn validate_typed_table_schema(
+    py: Python<'_>,
+    columns: Vec<PyTypedColumnInput<'_>>,
+    specs: Vec<Bound<'_, PyDict>>,
+    allow_extra: bool,
+    strict_order: bool,
+) -> PyResult<Py<PyDict>> {
+    let table = parse_typed_table(columns)?;
+    let parsed_specs = parse_constraint_specs(specs)?;
+
+    let report = py
+        .detach(|| table.validate_and_project(&parsed_specs, allow_extra, strict_order))
+        .map_err(PyValueError::new_err)?;
+
+    let out = PyDict::new(py);
+    out.set_item("passed", report.passed)?;
+    out.set_item("n_rows", report.n_rows)?;
+    out.set_item("n_cols", report.n_cols)?;
+
+    let viols = PyList::empty(py);
+    for v in report.violations {
+        let vd = PyDict::new(py);
+        vd.set_item("column", v.column)?;
+        vd.set_item("rule", v.rule)?;
+        vd.set_item("message", v.message)?;
+        vd.set_item("count", v.count)?;
+        viols.append(vd)?;
+    }
+    out.set_item("violations", viols)?;
+    out.set_item("projected_columns", report.projected_columns)?;
+    Ok(out.unbind())
+}
+
+/// Project typed numeric/bool/datetime columns into a flat row-major finite `f64` matrix.
+#[pyfunction]
+fn execute_typed_numeric_projection(
+    py: Python<'_>,
+    columns: Vec<PyTypedColumnInput<'_>>,
+    feature_columns: Vec<String>,
+) -> PyResult<(Vec<f64>, usize, usize, Vec<String>)> {
+    let table = parse_typed_table(columns)?;
+    let cols_out = feature_columns.clone();
+    let (flat, n_rows, n_cols) = py
+        .detach(|| table.to_f64_row_major(&feature_columns))
+        .map_err(PyValueError::new_err)?;
+    Ok((flat, n_rows, n_cols, cols_out))
+}
+
+/// Two-sample Kolmogorov-Smirnov test returning `(d_stat, p_value)`.
+#[pyfunction]
+fn ks_two_sample(
+    py: Python<'_>,
+    sample_a: PyReadonlyArray1<'_, f64>,
+    sample_b: PyReadonlyArray1<'_, f64>,
+) -> PyResult<(f64, f64)> {
+    let a = array1_f64_cow(&sample_a).into_owned();
+    let b = array1_f64_cow(&sample_b).into_owned();
+    py.detach(|| rs_contracts::ks_two_sample_statistic(&a, &b))
+        .map_err(PyValueError::new_err)
+}
+
+/// Quantile-binned Population Stability Index (PSI) and Jensen-Shannon divergence.
+#[pyfunction]
+#[pyo3(signature = (reference, current, n_bins=10))]
+fn distribution_drift_metrics(
+    py: Python<'_>,
+    reference: PyReadonlyArray1<'_, f64>,
+    current: PyReadonlyArray1<'_, f64>,
+    n_bins: usize,
+) -> PyResult<Py<PyDict>> {
+    let r = array1_f64_cow(&reference).into_owned();
+    let c = array1_f64_cow(&current).into_owned();
+    let (psi, js, bins_used) = py
+        .detach(|| rs_contracts::psi_and_js_divergence(&r, &c, n_bins))
+        .map_err(PyValueError::new_err)?;
+
+    let out = PyDict::new(py);
+    out.set_item("psi", psi)?;
+    out.set_item("js_divergence", js)?;
+    out.set_item("n_bins", bins_used)?;
+    Ok(out.unbind())
+}
+
 #[pymodule]
 fn _rust_core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(rust_backend_info, m)?)?;
@@ -239,5 +657,13 @@ fn _rust_core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(silhouette_score, m)?)?;
     m.add_function(wrap_pyfunction!(davies_bouldin_score, m)?)?;
     m.add_function(wrap_pyfunction!(stream_profile_csv, m)?)?;
+    m.add_function(wrap_pyfunction!(sample_discrete_gaussian, m)?)?;
+    m.add_function(wrap_pyfunction!(compute_dp_privacy_budget, m)?)?;
+    m.add_function(wrap_pyfunction!(compute_slt_certificate, m)?)?;
+    m.add_function(wrap_pyfunction!(validate_numeric_column, m)?)?;
+    m.add_function(wrap_pyfunction!(validate_typed_table_schema, m)?)?;
+    m.add_function(wrap_pyfunction!(execute_typed_numeric_projection, m)?)?;
+    m.add_function(wrap_pyfunction!(ks_two_sample, m)?)?;
+    m.add_function(wrap_pyfunction!(distribution_drift_metrics, m)?)?;
     Ok(())
 }
