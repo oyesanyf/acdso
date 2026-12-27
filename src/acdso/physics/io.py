@@ -11,15 +11,34 @@ Design invariants:
 
 from __future__ import annotations
 
+import glob
 import importlib
 import math
+import re
 import struct
 import sys
+from collections.abc import Mapping as AbcMapping
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Tuple, Union, cast
+from typing import (
+    Any,
+    Callable,
+    Dict,
+    Iterator,
+    List,
+    Mapping,
+    Optional,
+    Sequence,
+    Set,
+    Tuple,
+    TypeVar,
+    Union,
+    cast,
+)
 
 import numpy as np
 import pandas as pd
+
+_StateT = TypeVar("_StateT")
 
 SCIENTIFIC_SUFFIXES = frozenset({".fits", ".fit", ".fts", ".nc", ".nc4", ".cdf", ".h5", ".hdf5", ".root"})
 
@@ -644,6 +663,919 @@ def load_root_table(
             f"ROOT object '{target_key}' in '{path}' ({getattr(obj, 'classname', type(obj).__name__)}) "
             "is neither a TTree nor a 1D/2D histogram (TH1/TH2)."
         )
+
+
+def _is_remote_root_uri(path_str: str) -> bool:
+    return path_str.startswith(("root://", "http://", "https://", "s3://", "gs://"))
+
+
+def _branch_jagged_metadata(branch: Any) -> Tuple[bool, str, str]:
+    """Classify a ROOT TBranch as jagged/variable-length vs fixed scalar."""
+    typename = str(getattr(branch, "typename", ""))
+    interp = getattr(branch, "interpretation", None)
+    interp_cls = type(interp).__name__ if interp is not None else ""
+    t_lower = typename.lower()
+    is_jagged = (
+        any(tok in interp_cls for tok in ("Jagged", "STL", "Vector"))
+        or "vector<" in t_lower
+        or ("[" in typename and "]" in typename)
+    )
+    if not is_jagged:
+        shape = getattr(getattr(interp, "inner_dtype", None), "shape", ())
+        if shape and len(shape) > 0:
+            is_jagged = True
+    return is_jagged, typename, interp_cls
+
+
+def _pick_default_root_tree(rf: Any, path_label: str) -> str:
+    """Select the largest TTree in an opened uproot file and strip any ROOT cycle suffix."""
+    best_key: Optional[str] = None
+    best_entries = -1
+    for key in rf.keys():
+        cand = rf[key]
+        if _is_root_ttree(cand):
+            n_ent = int(getattr(cand, "num_entries", 0))
+            if n_ent > best_entries:
+                best_entries = n_ent
+                best_key = str(key)
+    if best_key is None:
+        raise ValueError(f"ROOT file '{path_label}' contains no TTree keys.")
+    return best_key.split(";", 1)[0]
+
+
+def _resolve_root_file_tree_map(
+    filepaths: Union[str, Path, Sequence[Union[str, Path]], Mapping[Union[str, Path], str]],
+    tree: Optional[str],
+    uproot: Any,
+) -> Tuple[Dict[str, str], str]:
+    """Normalize single file, glob pattern, file list, or {path: tree} map into uproot.iterate input."""
+    if isinstance(filepaths, AbcMapping):
+        if len(filepaths) == 0:
+            raise ValueError("filepaths mapping must be non-empty.")
+        resolved_map: Dict[str, str] = {}
+        first_tree_name: Optional[str] = None
+        for k_path, v_tree in filepaths.items():
+            p_str = str(k_path)
+            if not _is_remote_root_uri(p_str) and not Path(p_str).is_file():
+                raise FileNotFoundError(f"ROOT file not found: {p_str}")
+            t_str = str(v_tree)
+            resolved_map[p_str] = t_str
+            if first_tree_name is None:
+                first_tree_name = t_str
+        return resolved_map, (first_tree_name or "")
+
+    raw_items: List[str] = []
+    if isinstance(filepaths, (str, Path)):
+        raw_items = [str(filepaths)]
+    else:
+        raw_items = [str(item) for item in filepaths]
+    if not raw_items:
+        raise ValueError("filepaths sequence must be non-empty.")
+
+    expanded: List[str] = []
+    for item in raw_items:
+        if _is_remote_root_uri(item):
+            expanded.append(item)
+        elif Path(item).is_file():
+            expanded.append(str(Path(item)))
+        elif any(ch in item for ch in ("*", "?", "[")):
+            matches = sorted(glob.glob(item, recursive=True))
+            if not matches:
+                raise FileNotFoundError(f"No ROOT files matched pattern: {item}")
+            expanded.extend(matches)
+        else:
+            raise FileNotFoundError(f"ROOT file not found: {item}")
+
+    if tree is not None:
+        resolved_tree = str(tree)
+    else:
+        with uproot.open(expanded[0]) as rf:
+            resolved_tree = _pick_default_root_tree(rf, expanded[0])
+
+    return {p: resolved_tree for p in expanded}, resolved_tree
+
+
+def inspect_root_branches(
+    filepath: Union[str, Path],
+    *,
+    tree: Optional[str] = None,
+    pattern: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Inspect branch names, C++ typenames, jaggedness, and sizes in a ROOT TTree without loading data."""
+    path = Path(filepath)
+    if not path.is_file():
+        raise FileNotFoundError(f"ROOT file not found: {path}")
+    try:
+        uproot: Any = importlib.import_module("uproot")
+    except ImportError as exc:
+        raise ImportError(
+            f"Cannot inspect CERN ROOT file '{path}': 'uproot' is not installed. "
+            "Install optional physics extras: pip install acdso[physics] (uproot, awkward)."
+        ) from exc
+
+    regex = re.compile(pattern, re.IGNORECASE) if pattern is not None else None
+
+    with uproot.open(str(path)) as rf:
+        target_tree = str(tree) if tree is not None else _pick_default_root_tree(rf, str(path))
+        obj = rf[target_tree]
+        if not _is_root_ttree(obj):
+            raise ValueError(f"ROOT object '{target_tree}' in '{path}' is not a TTree.")
+        num_entries = int(getattr(obj, "num_entries", 0))
+        branches_info: List[Dict[str, Any]] = []
+        n_scalar = 0
+        n_jagged = 0
+        for bname in obj.keys():
+            name_str = str(bname)
+            if regex is not None and regex.search(name_str) is None:
+                continue
+            branch = obj[bname]
+            is_jagged, typename, interp_cls = _branch_jagged_metadata(branch)
+            if is_jagged:
+                n_jagged += 1
+            else:
+                n_scalar += 1
+            comp_raw = getattr(branch, "compressed_bytes", None)
+            uncomp_raw = getattr(branch, "uncompressed_bytes", None)
+            branches_info.append(
+                {
+                    "name": name_str,
+                    "typename": typename,
+                    "interpretation": interp_cls,
+                    "is_jagged": is_jagged,
+                    "num_entries": int(getattr(branch, "num_entries", num_entries)),
+                    "compressed_bytes": (
+                        int(comp_raw)
+                        if isinstance(comp_raw, (int, np.integer)) and not isinstance(comp_raw, bool)
+                        else None
+                    ),
+                    "uncompressed_bytes": (
+                        int(uncomp_raw)
+                        if isinstance(uncomp_raw, (int, np.integer)) and not isinstance(uncomp_raw, bool)
+                        else None
+                    ),
+                }
+            )
+
+    return {
+        "filepath": str(path),
+        "tree": target_tree,
+        "num_entries": num_entries,
+        "num_branches": len(branches_info),
+        "num_scalar_branches": n_scalar,
+        "num_jagged_branches": n_jagged,
+        "branches": branches_info,
+    }
+
+
+def audit_root_tree_branches(
+    filepath: Union[str, Path],
+    required_branches: Union[Sequence[str], Mapping[str, Sequence[str]]],
+    *,
+    tree: Optional[str] = None,
+    sample_entries: int = 1000,
+    sentinel_values: Sequence[float] = (-9999.0, -999.0, -99999.0),
+) -> Dict[str, Any]:
+    """Audit Gate 0 branch availability and population (scalar + jagged) on a bounded ROOT sample.
+
+    Parameters
+    ----------
+    filepath:
+        Path to a CERN ROOT file containing a ``TTree``.
+    required_branches:
+        Either a list of exact required branch names, or a mapping
+        ``{logical_name: [candidate_branch_1, candidate_branch_2, ...]}`` allowing
+        alias resolution across playlist/tuple versions.
+    tree:
+        Optional ``TTree`` name (auto-selects largest ``TTree`` when omitted).
+    sample_entries:
+        Maximum number of leading events to sample for population checks (bounded RAM).
+    sentinel_values:
+        Numeric placeholder values (e.g. ``-9999.0``) excluded when checking whether
+        a branch carries populated physics values.
+    """
+    path = Path(filepath)
+    if not path.is_file():
+        raise FileNotFoundError(f"ROOT file not found: {path}")
+    if isinstance(sample_entries, bool) or int(sample_entries) < 0:
+        raise ValueError(f"sample_entries must be a non-negative integer, got {sample_entries!r}.")
+
+    try:
+        uproot: Any = importlib.import_module("uproot")
+    except ImportError as exc:
+        raise ImportError(
+            f"Cannot audit CERN ROOT file '{path}': 'uproot' is not installed. "
+            "Install optional physics extras: pip install acdso[physics] (uproot, awkward)."
+        ) from exc
+
+    if isinstance(required_branches, str):
+        raise TypeError("required_branches must be a sequence of branch names or a mapping, not a bare str.")
+    spec_map: Dict[str, List[str]] = {}
+    if isinstance(required_branches, AbcMapping):
+        for logical, candidates in required_branches.items():
+            cand_list = [str(candidates)] if isinstance(candidates, str) else [str(c) for c in candidates]
+            if not cand_list:
+                raise ValueError(f"required_branches[{logical!r}] must contain at least one branch candidate.")
+            spec_map[str(logical)] = cand_list
+    else:
+        for b in required_branches:
+            b_str = str(b)
+            spec_map[b_str] = [b_str]
+
+    with uproot.open(str(path)) as rf:
+        target_tree = str(tree) if tree is not None else _pick_default_root_tree(rf, str(path))
+        obj = rf[target_tree]
+        if not _is_root_ttree(obj):
+            raise ValueError(f"ROOT object '{target_tree}' in '{path}' is not a TTree.")
+        num_entries = int(getattr(obj, "num_entries", 0))
+        available_names = {str(k) for k in obj.keys()}
+
+        resolved: Dict[str, str] = {}
+        missing: List[str] = []
+        branch_details: Dict[str, Dict[str, Any]] = {}
+        for logical, candidates in spec_map.items():
+            matched: Optional[str] = None
+            for cand in candidates:
+                if cand in available_names:
+                    matched = cand
+                    break
+            if matched is None:
+                missing.append(logical)
+                branch_details[logical] = {
+                    "matched_branch": None,
+                    "candidates": candidates,
+                    "exists": False,
+                    "populated": False,
+                }
+            else:
+                resolved[logical] = matched
+                is_jagged, typename, interp_cls = _branch_jagged_metadata(obj[matched])
+                branch_details[logical] = {
+                    "matched_branch": matched,
+                    "candidates": candidates,
+                    "exists": True,
+                    "is_jagged": is_jagged,
+                    "typename": typename,
+                    "interpretation": interp_cls,
+                    "populated": num_entries > 0 if int(sample_entries) == 0 else False,
+                }
+
+        n_sample = min(int(sample_entries), num_entries)
+        unpopulated: List[str] = []
+        if n_sample > 0 and resolved:
+            try:
+                ak: Any = importlib.import_module("awkward")
+            except ImportError as exc:
+                raise ImportError(
+                    "Branch population audit requires 'awkward' to inspect jagged ROOT branches. "
+                    "Install optional physics extras: pip install acdso[physics] (uproot, awkward)."
+                ) from exc
+
+            matched_unique = sorted(set(resolved.values()))
+            matched_set = set(matched_unique)
+
+            def _in_matched_set(bname: str) -> bool:
+                return str(bname) in matched_set
+
+            def _make_exact_filter(target_name: str) -> Callable[[str], bool]:
+                def _match(bname: str) -> bool:
+                    return str(bname) == target_name
+
+                return _match
+
+            sampled_map: Dict[str, Any] = {}
+            read_errors: Dict[str, str] = {}
+            try:
+                sampled_batch = obj.arrays(
+                    filter_name=_in_matched_set,
+                    entry_stop=n_sample,
+                    library="ak",
+                )
+                batch_fields = set(str(f) for f in ak.fields(sampled_batch))
+                for b_name in matched_unique:
+                    if b_name in batch_fields:
+                        sampled_map[b_name] = sampled_batch[b_name]
+            except Exception:
+                # Per-branch fallback so one custom C++/unreadable branch never aborts Gate 0 audit
+                for b_name in matched_unique:
+                    try:
+                        single = obj.arrays(
+                            filter_name=_make_exact_filter(b_name),
+                            entry_stop=n_sample,
+                            library="ak",
+                        )
+                        if b_name in set(str(f) for f in ak.fields(single)):
+                            sampled_map[b_name] = single[b_name]
+                    except Exception as branch_exc:
+                        read_errors[b_name] = str(branch_exc)
+
+            sentinels = [float(sv) for sv in sentinel_values if math.isfinite(float(sv))]
+
+            for logical, matched_name in resolved.items():
+                info = branch_details[logical]
+                if matched_name not in sampled_map:
+                    info.update(
+                        {
+                            "n_events_sampled": n_sample,
+                            "n_nonempty_events": 0,
+                            "n_total_elements": 0,
+                            "n_finite_non_sentinel": 0,
+                            "populated": False,
+                            "min_value": None,
+                            "max_value": None,
+                            "mean_value": None,
+                            "read_error": read_errors.get(matched_name, "branch could not be materialized"),
+                        }
+                    )
+                    unpopulated.append(logical)
+                    continue
+
+                arr = sampled_map[matched_name]
+                ndim = int(getattr(arr, "ndim", 1))
+                is_jagged_b = ndim >= 2
+                info["is_jagged"] = bool(is_jagged_b)
+
+                if is_jagged_b:
+                    counts = np.asarray(ak.to_numpy(ak.num(arr, axis=1)), dtype=np.int64)
+                    n_nonempty_events = int(np.sum(counts > 0))
+                    flat_ak = ak.flatten(arr, axis=None)
+                else:
+                    flat_ak = arr
+                    n_nonempty_events = int(len(arr))
+
+                try:
+                    raw_np = ak.to_numpy(flat_ak, allow_missing=True)
+                    if np.ma.isMaskedArray(raw_np):
+                        flat_np = np.asarray(raw_np.compressed())
+                    else:
+                        flat_np = np.asarray(raw_np)
+                except Exception:
+                    flat_np = np.asarray(ak.to_list(flat_ak), dtype=object)
+
+                n_total_elem = int(flat_np.size)
+                min_val: Optional[float] = None
+                max_val: Optional[float] = None
+                mean_val: Optional[float] = None
+
+                if n_total_elem == 0:
+                    n_valid = 0
+                elif flat_np.dtype.names:
+                    # Structured record (e.g., TVector3 / TLorentzVector): validate numeric subfields
+                    numeric_parts: List[np.ndarray[Any, Any]] = []
+                    for fname in flat_np.dtype.names:
+                        sub = np.asarray(flat_np[fname]).ravel()
+                        if np.issubdtype(sub.dtype, np.number) and not np.issubdtype(sub.dtype, np.bool_):
+                            numeric_parts.append(sub.astype(np.float64, copy=False))
+                    if numeric_parts:
+                        vals_f = np.concatenate(numeric_parts)
+                        n_total_elem = int(vals_f.size)
+                        valid_mask = np.isfinite(vals_f)
+                        for sv in sentinels:
+                            valid_mask = valid_mask & (vals_f != sv)
+                        n_valid = int(np.sum(valid_mask))
+                        if n_valid > 0:
+                            clean = vals_f[valid_mask]
+                            min_val = float(np.min(clean))
+                            max_val = float(np.max(clean))
+                            mean_val = float(np.mean(clean))
+                    else:
+                        n_valid = int(sum(1 for v in flat_np.tolist() if v is not None and str(v) != ""))
+                elif np.issubdtype(flat_np.dtype, np.bool_):
+                    n_valid = n_total_elem
+                    min_val = float(np.min(flat_np))
+                    max_val = float(np.max(flat_np))
+                    mean_val = float(np.mean(flat_np))
+                elif np.issubdtype(flat_np.dtype, np.number):
+                    vals_f = flat_np.astype(np.float64, copy=False)
+                    valid_mask = np.isfinite(vals_f)
+                    for sv in sentinels:
+                        valid_mask = valid_mask & (vals_f != sv)
+                    n_valid = int(np.sum(valid_mask))
+                    if not is_jagged_b:
+                        n_nonempty_events = n_valid
+                    if n_valid > 0:
+                        clean = vals_f[valid_mask]
+                        min_val = float(np.min(clean))
+                        max_val = float(np.max(clean))
+                        mean_val = float(np.mean(clean))
+                else:
+                    n_valid = int(sum(1 for v in flat_np.tolist() if v is not None and str(v) != ""))
+
+                populated = n_valid > 0
+                info.update(
+                    {
+                        "n_events_sampled": n_sample,
+                        "n_nonempty_events": n_nonempty_events,
+                        "n_total_elements": n_total_elem,
+                        "n_finite_non_sentinel": n_valid,
+                        "populated": populated,
+                        "min_value": min_val,
+                        "max_value": max_val,
+                        "mean_value": mean_val,
+                    }
+                )
+                if not populated:
+                    unpopulated.append(logical)
+        elif num_entries == 0:
+            unpopulated = sorted(resolved.keys())
+
+    return {
+        "passed": len(missing) == 0 and len(unpopulated) == 0,
+        "filepath": str(path),
+        "tree": target_tree,
+        "num_entries": num_entries,
+        "sample_entries": min(int(sample_entries), num_entries),
+        "resolved_branches": resolved,
+        "missing_branches": missing,
+        "unpopulated_branches": unpopulated,
+        "branch_details": branch_details,
+    }
+
+
+def _chunk_num_events(chunk: Any, library: str) -> int:
+    if library == "np" and isinstance(chunk, dict):
+        if not chunk:
+            return 0
+        first_val = next(iter(chunk.values()))
+        return int(len(first_val))
+    if library == "pd" and isinstance(chunk, tuple):
+        if not chunk:
+            return 0
+        first_df = chunk[0]
+        if isinstance(first_df, pd.DataFrame) and isinstance(first_df.index, pd.MultiIndex):
+            return int(first_df.index.get_level_values(0).nunique())
+        return int(len(first_df))
+    if library == "pd" and isinstance(chunk, pd.DataFrame) and isinstance(chunk.index, pd.MultiIndex):
+        return int(chunk.index.get_level_values(0).nunique())
+    return int(len(chunk))
+
+
+def _ak_to_clean_numpy(ak: Any, arr: Any) -> np.ndarray[Any, Any]:
+    """Convert an Awkward array to a native-endian NumPy array without silently dropping masks."""
+    raw: Any = ak.to_numpy(arr, allow_missing=True)
+    if np.ma.isMaskedArray(raw):
+        if np.issubdtype(raw.dtype, np.floating) or np.issubdtype(raw.dtype, np.integer):
+            filled = np.asarray(np.ma.filled(raw.astype(np.float64), np.nan), dtype=np.float64)
+            return _to_native_endian(filled)
+        return np.asarray(np.ma.filled(raw, None), dtype=object)
+    return _to_native_endian(np.asarray(raw))
+
+
+def _is_rntuple_object(obj: Any) -> bool:
+    """Return True when ``obj`` is a ROOT RNTuple (which has ``fields`` rather than ``branches``)."""
+    return hasattr(obj, "fields") and not hasattr(obj, "branches")
+
+
+def _filter_rntuple_chunk_with_cut(
+    chunk: Any,
+    *,
+    cut_expr: str,
+    requested_fields: Optional[List[str]],
+    all_keys: Set[str],
+    aliases: Optional[Dict[str, str]],
+    library: str,
+    uproot_mod: Any,
+    file_path: str,
+    object_path: str,
+) -> Any:
+    """Apply a Python-language ``cut`` expression to an RNTuple chunk.
+
+    ``uproot`` 5.7.x currently ignores ``cut=`` on ``ROOT::RNTuple`` objects;
+    evaluating the cut expression with uproot's own ``PythonLanguage`` AST
+    compiler guarantees identical filtering semantics for both TTrees and RNTuples.
+    """
+    lang_mod: Any = getattr(getattr(uproot_mod, "language", None), "python", None)
+    if lang_mod is None:
+        lang_mod = importlib.import_module("uproot.language.python")
+    lang = lang_mod.python_language
+    alias_map: Dict[str, str] = dict(aliases) if aliases else {}
+
+    values: Dict[str, Any] = {}
+    if library == "ak":
+        for fname in getattr(chunk, "fields", ()):
+            values[str(fname)] = chunk[fname]
+    elif library == "np" and isinstance(chunk, dict):
+        for fname, arr in chunk.items():
+            values[str(fname)] = arr
+    elif library == "pd" and isinstance(chunk, pd.DataFrame):
+        for col in chunk.columns:
+            values[str(col)] = chunk[col]
+    else:
+        raise ValueError(f"Unsupported RNTuple chunk type for library={library!r}: {type(chunk).__name__}")
+
+    scope: Dict[str, Any] = {"function": lang.functions}
+
+    def _getter(name: str) -> Any:
+        if name not in values:
+            if name in alias_map:
+                values[name] = lang_mod._expression_to_function(
+                    alias_map[name],
+                    all_keys,
+                    alias_map,
+                    lang.functions,
+                    lang.getter,
+                    scope,
+                    file_path,
+                    object_path,
+                )()
+            else:
+                raise KeyError(f"Cut expression referenced unavailable RNTuple field {name!r}.")
+        return values[name]
+
+    scope[lang.getter] = _getter
+    mask_raw = lang_mod._expression_to_function(
+        cut_expr,
+        all_keys,
+        alias_map,
+        lang.functions,
+        lang.getter,
+        scope,
+        file_path,
+        object_path,
+    )()
+    mask = mask_raw != 0
+
+    if library == "ak":
+        filtered = chunk[mask]
+        if requested_fields is not None:
+            avail = set(str(f) for f in getattr(filtered, "fields", ()))
+            keep = [f for f in requested_fields if f in avail]
+            if len(keep) != len(avail):
+                filtered = filtered[keep]
+        return filtered
+    if library == "np" and isinstance(chunk, dict):
+        keep_keys = requested_fields if requested_fields is not None else list(chunk.keys())
+        return {k: chunk[k][mask] for k in keep_keys if k in chunk}
+    if library == "pd" and isinstance(chunk, pd.DataFrame):
+        filtered_df = chunk.loc[mask]
+        if requested_fields is not None:
+            keep_cols = [c for c in requested_fields if c in filtered_df.columns]
+            filtered_df = filtered_df.loc[:, keep_cols]
+        return filtered_df
+    return chunk
+
+
+def iter_root_jagged(
+    filepaths: Union[str, Path, Sequence[Union[str, Path]], Mapping[Union[str, Path], str]],
+    *,
+    tree: Optional[str] = None,
+    expressions: Optional[Sequence[str]] = None,
+    cut: Optional[str] = None,
+    filter_name: Optional[Any] = None,
+    step_size: Union[int, str] = "100 MB",
+    library: str = "ak",
+    entry_start: Optional[int] = None,
+    entry_stop: Optional[int] = None,
+    aliases: Optional[Mapping[str, str]] = None,
+    allow_missing: bool = False,
+    max_chunks: Optional[int] = None,
+) -> Iterator[Any]:
+    """Stream one or more CERN ROOT files with jagged/variable-length branches out-of-core.
+
+    Built on ``uproot.iterate`` + ``awkward`` so multi-million-event HEP samples
+    (e.g., MINERvA Playlist 1A / 4.1M-event AnaTuples with ``std::vector`` prong
+    arrays for direction, proton score, momentum, exiting flags, and Michel electrons)
+    are processed in bounded ``O(step_size)`` RAM without materializing flat tables.
+
+    Parameters
+    ----------
+    filepaths:
+        Single ``.root`` path, glob pattern, sequence of paths, or ``{path: tree}`` map.
+    tree:
+        Optional ``TTree`` name (auto-selects largest ``TTree`` in first file when omitted).
+    expressions:
+        Branch names or uproot expressions to read per chunk.
+    cut:
+        Optional uproot boolean cut expression applied per chunk.
+    filter_name:
+        Optional uproot branch-name filter (string glob, sequence, regex, or callable)
+        useful when literal branch names contain characters such as ``/``, ``.``, or ``-``.
+    step_size:
+        Chunk budget as entry count (``int``) or memory target (e.g. ``"100 MB"``).
+    library:
+        Array backend for yielded chunks: ``"ak"`` (Awkward Array, default for jagged),
+        ``"np"``, or ``"pd"``.
+    entry_start / entry_stop:
+        Optional global raw TTree ``[entry_start, entry_stop)`` event window (applied
+        consistently before ``cut`` across both single-file and multi-file streams,
+        skipping earlier files in O(1) metadata time).
+    aliases:
+        Optional ``{alias: expression}`` dict forwarded to ``uproot``.
+    allow_missing:
+        Forwarded to ``uproot.iterate`` for multi-file sets with optional trees.
+    max_chunks:
+        Optional cap on number of yielded chunks.
+    """
+    lib_norm = str(library).strip().lower()
+    if lib_norm not in ("ak", "np", "pd"):
+        raise ValueError(f"Unsupported library {library!r}; expected 'ak', 'np', or 'pd'.")
+    if isinstance(step_size, bool):
+        raise ValueError("step_size cannot be a boolean.")
+    if isinstance(step_size, int) and step_size < 1:
+        raise ValueError(f"Integer step_size must be >= 1, got {step_size}.")
+    if isinstance(step_size, str) and not step_size.strip():
+        raise ValueError("String step_size must be non-empty (e.g. '100 MB').")
+    if entry_start is not None and (isinstance(entry_start, bool) or int(entry_start) < 0):
+        raise ValueError(f"entry_start must be a non-negative integer, got {entry_start!r}.")
+    if entry_stop is not None and (isinstance(entry_stop, bool) or int(entry_stop) < 0):
+        raise ValueError(f"entry_stop must be a non-negative integer, got {entry_stop!r}.")
+    if entry_start is not None and entry_stop is not None and int(entry_stop) < int(entry_start):
+        raise ValueError(f"entry_stop ({entry_stop}) cannot be less than entry_start ({entry_start}).")
+    if max_chunks is not None and (isinstance(max_chunks, bool) or int(max_chunks) < 1):
+        raise ValueError(f"max_chunks must be a positive integer, got {max_chunks!r}.")
+
+    try:
+        uproot: Any = importlib.import_module("uproot")
+    except ImportError as exc:
+        raise ImportError(
+            "Out-of-core jagged ROOT streaming requires 'uproot'. "
+            "Install optional physics extras: pip install acdso[physics] (uproot, awkward)."
+        ) from exc
+
+    if lib_norm == "ak":
+        try:
+            importlib.import_module("awkward")
+        except ImportError as exc:
+            raise ImportError(
+                "Jagged ROOT streaming with library='ak' requires 'awkward'. "
+                "Install optional physics extras: pip install acdso[physics] (uproot, awkward)."
+            ) from exc
+
+    file_tree_map, _ = _resolve_root_file_tree_map(filepaths, tree, uproot)
+    expr_list = list(expressions) if expressions is not None else None
+    alias_dict = dict(aliases) if aliases is not None else None
+    start_i = int(entry_start) if entry_start is not None else None
+    stop_i = int(entry_stop) if entry_stop is not None else None
+    cap_chunks = int(max_chunks) if max_chunks is not None else None
+
+    def _chunk_stream() -> Iterator[Any]:
+        if start_i is not None and stop_i is not None and stop_i == start_i:
+            return
+
+        base_kwargs: Dict[str, Any] = {
+            "expressions": expr_list,
+            "cut": cut,
+            "step_size": step_size,
+            "library": lib_norm,
+            "aliases": alias_dict,
+        }
+        if filter_name is not None:
+            base_kwargs["filter_name"] = filter_name
+
+        yielded = 0
+        has_literal_glob_chars = any(
+            glob.has_magic(str(p)) and Path(str(p)).is_file() for p in file_tree_map.keys()
+        )
+        if start_i is not None or stop_i is not None or has_literal_glob_chars or cut is not None:
+            # Slice raw TTree/RNTuple entry ranges consistently across 1 or N files with O(1)
+            # file skipping, handle literal filesystem paths containing glob metacharacters
+            # (e.g. 'case[0]/x.root'), and enforce `cut` reliably on both TTrees and RNTuples
+            # (uproot 5.7.x currently ignores `cut=` on RNTuple objects).
+            global_offset = 0
+            for f_path, f_tree in file_tree_map.items():
+                if stop_i is not None and global_offset >= stop_i:
+                    return
+                with uproot.open(f_path) as rf:
+                    if f_tree not in rf:
+                        if allow_missing:
+                            continue
+                        raise KeyError(f"Tree {f_tree!r} not found in ROOT file '{f_path}'.")
+                    t_obj = rf[f_tree]
+                    n_file = int(getattr(t_obj, "num_entries", 0))
+                    file_start = global_offset
+                    file_end = global_offset + n_file
+                    global_offset = file_end
+                    if n_file == 0:
+                        continue
+                    if start_i is not None and file_end <= start_i:
+                        continue
+                    local_start = max(0, start_i - file_start) if start_i is not None else 0
+                    local_stop = min(n_file, stop_i - file_start) if stop_i is not None else n_file
+                    if local_stop <= local_start:
+                        continue
+
+                    is_rntuple = _is_rntuple_object(t_obj)
+                    file_kwargs = dict(base_kwargs)
+                    rntuple_cut_keys: Optional[Set[str]] = None
+                    rntuple_requested: Optional[List[str]] = None
+                    if is_rntuple and cut is not None:
+                        rntuple_cut_keys = {str(k) for k in t_obj.keys()}
+                        lang_mod: Any = getattr(getattr(uproot, "language", None), "python", None)
+                        if lang_mod is None:
+                            lang_mod = importlib.import_module("uproot.language.python")
+                        cut_symbols = list(
+                            lang_mod.python_language.free_symbols(
+                                cut,
+                                rntuple_cut_keys,
+                                alias_dict or {},
+                                str(f_path),
+                                str(f_tree),
+                            )
+                        )
+                        if expr_list is not None:
+                            rntuple_requested = list(expr_list)
+                            file_kwargs["expressions"] = list(dict.fromkeys([*expr_list, *cut_symbols]))
+                        elif filter_name is not None:
+                            matched_keys = [str(k) for k in t_obj.keys(filter_name=filter_name)]
+                            rntuple_requested = matched_keys
+                            file_kwargs.pop("filter_name", None)
+                            file_kwargs["expressions"] = list(dict.fromkeys([*matched_keys, *cut_symbols]))
+                        file_kwargs["cut"] = None
+
+                    for chunk in t_obj.iterate(
+                        entry_start=local_start,
+                        entry_stop=local_stop,
+                        **file_kwargs,
+                    ):
+                        if is_rntuple and cut is not None and rntuple_cut_keys is not None:
+                            chunk = _filter_rntuple_chunk_with_cut(
+                                chunk,
+                                cut_expr=cut,
+                                requested_fields=rntuple_requested,
+                                all_keys=rntuple_cut_keys,
+                                aliases=alias_dict,
+                                library=lib_norm,
+                                uproot_mod=uproot,
+                                file_path=str(f_path),
+                                object_path=str(f_tree),
+                            )
+                        if _chunk_num_events(chunk, lib_norm) == 0:
+                            continue
+                        yield chunk
+                        yielded += 1
+                        if cap_chunks is not None and yielded >= cap_chunks:
+                            return
+            return
+
+        for chunk in uproot.iterate(
+            file_tree_map,
+            allow_missing=bool(allow_missing),
+            **base_kwargs,
+        ):
+            if _chunk_num_events(chunk, lib_norm) == 0:
+                continue
+            yield chunk
+            yielded += 1
+            if cap_chunks is not None and yielded >= cap_chunks:
+                return
+
+    return _chunk_stream()
+
+
+def reduce_root_jagged(
+    filepaths: Union[str, Path, Sequence[Union[str, Path]], Mapping[Union[str, Path], str]],
+    reducer: Callable[[_StateT, Any], _StateT],
+    initial_state: _StateT,
+    *,
+    tree: Optional[str] = None,
+    expressions: Optional[Sequence[str]] = None,
+    cut: Optional[str] = None,
+    filter_name: Optional[Any] = None,
+    step_size: Union[int, str] = "100 MB",
+    library: str = "ak",
+    entry_start: Optional[int] = None,
+    entry_stop: Optional[int] = None,
+    aliases: Optional[Mapping[str, str]] = None,
+    allow_missing: bool = False,
+    max_chunks: Optional[int] = None,
+) -> Tuple[_StateT, Dict[str, Any]]:
+    """Bounded-memory out-of-core map-reduce over ``iter_root_jagged`` chunks."""
+    lib_norm = str(library).strip().lower()
+    state = initial_state
+    n_chunks = 0
+    n_events = 0
+    for chunk in iter_root_jagged(
+        filepaths,
+        tree=tree,
+        expressions=expressions,
+        cut=cut,
+        filter_name=filter_name,
+        step_size=step_size,
+        library=lib_norm,
+        entry_start=entry_start,
+        entry_stop=entry_stop,
+        aliases=aliases,
+        allow_missing=allow_missing,
+        max_chunks=max_chunks,
+    ):
+        n_chunks += 1
+        n_events += _chunk_num_events(chunk, lib_norm)
+        state = reducer(state, chunk)
+    return state, {
+        "n_chunks": n_chunks,
+        "n_events": n_events,
+        "step_size": step_size,
+        "library": lib_norm,
+    }
+
+
+def flatten_jagged_chunk(
+    chunk: Any,
+    *,
+    event_fields: Optional[Sequence[str]] = None,
+    jagged_fields: Optional[Sequence[str]] = None,
+    event_id_col: str = "event_idx",
+    subentry_col: str = "prong_idx",
+    event_offset: int = 0,
+) -> pd.DataFrame:
+    """Flatten a single bounded Awkward chunk (event scalars + per-event jagged prongs) to a tidy DataFrame.
+
+    Broadcasts event-level kinematic branches (e.g., ``p_T_mu``, ``theta_mu``) across
+    each event's variable-length prong branches (e.g., ``prong_proton_score``,
+    ``prong_KE``, ``prong_theta``, ``prong_exiting``) using vectorized Awkward/NumPy
+    operations suitable for ACDSO contracts and prong-PID classifiers.
+    """
+    try:
+        ak: Any = importlib.import_module("awkward")
+    except ImportError as exc:
+        raise ImportError(
+            "flatten_jagged_chunk requires 'awkward'. "
+            "Install optional physics extras: pip install acdso[physics] (uproot, awkward)."
+        ) from exc
+
+    all_fields = [str(f) for f in ak.fields(chunk)]
+    if not all_fields:
+        return pd.DataFrame()
+
+    if event_fields is None and jagged_fields is None:
+        ev_cols: List[str] = []
+        jag_cols: List[str] = []
+        for field_name in all_fields:
+            ndim = int(getattr(chunk[field_name], "ndim", 1))
+            if ndim > 1:
+                jag_cols.append(field_name)
+            else:
+                ev_cols.append(field_name)
+    else:
+        ev_cols = [str(c) for c in event_fields] if event_fields is not None else []
+        jag_cols = [str(c) for c in jagged_fields] if jagged_fields is not None else []
+        missing_f = [c for c in ev_cols + jag_cols if c not in all_fields]
+        if missing_f:
+            raise ValueError(f"Requested field(s) not present in Awkward chunk: {missing_f}.")
+
+    n_events = int(len(chunk))
+    if not jag_cols:
+        scalar_data: Dict[str, Any] = {
+            event_id_col: np.arange(n_events, dtype=np.int64) + int(event_offset)
+        }
+        for col in ev_cols:
+            try:
+                scalar_data[col] = _ak_to_clean_numpy(ak, chunk[col])
+            except Exception:
+                scalar_data[col] = ak.to_list(chunk[col])
+        return _normalize_df_endianness(pd.DataFrame(scalar_data))
+
+    counts = np.asarray(ak.to_numpy(ak.num(chunk[jag_cols[0]], axis=1)), dtype=np.int64)
+    for col in jag_cols[1:]:
+        other_counts = np.asarray(ak.to_numpy(ak.num(chunk[col], axis=1)), dtype=np.int64)
+        if not bool(np.array_equal(counts, other_counts)):
+            raise ValueError(
+                f"Jagged field {col!r} has per-event lengths that do not match {jag_cols[0]!r}."
+            )
+
+    n_prongs = int(np.sum(counts))
+    ev_ids = np.repeat(np.arange(n_events, dtype=np.int64) + int(event_offset), counts)
+    if n_prongs > 0:
+        offsets = np.cumsum(counts) - counts
+        sub_ids = np.arange(n_prongs, dtype=np.int64) - np.repeat(offsets, counts)
+    else:
+        sub_ids = np.empty(0, dtype=np.int64)
+
+    out_cols: Dict[str, Any] = {
+        event_id_col: ev_ids,
+        subentry_col: sub_ids,
+    }
+    for col in ev_cols:
+        try:
+            ev_arr = _ak_to_clean_numpy(ak, chunk[col])
+            if ev_arr.ndim == 1:
+                out_cols[col] = np.repeat(ev_arr, counts)
+            elif ev_arr.ndim == 2:
+                rep_mat = np.repeat(ev_arr, counts, axis=0)
+                for k in range(rep_mat.shape[1]):
+                    out_cols[f"{col}_{k}"] = rep_mat[:, k]
+            else:
+                ev_list = ak.to_list(chunk[col])
+                out_cols[col] = [ev_list[i] for i, c in enumerate(counts.tolist()) for _ in range(int(c))]
+        except Exception:
+            ev_list = ak.to_list(chunk[col])
+            out_cols[col] = [ev_list[i] for i, c in enumerate(counts.tolist()) for _ in range(int(c))]
+    for col in jag_cols:
+        flat_ak = ak.flatten(chunk[col], axis=1)
+        try:
+            flat_arr = _ak_to_clean_numpy(ak, flat_ak)
+            if flat_arr.ndim == 1:
+                out_cols[col] = flat_arr
+            elif flat_arr.ndim == 2:
+                # Fixed-width per-prong vector (e.g., 3D direction vector prong_axis_vector)
+                for k in range(flat_arr.shape[1]):
+                    out_cols[f"{col}_{k}"] = flat_arr[:, k]
+            else:
+                out_cols[col] = ak.to_list(flat_ak)
+        except Exception:
+            # Variable-length 3D nested vector or string per prong -> store as Python lists
+            out_cols[col] = ak.to_list(flat_ak)
+
+    return _normalize_df_endianness(pd.DataFrame(out_cols))
 
 
 def load_scientific_file(

@@ -21,6 +21,7 @@ import io
 import json
 import math
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -28,35 +29,69 @@ import pytest
 
 import acdso
 from acdso.cli.io import load_user_file
+from acdso.contracts import ColumnContract, DataFrameContract
 from acdso.formal import verify_lean_project
 from acdso.physics import (
+    MINERVA_PT_EDGES,
+    MINERVA_SYSTEMATIC_FAMILIES,
+    MINERVA_TRUTH_GENERATOR_MODELS,
     ACDSOPhysicsInformedRegressor,
     ACDSOSymbolicRegressor,
     ACDSOUncertaintyRegressor,
+    BlindedCrossSectionGateRunner,
+    BlindingViolationError,
     DimensionalConsistencyError,
     DimensionalContract,
+    EfficiencyMap2D,
+    MultiplicityGridSpec,
     PhysicalQuantity,
+    ResponseMatrixAccumulator,
+    analyze_two_proton_vertex_merging,
+    audit_root_tree_branches,
     buckingham_pi_groups,
+    build_minerva_dimensional_contract,
     build_response_matrix,
+    build_total_covariance,
+    build_wiener_curvature_matrix,
     check_equation_dimensions,
     check_multiplicity_sum_rule,
+    compute_efficiency_map_2d,
+    compute_shape_only_covariance,
     convert_dataframe_to_si,
+    correlated_chi2_summary,
     covariance_chi2,
+    covariance_to_correlation,
+    diagnose_response_stability,
     eval_rpn_batch,
     extract_differential_cross_section,
+    flatten_jagged_chunk,
+    freeze_kinematic_thresholds,
+    inspect_root_branches,
+    iter_root_jagged,
+    lateral_shift_covariance,
     list_root_keys,
     load_fits_table,
     load_netcdf_table,
     load_root_table,
     load_scientific_file,
+    merge_multiplicity_bins,
+    multi_universe_covariance,
+    optimize_proton_score_cut,
     parse_unit,
     propagate_uncertainty,
+    propagate_universes_through_unfolding,
+    reduce_root_jagged,
+    run_gate2_closure_suite,
     run_unfolding_closure_test,
+    scale_smearing_matrix_for_xsec,
+    split_events_half_closure,
     symplectic_integrate_harmonic,
     symplectic_integrate_kepler,
     unfold_dagostini,
     unfold_matrix_inversion,
+    unfold_wiener_svd,
     weighted_chi2_metrics,
+    wiener_svd_model_chi2,
     write_fits_bintable_stdlib,
 )
 
@@ -517,6 +552,12 @@ class TestScientificFileLoadersAndLeanPhysicsTheorems:
             "harmonic_energy_nonneg",
             "quadrature_variance_nonneg",
             "conservation_projection_sum_exact",
+            "multi_universe_cov_symm",
+            "multi_universe_cov_psd",
+            "multiplicity_merge_conserves_total",
+            "multiplicity_sum_rule_exact",
+            "wiener_filter_bounds",
+            "wiener_ac_exact_zero_residual",
         ):
             assert thm in report.theorems_verified, f"Missing Lean physics theorem {thm}"
         assert report.sorry_count == 0
@@ -624,3 +665,1078 @@ class TestHEPUnfoldingAndMultiplicityGates:
         assert chi2_abs["chi2"] > 100.0
         assert chi2_shape["dof"] == n_pt - 1
         assert chi2_shape["chi2"] < 1e-12
+
+
+def _make_24cell_response(
+    *,
+    high_mult_diag_frac: float = 0.72,
+    high_mult_leak_to_2: float = 0.16,
+) -> tuple[MultiplicityGridSpec, np.ndarray, np.ndarray, np.ndarray]:
+    """Construct a physically structured 24-cell (N=0,1,2,>=3 x 6 p_T) response & truth."""
+    grid = MultiplicityGridSpec.minerva_default()
+    n_mult, n_pt = grid.n_mult_bins, grid.n_kin_bins
+    n_cells = grid.n_cells
+
+    base_pt = np.array([4800.0, 6400.0, 5900.0, 5200.0, 3400.0, 1600.0], dtype=float)
+    mult_fracs_mc = np.array([0.36, 0.39, 0.17, 0.08], dtype=float)
+    truth_mc = (mult_fracs_mc[:, None] * base_pt[None, :]).ravel()
+
+    R = np.zeros((n_cells, n_cells), dtype=float)
+    for nm in range(n_mult):
+        for jp in range(n_pt):
+            t_idx = nm * n_pt + jp
+            eff_t = 0.66 - 0.07 * nm
+            if nm == n_mult - 1:
+                stay = high_mult_diag_frac
+                drop = high_mult_leak_to_2
+                pt_shift = max(0.0, 0.5 * (1.0 - stay - drop))
+            else:
+                stay = 0.72
+                drop = 0.16
+                pt_shift = 0.06
+            R[t_idx, t_idx] += eff_t * stay
+            if nm > 0:
+                R[(nm - 1) * n_pt + jp, t_idx] += eff_t * drop
+            else:
+                R[t_idx, t_idx] += eff_t * drop
+            if jp > 0:
+                R[nm * n_pt + (jp - 1), t_idx] += eff_t * pt_shift
+            else:
+                R[t_idx, t_idx] += eff_t * pt_shift
+            if jp + 1 < n_pt:
+                R[nm * n_pt + (jp + 1), t_idx] += eff_t * pt_shift
+            else:
+                R[t_idx, t_idx] += eff_t * pt_shift
+
+    mig_counts = R * truth_mc[None, :]
+    return grid, R, mig_counts, truth_mc
+
+
+class TestMultiUniverseCovarianceAndCorrelatedChi2:
+    """Full many-universe covariance, lateral shifts, shape-only area normalization, and correlated chi2."""
+
+    def test_multi_universe_and_lateral_shift_covariance_exact(self):
+        rng = np.random.RandomState(42)
+        n_bins = 24
+        cv = np.linspace(1.0e-39, 4.5e-39, n_bins, dtype=float)
+        # 50 correlated flux universes
+        z = rng.normal(0.0, 1.0, size=(50, 3))
+        loadings = rng.uniform(-0.04, 0.06, size=(3, n_bins))
+        univs = cv[None, :] * (1.0 + z @ loadings)
+
+        cov_u = multi_universe_covariance(cv, univs, ddof=0)
+        diffs = univs - cv[None, :]
+        expected = (diffs.T @ diffs) / 50.0
+        assert cov_u.shape == (n_bins, n_bins)
+        assert np.allclose(cov_u, expected, rtol=1e-12, atol=0.0)
+        assert np.allclose(cov_u, cov_u.T, rtol=1e-12, atol=0.0)
+
+        # ddof=1 scales exactly by N / (N - 1)
+        cov_u1 = multi_universe_covariance(cv, univs, ddof=1)
+        assert np.allclose(cov_u1, cov_u * (50.0 / 49.0), rtol=1e-12, atol=0.0)
+
+        # Lateral shifts: 2-sided two_universe vs half_difference & 1-sided
+        up = cv * 1.03
+        dn = cv * 0.97
+        c_two = lateral_shift_covariance(cv, up, dn, mode="two_universe")
+        c_half = lateral_shift_covariance(cv, up, dn, mode="half_difference")
+        c_one = lateral_shift_covariance(cv, up)
+        assert np.allclose(c_two, c_half, rtol=1e-12, atol=0.0)
+        assert np.allclose(c_two, c_one, rtol=1e-12, atol=0.0)
+
+        # Edge cases: mismatched shapes and invalid ddof rejected
+        with pytest.raises(ValueError):
+            multi_universe_covariance(cv, univs[:, :-1])
+        with pytest.raises(ValueError):
+            multi_universe_covariance(cv, univs[:1], ddof=1)
+
+    def test_shape_only_covariance_unequal_bin_widths_and_scale_invariance(self):
+        pt_widths = np.diff(np.array(MINERVA_PT_EDGES, dtype=float))
+        # Physical MINERvA cross-section scale (~1e-39 cm^2 / (GeV/c) / nucleon)
+        cv = np.array([1.2, 2.5, 2.8, 2.1, 1.1, 0.35], dtype=float) * 1e-39
+
+        rng = np.random.RandomState(17)
+        # Small correlated + shape shifts across 80 universes
+        norm_shift = rng.normal(0.0, 0.08, size=(80, 1))
+        shape_tilt = rng.normal(0.0, 0.015, size=(80, 1)) * np.linspace(-1.0, 1.0, 6)[None, :]
+        univs = cv[None, :] * (1.0 + norm_shift + shape_tilt)
+        cov_abs = multi_universe_covariance(cv, univs, ddof=0)
+
+        # Jacobian shape-only covariance has exact zero null-mode along bin_widths: w^T C_shape = 0
+        s_cv, cov_sh_jac = compute_shape_only_covariance(cv, cov_abs, bin_widths=pt_widths)
+        assert math.isclose(float(np.dot(pt_widths, s_cv)), 1.0, rel_tol=1e-12)
+        assert np.allclose(cov_sh_jac @ pt_widths, 0.0, atol=1e-14 * float(np.max(np.abs(cov_sh_jac))))
+
+        # Nonlinear universe shape-only covariance agrees closely for small perturbations
+        s_cv2, cov_sh_nl = compute_shape_only_covariance(cv, cov_abs, bin_widths=pt_widths, universes=univs)
+        assert np.allclose(s_cv, s_cv2, rtol=1e-12)
+        assert np.allclose(cov_sh_jac, cov_sh_nl, rtol=0.10, atol=1e-8)
+
+        # Rescaled-to-CV-area shape covariance preserves physical units
+        cv_back, cov_sh_rescaled = compute_shape_only_covariance(
+            cv, cov_abs, bin_widths=pt_widths, rescale_to_cv_area=True
+        )
+        assert np.allclose(cv_back, cv, rtol=1e-12)
+        assert float(np.trace(cov_sh_rescaled)) < float(np.trace(cov_abs))
+
+        # Correlated chi^2 summary: pure normalization shift gives high absolute chi^2 and ZERO shape chi^2
+        # Add small independent stat variance so covariance is full-rank
+        cov_full = cov_abs + np.diag((0.02 * cv) ** 2)
+        shifted_norm = 1.25 * cv
+        c_summary = correlated_chi2_summary(cv, shifted_norm, cov_full, bin_widths=pt_widths)
+        assert c_summary["absolute"]["chi2"] > 5.0
+        assert c_summary["shape_only"] is not None
+        assert c_summary["shape_only"]["dof"] == 5
+        assert c_summary["shape_only"]["chi2"] < 1e-11
+        assert c_summary["is_psd"] is True
+        json.dumps(c_summary, allow_nan=False)
+
+    def test_build_total_covariance_7_source_minerva_error_budget(self):
+        rng = np.random.RandomState(99)
+        grid = MultiplicityGridSpec.minerva_default()
+        n_cells = grid.n_cells
+        cv = rng.uniform(0.5e-39, 3.0e-39, size=n_cells)
+        stat_cov = np.diag((0.025 * cv) ** 2)
+
+        def _make_group(n_u: int, amp: float) -> np.ndarray:
+            return cv[None, :] * (1.0 + rng.normal(0.0, amp, size=(n_u, n_cells)))
+
+        budget = build_total_covariance(
+            cv,
+            stat_cov=stat_cov,
+            universe_groups={
+                "flux": _make_group(40, 0.05),
+                "reinteraction": _make_group(25, 0.02),
+                "fsi": _make_group(25, 0.03),
+                "2p2h": _make_group(15, 0.025),
+                "hadronization": _make_group(15, 0.02),
+            },
+            lateral_shifts={
+                "muon_scale": (cv * 1.015, cv * 0.985),
+                "birks": (cv * 1.01, cv * 0.99),
+            },
+            extra_covariances={"unfolding": np.diag((0.01 * cv) ** 2)},
+            bin_widths=grid.cell_widths,
+        )
+        assert budget.total_cov.shape == (24, 24)
+        assert set(budget.syst_cov_by_source.keys()) == {
+            "flux",
+            "reinteraction",
+            "fsi",
+            "2p2h",
+            "hadronization",
+            "muon_scale",
+            "birks",
+            "unfolding",
+        }
+        expected_tot = stat_cov + sum(budget.syst_cov_by_source.values())
+        assert np.allclose(budget.total_cov, expected_tot, rtol=1e-12, atol=0.0)
+        corr = covariance_to_correlation(budget.total_cov)
+        assert np.allclose(np.diag(corr), 1.0, atol=1e-12)
+        assert bool(np.all((corr >= -1.0 - 1e-12) & (corr <= 1.0 + 1e-12)))
+        json.dumps(budget.to_dict(include_matrices=True), allow_nan=False)
+
+    def test_pure_normalization_covariance_shape_only_and_list_lateral_shifts(self):
+        # Pure overall normalization covariance has identically zero shape variance
+        cv = np.array([1.0, 2.0, 1.5, 0.5], dtype=float) * 1e-39
+        widths = np.array([0.25, 0.15, 0.30, 0.50], dtype=float)
+        cov_norm_only = (0.10**2) * np.outer(cv, cv)
+
+        # Pure normalization shift -> same shape -> exact 0 shape chi^2 and p_value == 1.0
+        same_shape = 1.20 * cv
+        s_same = correlated_chi2_summary(cv, same_shape, cov_norm_only, bin_widths=widths)
+        assert s_same["shape_only"] is not None
+        assert s_same["shape_only"]["chi2"] == 0.0
+        assert s_same["shape_only"]["p_value"] == 1.0
+        c_same = covariance_chi2(cv, same_shape, cov_norm_only, shape_only=True, bin_widths=widths)
+        assert c_same["chi2"] == 0.0 and c_same["p_value"] == 1.0
+        json.dumps(s_same, allow_nan=False)
+
+        # Genuine shape distortion under zero shape variance must NOT falsely return chi2=0 / p=1
+        diff_shape = cv * np.array([1.30, 0.80, 1.00, 1.10], dtype=float)
+        s_diff = correlated_chi2_summary(cv, diff_shape, cov_norm_only, bin_widths=widths)
+        assert s_diff["shape_only"] is not None
+        assert s_diff["shape_only"]["p_value"] == 0.0
+        assert s_diff["shape_only"]["chi2"] is None
+        assert s_diff["shape_only"].get("zero_shape_variance") is True
+        c_diff = covariance_chi2(cv, diff_shape, cov_norm_only, shape_only=True, bin_widths=widths)
+        assert c_diff["p_value"] == 0.0 and c_diff["chi2"] is None
+        json.dumps(s_diff, allow_nan=False)
+
+        # build_total_covariance accepts [up, down] list lateral shifts and 2-bin 1-sided tuple shifts
+        cv2 = np.array([1.2, 2.4], dtype=float)
+        b2 = build_total_covariance(
+            cv2,
+            lateral_shifts={
+                "list_pair": [cv2 * 1.05, cv2 * 0.95],  # type: ignore[dict-item]
+                "one_sided_tuple": (1.26, 2.52),
+            },
+        )
+        assert b2.total_cov.shape == (2, 2)
+        expected_one = lateral_shift_covariance(cv2, [1.26, 2.52])
+        assert np.allclose(b2.syst_cov_by_source["list_pair"], expected_one, rtol=1e-12)
+        assert np.allclose(b2.syst_cov_by_source["one_sided_tuple"], expected_one, rtol=1e-12)
+
+
+class TestResponseAccumulatorMergingAndGate2Closure:
+    """Streaming 24x24 accumulator, automatic N>=3 -> N>=2 merge, and Gate 2 closure suite."""
+
+    def test_streaming_accumulator_and_exact_24_to_18_bin_merge(self):
+        rng = np.random.RandomState(2026)
+        grid = MultiplicityGridSpec.minerva_default()
+        n_ev = 4000
+        true_mult = rng.choice([0, 1, 2, 3, 4], size=n_ev, p=[0.35, 0.35, 0.18, 0.08, 0.04])
+        true_pt = rng.uniform(0.0, 2.45, size=n_ev)
+        # Reconstructed values with small p_T smearing and occasional proton loss
+        reco_pt = np.clip(true_pt + rng.normal(0.0, 0.05, size=n_ev), 0.0, 2.49)
+        lost_p = rng.uniform(0.0, 1.0, size=n_ev) < 0.15
+        reco_mult = np.maximum(0, true_mult - lost_p.astype(int))
+        is_sig = rng.uniform(0.0, 1.0, size=n_ev) < 0.88
+        is_sel = rng.uniform(0.0, 1.0, size=n_ev) < 0.65
+        weights = rng.uniform(0.5, 1.5, size=n_ev)
+
+        # Accumulate in 4 chunks vs single batch -> exact numerical parity
+        acc_chunked = ResponseMatrixAccumulator(grid)
+        for s in range(0, n_ev, 1000):
+            e = s + 1000
+            acc_chunked.add_mc_chunk(
+                true_mult[s:e],
+                true_pt[s:e],
+                reco_mult[s:e],
+                reco_pt[s:e],
+                is_signal=is_sig[s:e],
+                is_selected=is_sel[s:e],
+                weights=weights[s:e],
+            )
+        acc_batch = ResponseMatrixAccumulator(grid)
+        acc_batch.add_mc_chunk(
+            true_mult, true_pt, reco_mult, reco_pt, is_signal=is_sig, is_selected=is_sel, weights=weights
+        )
+        b_chunked = acc_chunked.build()
+        b_batch = acc_batch.build()
+        assert np.allclose(b_chunked["response_matrix"], b_batch["response_matrix"], atol=1e-12)
+        assert np.allclose(b_chunked["background_counts"], b_batch["background_counts"], atol=1e-12)
+        assert b_chunked["n_mc_events_processed"] == n_ev
+
+        # Exact 24 -> 18 multiplicity merge (N>=3 merged into N>=2)
+        merged = merge_multiplicity_bins(
+            b_batch["migration_counts"],
+            b_batch["truth_counts"],
+            grid,
+            new_max_multiplicity=2,
+            vectors={"bkg": b_batch["background_counts"]},
+            covariances={"bkg_cov": b_batch["background_cov"]},
+        )
+        assert merged["grid"].n_cells == 18
+        assert merged["grid"].multiplicity_labels == ("0", "1", ">=2")
+        assert math.isclose(
+            float(np.sum(merged["truth_counts"])),
+            float(np.sum(b_batch["truth_counts"])),
+            rel_tol=1e-12,
+        )
+        assert math.isclose(
+            float(np.sum(merged["migration_counts"])),
+            float(np.sum(b_batch["migration_counts"])),
+            rel_tol=1e-12,
+        )
+        assert merged["vectors"]["bkg"].shape == (18,)
+        assert merged["covariances"]["bkg_cov"].shape == (18, 18)
+
+    def test_gate2_closure_suite_pass_merge_and_fallback_paths(self):
+        # Path A: Well-conditioned 24x24 response with independent split halves + alternate models -> PASS
+        grid, R, mig, truth_mc = _make_24cell_response(high_mult_diag_frac=0.72, high_mult_leak_to_2=0.16)
+        rng = np.random.RandomState(42)
+        # Generate independent Half A and Half B Poisson event realizations (reconstructed + missed)
+        eff_mc = np.sum(R, axis=0)
+        mig_a = rng.poisson(0.5 * mig).astype(float)
+        missed_a = rng.poisson(0.5 * truth_mc * np.maximum(1.0 - eff_mc, 0.0)).astype(float)
+        truth_a = np.sum(mig_a, axis=0) + missed_a
+        mig_b = rng.poisson(0.5 * mig).astype(float)
+        missed_b = rng.poisson(0.5 * truth_mc * np.maximum(1.0 - eff_mc, 0.0)).astype(float)
+        truth_b = np.sum(mig_b, axis=0) + missed_b
+
+        # Two shifted alternate models (enhanced 2p2h & harder FSI)
+        alt_2p2h = truth_mc * np.repeat([0.92, 0.98, 1.12, 1.18], 6)
+        alt_fsi = truth_mc * np.repeat([1.06, 0.97, 0.95, 1.10], 6)
+        syst_env = 0.06 * truth_mc
+
+        rep_pass = run_gate2_closure_suite(
+            mig,
+            truth_mc,
+            split_half=(mig_a, truth_a, mig_b, truth_b),
+            alternate_models={
+                "2p2h_enhanced": (alt_2p2h, R @ alt_2p2h),
+                "fsi_shifted": (alt_fsi, R @ alt_fsi),
+            },
+            syst_errors=syst_env,
+            grid=grid,
+            iteration_candidates=(2, 4, 6),
+        )
+        assert rep_pass.passed is True
+        assert rep_pass.recommended_action == "proceed_full_grid"
+        assert rep_pass.unfolding_fractional_bias_covariance.shape == (24, 24)
+        json.dumps(rep_pass.to_dict(), allow_nan=False)
+
+        # Path B: N>=3 collapses (only 22% diagonal, 66% leaks into N=2) -> recommends merge to N>=2 (18 cells)!
+        grid_w, R_weak, mig_weak, truth_weak = _make_24cell_response(
+            high_mult_diag_frac=0.22, high_mult_leak_to_2=0.66
+        )
+        diag_w = diagnose_response_stability(R_weak, grid_w, min_diagonal_fraction=0.40)
+        assert diag_w["highest_multiplicity_stable"] is False
+        assert diag_w["recommend_merge_highest"] is True
+
+        rep_merge = run_gate2_closure_suite(
+            mig_weak,
+            truth_weak,
+            alternate_models={"2p2h_enhanced": (alt_2p2h, R_weak @ alt_2p2h)},
+            syst_errors=0.08 * truth_weak,
+            grid=grid_w,
+            iteration_candidates=(4, 6),
+            min_diagonal_fraction=0.40,
+            auto_evaluate_merge=True,
+        )
+        assert rep_merge.passed is False
+        assert rep_merge.recommended_action == "merge_highest_multiplicity"
+        assert rep_merge.merged_report is not None
+        assert rep_merge.merged_report.passed is True
+        assert rep_merge.merged_report.n_cells == 18
+
+        # Path C: Impossible systematic tolerance (0.01% envelope) -> recommends folded spectrum fallback
+        rep_fb = run_gate2_closure_suite(
+            mig,
+            truth_mc,
+            alternate_models={"extreme_shift": (alt_2p2h, R @ alt_2p2h)},
+            syst_errors=1e-4 * truth_mc,
+            grid=grid,
+            iteration_candidates=(2,),
+            auto_evaluate_merge=True,
+        )
+        assert rep_fb.passed is False
+        assert rep_fb.recommended_action == "fallback_folded_spectrum_with_public_response"
+
+        # Event-level split_events_half_closure preserves exact total event sum
+        rc = rng.randint(0, 24, size=1200)
+        tc = rc.copy()
+        split_ev = split_events_half_closure(rc, tc, n_cells=24, seed=7)
+        assert math.isclose(
+            float(np.sum(split_ev["truth_half_a"]) + np.sum(split_ev["truth_half_b"])),
+            1200.0,
+            rel_tol=1e-12,
+        )
+
+    def test_split_half_calibration_low_high_efficiency_and_zero_syst_fail_closed(self):
+        # Exact calibrated PSD split-half covariance gives E[chi^2 / dof] ~ 1 at BOTH low (0.20) & high (0.85) eff
+        for eff_val in (0.20, 0.85):
+            n_cells = 6
+            R = np.diag(np.full(n_cells, eff_val, dtype=float))
+            truth_nom = np.full(n_cells, 4000.0, dtype=float)
+            mig_nom = R * truth_nom[None, :]
+            red_chi2s = []
+            for seed_i in range(20):
+                rng_i = np.random.RandomState(1000 + seed_i)
+                mig_a = rng_i.poisson(0.5 * mig_nom).astype(float)
+                miss_a = rng_i.poisson(0.5 * truth_nom * (1.0 - eff_val)).astype(float)
+                truth_a = np.sum(mig_a, axis=0) + miss_a
+                mig_b = rng_i.poisson(0.5 * mig_nom).astype(float)
+                miss_b = rng_i.poisson(0.5 * truth_nom * (1.0 - eff_val)).astype(float)
+                truth_b = np.sum(mig_b, axis=0) + miss_b
+                rep = run_gate2_closure_suite(
+                    mig_nom,
+                    truth_nom,
+                    split_half=(mig_a, truth_a, mig_b, truth_b),
+                    iteration_candidates=(3,),
+                    auto_evaluate_merge=False,
+                )
+                assert rep.split_half_result is not None
+                c2_info = rep.split_half_result["chi2_closure"]
+                assert isinstance(c2_info, dict)
+                red_chi2s.append(float(c2_info["reduced_chi2"]))
+            mean_red = float(np.mean(red_chi2s))
+            assert 0.5 < mean_red < 1.6, f"Expected calibrated reduced chi^2 ~ 1 at eff={eff_val}, got {mean_red:.3f}"
+
+        # Zero systematic error on a biased bin must fail closed (never divide by 1.0 and falsely pass!)
+        grid, R, mig, truth_mc = _make_24cell_response()
+        alt = truth_mc * np.repeat([0.90, 1.00, 1.10, 1.15], 6)
+        zero_syst = np.zeros_like(truth_mc)
+        cl = run_unfolding_closure_test(alt, R, R @ alt, truth_prior=truth_mc, n_iterations=2, syst_errors=zero_syst)
+        assert cl["bias_within_syst"] is False
+        assert cl["max_bias_to_syst_ratio"] is None
+        json.dumps(cl, allow_nan=False)
+
+        # Accumulator rejects half-specified reco inputs
+        acc = ResponseMatrixAccumulator(grid)
+        with pytest.raises(ValueError, match="both be provided or both be None"):
+            acc.add_mc_chunk([1, 2], [0.3, 0.6], reco_mult=[1, 2], reco_kin=None)
+
+
+class TestBlindedCrossSectionGateRunnerAndJaggedRoot:
+    """Fail-closed Gate 0/1/2 blinding enforcement, automatic artifact persistence, and jagged ROOT streaming."""
+
+    def test_blinded_runner_refuses_unblinding_until_all_gates_pass_and_saves_artifacts(self, tmp_path: Path):
+        grid, R, mig, truth_mc = _make_24cell_response(high_mult_diag_frac=0.72, high_mult_leak_to_2=0.16)
+        eff = np.sum(R, axis=0)
+        flux = 3.2e11
+        n_targets = 3.0e29
+        pt_widths = grid.kinematic_widths
+
+        # Simulated true data spectrum (slightly shifted from MC prior) & background
+        truth_data = truth_mc * np.repeat([0.96, 1.01, 1.05, 1.03], 6)
+        bkg_counts = 0.12 * (R @ truth_mc)
+        data_counts = (R @ truth_data) + bkg_counts
+        inc_xsec_true = np.sum(truth_data.reshape(4, 6), axis=0) / (flux * n_targets * pt_widths)
+        inc_cov = np.diag((0.05 * inc_xsec_true) ** 2)
+
+        out_dir = tmp_path / "minerva_run"
+        runner = BlindedCrossSectionGateRunner(grid, output_dir=out_dir)
+
+        # 1) Before ANY gate passes -> MUST refuse to unblind!
+        assert runner.is_unblinded is False
+        with pytest.raises(BlindingViolationError) as exc0:
+            runner.extract_unblinded_multiplicity(data_counts, bkg_counts, R, flux, n_targets)
+        assert len(exc0.value.blocking_gates) == 3
+
+        # Blinded MC-only artifacts CAN be saved safely without exposing data multiplicity
+        blind_paths = runner.save_blinded_artifacts(
+            response_matrix=R, efficiency=eff, mc_folded_spectrum=R @ truth_mc, background_counts=bkg_counts
+        )
+        assert Path(blind_paths["response_matrix_npy"]).is_file()
+        assert Path(blind_paths["gate_audit_json"]).is_file()
+
+        # 2) Gate 0 fails when topic is NOT cleared
+        sample_df = pd.DataFrame(
+            {
+                "p_T_mu": [0.18, 0.45, 0.72, 1.10],
+                "p_parallel_mu": [3.5, 5.2, 6.1, 4.0],
+                "theta_mu": [5.0, 9.2, 12.5, 14.0],
+                "proton_KE": [180.0, 250.0, 310.0, 145.0],
+                "pion_KE": [65.0, 80.0, 50.0, 120.0],
+            }
+        )
+        dim_contract = build_minerva_dimensional_contract()
+        df_contract = DataFrameContract(
+            columns=[
+                ColumnContract(name="p_T_mu", dtype="float", nullable=False, min_value=0.0, max_value=2.5),
+                ColumnContract(name="theta_mu", dtype="float", nullable=False, min_value=0.0, max_value=20.0),
+            ]
+        )
+        v0_fail = runner.run_gate0(
+            topic_cleared=False,
+            sample_df=sample_df,
+            dataframe_contract=df_contract,
+            dimensional_contract=dim_contract,
+        )
+        assert v0_fail.passed is False
+        with pytest.raises(BlindingViolationError):
+            runner.export_folded_fallback(data_counts, bkg_counts, R)
+
+        # Now Gate 0 passes with topic clearance + contracts
+        v0_ok = runner.run_gate0(
+            topic_cleared=True,
+            sample_df=sample_df,
+            dataframe_contract=df_contract,
+            dimensional_contract=dim_contract,
+        )
+        assert v0_ok.passed is True
+        # Still blinded because Gate 1 & Gate 2 have not passed!
+        with pytest.raises(BlindingViolationError):
+            runner.extract_unblinded_multiplicity(data_counts, bkg_counts, R, flux, n_targets)
+
+        # 3) Gate 1 fails if inclusive p_T disagrees strongly with published measurement
+        v1_fail = runner.run_gate1(inc_xsec_true * 1.40, inc_xsec_true, inc_cov)
+        assert v1_fail.passed is False
+        with pytest.raises(BlindingViolationError):
+            runner.extract_unblinded_multiplicity(data_counts, bkg_counts, R, flux, n_targets)
+
+        # Gate 1 passes when inclusive p_T matches within covariance
+        v1_ok = runner.run_gate1(inc_xsec_true * 1.01, inc_xsec_true, inc_cov)
+        assert v1_ok.passed is True
+        # Still blinded because Gate 2 has not passed!
+        with pytest.raises(BlindingViolationError):
+            runner.extract_unblinded_multiplicity(data_counts, bkg_counts, R, flux, n_targets)
+
+        # Folded-spectrum fallback IS allowed once Gates 0 & 1 pass
+        fb = runner.export_folded_fallback(data_counts, bkg_counts, R, output_dir=tmp_path / "fallback")
+        assert Path(fb["saved_artifacts"]["folded_spectrum_json"]).is_file()
+
+        # 4) Gate 2 passes on split halves + alternate model
+        rng = np.random.RandomState(42)
+        mig_a = rng.poisson(0.5 * mig).astype(float)
+        missed_a = rng.poisson(0.5 * truth_mc * np.maximum(1.0 - eff, 0.0)).astype(float)
+        truth_a = np.sum(mig_a, axis=0) + missed_a
+        mig_b = rng.poisson(0.5 * mig).astype(float)
+        missed_b = rng.poisson(0.5 * truth_mc * np.maximum(1.0 - eff, 0.0)).astype(float)
+        truth_b = np.sum(mig_b, axis=0) + missed_b
+        alt_mod = truth_mc * np.repeat([0.94, 1.00, 1.08, 1.12], 6)
+        v2_ok = runner.run_gate2(
+            mig,
+            truth_mc,
+            split_half=(mig_a, truth_a, mig_b, truth_b),
+            alternate_models={"2p2h_alt": (alt_mod, R @ alt_mod)},
+            syst_errors=0.06 * truth_mc,
+            iteration_candidates=(3, 4, 6),
+        )
+        assert v2_ok.passed is True
+        assert runner.is_unblinded is True
+
+        # 5) Propagate multi-universe flux & background systematics through unfolding and extract final xsec!
+        univ_groups = propagate_universes_through_unfolding(
+            data_counts,
+            bkg_counts,
+            R,
+            eff,
+            flux,
+            n_targets,
+            grid.cell_widths,
+            truth_prior=truth_mc,
+            n_iterations=runner.gate2_report.recommended_iterations if runner.gate2_report else 4,
+            universe_specs={
+                "flux": {"flux": flux * (1.0 + rng.normal(0.0, 0.04, size=12))},
+                "bkg_norm": {"background": bkg_counts[None, :] * (1.0 + rng.normal(0.0, 0.05, size=(10, 1)))},
+            },
+        )
+        assert univ_groups["flux"].shape == (12, 24)
+        assert univ_groups["bkg_norm"].shape == (10, 24)
+
+        unblinded = runner.extract_unblinded_multiplicity(
+            data_counts,
+            bkg_counts,
+            R,
+            flux,
+            n_targets,
+            truth_prior=truth_mc,
+            universe_groups=univ_groups,
+            model_predictions={"MC_CV": truth_mc / (flux * n_targets * grid.cell_widths)},
+        )
+        assert unblinded.cross_section.shape == (24,)
+        assert unblinded.covariance_result.total_cov.shape == (24, 24)
+        assert "flux" in unblinded.covariance_result.syst_cov_by_source
+        assert "unfolding" in unblinded.covariance_result.syst_cov_by_source
+        assert unblinded.sum_rule_check is not None
+        assert unblinded.sum_rule_check["passes_covariance_gate"] is True
+        assert "MC_CV" in unblinded.model_comparisons
+
+        # Verify all required artifacts were saved automatically and are valid strict JSON
+        for key in (
+            "folded_spectrum_json",
+            "folded_spectrum_csv",
+            "response_matrix_npy",
+            "response_matrix_json",
+            "efficiency_json",
+            "total_covariance_npy",
+            "shape_only_covariance_npy",
+            "covariance_json",
+            "unfolded_cross_section_csv",
+            "unfolded_cross_section_json",
+            "gate_audit_json",
+        ):
+            p = Path(unblinded.saved_artifacts[key])
+            assert p.is_file(), f"Expected saved artifact missing: {key}"
+            if p.suffix == ".json":
+                json.loads(p.read_text(encoding="utf-8"))
+
+        # Top-level lazy exports
+        assert acdso.BlindedCrossSectionGateRunner is BlindedCrossSectionGateRunner
+        assert acdso.multi_universe_covariance is multi_universe_covariance
+        assert acdso.iter_root_jagged is iter_root_jagged
+        assert acdso.MultiplicityGridSpec is MultiplicityGridSpec
+
+    def test_out_of_core_jagged_root_reader_and_branch_audit(self, tmp_path: Path):
+        try:
+            import awkward as ak  # type: ignore[import-not-found]
+            import uproot  # type: ignore[import-not-found]
+        except ImportError:
+            fake_root = tmp_path / "minerva_jagged.root"
+            fake_root.write_bytes(b"root")
+            with pytest.raises(ImportError, match="uproot|awkward"):
+                list(iter_root_jagged(fake_root))
+            return
+
+        # Write TWO real multi-event ROOT files with scalar muon branches + variable-length jagged prong arrays
+        root_f1 = tmp_path / "playlist1a_part1.root"
+        root_f2 = tmp_path / "playlist1a_part2.root"
+        for idx, dst in enumerate((root_f1, root_f2)):
+            base = idx * 6
+            with uproot.recreate(str(dst)) as rf:
+                rf["Meta"] = {"pot": np.array([1.2e20], dtype=np.float64)}
+                rf["MasterAnaDev"] = {
+                    "muon_pT": np.array([0.15, 0.32, 0.48, 0.70, 1.05, 1.80], dtype=np.float64),
+                    "muon_pz": np.array([4.0, 5.5, 6.2, 3.8, 7.1, 4.9], dtype=np.float64),
+                    "muon_theta": np.array([4.5, 7.2, 10.1, 12.8, 15.0, 18.2], dtype=np.float64),
+                    "n_michel": np.array([0, 1, 0, 0, 2, 0], dtype=np.int32),
+                    "dead_branch": np.full(6, -9999.0, dtype=np.float64),
+                    "prong_proton_score": ak.Array(
+                        [
+                            [],
+                            [0.82],
+                            [0.91, 0.14],
+                            [0.76, 0.88, 0.65],
+                            [0.21, 0.94],
+                            [0.85, 0.79, 0.62, 0.90],
+                        ]
+                    ),
+                    "prong_KE": ak.Array(
+                        [
+                            [],
+                            [210.0 + base],
+                            [185.0, 60.0],
+                            [150.0, 320.0, 140.0],
+                            [45.0, 260.0],
+                            [135.0, 190.0, 220.0, 310.0],
+                        ]
+                    ),
+                    "prong_exiting": ak.Array(
+                        [
+                            [],
+                            [0],
+                            [0, 1],
+                            [0, 0, 0],
+                            [1, 0],
+                            [0, 0, 1, 0],
+                        ]
+                    ),
+                }
+
+        # 1) Branch metadata inspection classifies jagged vs scalar cleanly
+        insp = inspect_root_branches(root_f1)
+        assert insp["tree"] == "MasterAnaDev"
+        assert insp["num_entries"] == 6
+        b_by_name = {b["name"]: b for b in insp["branches"]}
+        assert b_by_name["muon_pT"]["is_jagged"] is False
+        assert b_by_name["prong_proton_score"]["is_jagged"] is True
+        assert b_by_name["prong_KE"]["is_jagged"] is True
+
+        # 2) Gate 0 branch audit detects populated alias branches AND catches sentinel-only / missing branches
+        audit_ok = audit_root_tree_branches(
+            root_f1,
+            {
+                "muon_pt": ["missing_alias", "muon_pT"],
+                "proton_score": ["prong_proton_score"],
+                "michel": ["n_michel"],
+            },
+            sample_entries=6,
+        )
+        assert audit_ok["passed"] is True
+        assert audit_ok["resolved_branches"]["muon_pt"] == "muon_pT"
+        assert audit_ok["branch_details"]["proton_score"]["n_nonempty_events"] == 5
+        json.dumps(audit_ok, allow_nan=False)
+
+        audit_bad = audit_root_tree_branches(
+            root_f1,
+            ["muon_pT", "dead_branch", "nonexistent_truth_branch"],
+            sample_entries=6,
+        )
+        assert audit_bad["passed"] is False
+        assert "nonexistent_truth_branch" in audit_bad["missing_branches"]
+        assert "dead_branch" in audit_bad["unpopulated_branches"]
+
+        # 3) Multi-file out-of-core streaming with step_size=4 & entry window [2, 10)
+        chunks = list(
+            iter_root_jagged(
+                [root_f1, root_f2],
+                expressions=["muon_pT", "prong_proton_score", "prong_KE"],
+                step_size=4,
+                entry_start=2,
+                entry_stop=10,
+            )
+        )
+        assert sum(len(c) for c in chunks) == 8
+
+        # 4) Streaming map-reduce counting protons (score > 0.5 and KE > 125 MeV) directly into accumulator
+        grid = MultiplicityGridSpec.minerva_default()
+        acc = ResponseMatrixAccumulator(grid)
+
+        def _reduce_chunk(state: ResponseMatrixAccumulator, chunk: Any) -> ResponseMatrixAccumulator:
+            is_proton = (chunk["prong_proton_score"] > 0.5) & (chunk["prong_KE"] > 125.0)
+            n_protons = np.asarray(ak.to_numpy(ak.sum(is_proton, axis=1)), dtype=np.int64)
+            pt_vals = np.asarray(ak.to_numpy(chunk["muon_pT"]), dtype=np.float64)
+            state.add_data_chunk(n_protons, pt_vals)
+            return state
+
+        final_acc, stream_stats = reduce_root_jagged(
+            [root_f1, root_f2],
+            _reduce_chunk,
+            acc,
+            expressions=["muon_pT", "prong_proton_score", "prong_KE"],
+            step_size=3,
+        )
+        assert stream_stats["n_events"] == 12
+        assert stream_stats["n_chunks"] == 4
+        # Per file, proton counts for the 6 events are [0, 1, 1, 3, 1, 4->clip 3] -> total 12 events
+        built = final_acc.build()
+        assert math.isclose(float(np.sum(built["data_counts"])), 12.0, rel_tol=1e-12)
+        # Check N>=3 bin received events 3 and 5 from both files (4 events total)
+        assert math.isclose(float(np.sum(built["data_counts"].reshape(4, 6)[3])), 4.0, rel_tol=1e-12)
+
+        # 5) Flatten bounded Awkward chunk to tidy per-prong pandas DataFrame (including 0-prong event!)
+        first_chunk = next(
+            iter_root_jagged(
+                root_f1,
+                expressions=["muon_pT", "prong_proton_score", "prong_KE", "prong_exiting"],
+                step_size=6,
+            )
+        )
+        prong_df = flatten_jagged_chunk(first_chunk)
+        # Total prongs across the 6 events: 0 + 1 + 2 + 3 + 2 + 4 = 12
+        assert len(prong_df) == 12
+        assert set(["event_idx", "prong_idx", "muon_pT", "prong_proton_score", "prong_KE", "prong_exiting"]).issubset(
+            prong_df.columns
+        )
+        # Event 0 had 0 prongs, so event_idx 0 does not appear; event 3 has prong_idx [0, 1, 2]
+        assert 0 not in set(prong_df["event_idx"].tolist())
+        assert prong_df.loc[prong_df["event_idx"] == 3, "prong_idx"].tolist() == [0, 1, 2]
+
+        # 6) Mismatched jagged array lengths raise clear ValueError
+        bad_chunk = ak.Array({"a": [[1, 2], [3]], "b": [[10], [20, 30]]})
+        with pytest.raises(ValueError, match="lengths that do not match"):
+            flatten_jagged_chunk(bad_chunk, jagged_fields=["a", "b"])
+
+        # 7) Paths containing literal '[' / ']' brackets work without glob misclassification
+        bracket_dir = tmp_path / "case[0]"
+        bracket_dir.mkdir()
+        bracket_root = bracket_dir / "sample.root"
+        bracket_root.write_bytes(root_f1.read_bytes())
+        b_chunks = list(iter_root_jagged(bracket_root, expressions=["muon_pT"], step_size=6))
+        assert sum(len(c) for c in b_chunks) == 6
+
+        # 8) Multi-file iter_root_jagged applies raw [entry_start, entry_stop) BEFORE cut (matching single-file!)
+        cut_chunks = list(
+            iter_root_jagged(
+                [root_f1, root_f2],
+                expressions=["muon_pT"],
+                cut="muon_pT > 0.40",
+                step_size=3,
+                entry_start=2,
+                entry_stop=10,
+            )
+        )
+        pt_streamed = np.concatenate([np.asarray(ak.to_numpy(c["muon_pT"])) for c in cut_chunks])
+        assert np.allclose(pt_streamed, [0.48, 0.70, 1.05, 1.80, 0.48, 0.70], rtol=1e-12)
+
+        # 8b) Cut referencing an auxiliary branch not in `expressions` drops the extra cut-only field
+        aux_cut_chunks = list(
+            iter_root_jagged(
+                root_f1,
+                expressions=["muon_pT"],
+                cut="n_michel >= 1",
+                step_size=6,
+            )
+        )
+        assert len(aux_cut_chunks) == 1
+        assert list(aux_cut_chunks[0].fields) == ["muon_pT"]
+        assert np.allclose(np.asarray(ak.to_numpy(aux_cut_chunks[0]["muon_pT"])), [0.32, 1.05], rtol=1e-12)
+
+        # 8c) Explicit classic TTree (`mktree`) also obeys entry window + cut identically
+        ttree_root = tmp_path / "classic_ttree.root"
+        with uproot.recreate(str(ttree_root)) as rf:
+            rf.mktree("MasterAnaDev", {"muon_pT": np.float64, "n_michel": np.int32})
+            rf["MasterAnaDev"].extend(
+                {
+                    "muon_pT": np.array([0.15, 0.32, 0.48, 0.70, 1.05, 1.80], dtype=np.float64),
+                    "n_michel": np.array([0, 1, 0, 0, 2, 0], dtype=np.int32),
+                }
+            )
+        ttree_chunks = list(
+            iter_root_jagged(
+                ttree_root,
+                expressions=["muon_pT"],
+                cut="muon_pT > 0.40",
+                step_size=3,
+                entry_start=1,
+                entry_stop=5,
+            )
+        )
+        assert np.allclose(
+            np.concatenate([np.asarray(ak.to_numpy(c["muon_pT"])) for c in ttree_chunks]),
+            [0.48, 0.70, 1.05],
+            rtol=1e-12,
+        )
+
+        # 9) flatten_jagged_chunk cleanly expands 3D fixed-width inner vectors (e.g., prong_axis_vector)
+        vec3_chunk = ak.Array(
+            {
+                "muon_pT": [0.2, 0.5, 0.9],
+                "prong_KE": [[], [200.0], [150.0, 260.0]],
+                "prong_axis_vector": [[], [[1.0, 0.0, 0.0]], [[0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]],
+            }
+        )
+        df_vec3 = flatten_jagged_chunk(vec3_chunk)
+        assert len(df_vec3) == 3
+        assert set(["prong_axis_vector_0", "prong_axis_vector_1", "prong_axis_vector_2"]).issubset(df_vec3.columns)
+        assert np.allclose(df_vec3["prong_axis_vector_0"].to_numpy(dtype=float), [1.0, 0.0, 0.0])
+
+    def test_gate2_blinding_enforces_fake_data_merged_18cell_unblinding_and_eff_universes(self, tmp_path: Path):
+        # 1) Calling run_gate2 without fake-data tests MUST fail closed and keep data blinded
+        grid, R, mig, truth_mc = _make_24cell_response(high_mult_diag_frac=0.72, high_mult_leak_to_2=0.16)
+        flux = 3.0e11
+        n_targets = 3.0e29
+        runner_strict = BlindedCrossSectionGateRunner(grid, output_dir=tmp_path / "strict")
+        sample_df = pd.DataFrame(
+            {"p_T_mu": [0.3], "p_parallel_mu": [4.0], "theta_mu": [8.0], "proton_KE": [200.0], "pion_KE": [60.0]}
+        )
+        assert runner_strict.run_gate0(
+            topic_cleared=True, sample_df=sample_df, dimensional_contract=build_minerva_dimensional_contract()
+        ).passed
+        inc_x = np.sum(truth_mc.reshape(4, 6), axis=0) / (flux * n_targets * grid.kinematic_widths)
+        assert runner_strict.run_gate1(inc_x, inc_x, np.diag((0.05 * inc_x) ** 2)).passed
+        v2_empty = runner_strict.run_gate2(mig, truth_mc)
+        assert v2_empty.passed is False
+        assert runner_strict.is_unblinded is False
+
+        # 2) Unblinding after automatic 24 -> 18 cell merge when N>=3 collapses
+        grid_w, R_w, mig_w, truth_w = _make_24cell_response(high_mult_diag_frac=0.22, high_mult_leak_to_2=0.66)
+        eff_w = np.sum(R_w, axis=0)
+        rng = np.random.RandomState(77)
+        mig_a = rng.poisson(0.5 * mig_w).astype(float)
+        truth_a = np.sum(mig_a, axis=0) + rng.poisson(0.5 * truth_w * np.maximum(1.0 - eff_w, 0.0)).astype(float)
+        mig_b = rng.poisson(0.5 * mig_w).astype(float)
+        truth_b = np.sum(mig_b, axis=0) + rng.poisson(0.5 * truth_w * np.maximum(1.0 - eff_w, 0.0)).astype(float)
+        alt_w = truth_w * np.repeat([0.95, 1.00, 1.05, 1.08], 6)
+
+        runner_m = BlindedCrossSectionGateRunner(grid_w, output_dir=tmp_path / "merged_run")
+        assert runner_m.run_gate0(
+            topic_cleared=True, sample_df=sample_df, dimensional_contract=build_minerva_dimensional_contract()
+        ).passed
+        inc_w = np.sum(truth_w.reshape(4, 6), axis=0) / (flux * n_targets * grid_w.kinematic_widths)
+        assert runner_m.run_gate1(inc_w, inc_w, np.diag((0.05 * inc_w) ** 2)).passed
+        v2_m = runner_m.run_gate2(
+            mig_w,
+            truth_w,
+            split_half=(mig_a, truth_a, mig_b, truth_b),
+            alternate_models={"alt": (alt_w, R_w @ alt_w)},
+            syst_errors=0.08 * truth_w,
+            iteration_candidates=(4, 6),
+            min_diagonal_fraction=0.40,
+            auto_evaluate_merge=True,
+        )
+        assert v2_m.passed is True
+        assert runner_m.is_unblinded is True
+        assert runner_m.active_grid.n_cells == 18
+
+        bkg_24 = 0.10 * (R_w @ truth_w)
+        data_24 = (R_w @ truth_w) + bkg_24
+        # Passing unmerged 24-cell arrays to an 18-cell active runner must raise ValueError
+        with pytest.raises(ValueError, match="active 18-cell grid"):
+            runner_m.extract_unblinded_multiplicity(data_24, bkg_24, R_w, flux, n_targets)
+
+        merged_inputs = merge_multiplicity_bins(
+            mig_w,
+            truth_w,
+            grid_w,
+            new_max_multiplicity=2,
+            vectors={"data": data_24, "bkg": bkg_24},
+        )
+        unb_18 = runner_m.extract_unblinded_multiplicity(
+            merged_inputs["vectors"]["data"],
+            merged_inputs["vectors"]["bkg"],
+            merged_inputs["response_matrix"],
+            flux,
+            n_targets,
+            truth_prior=merged_inputs["truth_counts"],
+        )
+        assert unb_18.cross_section.shape == (18,)
+        assert unb_18.sum_rule_check is not None
+        assert unb_18.sum_rule_check["passes_covariance_gate"] is True
+
+        # 3) propagate_universes_through_unfolding: shape checks, eff shifts, and already_efficiency_corrected=False
+        eff = np.sum(R, axis=0)
+        bkg = 0.10 * (R @ truth_mc)
+        data_c = (R @ truth_mc) + bkg
+        with pytest.raises(ValueError, match="background"):
+            propagate_universes_through_unfolding(
+                data_c, bkg, R, eff, flux, n_targets, grid.cell_widths,
+                universe_specs={"bad_bkg": {"background": bkg}},  # 1D instead of (n_univ, 24)
+            )
+        with pytest.raises(ValueError, match="unit-column smearing matrix"):
+            propagate_universes_through_unfolding(
+                data_c, bkg, R, eff, flux, n_targets, grid.cell_widths,
+                universe_specs={"flux": {"flux": [flux]}},
+                already_efficiency_corrected=False,
+            )
+
+        # Efficiency-only shift on full R matches exact 1 / 1.10 scaling on truth_mc
+        eff_shift = propagate_universes_through_unfolding(
+            data_c, bkg, R, eff, flux, n_targets, grid.cell_widths,
+            truth_prior=truth_mc,
+            n_iterations=4,
+            universe_specs={"eff_up": {"efficiency": np.vstack([eff, 1.10 * eff])}},
+        )["eff_up"]
+        assert np.allclose(eff_shift[1], eff_shift[0] / 1.10, rtol=1e-10)
+
+        # Unit-column smearing matrix S with already_efficiency_corrected=False matches full R identically
+        S_unit = R / eff[None, :]
+        xsec_from_S = propagate_universes_through_unfolding(
+            data_c, bkg, S_unit, eff, flux, n_targets, grid.cell_widths,
+            truth_prior=eff * truth_mc,
+            n_iterations=4,
+            universe_specs={"nom": {"flux": [flux]}},
+            already_efficiency_corrected=False,
+        )["nom"][0]
+        assert np.allclose(xsec_from_S, eff_shift[0], rtol=1e-10)
+
+
+class TestWienerSVDAndEfficiencyMaps:
+    """Wiener-SVD (+ A_C) primary unfolding, 2D (T, theta) efficiency maps, proton PID, and 2p merging."""
+
+    def test_wiener_svd_ac_exact_identity_covariance_and_model_chi2(self, tmp_path: Path):
+        grid, R, mig, truth_mc = _make_24cell_response(high_mult_diag_frac=0.72, high_mult_leak_to_2=0.16)
+        eff = np.sum(R, axis=0)
+        truth_alt = truth_mc * np.repeat([0.93, 1.01, 1.09, 1.15], 6)
+        meas_alt = R @ truth_alt
+        meas_cov = np.diag(np.maximum(meas_alt, 1.0))
+
+        # Test all curvature orders (0=norm, 1=first-diff, 2=second-diff block-diagonal over 4x6 grid)
+        for reg_order in (0, 1, 2):
+            C = build_wiener_curvature_matrix(grid.n_cells, reg_order=reg_order, grid=grid)
+            assert C.shape == (24, 24)
+            # Block-diagonal structure: zero coupling between N=0 and N=1 multiplicity slices
+            assert np.allclose(C[:6, 6:12], 0.0)
+
+            wsvd = unfold_wiener_svd(
+                meas_alt,
+                R,
+                signal_prior=truth_mc,
+                measured_cov=meas_cov,
+                reg_order=reg_order,
+                grid=grid,
+            )
+            assert wsvd.method == "wiener_svd"
+            assert wsvd.smearing_matrix is not None
+            assert wsvd.wiener_filter is not None
+            assert wsvd.covariance is not None
+
+            # Exact Wiener filter bounds 0 <= W_i <= 1 (matching Lean 4 wiener_filter_bounds)
+            assert bool(np.all((wsvd.wiener_filter >= 0.0) & (wsvd.wiener_filter <= 1.0)))
+
+            # Exact algebraic identity A_C == U_WSVD @ R
+            assert np.allclose(wsvd.unfolding_matrix @ R, wsvd.smearing_matrix, rtol=1e-10, atol=1e-10)
+
+            # Exact zero regularization bias against A_C @ truth_alt
+            ac_truth = wsvd.smearing_matrix @ truth_alt
+            assert np.allclose(wsvd.unfolded, ac_truth, rtol=1e-10, atol=1e-10)
+
+            # Covariance is symmetric PSD
+            assert np.allclose(wsvd.covariance, wsvd.covariance.T, rtol=1e-12, atol=1e-12)
+            min_eig = float(np.min(np.linalg.eigvalsh(wsvd.covariance)))
+            assert min_eig >= -1e-9
+
+        # Cross-section space A_C^(sigma) and wiener_svd_model_chi2 at 1e-39 cm^2 physical scale
+        flux = 3.0e11
+        n_targets = 3.0e29
+        wsvd2 = unfold_wiener_svd(meas_alt, R, signal_prior=truth_mc, measured_cov=meas_cov, reg_order=2, grid=grid)
+        assert wsvd2.smearing_matrix is not None and wsvd2.covariance is not None
+        xsec_wsvd, cov_xsec = extract_differential_cross_section(
+            wsvd2.unfolded, eff, flux, n_targets, grid.cell_widths, unfolded_cov=wsvd2.covariance
+        )
+        assert cov_xsec is not None
+        ac_xsec = scale_smearing_matrix_for_xsec(wsvd2.smearing_matrix, grid.cell_widths)
+        xsec_true_alt = truth_alt / (flux * n_targets * grid.cell_widths)
+        xsec_true_mc = truth_mc / (flux * n_targets * grid.cell_widths)
+
+        # True model folded through A_C gives exact chi2 == 0!
+        c2_true = wiener_svd_model_chi2(xsec_wsvd, xsec_true_alt, cov_xsec, ac_xsec, bin_widths=grid.cell_widths)
+        assert c2_true["folded_with_ac"] is True
+        assert c2_true["absolute"]["chi2"] < 1e-10
+        assert c2_true["shape_only"] is not None and c2_true["shape_only"]["chi2"] < 1e-10
+        json.dumps(c2_true, allow_nan=False)
+
+        # Discrepant MC CV model yields clear nonzero chi2
+        c2_mc = wiener_svd_model_chi2(xsec_wsvd, xsec_true_mc, cov_xsec, ac_xsec, bin_widths=grid.cell_widths)
+        assert c2_mc["absolute"]["chi2"] > 10.0
+
+        # Advisory Gate 0 mode (per Bryan Ramson) keeps Gates 1 & 2 strictly fail-closed while persisting A_C
+        runner_adv = BlindedCrossSectionGateRunner(
+            grid,
+            output_dir=tmp_path / "wsvd_adv",
+            gate0_advisory=True,
+            unfolding_method="wiener_svd",
+        )
+        assert runner_adv.is_unblinded is False
+        inc_x = np.sum(xsec_true_alt.reshape(4, 6), axis=0)
+        assert runner_adv.run_gate1(inc_x, inc_x, np.diag((0.05 * inc_x) ** 2)).passed
+        assert runner_adv.is_unblinded is False  # Gate 2 still blocks!
+
+        rng = np.random.RandomState(2026)
+        mig_a = rng.poisson(0.5 * mig).astype(float)
+        truth_a = np.sum(mig_a, axis=0) + rng.poisson(0.5 * truth_mc * np.maximum(1.0 - eff, 0.0)).astype(float)
+        mig_b = rng.poisson(0.5 * mig).astype(float)
+        truth_b = np.sum(mig_b, axis=0) + rng.poisson(0.5 * truth_mc * np.maximum(1.0 - eff, 0.0)).astype(float)
+        assert runner_adv.run_gate2(
+            mig,
+            truth_mc,
+            split_half=(mig_a, truth_a, mig_b, truth_b),
+            alternate_models={"alt": (truth_alt, meas_alt)},
+            syst_errors=0.06 * truth_mc,
+            iteration_candidates=(3, 4, 6),
+        ).passed
+        assert runner_adv.is_unblinded is True
+
+        unb = runner_adv.extract_unblinded_multiplicity(
+            meas_alt,
+            np.zeros_like(meas_alt),
+            R,
+            flux,
+            n_targets,
+            truth_prior=truth_mc,
+            model_predictions={"GENIE_alt": xsec_true_alt},
+        )
+        assert unb.primary_method == "wiener_svd"
+        assert unb.wiener_svd_unfolded is not None
+        assert unb.smearing_matrix_ac is not None
+        assert Path(unb.saved_artifacts["smearing_matrix_ac_npy"]).is_file()
+        assert Path(unb.saved_artifacts["smearing_matrix_ac_json"]).is_file()
+        assert unb.model_comparisons["GENIE_alt"]["folded_with_ac"] is True
+        assert unb.model_comparisons["GENIE_alt"]["absolute"]["chi2"] < 1e-10
+        assert len(MINERVA_SYSTEMATIC_FAMILIES) == 10
+        assert len(MINERVA_TRUTH_GENERATOR_MODELS) == 6
+        assert acdso.unfold_wiener_svd is unfold_wiener_svd
+        assert acdso.compute_efficiency_map_2d is compute_efficiency_map_2d
+
+    def test_2d_efficiency_maps_threshold_freezing_pid_and_two_proton_merging(self):
+        rng = np.random.RandomState(314)
+        n_p = 8000
+        # Simulated protons: efficiency turns on smoothly above T_p ~ 125 MeV, zero in 70-110 deg blind band
+        ke_p = rng.uniform(0.0, 950.0, size=n_p)
+        th_p = rng.uniform(0.0, 180.0, size=n_p)
+        in_blind = (th_p >= 70.0) & (th_p <= 110.0)
+        eff_prob = np.where(in_blind, 0.02, 0.72 / (1.0 + np.exp(-(ke_p - 115.0) / 15.0)))
+        is_rec_p = rng.uniform(0.0, 1.0, size=n_p) < eff_prob
+
+        emap = compute_efficiency_map_2d(ke_p, th_p, is_rec_p, species="proton")
+        assert isinstance(emap, EfficiencyMap2D)
+        assert emap.efficiency.shape == (emap.n_ke_bins, emap.n_theta_bins)
+        assert bool(np.any(emap.blind_theta_mask))
+        json.dumps(emap.to_dict(), allow_nan=False)
+
+        frozen = freeze_kinematic_thresholds(emap, min_efficiency=0.45, provisional_threshold_mev=125.0)
+        assert frozen["plateau_found"] is True
+        assert frozen["frozen_ke_threshold_mev"] <= 125.0
+        assert frozen["provisional_threshold_acceptable"] is True
+        assert frozen["plateau_active_efficiency"] > 0.55
+        json.dumps(frozen, allow_nan=False)
+
+        # Proton-score PID cut optimization maximizes efficiency * purity cleanly
+        scores_p = np.clip(rng.normal(0.78, 0.14, size=2000), 0.0, 1.0)
+        scores_pi = np.clip(rng.normal(0.24, 0.15, size=2000), 0.0, 1.0)
+        pid_res = optimize_proton_score_cut(
+            np.concatenate([scores_p, scores_pi]),
+            np.concatenate([np.ones(2000, dtype=bool), np.zeros(2000, dtype=bool)]),
+        )
+        assert 0.35 < pid_res["optimal_threshold"] < 0.70
+        assert pid_res["optimal_efficiency"] > 0.85
+        assert pid_res["optimal_purity"] > 0.85
+        json.dumps(pid_res, allow_nan=False)
+
+        # Two-proton vertex merging diagnostic (higher merge rate at narrow opening angles!)
+        n_ev = 2000
+        true_np = np.full(n_ev, 2, dtype=int)
+        dtheta = rng.uniform(0.0, 180.0, size=n_ev)
+        merge_p = np.where(dtheta < 30.0, 0.55, 0.10)
+        u_draw = rng.uniform(0.0, 1.0, size=n_ev)
+        reco_np = np.where(u_draw < merge_p, 1, 2)
+        m_diag = analyze_two_proton_vertex_merging(true_np, reco_np, opening_angle_deg=dtheta)
+        assert m_diag["n_true_two_proton_events"] == 2000.0
+        assert 0.10 < m_diag["merged_to_1_fraction"] < 0.30
+        narrow_bin = m_diag["by_opening_angle"][0]
+        wide_bin = m_diag["by_opening_angle"][-1]
+        assert narrow_bin["merged_to_1_fraction"] > wide_bin["merged_to_1_fraction"] + 0.25
+        json.dumps(m_diag, allow_nan=False)

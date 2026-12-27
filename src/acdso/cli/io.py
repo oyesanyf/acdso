@@ -545,6 +545,56 @@ def iter_file_chunks(
                     yield chunk
             return
 
+        if ext == ".root":
+            try:
+                from acdso.physics.io import (
+                    _normalize_df_endianness,
+                    _pick_default_root_tree,
+                    _select_scalar_root_branches,
+                    iter_root_jagged,
+                )
+                import importlib
+
+                uproot_mod: Any = importlib.import_module("uproot")
+                tree_name: Optional[str] = None
+                exprs: Optional[List[str]] = cols_req
+                with uproot_mod.open(path) as rf:
+                    try:
+                        tree_name = _pick_default_root_tree(rf, path)
+                    except ValueError:
+                        tree_name = None
+                    if tree_name is not None:
+                        t_obj = rf[tree_name]
+                        if exprs is None:
+                            exprs = _select_scalar_root_branches(t_obj)
+                        else:
+                            avail = {str(k) for k in t_obj.keys()}
+                            missing = [c for c in exprs if c not in avail]
+                            if missing:
+                                raise ValueError(f"Columns {missing} not found in '{path}'.")
+                if tree_name is not None:
+                    expr_set = set(exprs) if exprs is not None else None
+                    branch_filter = (lambda bname, _s=expr_set: str(bname) in _s) if expr_set is not None else None
+                    for chunk in iter_root_jagged(
+                        path,
+                        tree=tree_name,
+                        filter_name=branch_filter,
+                        step_size=eff_chunk_size,
+                        library="pd",
+                    ):
+                        if isinstance(chunk, tuple):
+                            raise ValueError(
+                                f"ROOT TTree '{tree_name}' in '{path}' contains jagged branches with "
+                                "mismatched per-event lengths; use acdso.physics.iter_root_jagged(..., library='ak') "
+                                "and flatten_jagged_chunk() instead."
+                            )
+                        df_chunk = chunk if isinstance(chunk, pd.DataFrame) else pd.DataFrame(chunk)
+                        if len(df_chunk) > 0:
+                            yield _normalize_df_endianness(_project_usecols(df_chunk, cols_req, path))
+                    return
+            except ImportError:
+                pass
+
         df_full = _project_usecols(load_user_file(path), cols_req, path)
         n_total = len(df_full)
         for start in range(0, n_total, eff_chunk_size):

@@ -30,6 +30,12 @@ import AcdsoFormal.ProofBridgeFixtures
 #print axioms AcdsoFormal.Physics.quadrature_variance_nonneg
 #print axioms AcdsoFormal.Physics.quadrature_variance_monotone
 #print axioms AcdsoFormal.Physics.conservation_projection_sum_exact
+#print axioms AcdsoFormal.Physics.multi_universe_cov_symm
+#print axioms AcdsoFormal.Physics.multi_universe_cov_psd
+#print axioms AcdsoFormal.Physics.multiplicity_merge_conserves_total
+#print axioms AcdsoFormal.Physics.multiplicity_sum_rule_exact
+#print axioms AcdsoFormal.Physics.wiener_filter_bounds
+#print axioms AcdsoFormal.Physics.wiener_ac_exact_zero_residual
 #print axioms AcdsoFormal.ProofBridgeFixtures.slt_margin_chain
 #print axioms AcdsoFormal.ProofBridgeFixtures.dp_composition_chain
 #print axioms AcdsoFormal.ProofBridgeFixtures.contract_range_invariant
