@@ -166,21 +166,33 @@ def _extract_meta_features_for_task(
     return None
 
 
-class _Fold0StackAdapter:
+class _Fold0StackAdapter(BaseEstimator):
     """Top-level picklable Fold-0 stacking adapter for latency, stress tests, and serialization."""
 
     def __init__(
         self,
-        base_models: List[Any],
-        meta_model: Any,
-        task: str,
-        global_classes: Optional[np.ndarray],
+        base_models: Optional[List[Any]] = None,
+        meta_model: Any = None,
+        task: str = "classification",
+        global_classes: Optional[np.ndarray] = None,
     ) -> None:
-        self.base_models = base_models
+        self.base_models = list(base_models) if base_models is not None else []
         self.meta_model = meta_model
         self.task = task
         self.global_classes = global_classes
-        self.classes_ = getattr(meta_model, "classes_", global_classes)
+        self._estimator_type = "classifier" if task == "classification" else "regressor"
+        if meta_model is not None:
+            self.classes_ = getattr(meta_model, "classes_", global_classes)
+            self.is_fitted_ = True
+
+    def __sklearn_tags__(self) -> Any:
+        tags = super().__sklearn_tags__()
+        tags.estimator_type = "classifier" if self.task == "classification" else "regressor"
+        return tags
+
+    def fit(self, X: Any, y: Any = None) -> "_Fold0StackAdapter":
+        self.is_fitted_ = True
+        return self
 
     def _meta_X(self, X_proc: Any) -> np.ndarray:
         cols = [
@@ -1700,7 +1712,10 @@ class _ACDSOEngineV3:
                 wall_elapsed = float(time.perf_counter() - t_start)
                 if use_thread_cpu:
                     cpu_elapsed = float(time.thread_time() - t_cpu_start)
-                    elapsed = cpu_elapsed if cpu_elapsed > 0.0 else min(wall_elapsed, 0.015)
+                    # Windows GetThreadTimes ticks at 64 Hz (15.625 ms), which can charge a full
+                    # tick to a 2 ms single-threaded fit; bounding by wall_elapsed eliminates phantom
+                    # tick jumps while capping 0-tick contended fits at 5 ms removes scheduler jitter.
+                    elapsed = min(cpu_elapsed, wall_elapsed) if cpu_elapsed > 0.0 else min(wall_elapsed, 0.005)
                 else:
                     elapsed = wall_elapsed
                 total_bytes = entry.data_mem_bytes + _estimate_model_nbytes(model_step)
@@ -2526,17 +2541,12 @@ class _ACDSOEngineV3:
 
             for r in results:
                 worst_drop = float(r.meta.get("stress_worst_drop", 0.0))
-                # Add candidate-level predictors
-                lat_q = (
-                    round(float(r.latency_ms_per_row), 1)
-                    if math.isfinite(float(r.latency_ms_per_row))
-                    else 0.0
-                )
+                # Use strictly deterministic statistical stability signal (never wall-clock latency
+                # jitter, which has no causal relation to perturbation drop and destabilizes Pareto risk).
                 x = np.concatenate([
                     base_feats,
                     np.array([
                         float(r.meta.get("cv_score_std", 0.0)),
-                        lat_q,
                     ], dtype=float),
                 ])
                 Xcal.append(x)
@@ -2564,16 +2574,10 @@ class _ACDSOEngineV3:
             return base
 
         try:
-            lat_q = (
-                round(float(res.latency_ms_per_row), 1)
-                if math.isfinite(float(res.latency_ms_per_row))
-                else 0.0
-            )
             x = np.concatenate([
                 self._risk_features(rr),
                 np.array([
                     float(res.meta.get("cv_score_std", 0.0)),
-                    lat_q,
                 ], dtype=float),
             ]).reshape(1, -1)
 
