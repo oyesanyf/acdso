@@ -322,9 +322,23 @@ def measure_transit_statistics(
     centroid_max_sigma: float = 3.0,
 ) -> TransitCandidate:
     """Measure exact white SNR (= depth / depth_err), SPN, odd/even, secondary eclipse, and centroids."""
-    t = np.asarray(time, dtype=np.float64).ravel()
-    f = np.asarray(flux, dtype=np.float64).ravel()
-    e = np.asarray(flux_err, dtype=np.float64).ravel()
+    t_raw = np.asarray(time, dtype=np.float64).ravel()
+    f_raw = np.asarray(flux, dtype=np.float64).ravel()
+    e_raw = np.asarray(flux_err, dtype=np.float64).ravel()
+    valid = np.isfinite(t_raw) & np.isfinite(f_raw) & np.isfinite(e_raw) & (e_raw > 0.0)
+    t = t_raw[valid]
+    f = f_raw[valid]
+    e = e_raw[valid]
+    cx_clean = (
+        np.asarray(centroid_x, dtype=np.float64).ravel()[valid]
+        if centroid_x is not None and np.asarray(centroid_x).size == t_raw.size
+        else None
+    )
+    cy_clean = (
+        np.asarray(centroid_y, dtype=np.float64).ravel()[valid]
+        if centroid_y is not None and np.asarray(centroid_y).size == t_raw.size
+        else None
+    )
     w = 1.0 / np.maximum(e, 1e-8) ** 2
 
     rel = (t - float(t0_btjd)) / float(period_days)
@@ -447,7 +461,7 @@ def measure_transit_statistics(
         n_transits=n_transits,
     )
     centroid_sigma = _compute_centroid_offset_sigma(
-        t, centroid_x, centroid_y, dt_from_mid, epoch_idx, duration_days=duration_days
+        t, cx_clean, cy_clean, dt_from_mid, epoch_idx, duration_days=duration_days
     )
 
     sec_ratio = (best_sec_depth / depth) if depth > 0.0 else float("inf")
@@ -923,10 +937,17 @@ def search_transits_bls(
     if baseline <= 0.0:
         raise ValueError("Light curve time baseline must be positive.")
 
+    if float(min_period) <= 0.0 or float(max_period) <= float(min_period):
+        raise ValueError(
+            f"Invalid period search range: min_period={min_period}, max_period={max_period}."
+        )
     p_min = max(0.05, float(min_period))
-    p_max = min(float(max_period), max(p_min * 1.1, 0.95 * baseline))
+    p_max = min(float(max_period), 0.95 * baseline)
     if p_max <= p_min:
-        raise ValueError(f"Invalid period search range: min_period={min_period}, max_period={max_period}, baseline={baseline:.2f} d.")
+        raise ValueError(
+            f"Invalid period search range for baseline={baseline:.2f} d: "
+            f"min_period={min_period}, max_period={max_period} (effective max={p_max:.2f} d)."
+        )
 
     if duration_grid is not None:
         durs = np.asarray([float(d) for d in duration_grid if float(d) > 0.0], dtype=np.float64)
@@ -1064,6 +1085,26 @@ def search_transits_tls(
     cx_v = np.asarray(centroid_x, dtype=np.float64).ravel()[valid] if centroid_x is not None else None
     cy_v = np.asarray(centroid_y, dtype=np.float64).ravel()[valid] if centroid_y is not None else None
 
+    if t.size < 25:
+        raise ValueError(f"Insufficient finite cadences for TLS transit search ({t.size} < 25).")
+
+    order = np.argsort(t, kind="mergesort")
+    t, f, e = t[order], f[order], e[order]
+    if cx_v is not None:
+        cx_v = cx_v[order]
+    if cy_v is not None:
+        cy_v = cy_v[order]
+
+    baseline = float(t[-1] - t[0])
+    if baseline <= 0.0:
+        raise ValueError("Light curve time baseline must be positive.")
+    p_min = max(0.05, float(min_period))
+    p_max = min(float(max_period), 0.95 * baseline)
+    if float(min_period) <= 0.0 or float(max_period) <= float(min_period) or p_max <= p_min:
+        raise ValueError(
+            f"Invalid period search range for TLS: min_period={min_period}, max_period={max_period}, baseline={baseline:.2f} d."
+        )
+
     candidates: List[TransitCandidate] = []
     primary_periodogram: Optional[TransitPeriodogram] = None
     active = np.ones(t.size, dtype=bool)
@@ -1072,7 +1113,7 @@ def search_transits_tls(
         if int(np.sum(active)) < 25:
             break
         model = tls_mod.transitleastsquares(t[active], f[active], e[active])
-        res = model.power(period_min=float(min_period), period_max=float(max_period), show_progress_bar=False, **tls_kwargs)
+        res = model.power(period_min=p_min, period_max=p_max, show_progress_bar=False, **tls_kwargs)
         periods_arr = np.asarray(res.periods, dtype=np.float64)
         power_arr = np.asarray(res.power, dtype=np.float64)
         best_p = float(res.period)

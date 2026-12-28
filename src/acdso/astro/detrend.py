@@ -340,12 +340,19 @@ def detrend_lightcurve(
         raise ValueError(f"Unsupported detrend method {method!r}. Expected one of {VALID_DETREND_METHODS}.")
     if window_days <= 0.0:
         raise ValueError(f"window_days must be positive (got {window_days})")
+    if polyorder < 0:
+        raise ValueError(f"polyorder must be >= 0 (got {polyorder})")
+    if sigma_lower <= 0.0 or sigma_upper <= 0.0:
+        raise ValueError(f"sigma_lower and sigma_upper must be positive (got {sigma_lower}, {sigma_upper})")
     if n_iter < 1:
         raise ValueError(f"n_iter must be >= 1 (got {n_iter})")
 
     time = np.asarray(lc.time, dtype=np.float64).ravel()
     flux = np.asarray(lc.flux, dtype=np.float64).ravel()
     flux_err = np.asarray(lc.flux_err, dtype=np.float64).ravel()
+    quality = np.asarray(lc.quality, dtype=np.int64).ravel()
+    centroid_x = np.asarray(lc.centroid_x, dtype=np.float64).ravel() if lc.centroid_x is not None else None
+    centroid_y = np.asarray(lc.centroid_y, dtype=np.float64).ravel() if lc.centroid_y is not None else None
     n = int(time.size)
     if n == 0:
         raise ValueError("Cannot detrend an empty LightCurveData.")
@@ -358,6 +365,20 @@ def detrend_lightcurve(
                 f"mask_transits length ({m_arr.size}) does not match light curve length ({n})."
             )
         explicit_mask = m_arr
+
+    # Enforce monotonic time ordering so gap-splitting, PCHIP bridging, and searchsorted remain exact
+    if n > 1 and bool(np.any(np.diff(time) < 0.0)):
+        order = np.argsort(time, kind="mergesort")
+        time = time[order]
+        flux = flux[order]
+        flux_err = flux_err[order]
+        if quality.size == n:
+            quality = quality[order]
+        if centroid_x is not None and centroid_x.size == n:
+            centroid_x = centroid_x[order]
+        if centroid_y is not None and centroid_y.size == n:
+            centroid_y = centroid_y[order]
+        explicit_mask = explicit_mask[order]
 
     raw_mad_ppm = _robust_mad_sigma(flux) * 1e6
     segments = split_lightcurve_segments(time, max_gap_days=max_gap_days)
@@ -467,11 +488,11 @@ def detrend_lightcurve(
         time=time.copy(),
         flux=detrended_flux,
         flux_err=detrended_err,
-        quality=lc.quality.copy(),
+        quality=quality.copy(),
         raw_quality=lc.raw_quality.copy(),
         momentum_dump_times=lc.momentum_dump_times.copy(),
-        centroid_x=lc.centroid_x.copy() if lc.centroid_x is not None else None,
-        centroid_y=lc.centroid_y.copy() if lc.centroid_y is not None else None,
+        centroid_x=centroid_x.copy() if centroid_x is not None else None,
+        centroid_y=centroid_y.copy() if centroid_y is not None else None,
         mission=lc.mission,
         target_id=lc.target_id,
         time_system=lc.time_system,

@@ -35,7 +35,7 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple, Union
 import numpy as np
 
 from acdso.astro.detrend import detrend_lightcurve
-from acdso.astro.io import LightCurveData
+from acdso.astro.io import LightCurveData, _estimate_white_noise_err
 from acdso.astro.search import (
     TransitCandidate,
     measure_transit_statistics,
@@ -279,10 +279,15 @@ def run_bls_and_vet(
     if not cands:
         raise ValueError("BLS search produced no transit candidates.")
     best = cands[0]
+    if flux_err is not None:
+        err_arr = np.asarray(flux_err, dtype=np.float64)
+    else:
+        sig_w = max(_estimate_white_noise_err(np.asarray(flux, dtype=np.float64).ravel()), 1e-6)
+        err_arr = np.full_like(np.asarray(flux, dtype=np.float64), sig_w, dtype=np.float64)
     return measure_transit_statistics(
         time,
         flux,
-        flux_err if flux_err is not None else np.full_like(flux, np.std(flux) or 1e-3, dtype=np.float64),
+        err_arr,
         period_days=best.period_days,
         t0_btjd=best.t0_btjd,
         duration_days=best.duration_days,
@@ -388,7 +393,11 @@ def run_injection_recovery_closure(
         d_hi = max(2500e-6, round(24.0 * sigma_tr, 6))
         depths_list = [d_lo, d_hi]
     else:
-        depths_list = [float(d) for d in trial_depths if float(d) > 0.0]
+        depths_list = [float(d) for d in trial_depths if 0.0 < float(d) < 1.0]
+        if not depths_list:
+            raise ValueError(
+                f"trial_depths must contain at least one valid depth in (0, 1) (got {list(trial_depths)!r})."
+            )
 
     rng = np.random.default_rng(int(seed))
     t_start = float(base_lc.time[0])
@@ -611,7 +620,9 @@ class TransitVettingRunner:
         # Momentum-dump (QUALITY & 32) transit coincidence check
         md_times = np.asarray(lc.momentum_dump_times, dtype=np.float64).ravel()
         coincidence_records: List[Dict[str, Any]] = []
+        flagged_ranks: List[int] = []
         worst_coincidence = 0.0
+        n_checked_cands = 0
         if candidates and md_times.size > 0:
             for cand in candidates:
                 rel = (lc.time - cand.t0_btjd) / cand.period_days
@@ -620,6 +631,7 @@ class TransitVettingRunner:
                 obs_epochs = np.unique(ep_idx[in_tr])
                 if obs_epochs.size == 0:
                     continue
+                n_checked_cands += 1
                 mid_times = cand.t0_btjd + obs_epochs.astype(np.float64) * cand.period_days
                 tol = (
                     float(momentum_dump_window_days)
@@ -632,6 +644,7 @@ class TransitVettingRunner:
                         coincident += 1
                 frac = float(coincident / int(obs_epochs.size))
                 worst_coincidence = max(worst_coincidence, frac)
+                is_flagged = frac >= float(max_momentum_dump_coincidence)
                 coincidence_records.append(
                     {
                         "candidate_rank": cand.rank,
@@ -639,15 +652,24 @@ class TransitVettingRunner:
                         "observed_transits": int(obs_epochs.size),
                         "coincident_with_momentum_dump": coincident,
                         "coincidence_fraction": frac,
+                        "flagged": is_flagged,
                     }
                 )
-                if frac >= float(max_momentum_dump_coincidence):
+                if is_flagged:
+                    flagged_ranks.append(int(cand.rank))
                     msg = (
                         f"Candidate rank {cand.rank} (P={cand.period_days:.4f} d): "
                         f"{coincident}/{int(obs_epochs.size)} ({frac:.0%}) transits coincide with "
                         f"TESS momentum dumps (limit < {max_momentum_dump_coincidence:.0%})."
                     )
-                    (warnings if advisory else failures).append(msg)
+                    # Fail Gate 0 if primary signal (rank 1) or only candidate is contaminated;
+                    # secondary residual aliases are warned and blocked individually from promotion.
+                    if (not advisory) and (len(candidates) == 1 or int(cand.rank) == 1):
+                        failures.append(msg)
+                    else:
+                        warnings.append(msg)
+            if (not advisory) and n_checked_cands > 0 and len(flagged_ranks) >= n_checked_cands and not failures:
+                failures.append("All evaluated transit candidates coincided with TESS momentum dumps.")
 
         passed = len(failures) == 0
         summary = (
@@ -673,6 +695,7 @@ class TransitVettingRunner:
                 "duty_cycle": duty_cycle,
                 "momentum_dump_count": int(md_times.size),
                 "max_momentum_dump_coincidence": worst_coincidence,
+                "momentum_dump_flagged_ranks": flagged_ranks,
                 "momentum_dump_coincidence_by_candidate": coincidence_records,
                 "scattered_light_count": scattered_n,
                 "scattered_light_fraction": scattered_frac,
@@ -986,4 +1009,14 @@ class TransitVettingRunner:
                 blocking_gates=blocking,
             )
 
-        return [c for c in candidates if c.gate1_pass]
+        g0_verdict = self.verdicts.get("gate0")
+        md_flagged_set = set(
+            int(r) for r in ((g0_verdict.metrics.get("momentum_dump_flagged_ranks") or []) if g0_verdict is not None else [])
+        )
+        promoted = [c for c in candidates if c.gate1_pass and int(c.rank) not in md_flagged_set]
+        if not promoted:
+            raise VettingBlindingError(
+                f"Candidate promotion blocked for '{self.target_id}' — all Gate-1-passing candidates were flagged by Gate 0 momentum-dump coincidence.",
+                blocking_gates=("gate0",),
+            )
+        return promoted
