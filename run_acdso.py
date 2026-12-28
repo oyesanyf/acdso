@@ -11857,9 +11857,41 @@ Supported file formats:
             "recommender",
             "transfer",
             "physics",
+            "astro",
         ],
         default="auto",
-        help="Task type: auto, classification, regression, clustering, anomaly, multilabel, ranking, survival, recommender, transfer, physics",
+        help="Task type: auto, classification, regression, clustering, anomaly, multilabel, ranking, survival, recommender, transfer, physics, astro",
+    )
+    parser.add_argument(
+        "--astro-target",
+        type=str,
+        default=None,
+        help="NASA MAST target star name or TIC/KIC ID for --task astro (e.g., 'Pi Mensae', 'TOI-700').",
+    )
+    parser.add_argument(
+        "--min-period",
+        type=float,
+        default=0.5,
+        help="Minimum orbital period in days for --task astro BLS/TLS search (default: 0.5).",
+    )
+    parser.add_argument(
+        "--max-period",
+        type=float,
+        default=20.0,
+        help="Maximum orbital period in days for --task astro BLS/TLS search (default: 20.0).",
+    )
+    parser.add_argument(
+        "--detrend-method",
+        type=str,
+        choices=["savgol", "spline", "biweight"],
+        default="savgol",
+        help="Transit-safe detrending method for --task astro (default: savgol).",
+    )
+    parser.add_argument(
+        "--vet-benchmark",
+        type=str,
+        default=None,
+        help="Optional NASA Exoplanet Archive benchmark name for Gate 2 verification (e.g., 'Pi Mensae c', 'TOI-700').",
     )
     parser.add_argument(
         "--physics-mode",
@@ -12252,6 +12284,16 @@ Supported file formats:
     if args.task == "physics" and not args.all and not args.dataset_dir and not args.file:
         print("\n  [X] ERROR: --task physics requires --dataset-dir or --file.")
         sys.exit(1)
+    if args.task == "astro" and not args.all and not args.dataset_dir and not args.file and not args.astro_target:
+        print("\n  [X] ERROR: --task astro requires --file, --dataset-dir, or --astro-target.")
+        sys.exit(1)
+    if args.task == "astro":
+        if args.min_period is None or args.min_period <= 0.0:
+            print(f"\n  [X] ERROR: --min-period must be > 0 (got {args.min_period})")
+            sys.exit(1)
+        if args.max_period is None or args.max_period <= args.min_period:
+            print(f"\n  [X] ERROR: --max-period ({args.max_period}) must be > --min-period ({args.min_period})")
+            sys.exit(1)
     if args.dataset_dir and args.task == "auto" and not (args.all or args.v3 or args.policy or args.decision or args.timeseries):
         args.task = "physics"
     if not args.all and not (args.v3 or args.policy or args.decision or args.timeseries):
@@ -12276,6 +12318,27 @@ Supported file formats:
             if not (args.predict or args.target):
                 print("\n  [X] ERROR: --task transfer requires --target or --predict.")
                 sys.exit(1)
+
+    if args.task == "astro" and not (args.all or args.v3 or args.policy or args.decision or args.timeseries):
+        from pathlib import Path as _AstroPath
+        from acdso.astro.report import run_astro_cli
+
+        try:
+            run_astro_cli(
+                file_path=_AstroPath(args.file) if args.file else None,
+                dataset_dir=_AstroPath(args.dataset_dir) if args.dataset_dir else None,
+                target=args.astro_target,
+                detrend_method=str(args.detrend_method or "savgol"),
+                min_period=float(args.min_period),
+                max_period=float(args.max_period),
+                benchmark_name=args.vet_benchmark,
+                plots=bool(getattr(args, "plots", False)),
+                gate0_advisory=bool(getattr(args, "gate0_advisory", False)),
+            )
+        except Exception as exc:  # noqa: BLE001
+            print(f"\n  [X] ERROR: Exoplanet transit pipeline failed: {exc}")
+            sys.exit(1)
+        return
 
     if args.task == "physics" and not (args.all or args.v3 or args.policy or args.decision or args.timeseries):
         from pathlib import Path as _PhysPath

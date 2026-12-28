@@ -2121,6 +2121,10 @@ def run_shared_nuclear_target_loop(
                 region_name=spec.canonical_cpp_name or r_key,
             )
 
+    water_reg_bt = ((bleed_through or {}).get("per_region") or {}).get("WaterTarget_H2O") or {}
+    water_tot_w = float(water_reg_bt.get("total_weighted_events") or mc_region_counts.get("water_target", 0.0))
+    water_o8_frac = (water_h2o_mc_events / water_tot_w) if water_tot_w > 0.0 else 0.0
+    water_purity = float(water_reg_bt.get("region_purity") or 0.0)
     if vx_c.size == 0:
         water_empty = False
     elif water_true_z8_mc_events is not None:
@@ -2145,7 +2149,7 @@ def run_shared_nuclear_target_loop(
     water_note = (
         f"Playlist 1A MC WaterTarget_H2O (5170 <= true_vtx_z <= 5420 mm) has "
         f"{float(water_h2o_mc_events):.1f} true mc_targetZ == 8 H2O signal events "
-        f"(empty-water / Tracker+Passive target configuration; "
+        f"(empty-water / Tracker+Passive target configuration; region_purity={water_purity:.3f}, "
         f"{float(water_reco_z8_mc_events):.1f} reconstructed-vertex mc_targetZ == 8 events "
         f"in [5170, 5420] mm are trace adjacent-material/Mylar/air bleed-through background)."
         if water_empty
@@ -2165,6 +2169,8 @@ def run_shared_nuclear_target_loop(
         "water_target_reco_z8_mc_events": water_reco_z8_mc_events,
         "water_target_z8_bleed_through_mc_events": water_z8_bleed_through_mc_events,
         "water_target_reco_total_mc_events": water_reco_total_mc_events,
+        "water_target_o8_fraction": water_o8_frac,
+        "water_target_purity": water_purity,
         "water_target_empty_in_mc": water_empty,
         "water_target_note": water_note,
         "bleed_through_diagnostics": bleed_through,

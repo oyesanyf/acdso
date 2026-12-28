@@ -488,6 +488,11 @@ def extract_ppfx_universe_ratios(
         cv_ok = np.ones(n_ev, dtype=bool)
         cv_safe = np.ones(n_ev, dtype=np.float64)
 
+    # MINERvA MasterAnaDev packs mc_wgt_ppfx1_Total as fixed-point integers scaled by 1e7 (~9.3e6 for w ~ 0.93).
+    # Auto-detect 1e7 scaling cleanly while preserving exact float weights when already O(1).
+    pos_sample = mat[np.isfinite(mat) & (mat > 0.0)]
+    if pos_sample.size > 0 and float(np.median(pos_sample[: min(pos_sample.size, 5000)])) > 1e4:
+        mat = mat * 1e-7
     valid_u = np.isfinite(mat) & (mat > 0.0) & (mat < 100.0) & cv_ok[:, None]
     ratios = np.where(valid_u, mat / cv_safe[:, None], 1.0)
     return np.asarray(ratios, dtype=np.float64), n_u
@@ -688,7 +693,20 @@ def extract_reco_tracks_masteranadev(
                     c_bs = chunk[sb_s][mask_arr]
                     if bool(np.array_equal(cnts, np.asarray(ak_mod.to_numpy(ak_mod.num(c_bs, axis=1)), dtype=np.int64))):
                         s_bs = np.asarray(ak_mod.to_numpy(ak_mod.flatten(c_bs, axis=1)), dtype=np.float64).ravel()
-                        s_sc = _apply_bias_shift(s_sc, s_bs, is_score=True)
+                        # Secondary proton score1_*_bias branches share a constant baseline offset present in
+                        # score1_Birks_bias; take differential shift (s_bs - s_birks_base) for BetheBloch/MEU/Mass,
+                        # and only apply Birks directly when its spread is a true small delta (p95 |s_bs| < 0.25).
+                        if shift_mode != "birks" and "MasterAnaDev_sec_protons_score1_Birks_bias" in fields:
+                            c_sb_base = chunk["MasterAnaDev_sec_protons_score1_Birks_bias"][mask_arr]
+                            if bool(np.array_equal(cnts, np.asarray(ak_mod.to_numpy(ak_mod.num(c_sb_base, axis=1)), dtype=np.int64))):
+                                s_sb_base = np.asarray(ak_mod.to_numpy(ak_mod.flatten(c_sb_base, axis=1)), dtype=np.float64).ravel()
+                                ok_ds = np.isfinite(s_bs) & np.isfinite(s_sb_base) & (s_bs > -900.0) & (s_sb_base > -900.0)
+                                delta_s = np.where(ok_ds, s_bs - s_sb_base, 0.0)
+                                s_sc = _apply_bias_shift(s_sc, delta_s, is_score=True)
+                        else:
+                            ok_sb = np.isfinite(s_bs) & (s_bs > -900.0)
+                            if bool(np.any(ok_sb)) and float(np.percentile(np.abs(s_bs[ok_sb]), 95)) < 0.25:
+                                s_sc = _apply_bias_shift(s_sc, s_bs, is_score=True)
 
             s_th_deg = np.zeros(s_ke.size, dtype=np.float64)
             if "MasterAnaDev_sec_protons_theta_fromdEdx" in fields:
@@ -1526,6 +1544,10 @@ class StreamingNuclearTargetAccumulator:
                 "mc_target_z_counts": dict(self.mc_z_by_reg[cname]),
             }
 
+        water_reg_info = per_reg.get("WaterTarget_H2O") or {}
+        water_tot = float(water_reg_info.get("total_weighted_events") or 0.0)
+        water_o8_frac = (float(self.water_h2o_mc_events) / water_tot) if water_tot > 0.0 else 0.0
+        water_purity = float(water_reg_info.get("region_purity") or 0.0)
         if self.n_mc_bleed_events <= 0:
             water_empty = False
         elif self.has_true_vtx_seen:
@@ -1562,12 +1584,14 @@ class StreamingNuclearTargetAccumulator:
             "water_target_reco_z8_mc_events": float(self.water_reco_z8_mc_events),
             "water_target_z8_bleed_through_mc_events": float(self.water_z8_bleed_through_mc_events),
             "water_target_reco_total_mc_events": float(self.water_reco_total_mc_events),
+            "water_target_o8_fraction": float(water_o8_frac),
+            "water_target_purity": float(water_purity),
             "water_target_empty_in_mc": water_empty,
             "water_target_note": (
                 f"Playlist 1A MC WaterTarget_H2O (5170 <= true_vtx_z <= 5420 mm) has "
                 f"{float(self.water_true_z8_mc_events):.1f} true mc_targetZ == 8 H2O signal events "
-                f"(empty-water target configuration; {float(self.water_reco_z8_mc_events):.1f} "
-                f"reconstructed-vertex mc_targetZ == 8 events in [5170, 5420] mm are trace "
+                f"(empty-water target configuration; region_purity={water_purity:.3f}, "
+                f"{float(self.water_reco_z8_mc_events):.1f} reconstructed-vertex mc_targetZ == 8 events in [5170, 5420] mm are trace "
                 f"adjacent-material/Mylar/air bleed-through background)."
                 if water_empty
                 else None
@@ -2005,6 +2029,10 @@ def _build_channel_systematics_and_results(
     ppfx_flux_scale_per_u: Optional[np.ndarray[Any, Any]],
     n_targets: float,
     gate1_verdict_passed: bool,
+    gate1_measured_ref: Optional[np.ndarray[Any, Any]] = None,
+    gate1_mc_ref: Optional[np.ndarray[Any, Any]] = None,
+    gate1_cov_ref: Optional[np.ndarray[Any, Any]] = None,
+    gate1_widths_ref: Optional[np.ndarray[Any, Any]] = None,
     gate1_published_xsec_6: Optional[np.ndarray[Any, Any]],
     gate1_published_cov_6: Optional[np.ndarray[Any, Any]],
     gate0_verdict_dict: Mapping[str, Any],
@@ -2067,7 +2095,9 @@ def _build_channel_systematics_and_results(
         branch_audit_report=gate0_verdict_dict.get("details", {}).get("branch_audit"),
         notes=f"MINERvA final {ch_name} gate runner",
     )
-    if gate1_verdict_passed:
+    if gate1_measured_ref is not None and gate1_mc_ref is not None and gate1_cov_ref is not None:
+        runner.run_gate1(gate1_measured_ref, gate1_mc_ref, gate1_cov_ref, bin_widths=gate1_widths_ref)
+    elif gate1_verdict_passed:
         if gate1_published_xsec_6 is not None and gate1_published_cov_6 is not None:
             runner.run_gate1(gate1_published_xsec_6, gate1_published_xsec_6, gate1_published_cov_6)
         else:
@@ -2646,6 +2676,9 @@ def run_minerva_final_analysis(
     ref_data_cnt_inc = np.zeros(n_ref_bins, dtype=np.float64)
     ref_genie_up_inc: Dict[str, np.ndarray[Any, Any]] = {k: np.zeros(n_ref_bins, dtype=np.float64) for k in ALL_GENIE_KNOBS}
     ref_genie_dn_inc: Dict[str, np.ndarray[Any, Any]] = {k: np.zeros(n_ref_bins, dtype=np.float64) for k in ALL_GENIE_KNOBS}
+    ref_ppfx_mc_inc = np.zeros((max_ppfx_universes, n_ref_bins), dtype=np.float64)
+    ref_mu_up_inc = np.zeros(n_ref_bins, dtype=np.float64)
+    ref_mu_dn_inc = np.zeros(n_ref_bins, dtype=np.float64)
 
     pt6_truth_inc = np.zeros(6, dtype=np.float64)
     pt6_reco_sig_inc = np.zeros(6, dtype=np.float64)
@@ -2855,6 +2888,16 @@ def run_minerva_final_analysis(
                     continue
                 ref_genie_up_inc[kname] += np.histogram(r_pt[m_all_pt], bins=ref_edges, weights=w_r[m_all_pt] * k_up[m_all_pt])[0]
                 ref_genie_dn_inc[kname] += np.histogram(r_pt[m_all_pt], bins=ref_edges, weights=w_r[m_all_pt] * k_dn[m_all_pt])[0]
+            if ppfx_r_m is not None:
+                nu_r = int(ppfx_r_m.shape[1])
+                rb_i = np.searchsorted(ref_edges, r_pt[m_all_pt], side="right") - 1
+                ok_rb = (rb_i >= 0) & (rb_i < n_ref_bins)
+                if bool(np.any(ok_rb)):
+                    rb_v = rb_i[ok_rb]
+                    w_pu = ppfx_r_m[m_all_pt][ok_rb] * w_r[m_all_pt][ok_rb][:, None]
+                    oh_r = np.zeros((rb_v.size, n_ref_bins), dtype=np.float64)
+                    oh_r[np.arange(rb_v.size), rb_v] = 1.0
+                    ref_ppfx_mc_inc[:nu_r] += w_pu.T @ oh_r
 
         # Muon +/- 1% lateral shift on p_T & p_z selection
         pt_up = r_pt * (1.0 + MUON_ENERGY_SCALE_FRAC_SHIFT)
@@ -2870,6 +2913,12 @@ def run_minerva_final_analysis(
         )
         sel_mu_up = base_no_pz & np.isfinite(pz_up) & (pz_up > MIN_MUON_PZ_GEV) & (pz_up < MAX_MUON_PZ_GEV)
         sel_mu_dn = base_no_pz & np.isfinite(pz_dn) & (pz_dn > MIN_MUON_PZ_GEV) & (pz_dn < MAX_MUON_PZ_GEV)
+        m_mu_up_ref = sel_mu_up & np.isfinite(pt_up)
+        m_mu_dn_ref = sel_mu_dn & np.isfinite(pt_dn)
+        if bool(np.any(m_mu_up_ref)):
+            ref_mu_up_inc += np.histogram(pt_up[m_mu_up_ref], bins=ref_edges, weights=w_r[m_mu_up_ref])[0]
+        if bool(np.any(m_mu_dn_ref)):
+            ref_mu_dn_inc += np.histogram(pt_dn[m_mu_dn_ref], bins=ref_edges, weights=w_r[m_mu_dn_ref])[0]
 
         # Real MasterAnaDev detector Birks / Bethe-Bloch / MEU / Mass lateral shifts
         det_np_map: Dict[str, np.ndarray[Any, Any]] = {}
@@ -2984,7 +3033,22 @@ def run_minerva_final_analysis(
     cov_g1_stat = np.diag(np.maximum(ref_data_cnt_inc, 1.0) / (norm_denom ** 2))
     rel_mc_v = np.where(ref_mc_cnt_inc > 0.0, ref_mc_w2_inc / np.maximum(ref_mc_cnt_inc ** 2, 1e-12), 0.0)
     cov_g1_mcstat = np.diag((mc_inc_xsec ** 2) * rel_mc_v)
-    cov_g1_flux = np.outer(CONSTRAINED_ME_FLUX_FRAC_ERR * mc_inc_xsec, CONSTRAINED_ME_FLUX_FRAC_ERR * mc_inc_xsec)
+    # Real 100-universe PPFX flux covariance (preserving real bin-to-bin shape correlations, scaled to 3.3% constrained norm)
+    if n_ppfx_seen > 0 and float(np.sum(ref_ppfx_mc_inc[:n_ppfx_seen])) > 0.0:
+        ppfx_g1_univs = np.zeros((n_ppfx_seen, n_ref_bins), dtype=np.float64)
+        for u in range(n_ppfx_seen):
+            ppfx_g1_univs[u] = np.where(ref_mc_cnt_inc > 0.0, ref_ppfx_mc_inc[u] / np.where(ref_mc_cnt_inc > 0.0, ref_mc_cnt_inc, 1.0), 1.0) * mc_inc_xsec
+        cov_ppfx_raw = multi_universe_covariance(mc_inc_xsec, ppfx_g1_univs, ddof=0)
+        std_p1 = np.sqrt(np.maximum(np.diag(cov_ppfx_raw), 0.0))
+        rms_p1 = float(np.sqrt(np.mean((std_p1 / np.maximum(np.abs(mc_inc_xsec), 1e-60)) ** 2)))
+        sc_p1 = min(1.0, CONSTRAINED_ME_FLUX_FRAC_ERR / max(rms_p1, 1e-9))
+        cov_g1_flux = np.asarray(cov_ppfx_raw * (sc_p1 ** 2), dtype=np.float64)
+    else:
+        cov_g1_flux = np.outer(CONSTRAINED_ME_FLUX_FRAC_ERR * mc_inc_xsec, CONSTRAINED_ME_FLUX_FRAC_ERR * mc_inc_xsec)
+    # Real +/- 1% muon energy scale lateral shift covariance on inclusive p_T
+    du_mu = np.where(ref_mc_cnt_inc > 0.0, (ref_mu_up_inc - ref_mc_cnt_inc) / np.where(ref_mc_cnt_inc > 0.0, ref_mc_cnt_inc, 1.0), 0.0) * mc_inc_xsec
+    dd_mu = np.where(ref_mc_cnt_inc > 0.0, (ref_mu_dn_inc - ref_mc_cnt_inc) / np.where(ref_mc_cnt_inc > 0.0, ref_mc_cnt_inc, 1.0), 0.0) * mc_inc_xsec
+    cov_g1_muon = np.asarray(0.5 * (np.outer(du_mu, du_mu) + np.outer(dd_mu, dd_mu)), dtype=np.float64)
     cov_g1_mass = np.outer(TARGET_MASS_FRAC_ERR * mc_inc_xsec, TARGET_MASS_FRAC_ERR * mc_inc_xsec)
     cov_g1_genie = np.zeros((n_ref_bins, n_ref_bins), dtype=np.float64)
     for kn in ALL_GENIE_KNOBS:
@@ -2992,10 +3056,8 @@ def run_minerva_final_analysis(
             du = (ref_genie_up_inc[kn] - ref_mc_cnt_inc) / np.maximum(ref_mc_cnt_inc, 1.0) * mc_inc_xsec
             dd = (ref_genie_dn_inc[kn] - ref_mc_cnt_inc) / np.maximum(ref_mc_cnt_inc, 1.0) * mc_inc_xsec
             cov_g1_genie += 0.5 * (np.outer(du, du) + np.outer(dd, dd))
-    cov_g1_total = np.asarray(
-        0.5 * ((cov_g1_stat + cov_g1_mcstat + cov_g1_flux + cov_g1_mass + cov_g1_genie) + (cov_g1_stat + cov_g1_mcstat + cov_g1_flux + cov_g1_mass + cov_g1_genie).T),
-        dtype=np.float64,
-    )
+    cov_g1_sum = cov_g1_stat + cov_g1_mcstat + cov_g1_flux + cov_g1_muon + cov_g1_mass + cov_g1_genie
+    cov_g1_total = np.asarray(0.5 * (cov_g1_sum + cov_g1_sum.T), dtype=np.float64)
     gate1_verdict = g0_runner.run_gate1(meas_inc_xsec, mc_inc_xsec, cov_g1_total, bin_widths=ref_widths)
 
     # Also compute 6-bin inclusive d(sigma)/dp_T for exact multiplicity sum-rule verification
@@ -3048,6 +3110,10 @@ def run_minerva_final_analysis(
         ppfx_flux_scale_per_u=ppfx_flux_scales,
         n_targets=n_targets,
         gate1_verdict_passed=bool(gate1_verdict.passed),
+        gate1_measured_ref=meas_inc_xsec,
+        gate1_mc_ref=mc_inc_xsec,
+        gate1_cov_ref=cov_g1_total,
+        gate1_widths_ref=ref_widths,
         gate1_published_xsec_6=inc_xsec_6,
         gate1_published_cov_6=inc_cov_6,
         gate0_verdict_dict=gate0_verdict.to_dict(),
@@ -3065,6 +3131,10 @@ def run_minerva_final_analysis(
         ppfx_flux_scale_per_u=ppfx_flux_scales,
         n_targets=n_targets,
         gate1_verdict_passed=bool(gate1_verdict.passed),
+        gate1_measured_ref=meas_inc_xsec,
+        gate1_mc_ref=mc_inc_xsec,
+        gate1_cov_ref=cov_g1_total,
+        gate1_widths_ref=ref_widths,
         gate1_published_xsec_6=inc_xsec_6,
         gate1_published_cov_6=inc_cov_6,
         gate0_verdict_dict=gate0_verdict.to_dict(),
@@ -3162,19 +3232,24 @@ def run_minerva_final_analysis(
         "figures": {},
     }
 
-    if generate_plots and output_dir is not None:
-        figs = generate_final_figures(payload, output_dir / "figures")
-        payload["figures"] = figs
-
     if output_dir is not None:
         output_dir.mkdir(parents=True, exist_ok=True)
         out_json = output_dir / "minerva_final_results.json"
+        # Persist compute results BEFORE plotting so figure failures never discard multi-subrun results
         out_json.write_text(
             json.dumps(_sanitize_json(payload), indent=2, allow_nan=False) + "\n",
             encoding="utf-8",
         )
         payload["results_json_path"] = str(out_json)
 
+    if generate_plots and output_dir is not None:
+        figs = generate_final_figures(payload, output_dir / "figures")
+        payload["figures"] = figs
+        out_json = output_dir / "minerva_final_results.json"
+        out_json.write_text(
+            json.dumps(_sanitize_json(payload), indent=2, allow_nan=False) + "\n",
+            encoding="utf-8",
+        )
     return payload
 
 
@@ -3337,7 +3412,8 @@ def generate_final_figures(report: Mapping[str, Any], figures_dir: Path) -> Dict
     pid_opt = epm.get("proton_score_optimization")
     m2p = epm.get("two_proton_vertex_merging")
     if pe2d is not None and pid_opt is not None and m2p is not None:
-        fig, (ax0, ax1, ax2) = plt.subplots(1, 3, figsize=(16.5, 4.9))
+        fig, (ax0, ax1, ax2) = plt.subplots(1, 3, figsize=(17.2, 5.0))
+        fig.subplots_adjust(wspace=0.38)
         mat = np.asarray(pe2d["efficiency_2d"], dtype=float)
         im = ax0.imshow(mat, origin="lower", aspect="auto", cmap="viridis", vmin=0.0, vmax=1.0)
         fig.colorbar(im, ax=ax0, fraction=0.046, pad=0.04, label="Efficiency")
@@ -3385,7 +3461,8 @@ def generate_final_figures(report: Mapping[str, Any], figures_dir: Path) -> Dict
     c_np = ch_map.get("N_p") or {}
     c_nch = ch_map.get("N_ch") or {}
     if c_np.get("response_matrix_24x24") and c_nch.get("response_matrix_24x24"):
-        fig, (ax0, ax1, ax2) = plt.subplots(1, 3, figsize=(16.5, 4.9))
+        fig, (ax0, ax1, ax2) = plt.subplots(1, 3, figsize=(17.4, 5.0))
+        fig.subplots_adjust(wspace=0.40)
         r_np = np.asarray(c_np["response_matrix_24x24"], dtype=float)
         r_nch = np.asarray(c_nch["response_matrix_24x24"], dtype=float)
         im0 = ax0.imshow(r_np, cmap="magma", aspect="auto")
@@ -3493,7 +3570,7 @@ def generate_final_figures(report: Mapping[str, Any], figures_dir: Path) -> Dict
         ax_comp = fig.add_subplot(gs[:, 2])
         reg_d = hr.get("regimes") or {}
         reg_keys = ("delta_lt_1p4_gev", "higher_res_1p4_to_1p8_gev", "sis_dis_ge_1p8_gev")
-        reg_lbls = [r"$W<1.4$", r"$1.4\leq W<1.8$", r"$W\geq 1.8$"]
+        reg_lbls = [r"$W<1.4$", r"$1.4 \leq W < 1.8$", r"$W \geq 1.8$"]
         x_r = np.arange(3)
         bottom = np.zeros(3)
         ch_colors = {"QE": "#38bdf8", "2p2h": "#fbbf24", "RES": "#f97316", "DIS": "#a78bfa", "COH": "#34d399"}
@@ -3562,7 +3639,8 @@ def generate_final_figures(report: Mapping[str, Any], figures_dir: Path) -> Dict
         ax2.set_ylabel("Published A / CH Ratio")
         ax2.set_title("Published MINERvA Nuclear Baselines", fontsize=9.8, fontweight="bold")
         ax2.grid(True)
-        ax2.legend(fontsize=7.8, facecolor="#0f172a", edgecolor="#475569")
+        if ax2.get_legend_handles_labels()[0]:
+            ax2.legend(fontsize=7.8, facecolor="#0f172a", edgecolor="#475569")
         saved["fig8_nuclear_targets_and_published_baselines"] = _save(fig, "fig8_nuclear_targets_and_published_baselines.png")
 
     return saved

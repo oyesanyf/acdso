@@ -78,6 +78,11 @@ _LAZY_SUBMODULES = frozenset({
     "contracts",
     # Physics & Scientific Machine Learning Suite
     "physics",
+    # Exoplanet Transit Detection & False-Positive Vetting Suite
+    "astro",
+    # Non-Sleeping 24/7 Autonomous Scientific Discovery Swarm & Global MCP Server
+    "swarm",
+    "mcp",
 })
 
 _LAZY_ATTRS: Dict[str, Tuple[str, str]] = {
@@ -383,6 +388,28 @@ _LAZY_ATTRS: Dict[str, Tuple[str, str]] = {
     "run_two_proton_merging_control_sample": ("acdso.physics", "run_two_proton_merging_control_sample"),
     "compute_passive_nuclear_target_xsec_prep": ("acdso.physics", "compute_passive_nuclear_target_xsec_prep"),
     "gate0_collaboration_overlap_record": ("acdso.physics", "gate0_collaboration_overlap_record"),
+    # Exoplanet Transit Detection & False-Positive Vetting Suite (acdso.astro)
+    "TESS_DEFAULT_QUALITY_BITMASK": ("acdso.astro", "TESS_DEFAULT_QUALITY_BITMASK"),
+    "TESS_MOMENTUM_DUMP_BIT": ("acdso.astro", "TESS_MOMENTUM_DUMP_BIT"),
+    "TESS_SCATTERED_LIGHT_BIT": ("acdso.astro", "TESS_SCATTERED_LIGHT_BIT"),
+    "LightCurveData": ("acdso.astro", "LightCurveData"),
+    "DetrendResult": ("acdso.astro", "DetrendResult"),
+    "TransitPeriodogram": ("acdso.astro", "TransitPeriodogram"),
+    "TransitCandidate": ("acdso.astro", "TransitCandidate"),
+    "AstroGateVerdict": ("acdso.astro", "AstroGateVerdict"),
+    "TransitVettingRunner": ("acdso.astro", "TransitVettingRunner"),
+    "VettingBlindingError": ("acdso.astro", "VettingBlindingError"),
+    "KNOWN_TRANSIT_BENCHMARKS": ("acdso.astro", "KNOWN_TRANSIT_BENCHMARKS"),
+    "load_fits_lightcurve": ("acdso.astro", "load_fits_lightcurve"),
+    "iter_fits_lightcurve_chunks": ("acdso.astro", "iter_fits_lightcurve_chunks"),
+    "fetch_mast_lightcurve": ("acdso.astro", "fetch_mast_lightcurve"),
+    "detrend_lightcurve": ("acdso.astro", "detrend_lightcurve"),
+    "search_transits_bls": ("acdso.astro", "search_transits_bls"),
+    "search_transits_tls": ("acdso.astro", "search_transits_tls"),
+    "run_bls_and_vet": ("acdso.astro", "run_bls_and_vet"),
+    "run_injection_recovery_closure": ("acdso.astro", "run_injection_recovery_closure"),
+    "generate_astro_report": ("acdso.astro", "generate_astro_report"),
+    "run_astro_cli": ("acdso.astro", "run_astro_cli"),
 }
 
 
@@ -725,5 +752,31 @@ __all__ = [
     "run_two_proton_merging_control_sample",
     "compute_passive_nuclear_target_xsec_prep",
     "gate0_collaboration_overlap_record",
+    # Exoplanet Transit Detection & False-Positive Vetting Suite (acdso.astro)
+    "astro",
+    "TESS_DEFAULT_QUALITY_BITMASK",
+    "TESS_MOMENTUM_DUMP_BIT",
+    "TESS_SCATTERED_LIGHT_BIT",
+    "LightCurveData",
+    "DetrendResult",
+    "TransitPeriodogram",
+    "TransitCandidate",
+    "AstroGateVerdict",
+    "TransitVettingRunner",
+    "VettingBlindingError",
+    "KNOWN_TRANSIT_BENCHMARKS",
+    "load_fits_lightcurve",
+    "iter_fits_lightcurve_chunks",
+    "fetch_mast_lightcurve",
+    "detrend_lightcurve",
+    "search_transits_bls",
+    "search_transits_tls",
+    "run_bls_and_vet",
+    "run_injection_recovery_closure",
+    "generate_astro_report",
+    "run_astro_cli",
+    # Autonomous 24/7 Scientific Discovery Swarm & Global MCP Server
+    "swarm",
+    "mcp",
 ]
 

@@ -78,6 +78,20 @@ def test_extract_ppfx_universe_ratios_and_sentinel_guard() -> None:
     assert np.allclose(ratios[1], [1.1, 0.9, 1.0])  # negative entry neutralized to 1.0
     assert np.allclose(ratios[2], [1.0, 1.0, 1.0])  # invalid cvweight neutralized to 1.0
 
+    # Also verify MINERvA fixed-point 1e7-scaled PPFX universe decoding (real Playlist 1A format)
+    chunk_1e7 = ak.Array(
+        {
+            "mc_ppfx1_cvweight": [0.95, 1.05],
+            "mc_wgt_ppfx1_Total": [
+                [9.5e6 * 1.07, 9.5e6 * 0.93, 9.5e6 * 1.02],
+                [1.05e7 * 0.96, 1.05e7 * 1.08, 1.05e7 * 1.00],
+            ],
+        }
+    )
+    r7, n7 = extract_ppfx_universe_ratios(chunk_1e7, {"mc_ppfx1_cvweight", "mc_wgt_ppfx1_Total"}, 2, max_universes=10)
+    assert r7 is not None and n7 == 3
+    assert np.allclose(r7[0], [1.07, 0.93, 1.02], rtol=1e-5)
+    assert np.allclose(r7[1], [0.96, 1.08, 1.00], rtol=1e-5)
 
 def test_split_half_parity_bit_synchronized_across_trees() -> None:
     e_vals = np.array([3.51234, 6.24567, 4.90123, 8.11111], dtype=np.float64)
@@ -260,7 +274,7 @@ def _write_synthetic_minerva_final_dataset(
             p_birks_s[i] = -0.03
         st_i = [ke_list[k + 1] if (k + 1) < len(ke_list) else 260.0 for k in range(max(0, r_m - 1))]
         sec_t.append(st_i)
-        sec_sc.append([0.60] * len(st_i))
+        sec_sc.append([0.68] * len(st_i))
         sec_th.append([np.radians(30.0 + 10.0 * k) for k in range(len(st_i))])
         sec_be.append([-4.0] * len(st_i))
         sec_bs.append([-0.02] * len(st_i))
@@ -356,8 +370,11 @@ def test_run_minerva_final_analysis_unblinded_end_to_end(tmp_path: Path) -> None
         flux_path=ds["flux_path"],
         channels_dir=ds["channels_dir"],
         output_dir=out_dir,
-        generate_plots=False,
+        generate_plots=True,
     )
+    assert len(res["figures"]) == 8
+    for fpath in res["figures"].values():
+        assert Path(fpath).is_file() and Path(fpath).stat().st_size > 1000
     assert res["gate0"]["passed"] is True
     assert res["gate1"]["reference_comparison"]["gate1_verdict"]["passed"] is True
     c_np = res["channels"]["N_p"]
@@ -381,8 +398,11 @@ def test_run_minerva_final_analysis_strictly_fail_closed_folded_fallback(tmp_pat
         flux_path=ds["flux_path"],
         channels_dir=ds["channels_dir"],
         output_dir=out_dir,
-        generate_plots=False,
+        generate_plots=True,
     )
+    assert len(res["figures"]) == 8
+    for fpath in res["figures"].values():
+        assert Path(fpath).is_file() and Path(fpath).stat().st_size > 1000
     assert res["gate1"]["reference_comparison"]["gate1_verdict"]["passed"] is True
     c_np = res["channels"]["N_p"]
     assert c_np["is_unblinded"] is False
@@ -401,6 +421,7 @@ def test_streaming_accumulators_empty_and_zero_weight_edge_cases() -> None:
     fin = obs.finalize(1.0)
     assert fin["data_counts"] == [0.0, 0.0]
 
+    eff = StreamingEfficiencyAndPidAccumulator()
     eff = StreamingEfficiencyAndPidAccumulator()
     assert float(eff.pid_edges[24]) == 0.6
     eff_fin = eff.finalize()
