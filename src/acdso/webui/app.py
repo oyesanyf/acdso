@@ -141,8 +141,37 @@ FLAGS: tuple[Flag, ...] = (
             "recommender",
             "transfer",
             "physics",
+            "astro",
         ),
         group="Target", tier="core",
+    ),
+    # --- Astronomy / Exoplanets ------------------------------------------
+    Flag(
+        "astro_target", "--astro-target", "text", "MAST target star",
+        "NASA MAST target star name or TIC/KIC ID for --task astro (e.g., 'Pi Mensae', 'TOI-700').",
+        default=None, group="Astronomy / Exoplanets", tier="core",
+    ),
+    Flag(
+        "detrend_method", "--detrend-method", "choice", "Detrending method",
+        "Transit-safe stellar variability detrending method for --task astro.",
+        default="savgol",
+        choices=("savgol", "spline", "biweight"),
+        group="Astronomy / Exoplanets", tier="core",
+    ),
+    Flag(
+        "min_period", "--min-period", "float", "Min period (days)",
+        "Minimum orbital period in days for --task astro BLS/TLS search.",
+        default=0.5, group="Astronomy / Exoplanets", tier="core",
+    ),
+    Flag(
+        "max_period", "--max-period", "float", "Max period (days)",
+        "Maximum orbital period in days for --task astro BLS/TLS search.",
+        default=20.0, group="Astronomy / Exoplanets", tier="core",
+    ),
+    Flag(
+        "vet_benchmark", "--vet-benchmark", "text", "Benchmark star",
+        "Optional NASA Exoplanet Archive benchmark name for Gate 2 verification (e.g., 'Pi Mensae c', 'TOI-700').",
+        default=None, group="Astronomy / Exoplanets", tier="advanced",
     ),
     # --- Physics / HEP ---------------------------------------------------
     Flag(
@@ -1349,8 +1378,13 @@ def build_argv(
     if dataset_dir is not None and task_norm == "auto":
         task_norm = "physics"
 
-    _physics_only_flags = {"physics_mode", "unfolding", "plots", "lean_audit", "gate0_advisory"}
-    _non_physics_defaults = {"autonomous", "skip_benchmark", "horizon", "time_budget"}
+    _physics_only_flags = {"physics_mode", "unfolding", "lean_audit"}
+    _astro_only_flags = {"astro_target", "detrend_method", "min_period", "max_period", "vet_benchmark"}
+    _scientific_shared_flags = {"plots", "gate0_advisory"}
+    _non_scientific_defaults = {"autonomous", "skip_benchmark", "horizon", "time_budget"}
+
+    min_p_val: float | None = None
+    max_p_val: float | None = None
 
     for flag in FLAGS:
         value = payload.get(flag.name)
@@ -1358,13 +1392,17 @@ def build_argv(
         if flag.name == "dataset_dir":
             if dataset_dir is not None:
                 continue
-            if task_norm != "physics":
+            if task_norm not in ("physics", "astro"):
                 continue
         if flag.name in _physics_only_flags and task_norm != "physics":
             continue
-        if task_norm == "physics" and flag.name in _non_physics_defaults:
+        if flag.name in _astro_only_flags and task_norm != "astro":
             continue
-        if flag.name in ("predict", "target") and task_norm in ("clustering", "anomaly", "recommender"):
+        if flag.name in _scientific_shared_flags and task_norm not in ("physics", "astro"):
+            continue
+        if task_norm in ("physics", "astro") and flag.name in _non_scientific_defaults:
+            continue
+        if flag.name in ("predict", "target") and task_norm in ("clustering", "anomaly", "recommender", "astro"):
             continue
         if flag.name in ("predict", "target") and task_norm == "physics" and dataset_dir is not None:
             continue
@@ -1409,6 +1447,14 @@ def build_argv(
                 raise ValueError(f"{flag.label}: must be a finite number") from exc
             if not math.isfinite(num):
                 raise ValueError(f"{flag.label}: must be a finite number")
+            if flag.name == "min_period":
+                if num <= 0.0:
+                    raise ValueError(f"{flag.label}: must be > 0")
+                min_p_val = num
+            elif flag.name == "max_period":
+                if num <= 0.0:
+                    raise ValueError(f"{flag.label}: must be > 0")
+                max_p_val = num
             argv += [flag.cli, str(num)]
         elif flag.kind == "choice":
             if isinstance(value, bool) or not isinstance(value, str):
@@ -1464,6 +1510,12 @@ def build_argv(
                     raise ValueError("Output path must stay inside the reports/ directory")
                 text = str(resolved)
             argv += [flag.cli, text]
+
+    if task_norm == "astro":
+        eff_min_p = min_p_val if min_p_val is not None else 0.5
+        eff_max_p = max_p_val if max_p_val is not None else 20.0
+        if eff_max_p <= eff_min_p:
+            raise ValueError(f"Max period ({eff_max_p}) must be > Min period ({eff_min_p})")
 
     return argv
 
@@ -2673,6 +2725,9 @@ def create_app() -> Flask:
             return jsonify(error="folder_id must be a string"), 400
         folder_id = raw_folder_id
 
+        raw_astro_target = payload.get("astro_target")
+        has_astro_target = isinstance(raw_astro_target, str) and bool(raw_astro_target.strip())
+
         run_all_demos = bool(payload.get("all"))
         standalone_no_file = bool(
             payload.get("v3")
@@ -2691,6 +2746,9 @@ def create_app() -> Flask:
             task_norm = raw_task.strip().lower()
             if task_norm not in FLAGS_BY_NAME["task"].choices:
                 return jsonify(error=f"Unsupported task type: {task_norm!r}"), 400
+
+        if task_norm == "astro" and has_astro_target:
+            standalone_no_file = True
 
         # Numeric parameter bounds validation
         for int_field, label, min_val in (
@@ -2756,7 +2814,7 @@ def create_app() -> Flask:
                 return jsonify(error="Unknown folder -- re-load the folder first."), 400
             dataset_dir = frec.path
             if task_norm == "auto":
-                task_norm = "physics"
+                task_norm = "astro" if frec.dataset_kind == "astro_lightcurve_folder" else "physics"
         elif isinstance(payload.get("dataset_dir"), str) and payload.get("dataset_dir", "").strip() and not upload_id:
             raw_dd = payload["dataset_dir"].strip()
             if "\x00" in raw_dd:
@@ -2782,7 +2840,7 @@ def create_app() -> Flask:
 
         has_target = bool(roles["predict"] or roles["target"])
         if (data_file is not None or dataset_dir is not None) and not run_all_demos and not standalone_no_file:
-            if task_norm in ("clustering", "anomaly", "physics"):
+            if task_norm in ("clustering", "anomaly", "physics", "astro"):
                 pass
             elif task_norm == "survival":
                 target_cols_comb = roles["predict"] or roles["target"]
@@ -2803,7 +2861,7 @@ def create_app() -> Flask:
             except Exception as exc:  # noqa: BLE001
                 return jsonify(error=f"Could not read the uploaded file: {exc}"), 400
 
-            if any(roles.values()) and task_norm != "physics":
+            if any(roles.values()) and task_norm not in ("physics", "astro"):
                 try:
                     frame = _read_frame(record.path, nrows=2000)
                 except Exception as exc:  # noqa: BLE001
@@ -2821,7 +2879,10 @@ def create_app() -> Flask:
                     )
 
         try:
-            argv = build_argv(payload, data_file, dataset_dir=dataset_dir)
+            run_payload = dict(payload)
+            if task_norm != "auto" and run_payload.get("task") in (None, "", "auto"):
+                run_payload["task"] = task_norm
+            argv = build_argv(run_payload, data_file, dataset_dir=dataset_dir)
         except (ValueError, TypeError) as exc:
             return jsonify(error=f"Invalid option: {exc}"), 400
 

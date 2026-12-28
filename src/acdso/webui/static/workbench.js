@@ -402,7 +402,7 @@
     }
 
     if (f.predict && f.predict.length) setColumnSelect('f_predict', f.predict);
-    else if (task === 'clustering' || task === 'anomaly' || task === 'recommender' || (task === 'physics' && state.activeSource === 'folder')) {
+    else if (task === 'clustering' || task === 'anomaly' || task === 'recommender' || task === 'astro' || (task === 'physics' && state.activeSource === 'folder')) {
       setColumnSelect('f_predict', []);
     }
     if (f.datetime_col !== undefined) setColumnSelect('f_datetime_col', f.datetime_col ? [f.datetime_col] : []);
@@ -427,10 +427,15 @@
     if (f.scale_mode && $('f_scale_mode')) $('f_scale_mode').value = f.scale_mode;
     if ($('f_chunk_size')) $('f_chunk_size').value = f.chunk_size != null ? String(f.chunk_size) : '';
 
-    // Physics / HEP specific options
+    // Physics / HEP & Astronomy specific options
     if ($('f_dataset_dir')) $('f_dataset_dir').value = f.dataset_dir || (state.activeSource === 'folder' ? (state.folderPath || '') : '');
     if (f.physics_mode && $('f_physics_mode')) $('f_physics_mode').value = f.physics_mode;
     if (f.unfolding && $('f_unfolding')) $('f_unfolding').value = f.unfolding;
+    if ($('f_astro_target')) $('f_astro_target').value = f.astro_target || '';
+    if (f.detrend_method && $('f_detrend_method')) $('f_detrend_method').value = f.detrend_method;
+    if (f.min_period != null && $('f_min_period')) $('f_min_period').value = String(f.min_period);
+    if (f.max_period != null && $('f_max_period')) $('f_max_period').value = String(f.max_period);
+    if ($('f_vet_benchmark')) $('f_vet_benchmark').value = f.vet_benchmark || '';
     if ($('f_plots')) $('f_plots').checked = Boolean(f.plots);
     if ($('f_lean_audit')) $('f_lean_audit').checked = Boolean(f.lean_audit);
     if ($('f_gate0_advisory')) $('f_gate0_advisory').checked = Boolean(f.gate0_advisory);
@@ -448,7 +453,7 @@
     renderAutoConfigBanner(cfg);
     refreshCommand();
     clearTimeout(columnCheckTimer);
-    if (state.activeSource === 'file' && task !== 'physics') checkColumns();
+    if (state.activeSource === 'file' && task !== 'physics' && task !== 'astro') checkColumns();
   }
 
   async function runAutoConfigure(opts) {
@@ -855,12 +860,14 @@
     recommender: 'Recommender is targetless -- pick User (--user-col) and Item (--item-col) columns.',
     transfer: 'Pick a target column (and optional text/image columns) for transfer learning.',
     physics: 'Physics / HEP mode runs on a dataset folder (--dataset-dir) or scientific/physics file (--file) and writes JSON, HTML, Markdown reports & optional figures.',
+    astro: 'Exoplanet transit mode runs on a TESS/Kepler FITS file (--file), light-curve folder (--dataset-dir), or MAST target star (--astro-target) with fail-closed Gate 0-2 vetting.',
   };
 
   function syncTaskOptsVisibility() {
     const task = ($('f_task') && $('f_task').value) ? String($('f_task').value).trim().toLowerCase() : 'auto';
     const wraps = {
       physicsOptsWrap: task === 'physics',
+      astroOptsWrap: task === 'astro',
       clusterOptsWrap: task === 'clustering',
       anomalyOptsWrap: task === 'anomaly',
       survivalOptsWrap: task === 'survival',
@@ -1033,7 +1040,9 @@
   const SURVIVAL_ONLY_FLAGS = new Set(['time_col', 'event_col']);
   const RANKING_ONLY_FLAGS = new Set(['query_col']);
   const RECOMMENDER_ONLY_FLAGS = new Set(['user_col', 'item_col', 'rating_col']);
-  const PHYSICS_ONLY_FLAGS = new Set(['physics_mode', 'unfolding', 'plots', 'lean_audit', 'gate0_advisory', 'dataset_dir']);
+  const PHYSICS_ONLY_FLAGS = new Set(['physics_mode', 'unfolding', 'lean_audit']);
+  const ASTRO_ONLY_FLAGS = new Set(['astro_target', 'detrend_method', 'min_period', 'max_period', 'vet_benchmark']);
+  const SCIENTIFIC_SHARED_FLAGS = new Set(['plots', 'gate0_advisory', 'dataset_dir']);
 
   function collectPayload() {
     const useFolder = state.activeSource === 'folder' && Boolean(state.folderId);
@@ -1053,7 +1062,9 @@
         if (RANKING_ONLY_FLAGS.has(el.name) && task !== 'ranking') return;
         if (RECOMMENDER_ONLY_FLAGS.has(el.name) && task !== 'recommender') return;
         if (PHYSICS_ONLY_FLAGS.has(el.name) && task !== 'physics') return;
-        if ((el.name === 'predict' || el.name === 'target') && (task === 'clustering' || task === 'anomaly' || task === 'recommender' || (task === 'physics' && useFolder))) {
+        if (ASTRO_ONLY_FLAGS.has(el.name) && task !== 'astro') return;
+        if (SCIENTIFIC_SHARED_FLAGS.has(el.name) && task !== 'physics' && task !== 'astro') return;
+        if ((el.name === 'predict' || el.name === 'target') && (task === 'clustering' || task === 'anomaly' || task === 'recommender' || task === 'astro' || (task === 'physics' && useFolder))) {
           payload[el.name] = [];
           return;
         }
@@ -1080,7 +1091,7 @@
     if (!cmdEl) return;
     const p = collectPayload();
     const task = String(p.task || 'auto').trim().toLowerCase();
-    const useFolder = Boolean(p.folder_id || (task === 'physics' && p.dataset_dir && !p.upload_id));
+    const useFolder = Boolean(p.folder_id || ((task === 'physics' || task === 'astro') && p.dataset_dir && !p.upload_id));
     const parts = ['python', 'run_acdso.py'];
     if (useFolder) {
       const dd = p.dataset_dir || state.folderPath || '<folder>';
@@ -1094,10 +1105,12 @@
     for (const meta of FLAG_META) {
       if (meta.name === 'dataset_dir') continue;
       if (PHYSICS_ONLY_FLAGS.has(meta.name) && task !== 'physics') continue;
-      if (task === 'physics' && (meta.name === 'autonomous' || meta.name === 'skip_benchmark' || meta.name === 'horizon' || meta.name === 'time_budget')) {
+      if (ASTRO_ONLY_FLAGS.has(meta.name) && task !== 'astro') continue;
+      if (SCIENTIFIC_SHARED_FLAGS.has(meta.name) && task !== 'physics' && task !== 'astro') continue;
+      if ((task === 'physics' || task === 'astro') && (meta.name === 'autonomous' || meta.name === 'skip_benchmark' || meta.name === 'horizon' || meta.name === 'time_budget')) {
         continue;
       }
-      if ((meta.name === 'predict' || meta.name === 'target') && (task === 'clustering' || task === 'anomaly' || task === 'recommender' || (task === 'physics' && useFolder))) {
+      if ((meta.name === 'predict' || meta.name === 'target') && (task === 'clustering' || task === 'anomaly' || task === 'recommender' || task === 'astro' || (task === 'physics' && useFolder))) {
         continue;
       }
       const v = p[meta.name];
@@ -1377,16 +1390,17 @@
     if (state.columnsBlocked) return 'Resolve the column selection conflict above before running.';
     const hasFolder = Boolean(payload.folder_id || (payload.dataset_dir && String(payload.dataset_dir).trim()));
     const hasInput = Boolean(state.uploadId || hasFolder);
+    const task = String(payload.task || 'auto').trim().toLowerCase();
+    const hasAstroTarget = Boolean(task === 'astro' && payload.astro_target && String(payload.astro_target).trim());
     const noFileMode = Boolean(
       payload.all || payload.v3 || payload.policy || payload.timeseries || payload.decision ||
-      (payload.benchmark && !hasInput)
+      hasAstroTarget || (payload.benchmark && !hasInput)
     );
     if (!hasInput && !noFileMode) return 'Upload a dataset file, load a dataset folder, or pick a built-in demo mode.';
-    const task = String(payload.task || 'auto').trim().toLowerCase();
     const predict = payload.predict || [];
     const target = payload.target || [];
     if (hasInput && !noFileMode) {
-      if (task === 'clustering' || task === 'anomaly' || task === 'physics') {
+      if (task === 'clustering' || task === 'anomaly' || task === 'physics' || task === 'astro') {
         // Targetless tasks permitted without predict/target
       } else if (task === 'survival') {
         const hasTime = Array.isArray(payload.time_col) ? payload.time_col.length > 0 : Boolean(payload.time_col);

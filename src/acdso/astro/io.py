@@ -145,9 +145,24 @@ class LightCurveData:
             md_sub = np.asarray(self.momentum_dump_times[md_mask], dtype=np.float64)
         else:
             md_sub = np.zeros(0, dtype=np.float64)
+        orig_kept = max(1, int(self.time.size))
+        ratio = float(t_sub.size) / float(orig_kept)
+        orig_raw = int(self.metadata.get("raw_cadences", max(self.raw_quality.size, orig_kept)))
+        orig_fin = int(self.metadata.get("finite_cadences", orig_kept))
+        orig_scat = int(self.metadata.get("scattered_light_count", 0))
+        chunk_raw = max(int(t_sub.size), int(round(orig_raw * ratio))) if t_sub.size > 0 else 0
+        chunk_fin = max(int(t_sub.size), min(chunk_raw, int(round(orig_fin * ratio)))) if t_sub.size > 0 else 0
+        chunk_scat = min(chunk_raw, int(round(orig_scat * ratio))) if t_sub.size > 0 else 0
+
         meta = dict(self.metadata)
         meta["chunk_slice"] = [int(start), int(stop)]
+        meta["raw_cadences"] = chunk_raw
+        meta["finite_cadences"] = chunk_fin
+        meta["finite_fraction"] = float(chunk_fin / max(1, chunk_raw)) if chunk_raw > 0 else 0.0
         meta["kept_cadences"] = int(t_sub.size)
+        meta["quality_kept_fraction"] = float(t_sub.size / max(1, chunk_raw)) if chunk_raw > 0 else 0.0
+        meta["scattered_light_count"] = chunk_scat
+        meta["scattered_light_fraction"] = float(chunk_scat / max(1, chunk_raw)) if chunk_raw > 0 else 0.0
         return LightCurveData(
             time=t_sub,
             flux=f_sub,
@@ -243,7 +258,18 @@ def write_fits_bintable_stdlib(
     def _card(key: str, val: Any, *, force_str: bool = False) -> bytes:
         k = str(key).upper().ljust(8)[:8]
         if force_str or isinstance(val, str):
-            s_clean = str(val).replace("'", "''")
+            raw_s = str(val).encode("ascii", errors="replace").decode("ascii")
+            # FITS string card has 70 value bytes ("'...'") -> max 68 interior bytes;
+            # never slice through an escaped single quote ('') or drop the closing quote.
+            out_chars: List[str] = []
+            cur_len = 0
+            for ch in raw_s:
+                piece = "''" if ch == "'" else ch
+                if cur_len + len(piece) > 68:
+                    break
+                out_chars.append(piece)
+                cur_len += len(piece)
+            s_clean = "".join(out_chars)
             rendered = f"'{s_clean}'".ljust(20)
         elif isinstance(val, bool):
             rendered = ("T" if val else "F").rjust(20)
@@ -252,7 +278,16 @@ def write_fits_bintable_stdlib(
         elif isinstance(val, (float, np.floating)):
             rendered = f"{float(val):.10G}".rjust(20)
         else:
-            rendered = f"'{str(val)}'".ljust(20)
+            raw_s = str(val).encode("ascii", errors="replace").decode("ascii")
+            out_chars = []
+            cur_len = 0
+            for ch in raw_s:
+                piece = "''" if ch == "'" else ch
+                if cur_len + len(piece) > 68:
+                    break
+                out_chars.append(piece)
+                cur_len += len(piece)
+            rendered = f"'{''.join(out_chars)}'".ljust(20)
         return f"{k}= {rendered}".ljust(80)[:80].encode("ascii", errors="replace")
 
     def _pad_block(raw: bytes, pad_byte: bytes) -> bytes:
@@ -857,7 +892,7 @@ def _safe_target_dirname(target: str) -> str:
     return cleaned.lower() or "target"
 
 
-def _mast_invoke(payload: Mapping[str, Any], timeout_s: float = 45.0) -> Dict[str, Any]:
+def _mast_invoke(payload: Mapping[str, Any], timeout_s: float = 120.0) -> Dict[str, Any]:
     """Invoke the official NASA STScI MAST Portal REST API v0 (HTTPS)."""
     encoded = urllib.parse.urlencode({"request": json.dumps(dict(payload))}).encode("utf-8")
     req = urllib.request.Request(
@@ -865,14 +900,20 @@ def _mast_invoke(payload: Mapping[str, Any], timeout_s: float = 45.0) -> Dict[st
         data=encoded,
         headers={
             "Content-Type": "application/x-www-form-urlencoded",
-            "Accept": "application/json",
+            "Accept": "text/plain",
             "User-Agent": "ACDSO-Astro/2.1 (NASA-MAST-Client)",
         },
         method="POST",
     )
     with urllib.request.urlopen(req, timeout=timeout_s) as resp:
         raw = resp.read().decode("utf-8", errors="replace")
-    parsed: Any = json.loads(raw)
+    try:
+        parsed: Any = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        preview = raw[:200].replace("\n", " ")
+        raise RuntimeError(
+            f"MAST API returned non-JSON response for service={payload.get('service')!r}: {preview!r}"
+        ) from exc
     if not isinstance(parsed, dict):
         raise RuntimeError(f"Unexpected MAST API response type: {type(parsed).__name__}")
     return {str(k): v for k, v in parsed.items()}
@@ -917,6 +958,8 @@ def _fetch_mast_via_stsci_rest(
             {
                 "service": "Mast.Caom.Filtered",
                 "format": "json",
+                "pagesize": 50000,
+                "page": 1,
                 "params": {
                     "columns": "obsid,obs_id,target_name,t_exptime,sequence_number,dataURL,provenance_name",
                     "filters": filters,
@@ -924,12 +967,11 @@ def _fetch_mast_via_stsci_rest(
             }
         )
     else:
-        # Resolve astronomical name to sky coordinates via MAST Name Lookup, then cone search CAOM
+        # Resolve astronomical name to sky coordinates via MAST Name Lookup (format must be inside params)
         name_res = _mast_invoke(
             {
                 "service": "Mast.Name.Lookup",
-                "format": "json",
-                "params": {"input": target},
+                "params": {"input": target, "format": "json"},
             }
         )
         resolved = name_res.get("resolvedCoordinate") or []
@@ -937,23 +979,62 @@ def _fetch_mast_via_stsci_rest(
             raise ValueError(f"MAST Name Lookup could not resolve target {target!r}.")
         ra = float(resolved[0]["ra"])
         dec = float(resolved[0]["decl"])
+        tol_dec = 0.01
+        tol_ra = tol_dec / max(0.05, abs(math.cos(math.radians(dec))))
         filters_pos: List[Dict[str, Any]] = [
             {"paramName": "obs_collection", "values": [mission.upper()]},
             {"paramName": "dataproduct_type", "values": ["timeseries"]},
         ]
         if author:
             filters_pos.append({"paramName": "provenance_name", "values": [author.upper()]})
-        caom_res = _mast_invoke(
-            {
-                "service": "Mast.Caom.Filtered.Position",
-                "format": "json",
-                "params": {
-                    "columns": "obsid,obs_id,target_name,t_exptime,sequence_number,dataURL,provenance_name",
-                    "filters": filters_pos,
-                    "position": f"{ra:.6f}, {dec:.6f}, 0.01",
-                },
-            }
-        )
+        if (ra - tol_ra) >= 0.0 and (ra + tol_ra) <= 360.0:
+            # Indexed s_ra/s_dec range query avoids slow STScI spatial stored-procedure timeouts
+            filters_pos.append({"paramName": "s_ra", "values": [{"min": ra - tol_ra, "max": ra + tol_ra}]})
+            filters_pos.append({"paramName": "s_dec", "values": [{"min": dec - tol_dec, "max": dec + tol_dec}]})
+            caom_res = _mast_invoke(
+                {
+                    "service": "Mast.Caom.Filtered",
+                    "format": "json",
+                    "pagesize": 50000,
+                    "page": 1,
+                    "params": {
+                        "columns": "obsid,obs_id,target_name,t_exptime,sequence_number,dataURL,provenance_name,s_ra,s_dec",
+                        "filters": filters_pos,
+                    },
+                }
+            )
+        else:
+            caom_res = _mast_invoke(
+                {
+                    "service": "Mast.Caom.Filtered.Position",
+                    "format": "json",
+                    "pagesize": 50000,
+                    "page": 1,
+                    "params": {
+                        "columns": "*",
+                        "filters": filters_pos,
+                        "position": f"{ra:.6f}, {dec:.6f}, {tol_dec}",
+                    },
+                }
+            )
+        # If multiple nearby targets fell inside the 0.01 deg box, keep the closest target_name
+        raw_pos_rows = list(caom_res.get("data") or [])
+        if raw_pos_rows and any(r.get("s_ra") is not None and r.get("s_dec") is not None for r in raw_pos_rows):
+            cos_d = max(0.05, abs(math.cos(math.radians(dec))))
+            best_tname: Optional[str] = None
+            best_dist_sq = float("inf")
+            for r in raw_pos_rows:
+                try:
+                    dra = (float(r["s_ra"]) - ra) * cos_d
+                    ddec = float(r["s_dec"]) - dec
+                    d2 = dra * dra + ddec * ddec
+                    if d2 < best_dist_sq and r.get("target_name"):
+                        best_dist_sq = d2
+                        best_tname = str(r["target_name"])
+                except (KeyError, TypeError, ValueError):
+                    continue
+            if best_tname is not None:
+                caom_res["data"] = [r for r in raw_pos_rows if str(r.get("target_name")) == best_tname]
 
     rows = list(caom_res.get("data") or [])
     if not rows:
@@ -1026,6 +1107,8 @@ def _fetch_mast_via_stsci_rest(
                 {
                     "service": "Mast.Caom.Products",
                     "format": "json",
+                    "pagesize": 50000,
+                    "page": 1,
                     "params": {"obsid": str(obsid)},
                 }
             )
@@ -1084,16 +1167,45 @@ def fetch_mast_lightcurve(
             wanted_sectors: Optional[set[int]] = None
             if sector is not None:
                 wanted_sectors = {int(sector)} if isinstance(sector, int) else {int(s) for s in sector}
-            selected_cached: List[Path] = []
-            for cf in cached_fits:
-                if wanted_sectors is not None:
-                    m_sec = re.search(r"-s(\d{4})-", cf.name.lower())
-                    if m_sec and int(m_sec.group(1)) not in wanted_sectors:
+
+            want_fast = False
+            try:
+                want_fast = exptime is not None and float(exptime) <= 30.0
+            except (TypeError, ValueError):
+                want_fast = False
+
+            def _cache_priority(p: Path) -> Tuple[int, str]:
+                low = p.name.lower()
+                is_fast = ("fast-lc" in low) or ("fast_lc" in low)
+                if want_fast:
+                    return (0 if is_fast else 1, low)
+                if low.endswith("-s_lc.fits"):
+                    return (0, low)
+                return (1 if not is_fast else 2, low)
+
+            by_sector_cache: Dict[int, Path] = {}
+            untagged_cache: List[Path] = []
+            for cf in sorted(cached_fits, key=_cache_priority):
+                m_sec = re.search(r"-s(\d{4})-", cf.name.lower())
+                if m_sec is not None:
+                    sec_num = int(m_sec.group(1))
+                    if wanted_sectors is not None and sec_num not in wanted_sectors:
                         continue
-                selected_cached.append(cf)
+                    if sec_num not in by_sector_cache:
+                        by_sector_cache[sec_num] = cf
+                elif wanted_sectors is None:
+                    untagged_cache.append(cf)
+
+            if wanted_sectors is not None:
+                # Require EVERY requested sector to be present in cache before returning a cache hit
+                cache_complete = wanted_sectors.issubset(by_sector_cache.keys())
+                selected_cached = [by_sector_cache[s] for s in sorted(wanted_sectors)] if cache_complete else []
+            else:
+                selected_cached = [by_sector_cache[s] for s in sorted(by_sector_cache.keys())] + untagged_cache
+
             if max_sectors is not None and max_sectors > 0:
                 selected_cached = selected_cached[:max_sectors]
-            if selected_cached and (wanted_sectors is None or len(selected_cached) >= len(wanted_sectors)):
+            if selected_cached:
                 loaded = [
                     load_fits_lightcurve(
                         cf,

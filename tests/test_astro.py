@@ -234,6 +234,93 @@ class TestAstroFitsIOAndStreaming:
         assert lc.n_cadences == 500
         assert lc.sectors == (1,)
 
+    def test_write_fits_long_header_string_with_quotes_readable_by_astropy(self, tmp_path: Path) -> None:
+        fits_path = tmp_path / "long_hdr_lc.fits"
+        t = np.linspace(1325.0, 1335.0, 60, dtype=np.float64)
+        long_obj = "Pi Mensae's very long astronomical target identifier " + ("X" * 50)
+        write_fits_bintable_stdlib(
+            {"TIME": t, "PDCSAP_FLUX": np.ones_like(t) * 1e4, "PDCSAP_FLUX_ERR": np.ones_like(t) * 2.0, "QUALITY": np.zeros(t.size, dtype=np.int32)},
+            fits_path,
+            header_cards={"TELESCOP": "TESS", "OBJECT": long_obj, "BJDREFI": 2457000},
+        )
+        lc_std = load_fits_lightcurve(fits_path, use_astropy=False)
+        assert lc_std.n_cadences == 60
+        if HAS_ASTROPY:
+            lc_ap = load_fits_lightcurve(fits_path, use_astropy=True)
+            assert lc_ap.n_cadences == 60
+
+    def test_fetch_mast_cache_deduplicates_cadence_and_requires_all_sectors(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        cache_dir = tmp_path / "mast_cache"
+        target_dir = cache_dir / "tic_261136679"
+        target_dir.mkdir(parents=True)
+        t = np.linspace(1325.0, 1350.0, 120, dtype=np.float64)
+        for fname in (
+            "tess2019-s0011-0000000261136679-0143-s_lc.fits",
+            "tess2019-s0011-0000000261136679-0143-a_fast-lc.fits",
+        ):
+            write_fits_bintable_stdlib(
+                {"TIME": t, "PDCSAP_FLUX": np.ones_like(t) * 1e4, "PDCSAP_FLUX_ERR": np.ones_like(t) * 2.0, "QUALITY": np.zeros(t.size, dtype=np.int32)},
+                target_dir / fname,
+                header_cards={"TELESCOP": "TESS", "TICID": 261136679, "SECTOR": 11, "BJDREFI": 2457000},
+            )
+        # Single-sector cache hit must pick ONLY the matching 120s cadence (not double cadences)
+        lc_s11 = fetch_mast_lightcurve("TIC 261136679", sector=11, exptime=120, cache_dir=cache_dir)
+        assert lc_s11.metadata["mast_cache_hit"] is True
+        assert lc_s11.n_cadences == 120
+        assert lc_s11.sectors == (11,)
+
+        # Requesting [11, 12] when only sector 11 is cached must NOT falsely return a cache hit
+        import importlib
+        import importlib.util
+
+        orig_find_spec = importlib.util.find_spec
+        monkeypatch.setattr(importlib.util, "find_spec", lambda name, *a, **kw: None if name == "lightkurve" else orig_find_spec(name, *a, **kw))
+        orig_import = importlib.import_module
+
+        def _block_lk(name: str, package: str | None = None) -> Any:
+            if name == "lightkurve":
+                raise ImportError("simulated missing lightkurve")
+            return orig_import(name, package)
+
+        monkeypatch.setattr(importlib, "import_module", _block_lk)
+        with pytest.raises(ImportError, match="acdso\\[astro\\]"):
+            fetch_mast_lightcurve("TIC 261136679", sector=[11, 12], exptime=120, cache_dir=cache_dir)
+
+    def test_iter_chunks_and_kepler_sap_quality_metadata_fidelity(self, tmp_path: Path) -> None:
+        # Chunking a single file must not multiply raw_cadences or scattered_light_count
+        fp = tmp_path / "tess_big_s0001_lc.fits"
+        tb = np.linspace(1325.0, 1355.0, 1000, dtype=np.float64)
+        qb = np.zeros(1000, dtype=np.int32)
+        qb[:100] = TESS_SCATTERED_LIGHT_BIT
+        write_fits_bintable_stdlib(
+            {"TIME": tb, "PDCSAP_FLUX": np.ones(1000) * 1e4, "PDCSAP_FLUX_ERR": np.ones(1000) * 2.0, "QUALITY": qb},
+            fp,
+            header_cards={"TELESCOP": "TESS", "TICID": 111222, "SECTOR": 1, "BJDREFI": 2457000},
+        )
+        chunks = list(iter_fits_lightcurve_chunks(fp, max_cadences_per_chunk=300, use_astropy=False))
+        assert len(chunks) == 3
+        stitched = stitch_lightcurves(chunks, normalize_each=False)
+        assert stitched.n_cadences == 900
+        assert abs(int(stitched.metadata["raw_cadences"]) - 1000) <= 3
+        assert abs(int(stitched.metadata["scattered_light_count"]) - 100) <= 3
+
+        # Kepler FITS with SAP_QUALITY, BKJD, missing MOM_CENTR1/2
+        kp = tmp_path / "kplr001234567_llc.fits"
+        tk = np.linspace(130.0, 220.0, 600, dtype=np.float64)
+        qk = np.zeros(600, dtype=np.int32)
+        qk[5] = 16
+        write_fits_bintable_stdlib(
+            {"TIME": tk, "PDCSAP_FLUX": np.ones(600) * 1e5, "PDCSAP_FLUX_ERR": np.ones(600) * 10.0, "SAP_QUALITY": qk},
+            kp,
+            header_cards={"TELESCOP": "Kepler", "KEPLERID": 1234567, "QUARTER": 3, "BJDREFI": 2454833},
+        )
+        lc_k = load_fits_lightcurve(kp, use_astropy=False)
+        assert lc_k.mission == "Kepler"
+        assert lc_k.target_id == "KIC 1234567"
+        assert lc_k.time_system == "BKJD"
+        assert lc_k.sectors == (3,)
+        assert lc_k.centroid_x is None and lc_k.centroid_y is None
+
 
 class TestTransitSafeDetrending:
     """Gap splitting, iterative asymmetric sigma clipping, and depth preservation."""
@@ -268,6 +355,42 @@ class TestTransitSafeDetrending:
         recovered_depth_ppm = (float(np.median(det.lightcurve.flux[oot])) - float(np.median(det.lightcurve.flux[flat_core]))) * 1e6
         assert recovered_depth_ppm > 1350.0, f"{method} eroded transit depth to {recovered_depth_ppm:.1f} ppm (<90% of 1500 ppm)"
         assert recovered_depth_ppm < 1650.0
+
+    @pytest.mark.parametrize("method", ["savgol", "spline", "biweight"])
+    def test_detrend_sorts_unsorted_timestamps_cleanly(self, method: str) -> None:
+        lc = _make_synthetic_tess_lc(
+            n_days=14.0,
+            cadence_min=15.0,
+            noise_ppm=200.0,
+            period=3.5,
+            t0=1326.5,
+            duration=0.10,
+            depth_ppm=1500.0,
+            stellar_amp_ppm=3000.0,
+            add_downlink_gap=False,
+            seed=109,
+        )
+        perm = np.arange(lc.n_cadences)
+        perm[0], perm[15] = perm[15], perm[0]
+        perm[50], perm[120] = perm[120], perm[50]
+        lc_unsorted = LightCurveData(
+            time=lc.time[perm],
+            flux=lc.flux[perm],
+            flux_err=lc.flux_err[perm],
+            quality=lc.quality[perm],
+            raw_quality=lc.raw_quality,
+            momentum_dump_times=lc.momentum_dump_times,
+            centroid_x=lc.centroid_x[perm] if lc.centroid_x is not None else None,
+            centroid_y=lc.centroid_y[perm] if lc.centroid_y is not None else None,
+            mission=lc.mission,
+            target_id=lc.target_id,
+            time_system=lc.time_system,
+            sectors=lc.sectors,
+            metadata=dict(lc.metadata),
+        )
+        det = detrend_lightcurve(lc_unsorted, method=method, window_days=0.75)
+        assert bool(np.all(np.diff(det.lightcurve.time) >= 0.0))
+        assert math.isfinite(det.mad_ppm) and det.mad_ppm < 400.0
 
 
 class TestBLSAndMultiPlanetSearch:
@@ -364,6 +487,32 @@ class TestBLSAndMultiPlanetSearch:
         spn_red = compute_signal_to_pink_noise(t, red, err, in_tr, depth=1500e-6, duration_days=0.12, n_transits=6)
         assert spn_white > 20.0
         assert spn_red < 0.5 * spn_white
+
+    def test_bls_and_vet_handles_nan_cadences_none_flux_err_usp_and_invalid_period_bounds(self) -> None:
+        rng = np.random.default_rng(455)
+        t = np.arange(1325.0, 1352.0, 10.0 / 1440.0, dtype=np.float64)
+        f = 1.0 + rng.normal(0.0, 2e-4, size=t.size)
+        f = inject_trapezoid_transit(t, f, period=4.0, t0=1326.0, duration=0.12, depth=2000e-6)
+        f_with_nan = f.copy()
+        f_with_nan[50] = np.nan
+
+        cand_nan = run_bls_and_vet(t, f_with_nan, None, min_period=1.5, max_period=8.0, backend="numpy")
+        cands_bls, _ = search_transits_bls(t, f_with_nan, None, min_period=1.5, max_period=8.0, backend="numpy", max_candidates=1)
+        assert math.isfinite(cand_nan.depth) and cand_nan.depth > 1600e-6
+        assert cand_nan.gate1_pass is True
+        assert math.isclose(cand_nan.snr, cands_bls[0].snr, rel_tol=0.05)
+
+        # min_period exceeding baseline must raise ValueError instead of fabricating a longer window
+        with pytest.raises(ValueError, match="Invalid period search range"):
+            search_transits_bls(t[:100], f[:100], None, min_period=10.0, max_period=20.0, backend="numpy")
+
+        # Ultra-short-period (USP) planet P = 0.25 d recovery
+        t_usp = np.arange(1325.0, 1329.0, 2.0 / 1440.0, dtype=np.float64)
+        f_usp = 1.0 + rng.normal(0.0, 2e-4, size=t_usp.size)
+        f_usp = inject_trapezoid_transit(t_usp, f_usp, period=0.25, t0=1325.1, duration=0.03, depth=1500e-6)
+        cs_usp, _ = search_transits_bls(t_usp, f_usp, np.full_like(t_usp, 2e-4), min_period=0.15, max_period=0.5, backend="numpy", max_candidates=1)
+        assert abs(cs_usp[0].period_days - 0.25) / 0.25 < 0.005
+        assert cs_usp[0].snr > 20.0
 
 
 class TestGate012FailClosedVetting:
@@ -571,6 +720,38 @@ class TestGate012FailClosedVetting:
         bver = g2.metrics["benchmark_verification"]
         assert bver is not None and bver["n_matched_planets"] == 1
 
+    def test_gate2_rejects_empty_trial_depths_and_gate0_blocks_secondary_dump_alias(self, tmp_path: Path) -> None:
+        lc = _make_synthetic_tess_lc(
+            n_days=26.0,
+            cadence_min=10.0,
+            noise_ppm=200.0,
+            period=4.0,
+            t0=1326.0,
+            duration=0.12,
+            depth_ppm=2000.0,
+            stellar_amp_ppm=0.0,
+            add_downlink_gap=False,
+            # Place momentum dumps on a DIFFERENT 5.5 d cadence (not coinciding with rank-1 P=4.0 d)
+            momentum_dump_times=[1327.3, 1332.8, 1338.3, 1343.8],
+            seed=1015,
+        )
+        with pytest.raises(ValueError, match="trial_depths"):
+            run_injection_recovery_closure(lc, trial_periods=[3.0], trial_depths=[], bls_backend="numpy")
+
+        c1 = run_bls_and_vet(lc.time, lc.flux, lc.flux_err, min_period=2.0, max_period=8.0, backend="numpy")
+        # Synthesize a secondary candidate whose transits coincide 100% with the 5.5 d momentum dumps
+        from dataclasses import replace
+
+        c2 = replace(c1, rank=2, period_days=5.5, t0_btjd=1327.3, gate1_pass=True)
+        runner = TransitVettingRunner(target_id=lc.target_id, output_dir=tmp_path)
+        g0 = runner.evaluate_gate0(lc, candidates=[c1, c2], min_period=2.0)
+        assert g0.passed is True
+        assert g0.metrics["momentum_dump_flagged_ranks"] == [2]
+        runner.evaluate_gate1([c1, c2])
+        runner.evaluate_gate2(lc, candidates=[c1], trial_periods=[2.9, 5.2], trial_depths=[1800e-6], bls_backend="numpy", seed=7)
+        promoted = runner.promote_candidates([c1, c2])
+        assert [c.rank for c in promoted] == [1]
+
 
 class TestAstroReportCLIAndWebUI:
     """Strict RFC 8259 JSON, HTML/Markdown reports, 4 PNG figures, lazy exports, and WebUI auto-config."""
@@ -687,6 +868,93 @@ class TestAstroReportCLIAndWebUI:
         fcfg = auto_configure_folder(folder)
         assert fcfg["flags"]["task"] == "astro"
         assert "--task astro" in fcfg["command"]
+
+        # End-to-end WebUI build_argv & /api/run validation for auto-configured astro flags
+        from acdso.webui import create_app
+        from acdso.webui.app import build_argv
+
+        argv_up = build_argv(cfg["flags"], data_file=fits_path)
+        assert "--task" in argv_up and "astro" in argv_up
+        assert "--plots" in argv_up
+        assert "--file" in argv_up and str(fits_path) in argv_up
+
+        argv_dir = build_argv(fcfg["flags"], data_file=None, dataset_dir=tmp_path)
+        assert "--task" in argv_dir and "astro" in argv_dir
+        assert "--dataset-dir" in argv_dir and str(tmp_path) in argv_dir
+        assert "--plots" in argv_dir
+
+        with pytest.raises(ValueError, match="Max period"):
+            build_argv({"task": "astro", "min_period": 10.0, "max_period": 5.0}, data_file=fits_path)
+
+        # Verify WebUI HTML includes astro task option and /api/run rejects invalid period range cleanly
+        app = create_app()
+        app.config["TESTING"] = True
+        client = app.test_client()
+        assert 'value="astro"' in client.get("/").get_data(as_text=True)
+        bad_run = client.post("/api/run", json={"task": "astro", "astro_target": "Pi Mensae", "min_period": 15.0, "max_period": 5.0})
+        assert bad_run.status_code == 400
+        assert "Max period" in (bad_run.get_json() or {}).get("error", "")
+
+    def test_run_acdso_subprocess_task_astro(self, tmp_path: Path) -> None:
+        import os
+        import subprocess
+        import sys
+
+        repo_root = Path(__file__).resolve().parents[1]
+        lc = _make_synthetic_tess_lc(
+            n_days=24.0,
+            cadence_min=15.0,
+            noise_ppm=220.0,
+            period=4.0,
+            t0=1326.2,
+            duration=0.12,
+            depth_ppm=2200.0,
+            stellar_amp_ppm=0.0,
+            add_downlink_gap=False,
+            seed=1212,
+        )
+        fits_p = tmp_path / "tess_subproc_lc.fits"
+        write_fits_bintable_stdlib(
+            {
+                "TIME": lc.time,
+                "PDCSAP_FLUX": lc.flux * 1e4,
+                "PDCSAP_FLUX_ERR": lc.flux_err * 1e4,
+                "QUALITY": lc.quality.astype(np.int32),
+            },
+            fits_p,
+            header_cards={"TELESCOP": "TESS", "TICID": 77665544, "SECTOR": 4, "BJDREFI": 2457000},
+        )
+        env = dict(os.environ)
+        env["PYTHONPATH"] = str(repo_root / "src")
+        proc = subprocess.run(
+            [
+                sys.executable,
+                str(repo_root / "run_acdso.py"),
+                "--task",
+                "astro",
+                "--file",
+                str(fits_p),
+                "--min-period",
+                "1.5",
+                "--max-period",
+                "8.0",
+                "--plots",
+            ],
+            cwd=str(tmp_path),
+            env=env,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            timeout=120,
+            check=False,
+        )
+        assert proc.returncode == 0, f"stdout:\n{proc.stdout}\nstderr:\n{proc.stderr}"
+        assert "[PROMOTED]" in proc.stdout
+        report_jsons = list((tmp_path / "reports" / "runs").rglob("astro_results.json"))
+        assert len(report_jsons) == 1
+        data = json.loads(report_jsons[0].read_text(encoding="utf-8"))
+        assert data["target_id"] == "TIC 77665544"
+        assert data["promoted"] is True
 
     def test_top_level_acdso_lazy_exports(self) -> None:
         assert hasattr(acdso, "astro")
