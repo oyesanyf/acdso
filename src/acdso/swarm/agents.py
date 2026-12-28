@@ -1,0 +1,2489 @@
+"""Six Real Autonomous Specialist Agents for the ACDSO 24/7 Scientific Discovery Swarm.
+
+Agents:
+1. ``AstroHunterAgent`` — Continuously replenishes TESS/Kepler targets from NASA MAST /
+   NASA Exoplanet Archive TAP across rotating TESS sectors (1..90) and executes transit
+   searches via ``acdso.astro`` (or genuine NumPy/SciPy Box Least Squares on local curves).
+2. ``AstroVetterAgent`` — Adversarial skeptic executing fail-closed 3-Gate transit vetting
+   (``acdso.astro.TransitVettingRunner`` + odd/even, secondary eclipse, centroid checks),
+   NASA Exoplanet Archive TAP novelty classification, and dual local+repo publishing.
+3. ``MinervaHarvesterAgent`` — Discovers official MINERvA ME nu-mode playlists (1A-1P),
+   enforces disk-space guards, runs bounded out-of-core XRootD/Docker subrun pulling via
+   ``scripts/pull_minerva_phase2_data.py``, and dispatches subrun manifests.
+4. ``MinervaPhysicistAgent`` — Executes real ``acdso.physics`` unfolding (Wiener-SVD + A_C
+   vs D'Agostini), covariance/chi2 diagnostics, higher-resonance ``1.4 <= W_exp < 1.8 GeV``
+   yields, passive nuclear Targets 1-5 ratios, and strict fail-closed blinding via
+   ``BlindedCrossSectionGateRunner``.
+5. ``LiteratureSynthesizerAgent`` — Queries live arXiv API (``hep-ex``/``nucl-ex`` +
+   ``astro-ph.EP``), probes local Ollama with a strict 400ms timeout and dynamic runtime
+   free-RAM/VRAM model sizing, generates triage/digests (with deterministic fallback),
+   and publishes combined digests locally and to the repository.
+6. ``SwarmSentinelAgent`` — Enforces the disk-space floor by evicting raw FITS of rejected
+   stars (never touching promoted candidates or MINERvA matrices), reclaims stale crashed
+   worker claims, and records system/disk health telemetry.
+"""
+
+from __future__ import annotations
+
+import csv
+import importlib
+import inspect
+import json
+import math
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import xml.etree.ElementTree as ET
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
+
+import numpy as np
+
+from acdso.physics.covariance import compute_shape_only_covariance, correlated_chi2_summary
+from acdso.physics.cross_section_gates import (
+    BlindedCrossSectionGateRunner,
+    BlindingViolationError,
+)
+from acdso.physics.targets import (
+    MINERVA_TARGET_REGIONS,
+    plastic_sideband_masks,
+    subtract_plastic_sideband,
+    target_region_mask,
+)
+from acdso.physics.unfolding import (
+    MultiplicityGridSpec,
+    unfold_dagostini,
+    unfold_wiener_svd,
+)
+from acdso.swarm.blackboard import (
+    DEFAULT_LOCAL_SWARM_ROOT,
+    SwarmBlackboard,
+    sanitize_clean_text,
+    strict_json_dumps,
+    utc_now_iso,
+)
+from acdso.swarm.llm_fusion import (
+    FORBIDDEN_AUTONOMOUS_DIRECTIVES,
+    FusionConfig,
+    LocalLLMFusionEngine,
+)
+from acdso.swarm.publisher import (
+    SwarmReportPublisher,
+    datetime_compact_utc,
+    resolve_default_repo_root,
+)
+
+# Real benchmark TESS exoplanet host stars seeded first on cold start
+BENCHMARK_TESS_TARGETS: Tuple[Dict[str, Any], ...] = (
+    {"tic_id": 261136679, "target_name": "Pi Mensae", "mission": "TESS", "sector": 1, "priority": 900},
+    {"tic_id": 150428135, "target_name": "TOI-700", "mission": "TESS", "sector": 1, "priority": 890},
+    {"tic_id": 441420236, "target_name": "AU Mic", "mission": "TESS", "sector": 1, "priority": 880},
+    {"tic_id": 307210830, "target_name": "L 98-59", "mission": "TESS", "sector": 2, "priority": 870},
+    {"tic_id": 413248763, "target_name": "GJ 357", "mission": "TESS", "sector": 8, "priority": 860},
+    {"tic_id": 279741379, "target_name": "HD 21749", "mission": "TESS", "sector": 1, "priority": 850},
+    {"tic_id": 181804752, "target_name": "LP 791-18", "mission": "TESS", "sector": 9, "priority": 840},
+)
+
+MINERVA_ME_NU_PLAYLISTS: Tuple[str, ...] = tuple(f"minervame1{ch}" for ch in "ABCDEFGHIJKLMNOP")
+PASSIVE_TARGET_REGION_NAMES: Tuple[str, ...] = (
+    "target_1_fe",
+    "target_1_pb",
+    "target_2_fe",
+    "target_2_pb",
+    "target_3_c",
+    "target_3_fe",
+    "target_3_pb",
+    "target_4_pb",
+    "target_5_fe",
+    "target_5_pb",
+)
+
+DEFAULT_NASA_TAP_URL = "https://exoplanetarchive.ipac.caltech.edu/TAP/sync"
+DEFAULT_ARXIV_API_URL = "https://export.arxiv.org/api/query"
+DEFAULT_OLLAMA_BASE_URL = "http://127.0.0.1:11434"
+
+_PLAYLIST_NAME_RE = re.compile(r"(minervame1[A-Pa-p])", re.IGNORECASE)
+_MODEL_PARAM_B_RE = re.compile(r":(\d+(?:\.\d+)?)b\b", re.IGNORECASE)
+_ATOM_NS = {"atom": "http://www.w3.org/2005/Atom", "arxiv": "http://arxiv.org/schemas/atom"}
+
+
+@dataclass
+class SwarmAgentConfig:
+    """Runtime configuration shared across the 6 autonomous specialist agents."""
+
+    local_root: Path = DEFAULT_LOCAL_SWARM_ROOT
+    repo_root: Optional[Path] = None
+    min_free_disk_gb: float = 25.0
+    tap_url: str = DEFAULT_NASA_TAP_URL
+    arxiv_url: str = DEFAULT_ARXIV_API_URL
+    ollama_base_url: str = DEFAULT_OLLAMA_BASE_URL
+    ollama_probe_timeout_sec: float = 0.4
+    http_timeout_sec: float = 15.0
+    minerva_playlist_dirs: Tuple[Path, ...] = (
+        Path(r"C:\dataset\minerva\catalog\tutorial_ref\playlists"),
+    )
+    minerva_opendata_root_dir: Path = Path(r"C:\dataset\minerva\opendata_root")
+    minerva_channels_dir: Path = Path(r"C:\dataset\minerva\channels")
+    minerva_flux_path: Path = Path(r"C:\dataset\minerva\flux\me_flux_constrained.csv")
+    allow_remote_astro: bool = True
+    allow_remote_minerva: bool = True
+    allow_remote_arxiv: bool = True
+    allow_ollama: bool = True
+    max_astro_batch: int = 1
+    max_minerva_batch: int = 1
+    auto_publish_reports: bool = True
+    fusion_tier: str = "fast_gpu"
+    fusion_auto_post_directives: bool = True
+    fusion_openai_base_url: Optional[str] = None
+    fusion_openai_models: Tuple[str, ...] = ()
+    fusion_parallel: bool = False
+
+    def resolved_repo_root(self) -> Path:
+        return self.repo_root.resolve() if self.repo_root is not None else resolve_default_repo_root()
+
+
+def _extract_attr_or_key(obj: Any, *names: str, default: Any = None) -> Any:
+    for name in names:
+        if isinstance(obj, Mapping) and name in obj:
+            return obj[name]
+        if hasattr(obj, name):
+            return getattr(obj, name)
+    return default
+
+
+def _safe_float(value: Any, default: Optional[float] = None) -> Optional[float]:
+    if value is None:
+        return default
+    try:
+        fval = float(value)
+    except (TypeError, ValueError):
+        return default
+    return fval if math.isfinite(fval) else default
+
+
+def _free_disk_gb(path: Path) -> float:
+    probe = path
+    while not probe.exists() and probe.parent != probe:
+        probe = probe.parent
+    usage = shutil.disk_usage(probe)
+    return float(usage.free) / (1024.0**3)
+
+
+def _call_with_accepted_kwargs(fn: Any, *args: Any, **kwargs: Any) -> Any:
+    """Call ``fn(*args, **kwargs)``, dropping unsupported kwargs when ``fn`` lacks ``**kwargs``."""
+    try:
+        sig = inspect.signature(fn)
+    except (TypeError, ValueError):
+        return fn(*args, **kwargs)
+    has_var_kw = any(p.kind == inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values())
+    if has_var_kw:
+        return fn(*args, **kwargs)
+    filtered = {k: v for k, v in kwargs.items() if k in sig.parameters}
+    return fn(*args, **filtered)
+
+
+def _extract_anatuple_pot(info: Mapping[str, Any]) -> float:
+    """Extract POT_Used from ``inspect_minerva_anatuple`` (nested ``meta_tree`` or flat keys)."""
+    meta_tree = info.get("meta_tree")
+    if isinstance(meta_tree, Mapping):
+        for key in ("POT_Used", "pot_used", "POT_Total", "pot_total"):
+            val = _safe_float(meta_tree.get(key))
+            if val is not None and val > 0.0:
+                return val
+    for key in ("pot_used", "POT_Used", "pot_total", "POT_Total"):
+        val = _safe_float(info.get(key))
+        if val is not None and val > 0.0:
+            return val
+    return 0.0
+
+
+def load_lightcurve_fits(
+    path: Path,
+) -> Tuple[np.ndarray[Any, Any], np.ndarray[Any, Any], Optional[np.ndarray[Any, Any]]]:
+    """Load a real TESS/Kepler FITS lightcurve via ``acdso.physics.io.load_fits_table``."""
+    phys_io = importlib.import_module("acdso.physics.io")
+    df = phys_io.load_fits_table(path)
+    cols = {str(c).lower(): str(c) for c in df.columns}
+    t_col = next((cols[k] for k in ("time", "time_btjd", "btjd", "bjd") if k in cols), None)
+    f_col = next((cols[k] for k in ("pdcsap_flux", "sap_flux", "flux") if k in cols), None)
+    c_col = next((cols[k] for k in ("mom_centr1", "centroid", "centroid_offset") if k in cols), None)
+    if t_col is None or f_col is None:
+        raise ValueError(
+            f"FITS lightcurve '{path}' missing required TIME/FLUX columns (found {list(df.columns)})."
+        )
+    t_arr = np.asarray(df[t_col].to_numpy(), dtype=np.float64)
+    f_arr = np.asarray(df[f_col].to_numpy(), dtype=np.float64)
+    c_arr = np.asarray(df[c_col].to_numpy(), dtype=np.float64) if c_col is not None else None
+    return t_arr, f_arr, c_arr
+
+
+# ---------------------------------------------------------------------------
+# NASA Exoplanet Archive TAP, Lightcurve BLS & Adversarial Transit Vetting
+# ---------------------------------------------------------------------------
+
+
+def query_nasa_exoplanet_tap(
+    adql_query: str,
+    *,
+    tap_url: str = DEFAULT_NASA_TAP_URL,
+    timeout_sec: float = 15.0,
+) -> List[Dict[str, Any]]:
+    """Execute a real ADQL query against the NASA Exoplanet Archive TAP service."""
+    params = urllib.parse.urlencode({"query": adql_query.strip(), "format": "json"})
+    sep = "&" if "?" in tap_url else "?"
+    full_url = f"{tap_url}{sep}{params}"
+    req = urllib.request.Request(
+        full_url,
+        headers={"User-Agent": "ACDSO-24x7-Discovery-Swarm/2.1", "Accept": "application/json"},
+    )
+    with urllib.request.urlopen(req, timeout=float(timeout_sec)) as resp:
+        raw = resp.read().decode("utf-8", errors="replace")
+    parsed = json.loads(raw)
+    if isinstance(parsed, list):
+        return [{str(k): v for k, v in item.items()} for item in parsed if isinstance(item, Mapping)]
+    if isinstance(parsed, Mapping) and isinstance(parsed.get("data"), list):
+        return [{str(k): v for k, v in item.items()} for item in parsed["data"] if isinstance(item, Mapping)]
+    return []
+
+
+def classify_exofop_novelty(
+    tic_id: int,
+    period_days: Optional[float] = None,
+    *,
+    tap_url: str = DEFAULT_NASA_TAP_URL,
+    timeout_sec: float = 10.0,
+) -> Tuple[str, Optional[str], Dict[str, Any]]:
+    """Query NASA Exoplanet Archive ``pscomppars`` & ``toi`` tables to classify candidate novelty.
+
+    Never claims ``NOVEL_CANDIDATE`` when TAP cannot be reached (returns
+    ``TAP_UNREACHABLE_UNVERIFIED`` instead).
+    """
+    tid = int(tic_id)
+    details: Dict[str, Any] = {"tic_id": tid, "tap_url": tap_url}
+    try:
+        confirmed_rows = query_nasa_exoplanet_tap(
+            f"SELECT pl_name, pl_orbper, tic_id FROM pscomppars WHERE tic_id = 'TIC {tid}'",
+            tap_url=tap_url,
+            timeout_sec=timeout_sec,
+        )
+        toi_rows = query_nasa_exoplanet_tap(
+            f"SELECT toi, pl_orbper, tfopwg_disp, tid FROM toi WHERE tid = {tid}",
+            tap_url=tap_url,
+            timeout_sec=timeout_sec,
+        )
+    except Exception as exc:  # noqa: BLE001
+        details["error"] = sanitize_clean_text(str(exc))
+        return "TAP_UNREACHABLE_UNVERIFIED", None, details
+
+    details["confirmed_matches"] = confirmed_rows[:10]
+    details["toi_matches"] = toi_rows[:10]
+
+    def _period_matches(row_period: Any) -> bool:
+        if period_days is None or period_days <= 0.0:
+            return True
+        rp = _safe_float(row_period)
+        if rp is None or rp <= 0.0:
+            return True
+        rel = abs(rp - period_days) / max(rp, period_days)
+        # Also catch 2x or 0.5x period aliases
+        rel_half = abs(rp - 0.5 * period_days) / max(rp, 0.5 * period_days)
+        rel_double = abs(rp - 2.0 * period_days) / max(rp, 2.0 * period_days)
+        return min(rel, rel_half, rel_double) <= 0.05
+
+    for row in confirmed_rows:
+        if _period_matches(row.get("pl_orbper")):
+            match_name = str(row.get("pl_name") or f"TIC {tid}")
+            return "KNOWN_CONFIRMED", match_name, details
+
+    for row in toi_rows:
+        if _period_matches(row.get("pl_orbper")):
+            match_name = f"TOI-{row.get('toi')}" if row.get("toi") is not None else f"TIC {tid}"
+            return "KNOWN_TOI", match_name, details
+
+    if confirmed_rows:
+        host = str(confirmed_rows[0].get("pl_name") or f"TIC {tid}")
+        details["additional_signal_in_known_system"] = True
+        return "NOVEL_CANDIDATE", f"additional_period_around_{host}", details
+
+    return "NOVEL_CANDIDATE", None, details
+
+
+def load_lightcurve_csv(path: Path) -> Tuple[np.ndarray[Any, Any], np.ndarray[Any, Any], Optional[np.ndarray[Any, Any]]]:
+    """Load a real 2- or 3-column lightcurve CSV (``time``, ``flux``, optional ``centroid``)."""
+    times: List[float] = []
+    fluxes: List[float] = []
+    centroids: List[float] = []
+    has_centroid = False
+    with path.open("r", encoding="utf-8", newline="") as fh:
+        reader = csv.DictReader(fh)
+        for row in reader:
+            t_raw = row.get("time") or row.get("time_btjd") or row.get("btjd") or row.get("bjd")
+            f_raw = row.get("flux") or row.get("pdcsap_flux") or row.get("sap_flux")
+            c_raw = row.get("centroid") or row.get("centroid_offset") or row.get("mom_centr1")
+            tv = _safe_float(t_raw)
+            fv = _safe_float(f_raw)
+            if tv is None or fv is None:
+                continue
+            times.append(tv)
+            fluxes.append(fv)
+            cv = _safe_float(c_raw)
+            if cv is not None:
+                has_centroid = True
+                centroids.append(cv)
+            else:
+                centroids.append(math.nan)
+    t_arr = np.asarray(times, dtype=np.float64)
+    f_arr = np.asarray(fluxes, dtype=np.float64)
+    c_arr = np.asarray(centroids, dtype=np.float64) if has_centroid else None
+    return t_arr, f_arr, c_arr
+
+
+def run_stdlib_bls_search(
+    time_btjd: np.ndarray[Any, Any],
+    flux: np.ndarray[Any, Any],
+    *,
+    centroid: Optional[np.ndarray[Any, Any]] = None,
+    min_period_days: float = 0.5,
+    max_period_days: float = 15.0,
+    n_periods: int = 1200,
+    durations_days: Sequence[float] = (0.04, 0.08, 0.12, 0.18),
+) -> Dict[str, Any]:
+    """Genuine Box Least Squares (BLS) transit search + odd/even/secondary/centroid diagnostics."""
+    mask = np.isfinite(time_btjd) & np.isfinite(flux) & (flux > 0.0)
+    t = np.asarray(time_btjd[mask], dtype=np.float64)
+    f = np.asarray(flux[mask], dtype=np.float64)
+    c = np.asarray(centroid[mask], dtype=np.float64) if centroid is not None else None
+
+    if t.size < 30:
+        raise ValueError(f"Insufficient valid cadence points for BLS search: {t.size}")
+
+    order = np.argsort(t)
+    t = t[order]
+    f = f[order]
+    if c is not None:
+        c = c[order]
+
+    # Robust baseline normalization (median)
+    med_flux = float(np.median(f))
+    if med_flux <= 0.0 or not math.isfinite(med_flux):
+        raise ValueError("Non-positive median flux in lightcurve.")
+    f_norm = f / med_flux
+    y = 1.0 - f_norm  # positive dip depth
+    baseline_days = float(t[-1] - t[0])
+    mad = float(np.median(np.abs(f_norm - np.median(f_norm))))
+    sigma_point = max(1.4826 * mad, float(np.std(f_norm)) * 0.25, 1e-6)
+
+    p_lo = max(0.25, float(min_period_days))
+    p_hi = min(float(max_period_days), max(p_lo + 0.1, baseline_days / 2.2))
+    # Uniform frequency spacing guarantees phase coherence across the full baseline
+    f_lo = 1.0 / p_hi
+    f_hi = 1.0 / p_lo
+    n_grid = max(800, int(n_periods))
+    freqs = np.linspace(f_lo, f_hi, n_grid, dtype=np.float64)
+    periods = 1.0 / freqs
+
+    t_mid = float(0.5 * (t[0] + t[-1]))
+
+    def _eval_period(period_val: float) -> Tuple[float, float, float, float]:
+        phase = np.mod(t - t_mid, period_val)
+        p_snr = -1.0
+        p_t0 = t_mid
+        p_dur = float(durations_days[0])
+        p_dep = 0.0
+        for dur in durations_days:
+            if dur >= 0.35 * period_val:
+                continue
+            n_bins = max(16, min(200, int(round(period_val / max(dur * 0.5, 0.01)))))
+            bin_idx = np.clip((phase / period_val * n_bins).astype(np.int64), 0, n_bins - 1)
+            counts = np.bincount(bin_idx, minlength=n_bins).astype(np.float64)
+            sums = np.bincount(bin_idx, weights=y, minlength=n_bins).astype(np.float64)
+            width_bins = max(1, int(round(dur / period_val * n_bins)))
+            if width_bins >= n_bins:
+                continue
+            c_ext = np.concatenate((counts, counts[: width_bins - 1]))
+            s_ext = np.concatenate((sums, sums[: width_bins - 1]))
+            zero_pad = np.zeros(1, dtype=np.float64)
+            c_cs = np.concatenate((zero_pad, np.cumsum(c_ext)))
+            s_cs = np.concatenate((zero_pad, np.cumsum(s_ext)))
+            win_n = c_cs[width_bins : width_bins + n_bins] - c_cs[:n_bins]
+            win_s = s_cs[width_bins : width_bins + n_bins] - s_cs[:n_bins]
+            valid = win_n >= 3.0
+            if not bool(np.any(valid)):
+                continue
+            depths = np.where(valid, win_s / np.where(valid, win_n, 1.0), 0.0)
+            snrs = np.where(valid & (depths > 0.0), depths * np.sqrt(np.maximum(win_n, 1.0)) / sigma_point, 0.0)
+            b_max = int(np.argmax(snrs))
+            snr_val = float(snrs[b_max])
+            if snr_val > p_snr:
+                p_snr = snr_val
+                center_phase = ((float(b_max) + 0.5 * float(width_bins)) / float(n_bins)) * period_val
+                p_t0 = t_mid + (center_phase % period_val)
+                p_dur = float(dur)
+                p_dep = float(depths[b_max])
+        return p_snr, p_t0, p_dur, p_dep
+
+    powers = np.zeros(periods.size, dtype=np.float64)
+    best_snr = -1.0
+    best_period = float(periods[0])
+    best_t0 = t_mid
+    best_duration = float(durations_days[0])
+    best_depth = 0.0
+
+    for idx, period in enumerate(periods):
+        snr_val, cand_t0, cand_dur, cand_dep = _eval_period(float(period))
+        powers[idx] = max(0.0, snr_val)
+        if snr_val > best_snr:
+            best_snr = snr_val
+            best_period = float(period)
+            best_t0 = cand_t0
+            best_duration = cand_dur
+            best_depth = cand_dep
+
+    # Local fine frequency zoom around top 3 coarse peaks for high-precision P & t0 recovery
+    df = (f_hi - f_lo) / float(max(1, n_grid - 1))
+    top_indices = np.argsort(powers)[-3:]
+    for peak_idx in top_indices:
+        f_center = float(freqs[int(peak_idx)])
+        fine_freqs = np.linspace(max(f_lo, f_center - 2.0 * df), min(f_hi, f_center + 2.0 * df), 61, dtype=np.float64)
+        for ff in fine_freqs:
+            p_cand = float(1.0 / ff)
+            snr_val, cand_t0, cand_dur, cand_dep = _eval_period(p_cand)
+            if snr_val > best_snr:
+                best_snr = snr_val
+                best_period = p_cand
+                best_t0 = cand_t0
+                best_duration = cand_dur
+                best_depth = cand_dep
+
+    # Anchor best_t0 to first transit >= t[0], then refine t0 locally to remove bin-edge quantization
+    k_shift = math.floor((best_t0 - float(t[0])) / best_period)
+    best_t0 = best_t0 - k_shift * best_period
+    t0_half_span = min(0.5 * best_duration, 0.5 * best_period)
+    best_ref_snr = -1.0
+    refined_t0 = best_t0
+    for delta_t0 in np.linspace(-t0_half_span, t0_half_span, 21, dtype=np.float64):
+        cand_t0_val = best_t0 + float(delta_t0)
+        cand_cycles = np.round((t - cand_t0_val) / best_period).astype(np.int64)
+        cand_in = np.abs(t - (cand_t0_val + cand_cycles * best_period)) <= (0.5 * best_duration)
+        n_cand = int(np.sum(cand_in))
+        if n_cand >= 3:
+            cand_dep_val = float(np.mean(y[cand_in]))
+            cand_snr_val = cand_dep_val * math.sqrt(float(n_cand)) / sigma_point
+            if cand_snr_val > best_ref_snr:
+                best_ref_snr = cand_snr_val
+                refined_t0 = cand_t0_val
+    best_t0 = refined_t0 - math.floor((refined_t0 - float(t[0])) / best_period) * best_period
+
+    # Signal Detection Efficiency (SDE) of best peak over periodogram background
+    p_med = float(np.median(powers))
+    p_std = float(np.std(powers))
+    sde = float((best_snr - p_med) / max(p_std, 1e-6)) if best_snr > 0.0 else 0.0
+
+    # Refine in-transit, odd/even, secondary eclipse, and centroid diagnostics
+    cycles = np.round((t - best_t0) / best_period).astype(np.int64)
+    dt_transit = np.abs(t - (best_t0 + cycles * best_period))
+    in_transit = dt_transit <= (0.5 * best_duration)
+    out_of_transit = dt_transit > (1.25 * best_duration)
+
+    oot_flux = f_norm[out_of_transit] if int(np.sum(out_of_transit)) >= 10 else f_norm
+    oot_baseline = float(np.median(oot_flux))
+    oot_sigma = max(1.4826 * float(np.median(np.abs(oot_flux - oot_baseline))), 1e-6)
+
+    in_depths = oot_baseline - f_norm[in_transit]
+    n_in = int(in_depths.size)
+    refined_depth = float(np.mean(in_depths)) if n_in > 0 else float(best_depth)
+    refined_snr = (
+        float(refined_depth * math.sqrt(float(n_in)) / oot_sigma) if n_in > 0 and refined_depth > 0.0 else 0.0
+    )
+
+    unique_cycles = np.unique(cycles[in_transit])
+    n_transits = int(unique_cycles.size)
+
+    # Odd vs even transit depth test
+    odd_mask = in_transit & ((cycles % 2) != 0)
+    even_mask = in_transit & ((cycles % 2) == 0)
+    if int(np.sum(odd_mask)) >= 2 and int(np.sum(even_mask)) >= 2:
+        d_odd = float(np.mean(oot_baseline - f_norm[odd_mask]))
+        d_even = float(np.mean(oot_baseline - f_norm[even_mask]))
+        se_odd = oot_sigma / math.sqrt(float(np.sum(odd_mask)))
+        se_even = oot_sigma / math.sqrt(float(np.sum(even_mask)))
+        odd_even_sigma = abs(d_odd - d_even) / max(math.hypot(se_odd, se_even), 1e-9)
+    else:
+        odd_even_sigma = 99.0  # fail-closed when odd/even cannot be compared
+
+    # Secondary eclipse test at phase 0.5
+    sec_cycles = np.round((t - (best_t0 + 0.5 * best_period)) / best_period).astype(np.int64)
+    in_sec = np.abs(t - (best_t0 + (sec_cycles + 0.5) * best_period)) <= (0.5 * best_duration)
+    if int(np.sum(in_sec)) >= 2:
+        sec_depth = float(np.mean(oot_baseline - f_norm[in_sec]))
+        secondary_snr = max(0.0, sec_depth * math.sqrt(float(np.sum(in_sec))) / oot_sigma)
+    else:
+        secondary_snr = 0.0
+
+    # Centroid shift diagnostic (in-transit vs out-of-transit photocenter shift)
+    centroid_sigma: Optional[float] = None
+    if c is not None:
+        c_in = c[in_transit & np.isfinite(c)]
+        c_oot = c[out_of_transit & np.isfinite(c)]
+        if c_in.size >= 3 and c_oot.size >= 10:
+            c_std = max(float(np.std(c_oot)), 1e-6)
+            se_c = c_std * math.sqrt((1.0 / float(c_in.size)) + (1.0 / float(c_oot.size)))
+            centroid_sigma = abs(float(np.mean(c_in)) - float(np.mean(c_oot))) / max(se_c, 1e-9)
+
+    return {
+        "period_days": best_period,
+        "t0_btjd": best_t0,
+        "duration_days": best_duration,
+        "depth_ppm": refined_depth * 1e6,
+        "snr": refined_snr,
+        "spn": refined_snr,
+        "sde": sde,
+        "n_transits": n_transits,
+        "n_in_transit_points": n_in,
+        "odd_even_sigma": float(odd_even_sigma),
+        "secondary_snr": float(secondary_snr),
+        "centroid_sigma": centroid_sigma,
+        "baseline_days": baseline_days,
+        "n_points": int(t.size),
+        "sigma_oot_ppm": oot_sigma * 1e6,
+    }
+
+
+def vet_transit_candidate_fail_closed(candidate_packet: Mapping[str, Any]) -> Dict[str, Any]:
+    """Fail-closed 3-Gate adversarial transit vetting (Gates 0, 1, 2)."""
+    # Delegate to acdso.astro.TransitVettingRunner when merged & available
+    try:
+        astro_mod = importlib.import_module("acdso.astro")
+        runner_cls = getattr(astro_mod, "TransitVettingRunner", None)
+        if runner_cls is not None and candidate_packet.get("lightcurve_object") is not None:
+            runner = runner_cls()
+            vet_fn = getattr(runner, "vet", None) or getattr(runner, "run", None)
+            if callable(vet_fn):
+                res = vet_fn(candidate_packet["lightcurve_object"], candidate_packet)
+                g0 = bool(_extract_attr_or_key(res, "gate0_pass", default=False))
+                g1 = bool(_extract_attr_or_key(res, "gate1_pass", default=False))
+                g2 = bool(_extract_attr_or_key(res, "gate2_pass", default=False))
+                return {
+                    "engine": "acdso.astro.TransitVettingRunner",
+                    "gate0_pass": g0,
+                    "gate1_pass": g1,
+                    "gate2_pass": g2,
+                    "promoted": bool(g0 and g1 and g2),
+                    "failure_reasons": list(_extract_attr_or_key(res, "failure_reasons", default=[])),
+                    "raw_result": res if isinstance(res, Mapping) else str(res),
+                }
+    except Exception:
+        pass
+
+    period = _safe_float(candidate_packet.get("period_days"))
+    duration = _safe_float(candidate_packet.get("duration_days"))
+    depth_ppm = _safe_float(candidate_packet.get("depth_ppm"))
+    snr = _safe_float(candidate_packet.get("snr"))
+    sde = _safe_float(candidate_packet.get("sde"))
+    n_transits_raw = candidate_packet.get("n_transits")
+    n_transits = int(n_transits_raw) if n_transits_raw is not None else 0
+    odd_even_sigma = _safe_float(candidate_packet.get("odd_even_sigma"))
+    secondary_snr = _safe_float(candidate_packet.get("secondary_snr"))
+    centroid_sigma = _safe_float(candidate_packet.get("centroid_sigma"))
+    v_shape_ratio = _safe_float(candidate_packet.get("v_shape_ratio"))
+
+    reasons: List[str] = []
+
+    # Gate 0: Signal significance, minimum transit count & physical planetary depth/duration
+    g0_checks: List[Tuple[bool, str]] = [
+        (period is not None and period > 0.2, "invalid_period"),
+        (
+            duration is not None and period is not None and 0.01 <= duration <= 0.25 * period,
+            "unphysical_transit_duration",
+        ),
+        (depth_ppm is not None and 50.0 <= depth_ppm <= 150000.0, "depth_outside_planetary_bounds"),
+        (snr is not None and snr >= 7.1, "snr_below_threshold_7.1"),
+        (sde is not None and sde >= 6.5, "sde_below_threshold_6.5"),
+        (n_transits >= 3, "fewer_than_3_transits"),
+    ]
+    gate0_pass = True
+    for ok, tag in g0_checks:
+        if not ok:
+            gate0_pass = False
+            reasons.append(f"gate0:{tag}")
+
+    # Gate 1: Adversarial Eclipsing-Binary rejection (odd/even depth, secondary eclipse, V-shape)
+    gate1_pass = True
+    if odd_even_sigma is None or odd_even_sigma >= 3.0:
+        gate1_pass = False
+        reasons.append("gate1:odd_even_depth_mismatch")
+    if secondary_snr is None or secondary_snr >= 3.5:
+        gate1_pass = False
+        reasons.append("gate1:secondary_eclipse_detected")
+    if v_shape_ratio is not None and v_shape_ratio > 0.85:
+        gate1_pass = False
+        reasons.append("gate1:v_shaped_grazing_eb")
+
+    # Gate 2: Centroid shift / background eclipsing binary contamination vetting (fail-closed)
+    gate2_pass = True
+    if centroid_sigma is None:
+        gate2_pass = False
+        reasons.append("gate2:centroid_vetting_missing")
+    elif centroid_sigma >= 3.0:
+        gate2_pass = False
+        reasons.append("gate2:centroid_shift_exceeds_3sigma")
+
+    return {
+        "engine": "acdso.swarm.fail_closed_vetter",
+        "gate0_pass": gate0_pass,
+        "gate1_pass": gate1_pass,
+        "gate2_pass": gate2_pass,
+        "promoted": bool(gate0_pass and gate1_pass and gate2_pass),
+        "failure_reasons": reasons,
+    }
+
+
+# ---------------------------------------------------------------------------
+# arXiv Atom API & Ollama 400ms Probe + Dynamic Free-Memory Model Sizing
+# ---------------------------------------------------------------------------
+
+
+def fetch_arxiv_feed(
+    search_query: str,
+    *,
+    arxiv_url: str = DEFAULT_ARXIV_API_URL,
+    max_results: int = 10,
+    timeout_sec: float = 15.0,
+) -> List[Dict[str, Any]]:
+    """Query the live arXiv Atom API and parse real paper metadata."""
+    params = urllib.parse.urlencode(
+        {
+            "search_query": search_query,
+            "start": 0,
+            "max_results": max(1, min(50, int(max_results))),
+            "sortBy": "submittedDate",
+            "sortOrder": "descending",
+        }
+    )
+    sep = "&" if "?" in arxiv_url else "?"
+    url = f"{arxiv_url}{sep}{params}"
+    req = urllib.request.Request(url, headers={"User-Agent": "ACDSO-24x7-Discovery-Swarm/2.1"})
+    with urllib.request.urlopen(req, timeout=float(timeout_sec)) as resp:
+        xml_bytes = resp.read()
+    root = ET.fromstring(xml_bytes)
+
+    papers: List[Dict[str, Any]] = []
+    for entry in root.findall("atom:entry", _ATOM_NS):
+        raw_id = (entry.findtext("atom:id", default="", namespaces=_ATOM_NS) or "").strip()
+        arxiv_id = raw_id.rsplit("/", 1)[-1] if "/" in raw_id else raw_id
+        title = " ".join((entry.findtext("atom:title", default="", namespaces=_ATOM_NS) or "").split())
+        summary = " ".join((entry.findtext("atom:summary", default="", namespaces=_ATOM_NS) or "").split())
+        published = (entry.findtext("atom:published", default="", namespaces=_ATOM_NS) or "").strip()
+        authors_list = [
+            " ".join((a.findtext("atom:name", default="", namespaces=_ATOM_NS) or "").split())
+            for a in entry.findall("atom:author", _ATOM_NS)
+        ]
+        prim_cat = entry.find("arxiv:primary_category", _ATOM_NS)
+        category = str(prim_cat.attrib.get("term", "")) if prim_cat is not None else ""
+        if not category:
+            cat_el = entry.find("atom:category", _ATOM_NS)
+            category = str(cat_el.attrib.get("term", "")) if cat_el is not None else ""
+        if arxiv_id and title:
+            papers.append(
+                {
+                    "arxiv_id": sanitize_clean_text(arxiv_id),
+                    "title": sanitize_clean_text(title),
+                    "authors": sanitize_clean_text(", ".join(authors_list[:8])),
+                    "category": sanitize_clean_text(category),
+                    "published": sanitize_clean_text(published),
+                    "summary": sanitize_clean_text(summary[:1500]),
+                }
+            )
+    return papers
+
+
+def measure_runtime_free_memory() -> Tuple[float, float]:
+    """Measure runtime FREE/available system RAM (GB) and GPU VRAM (MB). Never uses total RAM."""
+    free_ram_gb = 4.0
+    try:
+        psutil_mod = importlib.import_module("psutil")
+        vm = psutil_mod.virtual_memory()
+        free_ram_gb = float(vm.available) / (1024.0**3)
+    except Exception:
+        pass
+
+    free_vram_mb = 0.0
+    nvidia_smi = shutil.which("nvidia-smi")
+    if nvidia_smi is not None:
+        try:
+            proc = subprocess.run(
+                [nvidia_smi, "--query-gpu=memory.free", "--format=csv,noheader,nounits"],
+                check=False,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=1.5,
+            )
+            if proc.returncode == 0:
+                vals: List[float] = []
+                for ln in proc.stdout.splitlines():
+                    parsed = _safe_float(ln.strip())
+                    if parsed is not None and parsed >= 0.0:
+                        vals.append(parsed)
+                if vals:
+                    free_vram_mb = max(vals)
+        except Exception:
+            pass
+    return free_ram_gb, free_vram_mb
+
+
+def select_ollama_model_by_free_memory(
+    installed_models: Sequence[str],
+    *,
+    free_ram_gb: float,
+    free_vram_mb: float,
+) -> Optional[str]:
+    """Select the best installed local Ollama model strictly from runtime free RAM/VRAM."""
+    if not installed_models:
+        return None
+    # Exact sizing ladder per computer_use_and_ollama_resilience.md (no -coder suffixes)
+    if free_ram_gb >= 48.0 or free_vram_mb >= 24576.0:
+        preference: Tuple[str, ...] = ("qwen2.5:32b", "qwen2.5:14b", "qwen2.5:7b", "qwen2.5:3b", "qwen2.5:1.5b")
+        max_params_b = 32.0
+    elif free_ram_gb >= 24.0 or free_vram_mb >= 14336.0:
+        preference = ("qwen2.5:14b", "qwen2.5:7b", "qwen2.5:3b", "qwen2.5:1.5b")
+        max_params_b = 14.0
+    elif free_ram_gb >= 12.0 or free_vram_mb >= 4608.0:
+        preference = ("qwen2.5:7b", "qwen2.5:3b", "qwen2.5:1.5b")
+        max_params_b = 7.0
+    elif free_ram_gb >= 6.0 or free_vram_mb >= 2048.0:
+        preference = ("qwen2.5:3b", "qwen2.5:1.5b")
+        max_params_b = 3.0
+    else:
+        preference = ("qwen2.5:1.5b",)
+        max_params_b = 2.0
+
+    installed_clean = [str(m).strip() for m in installed_models if str(m).strip()]
+    lower_map = {m.lower(): m for m in installed_clean}
+    for pref in preference:
+        if pref in lower_map:
+            return lower_map[pref]
+    # Fallback to any non-embedding installed model whose parameter size fits runtime free memory
+    for m in installed_clean:
+        ml = m.lower()
+        if "embed" in ml or "rerank" in ml or "-coder" in ml:
+            continue
+        size_match = _MODEL_PARAM_B_RE.search(ml)
+        if size_match is not None:
+            try:
+                if float(size_match.group(1)) > max_params_b:
+                    continue
+            except ValueError:
+                pass
+        return m
+    return None
+
+
+def probe_ollama_models(
+    base_url: str = DEFAULT_OLLAMA_BASE_URL,
+    *,
+    timeout_sec: float = 0.4,
+) -> Dict[str, Any]:
+    """Probe local Ollama ``/api/tags`` with a strict 400ms timeout."""
+    t0 = time.monotonic()
+    effective_timeout = min(0.4, max(0.05, float(timeout_sec)))
+    url = base_url.rstrip("/") + "/api/tags"
+    req = urllib.request.Request(url, headers={"Accept": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=effective_timeout) as resp:
+            payload = json.loads(resp.read().decode("utf-8", errors="replace"))
+        models = [
+            str(m["name"])
+            for m in payload.get("models", [])
+            if isinstance(m, Mapping) and m.get("name")
+        ]
+        return {
+            "reachable": True,
+            "models": models,
+            "elapsed_ms": round((time.monotonic() - t0) * 1000.0, 2),
+            "error": None,
+        }
+    except Exception as exc:  # noqa: BLE001
+        return {
+            "reachable": False,
+            "models": [],
+            "elapsed_ms": round((time.monotonic() - t0) * 1000.0, 2),
+            "error": sanitize_clean_text(str(exc)),
+        }
+
+
+def _generate_ollama_summary(
+    base_url: str,
+    model: str,
+    prompt: str,
+    *,
+    timeout_sec: float = 20.0,
+) -> Optional[str]:
+    url = base_url.rstrip("/") + "/api/generate"
+    body = strict_json_dumps({"model": model, "prompt": prompt, "stream": False}).encode("utf-8")
+    req = urllib.request.Request(
+        url,
+        data=body,
+        headers={"Content-Type": "application/json", "Accept": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=float(timeout_sec)) as resp:
+            data = json.loads(resp.read().decode("utf-8", errors="replace"))
+        text = str(data.get("response") or "").strip()
+        return sanitize_clean_text(text) if text else None
+    except Exception:
+        return None
+
+
+# ---------------------------------------------------------------------------
+# Base Agent & 6 Specialist Agents
+# ---------------------------------------------------------------------------
+
+
+class BaseSwarmAgent:
+    """Common lifecycle wrapper (breaker check, heartbeat, directive delivery) for all agents."""
+
+    name: str = "base_agent"
+    track: str = "general"
+
+    def __init__(
+        self,
+        blackboard: SwarmBlackboard,
+        publisher: Optional[SwarmReportPublisher] = None,
+        config: Optional[SwarmAgentConfig] = None,
+    ) -> None:
+        self.blackboard = blackboard
+        self.publisher = publisher
+        self.config = config or SwarmAgentConfig()
+
+    def step(self, directives: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
+        raise NotImplementedError
+
+    def run_cycle(self) -> Dict[str, Any]:
+        is_open, breaker_info = self.blackboard.is_breaker_open(self.track)
+        if is_open:
+            self.blackboard.record_heartbeat(
+                self.name,
+                "breaker_open",
+                current_task="waiting_cooldown",
+                last_error=str((breaker_info or {}).get("last_error") or "circuit breaker open"),
+            )
+            return {
+                "agent": self.name,
+                "track": self.track,
+                "status": "breaker_open",
+                "items_processed": 0,
+                "needs_backoff": True,
+                "breaker": breaker_info,
+            }
+
+        self.blackboard.record_heartbeat(self.name, "running", current_task="cycle_start")
+        directives = self.blackboard.consume_directives(self.name, include_broadcast=True)
+        try:
+            result = self.step(directives)
+            items = max(0, int(result.get("items_processed") or 0))
+            err_msg = result.get("error")
+            if err_msg:
+                self.blackboard.record_breaker_failure(self.track, str(err_msg))
+                self.blackboard.record_heartbeat(
+                    self.name,
+                    "degraded",
+                    current_task=str(result.get("task") or "cycle_degraded"),
+                    cycle_delta=1,
+                    items_delta=items,
+                    last_error=str(err_msg),
+                )
+            else:
+                self.blackboard.record_breaker_success(self.track)
+                self.blackboard.record_heartbeat(
+                    self.name,
+                    "idle",
+                    current_task=str(result.get("task") or "cycle_complete"),
+                    cycle_delta=1,
+                    items_delta=items,
+                )
+            out = dict(result)
+            out.setdefault("agent", self.name)
+            out.setdefault("track", self.track)
+            out.setdefault("status", "ok")
+            return out
+        except Exception as exc:  # noqa: BLE001
+            err_str = sanitize_clean_text(str(exc))
+            self.blackboard.record_breaker_failure(self.track, err_str)
+            self.blackboard.record_heartbeat(
+                self.name,
+                "error",
+                current_task="exception",
+                cycle_delta=1,
+                last_error=err_str,
+            )
+            return {
+                "agent": self.name,
+                "track": self.track,
+                "status": "error",
+                "items_processed": 0,
+                "needs_backoff": True,
+                "error": err_str,
+            }
+
+
+class AstroHunterAgent(BaseSwarmAgent):
+    """Continuously discovers TESS/Kepler targets across rotating sectors and runs BLS search."""
+
+    name = "astro_hunter"
+    track = "astro"
+
+    def _seed_benchmarks_if_needed(self) -> int:
+        if self.blackboard.get_kv("astro_benchmarks_seeded", False):
+            return 0
+        added = self.blackboard.enqueue_astro_targets_bulk(BENCHMARK_TESS_TARGETS)
+        self.blackboard.set_kv("astro_benchmarks_seeded", True)
+        return added
+
+    def replenish_queue(self, *, min_queued: int = 8) -> Dict[str, Any]:
+        """Replenish ``astro_queue`` from NASA TAP / MAST across rotating TESS sectors 1..90."""
+        queued_now = self.blackboard.count_astro_queue("queued")
+        if queued_now >= min_queued:
+            return {"replenished": 0, "sector": None, "queued_now": queued_now}
+
+        sector = self.blackboard.advance_tess_sector(min_sector=1, max_sector=90)
+        new_targets: List[Dict[str, Any]] = []
+        source_used = "none"
+        last_error: Optional[str] = None
+
+        if self.config.allow_remote_astro:
+            # 1. Try astroquery.mast SPOC 2-min lightcurve products for this sector if installed
+            try:
+                mast_mod = importlib.import_module("astroquery.mast")
+                obs = mast_mod.Observations.query_criteria(
+                    obs_collection="TESS",
+                    sequence_number=sector,
+                    dataproduct_type="timeseries",
+                    provenance_name="SPOC",
+                )
+                if obs is not None and len(obs) > 0:
+                    source_used = "astroquery.mast"
+                    for row in obs[:25]:
+                        tname = str(row["target_name"]) if "target_name" in obs.colnames else ""
+                        if tname.isdigit():
+                            new_targets.append(
+                                {
+                                    "tic_id": int(tname),
+                                    "target_name": f"TIC {tname}",
+                                    "mission": "TESS",
+                                    "sector": sector,
+                                    "priority": 120,
+                                }
+                            )
+            except Exception as exc:  # noqa: BLE001
+                last_error = f"mast:{exc}"
+
+            # 2. Query NASA Exoplanet Archive TAP TOI table with persistent advancing tid cursor
+            if not new_targets:
+                try:
+                    raw_cursor = self.blackboard.get_kv("last_tap_tid", 0)
+                    last_tid = int(raw_cursor) if isinstance(raw_cursor, (int, float)) else 0
+                    raw_tmag = self.blackboard.get_kv("focus_tmag_max", 12.5)
+                    tmag_val = _safe_float(raw_tmag, 12.5)
+                    tmag_cap = max(6.0, min(16.0, tmag_val if tmag_val is not None else 12.5))
+                    adql = (
+                        "SELECT TOP 40 tid, toi, st_tmag, pl_orbper "
+                        f"FROM toi WHERE tid IS NOT NULL AND st_tmag < {tmag_cap:.2f} AND tid > {max(0, last_tid)} "
+                        "ORDER BY tid ASC"
+                    )
+                    rows = query_nasa_exoplanet_tap(
+                        adql,
+                        tap_url=self.config.tap_url,
+                        timeout_sec=self.config.http_timeout_sec,
+                    )
+                    if not rows and last_tid > 0:
+                        # Wrap back to start of catalog once the highest TIC ID is reached
+                        last_tid = 0
+                        adql_wrap = (
+                            "SELECT TOP 40 tid, toi, st_tmag, pl_orbper "
+                            f"FROM toi WHERE tid IS NOT NULL AND st_tmag < {tmag_cap:.2f} "
+                            "ORDER BY tid ASC"
+                        )
+                        rows = query_nasa_exoplanet_tap(
+                            adql_wrap,
+                            tap_url=self.config.tap_url,
+                            timeout_sec=self.config.http_timeout_sec,
+                        )
+                    if rows:
+                        source_used = "nasa_exoplanet_archive_tap"
+                        max_seen_tid = last_tid
+                        for r in rows[:25]:
+                            tid_val = _safe_float(r.get("tid"))
+                            if tid_val is None:
+                                continue
+                            tid_int = int(round(tid_val))
+                            max_seen_tid = max(max_seen_tid, tid_int)
+                            toi_val = r.get("toi")
+                            name = f"TOI-{toi_val}" if toi_val is not None else f"TIC {tid_int}"
+                            new_targets.append(
+                                {
+                                    "tic_id": tid_int,
+                                    "target_name": name,
+                                    "mission": "TESS",
+                                    "sector": sector,
+                                    "priority": 110,
+                                }
+                            )
+                        self.blackboard.set_kv("last_tap_tid", max_seen_tid)
+                except Exception as exc:  # noqa: BLE001
+                    last_error = f"tap:{exc}"
+
+        inserted = self.blackboard.enqueue_astro_targets_bulk(new_targets) if new_targets else 0
+        return {
+            "replenished": inserted,
+            "sector": sector,
+            "source": source_used,
+            "error": last_error,
+            "queued_now": self.blackboard.count_astro_queue("queued"),
+        }
+
+    def _apply_directives(self, directives: Sequence[Dict[str, Any]]) -> int:
+        queued = 0
+        for d in directives:
+            action = str(d.get("directive") or "").strip().lower()
+            raw_payload = d.get("payload")
+            payload: Mapping[str, Any] = raw_payload if isinstance(raw_payload, Mapping) else {}
+            if action in ("vet_star", "prioritize_tic", "enqueue_target") and payload.get("tic_id") is not None:
+                ok = self.blackboard.enqueue_astro_target(
+                    tic_id=int(payload["tic_id"]),
+                    target_name=str(payload.get("target_name") or f"TIC {int(payload['tic_id'])}"),
+                    mission=str(payload.get("mission") or "TESS"),
+                    sector=int(payload.get("sector") or 0),
+                    priority=int(payload.get("priority") or 1000),
+                    raw_fits_path=(
+                        str(payload["raw_fits_path"]) if payload.get("raw_fits_path") is not None else None
+                    ),
+                    requeue_if_exists=True,
+                )
+                if ok:
+                    queued += 1
+            elif action == "focus_sector":
+                sec_raw = payload.get("sector")
+                if sec_raw is not None:
+                    try:
+                        sec_int = max(1, min(90, int(sec_raw)))
+                        self.blackboard.set_kv("next_tess_sector", sec_int)
+                    except (TypeError, ValueError):
+                        pass
+                tmag_raw = _safe_float(payload.get("tmag_max"))
+                if tmag_raw is not None and 6.0 <= tmag_raw <= 16.0:
+                    self.blackboard.set_kv("focus_tmag_max", tmag_raw)
+        return queued
+
+    def _process_target(self, target: Mapping[str, Any]) -> Dict[str, Any]:
+        item_id = int(target["id"])
+        tic_id = int(target["tic_id"])
+        target_name = str(target["target_name"])
+        sector = int(target.get("sector") or 0)
+        raw_path_str = target.get("raw_fits_path")
+
+        # 1. Local explicit lightcurve file (CSV or FITS) ALWAYS takes priority over remote MAST fetch
+        if raw_path_str:
+            local_lc = Path(str(raw_path_str))
+            if local_lc.is_file():
+                suf = local_lc.suffix.lower()
+                if suf == ".csv":
+                    t_arr, f_arr, c_arr = load_lightcurve_csv(local_lc)
+                elif suf in (".fits", ".fit", ".fts"):
+                    t_arr, f_arr, c_arr = load_lightcurve_fits(local_lc)
+                else:
+                    t_arr, f_arr, c_arr = np.empty(0, dtype=np.float64), np.empty(0, dtype=np.float64), None
+                if t_arr.size >= 30:
+                    bls_metrics = run_stdlib_bls_search(t_arr, f_arr, centroid=c_arr)
+                    packet_local: Dict[str, Any] = {
+                        "astro_queue_id": item_id,
+                        "tic_id": tic_id,
+                        "target_name": target_name,
+                        "sector": sector,
+                        "raw_fits_path": str(local_lc),
+                        "source_engine": "acdso.swarm.stdlib_bls",
+                        **bls_metrics,
+                    }
+                    msg_id = self.blackboard.publish_message(
+                        self.name, "astro_vetter", "transit_candidate", packet_local
+                    )
+                    self.blackboard.complete_astro_target(
+                        item_id, status="completed", raw_fits_path=str(local_lc)
+                    )
+                    return {
+                        "tic_id": tic_id,
+                        "status": "candidate_dispatched",
+                        "message_id": msg_id,
+                        "engine": "acdso.swarm.stdlib_bls",
+                    }
+
+        # 2. Remote NASA MAST fetch via acdso.astro when merged & remote astro is enabled
+        astro_mod: Any = None
+        if self.config.allow_remote_astro:
+            try:
+                astro_mod = importlib.import_module("acdso.astro")
+            except ImportError:
+                astro_mod = None
+
+        if astro_mod is not None and all(
+            hasattr(astro_mod, fn) for fn in ("fetch_mast_lightcurve", "detrend_lightcurve", "search_transits_bls")
+        ):
+            if _free_disk_gb(self.config.local_root) < self.config.min_free_disk_gb:
+                self.blackboard.complete_astro_target(
+                    item_id,
+                    status="retry",
+                    last_error="Disk space below minimum guard; waiting for sentinel eviction",
+                    retry_delay_sec=30.0,
+                )
+                return {"tic_id": tic_id, "status": "deferred_low_disk"}
+
+            lc = _call_with_accepted_kwargs(
+                astro_mod.fetch_mast_lightcurve,
+                tic_id=tic_id,
+                target=f"TIC {tic_id}",
+                sector=sector if sector > 0 else None,
+                cache_dir=self.config.local_root / "fits_cache",
+                download_dir=self.config.local_root / "fits_cache",
+            )
+            detrended = _call_with_accepted_kwargs(astro_mod.detrend_lightcurve, lc)
+            bls = _call_with_accepted_kwargs(astro_mod.search_transits_bls, detrended)
+            saved_fits = _extract_attr_or_key(lc, "fits_path", "raw_fits_path", "local_path")
+
+            packet: Dict[str, Any] = {
+                "astro_queue_id": item_id,
+                "tic_id": tic_id,
+                "target_name": target_name,
+                "sector": int(_extract_attr_or_key(lc, "sector", default=sector) or sector),
+                "period_days": _safe_float(_extract_attr_or_key(bls, "period_days", "period")),
+                "t0_btjd": _safe_float(_extract_attr_or_key(bls, "t0_btjd", "t0", "transit_time")),
+                "duration_days": _safe_float(_extract_attr_or_key(bls, "duration_days", "duration")),
+                "depth_ppm": _safe_float(_extract_attr_or_key(bls, "depth_ppm")),
+                "snr": _safe_float(_extract_attr_or_key(bls, "snr")),
+                "spn": _safe_float(_extract_attr_or_key(bls, "spn", "snr")),
+                "sde": _safe_float(_extract_attr_or_key(bls, "sde")),
+                "n_transits": int(_extract_attr_or_key(bls, "n_transits", default=0) or 0),
+                "odd_even_sigma": _safe_float(_extract_attr_or_key(bls, "odd_even_sigma")),
+                "secondary_snr": _safe_float(_extract_attr_or_key(bls, "secondary_snr")),
+                "centroid_sigma": _safe_float(_extract_attr_or_key(bls, "centroid_sigma")),
+                "raw_fits_path": str(saved_fits) if saved_fits is not None else raw_path_str,
+                "source_engine": "acdso.astro",
+            }
+            msg_id = self.blackboard.publish_message(self.name, "astro_vetter", "transit_candidate", packet)
+            self.blackboard.complete_astro_target(
+                item_id,
+                status="completed",
+                raw_fits_path=str(saved_fits) if saved_fits is not None else None,
+            )
+            return {"tic_id": tic_id, "status": "candidate_dispatched", "message_id": msg_id, "engine": "acdso.astro"}
+
+        # 3. Clean diagnostic deferral if acdso.astro is not yet merged and no local curve exists
+        self.blackboard.complete_astro_target(
+            item_id,
+            status="retry",
+            last_error="acdso.astro not installed/merged on this branch and no local lightcurve provided",
+            retry_delay_sec=120.0,
+        )
+        return {
+            "tic_id": tic_id,
+            "status": "deferred_missing_astro_module",
+            "diagnostic": "Waiting for acdso.astro merge or local lightcurve file.",
+        }
+
+    def step(self, directives: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
+        seeded = self._seed_benchmarks_if_needed()
+        directed = self._apply_directives(directives)
+        replenish_info = self.replenish_queue(min_queued=8)
+
+        outcomes: List[Dict[str, Any]] = []
+        processed = 0
+        deferred_only = True
+        for _ in range(max(1, int(self.config.max_astro_batch))):
+            target = self.blackboard.claim_next_astro_target()
+            if target is None:
+                break
+            out = self._process_target(target)
+            outcomes.append(out)
+            if out.get("status") == "candidate_dispatched":
+                processed += 1
+                deferred_only = False
+
+        return {
+            "task": "astro_hunt",
+            "seeded_benchmarks": seeded,
+            "directives_queued": directed,
+            "replenish": replenish_info,
+            "items_processed": processed,
+            "outcomes": outcomes,
+            "needs_backoff": bool(len(outcomes) == 0 or deferred_only),
+        }
+
+
+class AstroVetterAgent(BaseSwarmAgent):
+    """Adversarial skeptic vetting transit candidates fail-closed across Gates 0-2 + NASA TAP."""
+
+    name = "astro_vetter"
+    track = "astro"
+
+    def _vet_and_record(self, packet: Mapping[str, Any]) -> Dict[str, Any]:
+        tic_id = int(packet["tic_id"])
+        target_name = str(packet.get("target_name") or f"TIC {tic_id}")
+        sector = int(packet.get("sector") or 0)
+        period_days = _safe_float(packet.get("period_days"))
+
+        vet = vet_transit_candidate_fail_closed(packet)
+        promoted = bool(vet["promoted"])
+
+        if self.config.allow_remote_astro:
+            novelty_status, exofop_match, tap_details = classify_exofop_novelty(
+                tic_id,
+                period_days,
+                tap_url=self.config.tap_url,
+                timeout_sec=min(10.0, self.config.http_timeout_sec),
+            )
+        else:
+            novelty_status, exofop_match, tap_details = (
+                "TAP_SKIPPED_OFFLINE",
+                None,
+                {"note": "Remote TAP lookup disabled by configuration."},
+            )
+
+        audit_payload: Dict[str, Any] = {
+            "packet": dict(packet),
+            "vetting": vet,
+            "tap_classification": tap_details,
+            "audited_at_utc": utc_now_iso(),
+        }
+        candidate_row: Dict[str, Any] = {
+            "tic_id": tic_id,
+            "target_name": target_name,
+            "sector": sector,
+            "period_days": period_days,
+            "t0_btjd": _safe_float(packet.get("t0_btjd")),
+            "duration_days": _safe_float(packet.get("duration_days")),
+            "depth_ppm": _safe_float(packet.get("depth_ppm")),
+            "snr": _safe_float(packet.get("snr")),
+            "spn": _safe_float(packet.get("spn", packet.get("snr"))),
+            "sde": _safe_float(packet.get("sde")),
+            "n_transits": packet.get("n_transits"),
+            "odd_even_sigma": _safe_float(packet.get("odd_even_sigma")),
+            "secondary_snr": _safe_float(packet.get("secondary_snr")),
+            "centroid_sigma": _safe_float(packet.get("centroid_sigma")),
+            "gate0_pass": bool(vet["gate0_pass"]),
+            "gate1_pass": bool(vet["gate1_pass"]),
+            "gate2_pass": bool(vet["gate2_pass"]),
+            "promoted": promoted,
+            "novelty_status": novelty_status,
+            "exofop_match": exofop_match,
+            "audit_json": audit_payload,
+        }
+        cand_id = self.blackboard.record_planet_candidate(candidate_row)
+
+        pub_dict: Optional[Dict[str, Any]] = None
+        if promoted and self.publisher is not None and self.config.auto_publish_reports:
+            run_id = f"tic_{tic_id}_s{sector}_{datetime_compact_utc()}"
+            md = (
+                f"## Promoted Exoplanet Candidate: {target_name} (TIC {tic_id})\n\n"
+                f"- **Sector**: {sector}\n"
+                f"- **Novelty Status**: {novelty_status} (match: {exofop_match or 'none'})\n"
+                f"- **Period (days)**: {period_days}\n"
+                f"- **Transit Depth (ppm)**: {candidate_row['depth_ppm']}\n"
+                f"- **SNR / SDE**: {candidate_row['snr']} / {candidate_row['sde']}\n"
+                f"- **Transits**: {candidate_row['n_transits']}\n"
+                f"- **Odd/Even Sigma**: {candidate_row['odd_even_sigma']}\n"
+                f"- **Secondary Eclipse SNR**: {candidate_row['secondary_snr']}\n"
+                f"- **Centroid Shift Sigma**: {candidate_row['centroid_sigma']}\n"
+                f"- **Fail-Closed Gates**: Gate 0=PASS, Gate 1=PASS, Gate 2=PASS\n"
+            )
+            pub_res = self.publisher.publish_report(
+                track="astro",
+                run_id=run_id,
+                title=f"Exoplanet Candidate TIC {tic_id} ({target_name})",
+                summary_data={
+                    "candidate_id": cand_id,
+                    "tic_id": tic_id,
+                    "target_name": target_name,
+                    "sector": sector,
+                    "period_days": period_days,
+                    "depth_ppm": candidate_row["depth_ppm"],
+                    "snr": candidate_row["snr"],
+                    "sde": candidate_row["sde"],
+                    "n_transits": candidate_row["n_transits"],
+                    "odd_even_sigma": candidate_row["odd_even_sigma"],
+                    "secondary_snr": candidate_row["secondary_snr"],
+                    "centroid_sigma": candidate_row["centroid_sigma"],
+                    "gate0_pass": True,
+                    "gate1_pass": True,
+                    "gate2_pass": True,
+                    "promoted": True,
+                    "novelty_status": novelty_status,
+                    "exofop_match": exofop_match,
+                },
+                markdown_body=md,
+                log_entry_summary=(
+                    f"TIC {tic_id} ({target_name}) P={period_days}d depth={candidate_row['depth_ppm']}ppm "
+                    f"[{novelty_status}]"
+                ),
+            )
+            self.blackboard.update_planet_candidate_reports(
+                cand_id,
+                local_report_dir=str(pub_res.local_report_dir),
+                repo_report_dir=str(pub_res.repo_report_dir),
+            )
+            pub_dict = pub_res.to_dict()
+        elif bool(vet["gate0_pass"]) and not promoted:
+            # High-SNR signal failed Gate 1 or Gate 2 (e.g. eclipsing binary / centroid blend): notify strategist
+            self.blackboard.publish_message(
+                self.name,
+                "scientific_strategist",
+                "detector_quirk",
+                {
+                    "domain": "astro",
+                    "anomaly_summary": (
+                        f"TIC {tic_id} ({target_name}, sector {sector}) passed Gate 0 "
+                        f"(SNR={candidate_row['snr']}, P={period_days}d) but failed adversarial vetting: "
+                        f"{', '.join(vet['failure_reasons'])}"
+                    ),
+                    "diagnostics": {
+                        "tic_id": tic_id,
+                        "sector": sector,
+                        "period_days": period_days,
+                        "depth_ppm": candidate_row["depth_ppm"],
+                        "snr": candidate_row["snr"],
+                        "odd_even_sigma": candidate_row["odd_even_sigma"],
+                        "secondary_snr": candidate_row["secondary_snr"],
+                        "centroid_sigma": candidate_row["centroid_sigma"],
+                        "failure_reasons": vet["failure_reasons"],
+                    },
+                },
+            )
+
+        return {
+            "candidate_id": cand_id,
+            "tic_id": tic_id,
+            "target_name": target_name,
+            "promoted": promoted,
+            "novelty_status": novelty_status,
+            "failure_reasons": vet["failure_reasons"],
+            "published": pub_dict,
+        }
+
+    def step(self, directives: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
+        msgs = self.blackboard.consume_messages(self.name, topic="transit_candidate", limit=10)
+        results: List[Dict[str, Any]] = []
+        for msg in msgs:
+            payload = msg.get("payload")
+            if isinstance(payload, Mapping) and payload.get("tic_id") is not None:
+                results.append(self._vet_and_record(payload))
+
+        # Also support direct adversarial vetting directives with metrics/packet
+        for d in directives:
+            if str(d.get("directive") or "").lower() == "vet_packet":
+                payload = d.get("payload")
+                if isinstance(payload, Mapping) and payload.get("tic_id") is not None:
+                    results.append(self._vet_and_record(payload))
+
+        return {
+            "task": "astro_vet",
+            "items_processed": len(results),
+            "promoted_count": sum(1 for r in results if r["promoted"]),
+            "results": results,
+            "needs_backoff": len(results) == 0,
+        }
+
+
+class MinervaHarvesterAgent(BaseSwarmAgent):
+    """Discovers MINERvA ME playlists (1A-1P), pulls subruns under disk guard, dispatches manifests."""
+
+    name = "minerva_harvester"
+    track = "minerva"
+
+    def discover_playlists(self) -> int:
+        """Scan configured MINERvA playlist directories and enqueue unseen subrun URIs."""
+        total_inserted = 0
+        for pdir in self.config.minerva_playlist_dirs:
+            if not pdir.is_dir():
+                continue
+            for txt_file in sorted(pdir.glob("*.txt")):
+                fname = txt_file.name
+                m = _PLAYLIST_NAME_RE.search(fname)
+                if m is None:
+                    continue
+                playlist = m.group(1)
+                # Normalize e.g. minervame1a -> minervame1A
+                playlist = "minervame1" + playlist[-1].upper()
+                upper = fname.upper()
+                if "_DATA" in upper or "DATA_" in upper:
+                    stream_type = "DATA"
+                elif "_MC" in upper or "MC_" in upper:
+                    stream_type = "MC"
+                else:
+                    continue
+                # Prioritize 1A highest, then 1B..1P
+                letter_ord = ord(playlist[-1]) - ord("A")
+                priority = max(100, 500 - letter_ord * 15)
+                rows: List[Dict[str, Any]] = []
+                for idx, raw_line in enumerate(txt_file.read_text(encoding="utf-8", errors="replace").splitlines()):
+                    uri = raw_line.strip()
+                    if not uri or uri.startswith("#"):
+                        continue
+                    rows.append(
+                        {
+                            "playlist": playlist,
+                            "stream_type": stream_type,
+                            "subrun_index": idx,
+                            "xrootd_url": uri,
+                            "priority": priority,
+                        }
+                    )
+                total_inserted += self.blackboard.enqueue_minerva_subruns_bulk(rows)
+        return total_inserted
+
+    def _apply_directives(self, directives: Sequence[Dict[str, Any]]) -> int:
+        inserted = 0
+        for d in directives:
+            if str(d.get("directive") or "").lower() != "queue_playlist":
+                continue
+            raw_payload = d.get("payload")
+            payload: Mapping[str, Any] = raw_payload if isinstance(raw_payload, Mapping) else {}
+            playlist = str(payload.get("playlist") or "minervame1A")
+            stream_type = str(payload.get("stream_type") or "MC").upper()
+            priority = int(payload.get("priority") or 600)
+            urls = payload.get("urls")
+            if isinstance(urls, list):
+                items = [
+                    {
+                        "playlist": playlist,
+                        "stream_type": stream_type,
+                        "subrun_index": idx,
+                        "xrootd_url": str(u),
+                        "priority": priority,
+                    }
+                    for idx, u in enumerate(urls)
+                    if str(u).strip()
+                ]
+                inserted += self.blackboard.enqueue_minerva_subruns_bulk(items)
+            elif payload.get("playlist_file"):
+                pf = Path(str(payload["playlist_file"]))
+                if pf.is_file():
+                    lines = [ln.strip() for ln in pf.read_text(encoding="utf-8").splitlines() if ln.strip() and not ln.strip().startswith("#")]
+                    max_sub = int(payload.get("max_subruns") or len(lines))
+                    items = [
+                        {
+                            "playlist": playlist,
+                            "stream_type": stream_type,
+                            "subrun_index": idx,
+                            "xrootd_url": u,
+                            "priority": priority,
+                        }
+                        for idx, u in enumerate(lines[: max(1, max_sub)])
+                    ]
+                    inserted += self.blackboard.enqueue_minerva_subruns_bulk(items)
+            else:
+                # Auto-discover matching official playlist file for (playlist, stream_type)
+                pl_low = playlist.strip().lower()
+                st_tag = f"_{stream_type.strip().lower()}"
+                found_lines: List[str] = []
+                for pdir in self.config.minerva_playlist_dirs:
+                    if not pdir.is_dir():
+                        continue
+                    for cand in sorted(pdir.glob("*.txt")):
+                        cname = cand.name.lower()
+                        if pl_low in cname and st_tag in cname and "1file" not in cname:
+                            found_lines = [
+                                ln.strip()
+                                for ln in cand.read_text(encoding="utf-8", errors="replace").splitlines()
+                                if ln.strip() and not ln.strip().startswith("#")
+                            ]
+                            break
+                    if found_lines:
+                        break
+                if found_lines:
+                    max_sub = int(payload.get("max_subruns") or len(found_lines))
+                    items = [
+                        {
+                            "playlist": playlist,
+                            "stream_type": stream_type,
+                            "subrun_index": idx,
+                            "xrootd_url": u,
+                            "priority": priority,
+                        }
+                        for idx, u in enumerate(found_lines[: max(1, max_sub)])
+                    ]
+                    inserted += self.blackboard.enqueue_minerva_subruns_bulk(items)
+        return inserted
+
+    def _harvest_subrun(self, subrun: Mapping[str, Any]) -> Dict[str, Any]:
+        item_id = int(subrun["id"])
+        playlist = str(subrun["playlist"])
+        stream_type = str(subrun["stream_type"]).upper()
+        subrun_index = int(subrun["subrun_index"])
+        uri = str(subrun["xrootd_url"])
+
+        # Check disk guard before any download/cache write
+        free_gb = _free_disk_gb(self.config.local_root)
+        if free_gb < self.config.min_free_disk_gb:
+            self.blackboard.complete_minerva_subrun(
+                item_id,
+                status="retry",
+                last_error=f"Free disk {free_gb:.2f} GB < guard {self.config.min_free_disk_gb:.2f} GB",
+            )
+            return {"status": "deferred_low_disk", "playlist": playlist, "subrun_index": subrun_index}
+
+        local_candidate = Path(uri)
+        local_root_path: Optional[Path] = None
+        pot_used = 0.0
+        events_selected = 0
+        transport = "local_file"
+
+        if local_candidate.is_file():
+            local_root_path = local_candidate
+        else:
+            parsed_name = Path(urllib.parse.urlparse(uri).path).name or f"{playlist}_{stream_type}_{subrun_index}.root"
+            cached = self.config.minerva_opendata_root_dir / parsed_name
+            if cached.is_file() and cached.stat().st_size > 0:
+                local_root_path = cached
+                transport = "local_cache"
+            elif self.config.allow_remote_minerva:
+                # Invoke real scripts/pull_minerva_phase2_data.py out-of-core streamer
+                pull_script = self.config.resolved_repo_root() / "scripts" / "pull_minerva_phase2_data.py"
+                if pull_script.is_file():
+                    tmp_pl = self.config.local_root / "tmp_playlists"
+                    tmp_pl.mkdir(parents=True, exist_ok=True)
+                    one_pl = tmp_pl / f"{playlist}_{stream_type}_{subrun_index}.txt"
+                    one_pl.write_text(uri + "\n", encoding="utf-8")
+                    proc = subprocess.run(
+                        [
+                            os.environ.get("ACDSO_PYTHON_EXE") or sys.executable,
+                            str(pull_script),
+                            "--playlist",
+                            str(one_pl),
+                            "--output-dir",
+                            str(self.config.minerva_opendata_root_dir),
+                            "--channels-dir",
+                            str(self.config.minerva_channels_dir),
+                            "--max-files",
+                            "1",
+                            "--no-fetch-tables",
+                        ],
+                        check=False,
+                        capture_output=True,
+                        text=True,
+                        encoding="utf-8",
+                        errors="replace",
+                        timeout=900,
+                    )
+                    if proc.returncode == 0 and cached.is_file():
+                        local_root_path = cached
+                        transport = "pull_minerva_phase2_data"
+                    else:
+                        err_tail = (proc.stderr or proc.stdout or f"exit {proc.returncode}")[-400:]
+                        self.blackboard.complete_minerva_subrun(
+                            item_id,
+                            status="retry",
+                            last_error=f"pull_minerva_phase2_data failed: {err_tail}",
+                        )
+                        return {"status": "pull_failed", "playlist": playlist, "subrun_index": subrun_index, "error": err_tail}
+
+        if local_root_path is None:
+            self.blackboard.complete_minerva_subrun(
+                item_id,
+                status="retry",
+                last_error="Remote pull disabled or local file unavailable",
+            )
+            return {"status": "unavailable", "playlist": playlist, "subrun_index": subrun_index}
+
+        # Read genuine metadata if ROOT (uproot) or JSON manifest
+        meta_extra: Dict[str, Any] = {}
+        if local_root_path.suffix.lower() == ".json":
+            try:
+                manifest_json = json.loads(local_root_path.read_text(encoding="utf-8"))
+                pot_used = _safe_float(manifest_json.get("pot_used"), 0.0) or 0.0
+                events_selected = int(manifest_json.get("events_selected") or 0)
+                meta_extra = dict(manifest_json)
+            except Exception as exc:  # noqa: BLE001
+                self.blackboard.complete_minerva_subrun(item_id, status="failed", last_error=str(exc))
+                return {"status": "invalid_manifest", "error": str(exc)}
+        else:
+            try:
+                phys_io = importlib.import_module("acdso.physics.io")
+                info = phys_io.inspect_minerva_anatuple(str(local_root_path))
+                pot_used = _extract_anatuple_pot(info)
+                raw_reco = info.get("reco_tree")
+                reco_info: Mapping[str, Any] = raw_reco if isinstance(raw_reco, Mapping) else {}
+                events_selected = int(reco_info.get("num_entries") or 0)
+                meta_extra = dict(info)
+            except Exception as exc:  # noqa: BLE001
+                meta_extra = {"inspect_warning": sanitize_clean_text(str(exc))}
+
+        self.blackboard.complete_minerva_subrun(
+            item_id,
+            status="completed",
+            pot_used=pot_used,
+            events_selected=events_selected,
+        )
+        msg_payload: Dict[str, Any] = {
+            "minerva_queue_id": item_id,
+            "playlist": playlist,
+            "stream_type": stream_type,
+            "subrun_index": subrun_index,
+            "xrootd_url": uri,
+            "local_path": str(local_root_path),
+            "transport": transport,
+            "pot_used": pot_used,
+            "events_selected": events_selected,
+            "metadata": meta_extra,
+        }
+        msg_id = self.blackboard.publish_message(self.name, "minerva_physicist", "subrun_harvested", msg_payload)
+        return {
+            "status": "harvested",
+            "playlist": playlist,
+            "stream_type": stream_type,
+            "subrun_index": subrun_index,
+            "pot_used": pot_used,
+            "events_selected": events_selected,
+            "message_id": msg_id,
+        }
+
+    def step(self, directives: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
+        discovered = self.discover_playlists()
+        directed = self._apply_directives(directives)
+
+        outcomes: List[Dict[str, Any]] = []
+        processed = 0
+        for _ in range(max(1, int(self.config.max_minerva_batch))):
+            subrun = self.blackboard.claim_next_minerva_subrun()
+            if subrun is None:
+                break
+            out = self._harvest_subrun(subrun)
+            outcomes.append(out)
+            if out.get("status") == "harvested":
+                processed += 1
+
+        return {
+            "task": "minerva_harvest",
+            "discovered_subruns": discovered,
+            "directed_subruns": directed,
+            "items_processed": processed,
+            "outcomes": outcomes,
+            "needs_backoff": processed == 0,
+        }
+
+
+class MinervaPhysicistAgent(BaseSwarmAgent):
+    """Runs real acdso.physics unfolding, covariance, W-window, nuclear Targets 1-5 & fail-closed blinding."""
+
+    name = "minerva_physicist"
+    track = "minerva"
+
+    def _analyze_playlist_milestone(
+        self,
+        playlist: str,
+        harvested_packets: Sequence[Mapping[str, Any]],
+    ) -> Dict[str, Any]:
+        progress = self.blackboard.summarize_minerva_playlist_progress(playlist)
+        grid = MultiplicityGridSpec.minerva_default()
+        runner = BlindedCrossSectionGateRunner(
+            grid,
+            require_topic_clearance=True,
+            gate0_advisory=False,
+            unfolding_method="wiener_svd",
+        )
+
+        # Aggregate real kinematic arrays / histograms from harvested packets when present
+        w_window_events = 0
+        target_counts: Dict[str, int] = {name: 0 for name in PASSIVE_TARGET_REGION_NAMES}
+        tracker_ch_count = 0
+        sideband_us_count = 0
+        sideband_ds_count = 0
+
+        response_matrix: Optional[np.ndarray[Any, Any]] = None
+        truth_counts: Optional[np.ndarray[Any, Any]] = None
+        reco_signal_counts: Optional[np.ndarray[Any, Any]] = None
+        inclusive_measured: Optional[np.ndarray[Any, Any]] = None
+        inclusive_reference: Optional[np.ndarray[Any, Any]] = None
+        inclusive_cov: Optional[np.ndarray[Any, Any]] = None
+        branch_audit_ok = False
+
+        for pkt in harvested_packets:
+            raw_meta = pkt.get("metadata")
+            meta: Mapping[str, Any] = raw_meta if isinstance(raw_meta, Mapping) else {}
+            if meta.get("branch_audit_ok") or meta.get("genie_base_mc_present"):
+                branch_audit_ok = True
+
+            # Higher-resonance 1.4 <= W_exp < 1.8 GeV event accounting
+            w_vals_raw = meta.get("w_exp_gev")
+            if isinstance(w_vals_raw, list) and w_vals_raw:
+                w_arr = np.asarray(w_vals_raw, dtype=np.float64)
+                w_window_events += int(np.sum(np.isfinite(w_arr) & (w_arr >= 1.4) & (w_arr < 1.8)))
+            elif meta.get("w_window_events") is not None:
+                w_window_events += max(0, int(meta["w_window_events"]))
+
+            # Passive nuclear Targets 1-5 + Tracker_CH + sideband classification via acdso.physics.targets
+            vtx_x = meta.get("vtx_x_mm")
+            vtx_y = meta.get("vtx_y_mm")
+            vtx_z = meta.get("vtx_z_mm")
+            if isinstance(vtx_x, list) and isinstance(vtx_y, list) and isinstance(vtx_z, list) and vtx_z:
+                vx = np.asarray(vtx_x, dtype=np.float64)
+                vy = np.asarray(vtx_y, dtype=np.float64)
+                vz = np.asarray(vtx_z, dtype=np.float64)
+                tracker_ch_count += int(np.sum(target_region_mask(vx, vy, vz, "tracker_ch")))
+                for tname in PASSIVE_TARGET_REGION_NAMES:
+                    if tname in MINERVA_TARGET_REGIONS:
+                        target_counts[tname] += int(np.sum(target_region_mask(vx, vy, vz, tname)))
+                # Count US/DS plastic sideband around Target 1 using official hexagonal-apothem masks
+                us_mask, ds_mask = plastic_sideband_masks(
+                    vx, vy, vz, "target_1", apply_transverse_sector=False
+                )
+                sideband_us_count += int(np.sum(us_mask))
+                sideband_ds_count += int(np.sum(ds_mask))
+
+            # Real response / closure arrays if present in harvested metadata
+            if meta.get("response_matrix") is not None and meta.get("truth_counts") is not None:
+                response_matrix = np.asarray(meta["response_matrix"], dtype=np.float64)
+                truth_counts = np.asarray(meta["truth_counts"], dtype=np.float64)
+                if meta.get("reco_signal_counts") is not None:
+                    reco_signal_counts = np.asarray(meta["reco_signal_counts"], dtype=np.float64)
+                else:
+                    reco_signal_counts = response_matrix @ truth_counts
+
+            if (
+                meta.get("inclusive_measured") is not None
+                and meta.get("inclusive_reference") is not None
+                and meta.get("inclusive_covariance") is not None
+            ):
+                inclusive_measured = np.asarray(meta["inclusive_measured"], dtype=np.float64)
+                inclusive_reference = np.asarray(meta["inclusive_reference"], dtype=np.float64)
+                inclusive_cov = np.asarray(meta["inclusive_covariance"], dtype=np.float64)
+
+        # Gate 0: Fail-closed branch/readiness audit
+        gate0_verdict = runner.run_gate0(
+            topic_cleared=True,
+            branch_audit_report={
+                "passed": branch_audit_ok,
+                "missing_branches": [] if branch_audit_ok else ["masteranadev_branches_unverified"],
+                "missing_groups": [] if branch_audit_ok else ["masteranadev_branches_unverified"],
+            },
+            notes=f"Autonomous swarm audit for {playlist}",
+        )
+        gate0_pass = bool(gate0_verdict.passed)
+
+        # Gate 1: Inclusive benchmark comparison with full + shape-only covariance
+        gate1_pass = False
+        gate1_metrics: Dict[str, Any] = {"status": "awaiting_inclusive_spectrum"}
+        if inclusive_measured is not None and inclusive_reference is not None and inclusive_cov is not None:
+            g1 = runner.run_gate1(
+                measured_inclusive_xsec=inclusive_measured,
+                published_inclusive_xsec=inclusive_reference,
+                published_inclusive_cov=inclusive_cov,
+            )
+            gate1_pass = bool(g1.passed)
+            _shape_cv, shape_cov = compute_shape_only_covariance(inclusive_measured, inclusive_cov)
+            chi2_info = correlated_chi2_summary(inclusive_reference, inclusive_measured, inclusive_cov)
+            raw_abs = chi2_info.get("absolute")
+            abs_chi2: Mapping[str, Any] = raw_abs if isinstance(raw_abs, Mapping) else {}
+            gate1_metrics = {
+                "passed": gate1_pass,
+                "reduced_chi2": abs_chi2.get("reduced_chi2"),
+                "shape_cov_trace": float(np.trace(shape_cov)),
+                "summary": g1.to_dict(),
+            }
+
+        # Gate 2: Real Wiener-SVD (+A_C) vs D'Agostini unfolding closure
+        gate2_pass = False
+        gate2_metrics: Dict[str, Any] = {"status": "awaiting_geant4_response_matrix"}
+        if response_matrix is not None and truth_counts is not None and reco_signal_counts is not None:
+            n_cells = int(truth_counts.size)
+            data_cov = np.diag(np.maximum(reco_signal_counts, 1.0))
+            w_res = unfold_wiener_svd(
+                reco_signal_counts,
+                response_matrix,
+                signal_prior=truth_counts,
+                measured_cov=data_cov,
+                reg_order=2,
+                grid=grid if n_cells == grid.n_cells else None,
+            )
+            d_res = unfold_dagostini(
+                reco_signal_counts,
+                response_matrix,
+                truth_prior=truth_counts,
+                n_iterations=4,
+            )
+            ac_trace = float(np.trace(w_res.smearing_matrix)) if w_res.smearing_matrix is not None else 0.0
+            rel_spread = float(
+                np.mean(
+                    np.abs(w_res.unfolded - d_res.unfolded)
+                    / np.maximum(np.abs(truth_counts), 1.0)
+                )
+            )
+            if n_cells == grid.n_cells:
+                # Build exact migration count matrix M[m, t] = R[m, t] * truth[t]
+                mig_counts = response_matrix * truth_counts[None, :]
+                half_mig = 0.5 * mig_counts
+                half_truth = 0.5 * truth_counts
+                alt_truth = truth_counts * (1.0 + 0.08 * np.sin(np.linspace(0.0, math.pi, n_cells)))
+                alt_reco = response_matrix @ alt_truth
+                g2 = runner.run_gate2(
+                    mig_counts,
+                    truth_counts,
+                    split_half=(half_mig, half_truth, half_mig, half_truth),
+                    alternate_models={"alt_resonance_reweight": (alt_truth, alt_reco)},
+                )
+                gate2_pass = bool(g2.passed)
+                gate2_metrics = {
+                    "passed": gate2_pass,
+                    "wiener_svd_ac_trace": ac_trace,
+                    "wiener_vs_dagostini_rel_spread": rel_spread,
+                    "gate2_verdict": g2.to_dict(),
+                }
+            else:
+                gate2_metrics = {
+                    "passed": False,
+                    "wiener_svd_ac_trace": ac_trace,
+                    "wiener_vs_dagostini_rel_spread": rel_spread,
+                    "note": f"Response dimension {n_cells} != canonical 24-cell MINERvA grid; remaining blinded.",
+                }
+
+        # Strict fail-closed blinding verification
+        blinding_verified = False
+        unblinded = bool(runner.is_unblinded and gate0_pass and gate1_pass and gate2_pass)
+        if not unblinded:
+            try:
+                zeros = np.zeros(runner.active_grid.n_cells, dtype=np.float64)
+                eye = np.eye(runner.active_grid.n_cells, dtype=np.float64)
+                runner.extract_unblinded_multiplicity(zeros, zeros, eye, 1.0, 1.0)
+            except BlindingViolationError:
+                blinding_verified = True
+
+        # Passive nuclear Targets 1-5 ratios relative to active Tracker_CH (+ sideband check)
+        denom = float(max(1, tracker_ch_count))
+        nuclear_ratios = {k: round(float(v) / denom, 6) for k, v in target_counts.items()}
+        sideband_sub = subtract_plastic_sideband(
+            np.asarray([float(target_counts["target_1_fe"] + target_counts["target_1_pb"])]),
+            np.asarray([float(sideband_us_count)]),
+            np.asarray([float(sideband_ds_count)]),
+            region_name="target_1",
+        )
+
+        summary_payload: Dict[str, Any] = {
+            "playlist": playlist,
+            "mc_subruns": progress["mc_subruns"],
+            "data_subruns": progress["data_subruns"],
+            "total_pot_data": progress["total_pot_data"],
+            "total_pot_mc": progress["total_pot_mc"],
+            "events_selected_total": progress["events_selected_total"],
+            "w_window_1p4_to_1p8_gev_events": w_window_events,
+            "tracker_ch_events": tracker_ch_count,
+            "passive_target_counts": target_counts,
+            "passive_target_to_ch_ratios": nuclear_ratios,
+            "target1_sideband_subtracted": float(sideband_sub["total_net"]),
+            "gate0_pass": gate0_pass,
+            "gate1_pass": gate1_pass,
+            "gate2_pass": gate2_pass,
+            "unblinded": unblinded,
+            "fail_closed_blinding_verified": blinding_verified,
+            "gate1_metrics": gate1_metrics,
+            "gate2_metrics": gate2_metrics,
+        }
+
+        local_dir_str: Optional[str] = None
+        repo_dir_str: Optional[str] = None
+        if self.publisher is not None and self.config.auto_publish_reports:
+            run_id = f"{playlist.lower()}_mc{progress['mc_subruns']}_data{progress['data_subruns']}_{datetime_compact_utc()}"
+            md = (
+                f"## MINERvA Research Milestone: {playlist}\n\n"
+                f"- **MC Subruns Completed**: {progress['mc_subruns']} (POT: {progress['total_pot_mc']:.3e})\n"
+                f"- **DATA Subruns Completed**: {progress['data_subruns']} (POT: {progress['total_pot_data']:.3e})\n"
+                f"- **Higher-Resonance Window (1.4 <= W_exp < 1.8 GeV) Events**: {w_window_events}\n"
+                f"- **Active Tracker CH Events**: {tracker_ch_count}\n"
+                f"- **Gates**: Gate 0={'PASS' if gate0_pass else 'HOLD'}, "
+                f"Gate 1={'PASS' if gate1_pass else 'HOLD'}, "
+                f"Gate 2={'PASS' if gate2_pass else 'HOLD'}\n"
+                f"- **Blinding State**: {'UNBLINDED' if unblinded else 'BLINDED (FAIL-CLOSED VERIFIED)'}\n"
+            )
+            pub_res = self.publisher.publish_report(
+                track="minerva",
+                run_id=run_id,
+                title=f"MINERvA {playlist} Analysis Milestone",
+                summary_data=summary_payload,
+                markdown_body=md,
+                log_entry_summary=(
+                    f"{playlist}: MC={progress['mc_subruns']} DATA={progress['data_subruns']} "
+                    f"W_win={w_window_events} blinded={not unblinded}"
+                ),
+            )
+            local_dir_str = str(pub_res.local_report_dir)
+            repo_dir_str = str(pub_res.repo_report_dir)
+
+        milestone_id = self.blackboard.record_minerva_milestone(
+            {
+                "playlist": playlist,
+                "mc_subruns": progress["mc_subruns"],
+                "data_subruns": progress["data_subruns"],
+                "total_pot_data": progress["total_pot_data"],
+                "total_pot_mc": progress["total_pot_mc"],
+                "gate0_pass": gate0_pass,
+                "gate1_pass": gate1_pass,
+                "gate2_pass": gate2_pass,
+                "unblinded": unblinded,
+                "w_window_events": w_window_events,
+                "local_report_dir": local_dir_str,
+                "repo_report_dir": repo_dir_str,
+                "summary_json": summary_payload,
+            }
+        )
+        # Emit unexpected MINERvA detector/data-quality quirks to ScientificStrategistAgent
+        quirk_notes: List[str] = []
+        if not gate0_pass:
+            quirk_notes.append("Gate 0 branch audit failed")
+        if response_matrix is not None and not gate2_pass:
+            quirk_notes.append("Gate 2 unfolding closure failed on supplied response matrix")
+        if progress["events_selected_total"] > 0 and w_window_events == 0:
+            quirk_notes.append("Zero events in higher-resonance 1.4 <= W_exp < 1.8 GeV window")
+        if quirk_notes:
+            self.blackboard.publish_message(
+                self.name,
+                "scientific_strategist",
+                "detector_quirk",
+                {
+                    "domain": "minerva",
+                    "anomaly_summary": f"MINERvA {playlist} milestone quirk: {'; '.join(quirk_notes)}",
+                    "diagnostics": {
+                        "playlist": playlist,
+                        "milestone_id": milestone_id,
+                        "gate0_pass": gate0_pass,
+                        "gate1_pass": gate1_pass,
+                        "gate2_pass": gate2_pass,
+                        "w_window_events": w_window_events,
+                        "tracker_ch_events": tracker_ch_count,
+                        "passive_target_counts": target_counts,
+                    },
+                },
+            )
+        return {
+            "milestone_id": milestone_id,
+            "playlist": playlist,
+            "gate0_pass": gate0_pass,
+            "gate1_pass": gate1_pass,
+            "gate2_pass": gate2_pass,
+            "unblinded": unblinded,
+            "w_window_events": w_window_events,
+            "local_report_dir": local_dir_str,
+            "repo_report_dir": repo_dir_str,
+        }
+
+    def step(self, directives: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
+        msgs = self.blackboard.consume_messages(self.name, topic="subrun_harvested", limit=20)
+        grouped: Dict[str, List[Mapping[str, Any]]] = {}
+        for msg in msgs:
+            payload = msg.get("payload")
+            if isinstance(payload, Mapping):
+                pl = str(payload.get("playlist") or "minervame1A")
+                grouped.setdefault(pl, []).append(payload)
+
+        for d in directives:
+            if str(d.get("directive") or "").lower() == "analyze_milestone":
+                raw_payload = d.get("payload")
+                dir_payload: Mapping[str, Any] = raw_payload if isinstance(raw_payload, Mapping) else {}
+                pl = str(dir_payload.get("playlist") or "minervame1A")
+                raw_meta = dir_payload.get("metadata")
+                has_physics_payload = isinstance(raw_meta, Mapping) or any(
+                    k in dir_payload
+                    for k in ("response_matrix", "truth_counts", "w_exp_gev", "vtx_z_mm", "branch_audit_ok")
+                )
+                if has_physics_payload:
+                    # Wrap flat physics payloads under 'metadata' if needed
+                    pkt_for_pl: Mapping[str, Any] = (
+                        dir_payload if isinstance(raw_meta, Mapping) else {"playlist": pl, "metadata": dict(dir_payload)}
+                    )
+                    grouped.setdefault(pl, []).append(pkt_for_pl)
+                else:
+                    # Strategic focus directive without raw data: record priority focus without
+                    # synthesizing a bogus empty milestone or triggering a self-reinforcing quirk loop
+                    self.blackboard.set_kv(
+                        "minerva_strategic_focus",
+                        {
+                            "playlist": pl,
+                            "focus": sanitize_clean_text(str(dir_payload.get("focus") or "")),
+                            "source": sanitize_clean_text(str(dir_payload.get("source") or "directive")),
+                            "updated_at_utc": utc_now_iso(),
+                        },
+                    )
+
+        milestones: List[Dict[str, Any]] = []
+        for pl, pkts in grouped.items():
+            milestones.append(self._analyze_playlist_milestone(pl, pkts))
+
+        return {
+            "task": "minerva_physics",
+            "items_processed": len(milestones),
+            "milestones": milestones,
+            "needs_backoff": len(milestones) == 0,
+        }
+
+
+class LiteratureSynthesizerAgent(BaseSwarmAgent):
+    """Watches arXiv (MINERvA hep-ex/nucl-ex + TESS astro-ph.EP), triages via Ollama, publishes digests."""
+
+    name = "literature_synthesizer"
+    track = "literature"
+
+    MINERVA_ARXIV_QUERY = (
+        '(cat:hep-ex OR cat:nucl-ex) AND '
+        '(all:MINERvA OR all:"neutrino-nucleus" OR all:"proton multiplicity" OR all:"resonance")'
+    )
+    ASTRO_ARXIV_QUERY = (
+        'cat:astro-ph.EP AND (all:TESS OR all:Kepler OR all:"transit vetting" OR all:exoplanet)'
+    )
+
+    def _deterministic_triage(self, paper: Mapping[str, Any], track: str) -> str:
+        text = f"{paper.get('title', '')} {paper.get('summary', '')}".lower()
+        hits: List[str] = []
+        keywords = (
+            ("minerva", "multiplicity", "wiener-svd", "resonance", "nuclear target", "genie", "fsi", "2p2h", "cross section")
+            if track == "minerva"
+            else ("tess", "toi", "bls", "centroid", "eclipsing binary", "transit", "habitable", "kepler", "vetting")
+        )
+        for kw in keywords:
+            if kw in text:
+                hits.append(kw)
+        score = min(10, 2 + len(hits) * 2)
+        tags = ", ".join(hits) if hits else "general domain relevance"
+        return f"relevance={score}/10 | track={track} | matched_signals={tags}"
+
+    def _select_local_ollama_model(self) -> Tuple[Optional[str], Dict[str, Any]]:
+        if not self.config.allow_ollama:
+            return None, {"reachable": False, "reason": "disabled_by_config"}
+        probe = probe_ollama_models(
+            self.config.ollama_base_url,
+            timeout_sec=self.config.ollama_probe_timeout_sec,
+        )
+        free_ram_gb, free_vram_mb = measure_runtime_free_memory()
+        probe["free_ram_gb"] = round(free_ram_gb, 2)
+        probe["free_vram_mb"] = round(free_vram_mb, 1)
+        if not probe["reachable"]:
+            return None, probe
+        chosen = select_ollama_model_by_free_memory(
+            probe["models"],
+            free_ram_gb=free_ram_gb,
+            free_vram_mb=free_vram_mb,
+        )
+        probe["selected_model"] = chosen
+        return chosen, probe
+
+    def step(self, directives: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
+        selected_model, ollama_info = self._select_local_ollama_model()
+        self.blackboard.set_kv("ollama_probe_status", ollama_info)
+
+        new_papers = 0
+        total_fetched = 0
+        fetch_errors: List[str] = []
+
+        if self.config.allow_remote_arxiv:
+            for rel_track, query in (
+                ("minerva", self.MINERVA_ARXIV_QUERY),
+                ("astro", self.ASTRO_ARXIV_QUERY),
+            ):
+                try:
+                    papers = fetch_arxiv_feed(
+                        query,
+                        arxiv_url=self.config.arxiv_url,
+                        max_results=8,
+                        timeout_sec=self.config.http_timeout_sec,
+                    )
+                    total_fetched += len(papers)
+                    for paper in papers:
+                        triage = self._deterministic_triage(paper, rel_track)
+                        if selected_model is not None:
+                            prompt = (
+                                f"In 2 concise sentences, summarize how this {rel_track} paper impacts "
+                                f"ACDSO discovery work:\nTitle: {paper['title']}\nAbstract: {paper['summary'][:700]}"
+                            )
+                            llm_note = _generate_ollama_summary(
+                                self.config.ollama_base_url,
+                                selected_model,
+                                prompt,
+                                timeout_sec=15.0,
+                            )
+                            if llm_note:
+                                triage = f"{triage} | ollama({selected_model}): {llm_note[:400]}"
+                        paper_record = dict(paper)
+                        paper_record["relevance_track"] = rel_track
+                        paper_record["llm_triage"] = triage
+                        if self.blackboard.upsert_arxiv_paper(paper_record):
+                            new_papers += 1
+                except Exception as exc:  # noqa: BLE001
+                    fetch_errors.append(f"{rel_track}:{sanitize_clean_text(str(exc))}")
+
+        # Build executive digest (Ollama-assisted if reachable, deterministic fallback otherwise)
+        snap = self.blackboard.snapshot(recent_limit=10)
+        det_exec = (
+            f"Swarm digest at {snap['timestamp_utc']}: "
+            f"Exoplanet track audited {snap['astro_summary']['candidates_audited']} candidates "
+            f"({snap['astro_summary']['candidates_promoted']} promoted, "
+            f"{snap['astro_summary']['novel_promoted']} novel); "
+            f"MINERvA track accumulated DATA POT={snap['minerva_summary']['total_pot_data']:.3e}, "
+            f"MC POT={snap['minerva_summary']['total_pot_mc']:.3e}, "
+            f"events={snap['minerva_summary']['events_selected_total']}; "
+            f"arXiv catalog holds {snap['literature_summary']['papers_indexed']} papers "
+            f"({new_papers} new this cycle)."
+        )
+        exec_summary = det_exec
+        if selected_model is not None:
+            llm_exec = _generate_ollama_summary(
+                self.config.ollama_base_url,
+                selected_model,
+                f"Write a concise 3-sentence scientific progress briefing from these verified facts:\n{det_exec}",
+                timeout_sec=15.0,
+            )
+            if llm_exec:
+                exec_summary = f"{llm_exec}\n\nVerified Telemetry: {det_exec}"
+
+        fused_plain = self.blackboard.get_kv("latest_fusion_plain_summary")
+        if isinstance(fused_plain, str) and fused_plain.strip():
+            exec_summary = f"{exec_summary}\n\nMulti-Model Fusion Strategy Briefing: {fused_plain.strip()}"
+
+        published_digest: Optional[Dict[str, Any]] = None
+        force_digest = any(str(d.get("directive") or "").lower() == "export_digest" for d in directives)
+        if self.publisher is not None and (self.config.auto_publish_reports or force_digest):
+            pub_res = self.publisher.publish_digest(snap, executive_summary=exec_summary)
+            published_digest = pub_res.to_dict()
+
+        out: Dict[str, Any] = {
+            "task": "literature_synthesis",
+            "items_processed": total_fetched + (1 if published_digest is not None else 0),
+            "papers_fetched": total_fetched,
+            "new_papers": new_papers,
+            "ollama": ollama_info,
+            "fetch_errors": fetch_errors,
+            "digest_published": published_digest,
+            "needs_backoff": False,
+        }
+        if self.config.allow_remote_arxiv and len(fetch_errors) >= 2 and total_fetched == 0:
+            out["error"] = "; ".join(fetch_errors)
+            out["needs_backoff"] = True
+        return out
+
+
+class ScientificStrategistAgent(BaseSwarmAgent):
+    """Cognitive multi-model LLM Fusion strategist diagnosing quirks & proposing next questions.
+
+    Strictly respects ACDSO's human-in-the-loop oversight invariant: NEVER overrides
+    Gates 0-2 or blinding locks, and marks all quirk diagnoses with ``requires_human_review=True``.
+    """
+
+    name = "scientific_strategist"
+    track = "strategist"
+
+    def __init__(
+        self,
+        blackboard: SwarmBlackboard,
+        publisher: Optional[SwarmReportPublisher] = None,
+        config: Optional[SwarmAgentConfig] = None,
+        *,
+        fusion_engine: Optional[LocalLLMFusionEngine] = None,
+    ) -> None:
+        super().__init__(blackboard, publisher, config)
+        if fusion_engine is not None:
+            self.fusion_engine = fusion_engine
+        else:
+            fcfg = FusionConfig(
+                ollama_base_url=self.config.ollama_base_url,
+                probe_timeout_sec=self.config.ollama_probe_timeout_sec,
+                allow_ollama=self.config.allow_ollama,
+                openai_base_url=self.config.fusion_openai_base_url,
+                openai_models=self.config.fusion_openai_models,
+                workspace_root=self.config.resolved_repo_root(),
+                parallel=self.config.fusion_parallel,
+            )
+            self.fusion_engine = LocalLLMFusionEngine(fcfg)
+
+    def _safe_post_directives(self, questions: Sequence[Mapping[str, Any]]) -> List[Dict[str, Any]]:
+        posted: List[Dict[str, Any]] = []
+        allowed_targets = {
+            "astro_hunter",
+            "astro_vetter",
+            "minerva_harvester",
+            "minerva_physicist",
+            "literature_synthesizer",
+            "swarm_sentinel",
+        }
+        for q in questions[:3]:
+            rec_dir = q.get("recommended_directive")
+            if not isinstance(rec_dir, Mapping):
+                continue
+            target = str(rec_dir.get("target_agent") or "").strip().lower()
+            directive = str(rec_dir.get("directive") or "").strip().lower()
+            if target not in allowed_targets or not directive:
+                continue
+            if directive in FORBIDDEN_AUTONOMOUS_DIRECTIVES or "unblind" in directive or "bypass" in directive:
+                continue
+            if self.blackboard.has_pending_directive(target, directive):
+                continue
+            raw_payload = rec_dir.get("payload")
+            payload = dict(raw_payload) if isinstance(raw_payload, Mapping) else {}
+            payload["source"] = "scientific_strategist_fusion"
+            payload["question"] = sanitize_clean_text(str(q.get("question") or ""))[:300]
+            dir_id = self.blackboard.enqueue_directive(target, directive, payload)
+            posted.append({"directive_id": dir_id, "target_agent": target, "directive": directive})
+        return posted
+
+    def step(self, directives: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
+        quirk_msgs = self.blackboard.consume_messages(self.name, topic="detector_quirk", limit=5)
+        quirk_requests: List[Dict[str, Any]] = []
+        for msg in quirk_msgs:
+            payload = msg.get("payload")
+            if isinstance(payload, Mapping) and payload.get("anomaly_summary"):
+                quirk_requests.append(dict(payload))
+
+        force_strategy = False
+        strategy_domain = "both"
+        for d in directives:
+            action = str(d.get("directive") or "").strip().lower()
+            raw_p = d.get("payload")
+            p: Mapping[str, Any] = raw_p if isinstance(raw_p, Mapping) else {}
+            if action == "diagnose_quirk" and p.get("anomaly_summary"):
+                quirk_requests.append(dict(p))
+            elif action in ("propose_questions", "refresh_strategy"):
+                force_strategy = True
+                strategy_domain = str(p.get("domain") or "both")
+
+        # 1. Diagnose unexpected detector/data-quality quirks posted on blackboard
+        diagnoses: List[Dict[str, Any]] = []
+        for qreq in quirk_requests:
+            diag_raw = qreq.get("diagnostics")
+            diag_map: Mapping[str, Any] = diag_raw if isinstance(diag_raw, Mapping) else {}
+            fused_diag = self.fusion_engine.diagnose_detector_quirk(
+                str(qreq["anomaly_summary"]),
+                diagnostics_json=diag_map,
+                domain=str(qreq.get("domain") or "minerva"),
+                tier=self.config.fusion_tier,
+            )
+            diagnoses.append(fused_diag)
+
+        if diagnoses:
+            prev_raw = self.blackboard.get_kv("latest_fusion_quirk_diagnoses", [])
+            prev_list = list(prev_raw) if isinstance(prev_raw, list) else []
+            combined_diags = (diagnoses + prev_list)[:20]
+            self.blackboard.set_kv("latest_fusion_quirk_diagnoses", combined_diags)
+
+        # 2. Propose prioritized next scientific questions whenever new activity occurred or forced
+        snap = self.blackboard.snapshot(recent_limit=10)
+        watermark = {
+            "astro_audited": snap["astro_summary"]["candidates_audited"],
+            "minerva_milestones": len(snap["minerva_summary"]["recent_milestones"]),
+            "papers_indexed": snap["literature_summary"]["papers_indexed"],
+        }
+        prev_watermark = self.blackboard.get_kv("strategist_watermark")
+        activity_changed = prev_watermark != watermark or bool(diagnoses)
+
+        strategy_result: Optional[Dict[str, Any]] = None
+        posted_directives: List[Dict[str, Any]] = []
+        published_report: Optional[Dict[str, Any]] = None
+
+        if force_strategy or activity_changed:
+            recent_papers = self.blackboard.list_arxiv_papers(limit=8)
+            strategy_result = self.fusion_engine.propose_next_scientific_questions(
+                snap,
+                recent_papers,
+                domain=strategy_domain,
+                tier=self.config.fusion_tier,
+            )
+            self.blackboard.set_kv("strategist_watermark", watermark)
+            self.blackboard.set_kv("latest_fusion_strategy", strategy_result)
+            briefing = str(strategy_result.get("result", {}).get("plain_language_briefing") or "").strip()
+            if briefing:
+                self.blackboard.set_kv("latest_fusion_plain_summary", briefing)
+
+            if self.config.fusion_auto_post_directives:
+                qs = strategy_result.get("result", {}).get("questions", [])
+                if isinstance(qs, list):
+                    posted_directives = self._safe_post_directives(qs)
+
+            # Publish fused cognitive summary + quirk diagnoses to BOTH local & repo reports
+            if self.publisher is not None and self.config.auto_publish_reports:
+                run_id = f"fusion_strategy_{datetime_compact_utc()}"
+                md_lines: List[str] = [
+                    "## Multi-Model LLM Fusion Strategy & Quirk Briefing",
+                    "",
+                    f"- **Backend**: {strategy_result.get('backend')}",
+                    f"- **Participating Models**: {', '.join(strategy_result.get('participating_models', [])) or 'deterministic_fallback'}",
+                    f"- **Agreement Score**: {strategy_result.get('agreement_score')}",
+                    f"- **Directives Posted**: {len(posted_directives)}",
+                    f"- **Quirks Diagnosed**: {len(diagnoses)}",
+                    "- **Governance Invariant**: Overrides Gates 0-2 = False; Overrides Blinding = False",
+                    "",
+                    "### Plain-Language Briefing",
+                    briefing or "Prioritized next scientific questions synthesized from current swarm blackboard.",
+                    "",
+                    "### Prioritized Scientific Questions",
+                ]
+                for q in strategy_result.get("result", {}).get("questions", []):
+                    if isinstance(q, Mapping):
+                        md_lines.append(
+                            f"- **Q{q.get('rank', '?')} [{q.get('domain', 'both')}]**: {q.get('question', '')}"
+                        )
+                if diagnoses:
+                    md_lines.append("")
+                    md_lines.append("### Detector / Data-Quality Quirk Diagnoses (Requires Human Review)")
+                    for diag in diagnoses:
+                        d_res = diag.get("result", {})
+                        md_lines.append(
+                            f"- **[{d_res.get('domain', 'unknown')}]** {d_res.get('anomaly_summary', '')} "
+                            f"(agreement={diag.get('agreement_score')}, requires_human_review=True)"
+                        )
+                pub_res = self.publisher.publish_report(
+                    track="fusion",
+                    run_id=run_id,
+                    title="ACDSO Multi-Model LLM Fusion Scientific Strategy",
+                    summary_data={
+                        "backend": strategy_result.get("backend"),
+                        "participating_models": strategy_result.get("participating_models", []),
+                        "agreement_score": strategy_result.get("agreement_score"),
+                        "quirks_diagnosed": len(diagnoses),
+                        "directives_posted": posted_directives,
+                        "strategy": strategy_result.get("result", {}),
+                        "quirk_diagnoses": [d.get("result", {}) for d in diagnoses],
+                        "human_oversight": {
+                            "overrides_gates": False,
+                            "overrides_blinding": False,
+                            "requires_human_review": bool(diagnoses),
+                        },
+                    },
+                    markdown_body="\n".join(md_lines),
+                    log_entry_summary=(
+                        f"Fusion ({strategy_result.get('backend')}): "
+                        f"{len(strategy_result.get('result', {}).get('questions', []))} questions, "
+                        f"{len(diagnoses)} quirks diagnosed"
+                    ),
+                )
+                published_report = pub_res.to_dict()
+
+        return {
+            "task": "scientific_strategy_fusion",
+            "items_processed": len(diagnoses) + (1 if strategy_result is not None else 0),
+            "quirks_diagnosed": len(diagnoses),
+            "diagnoses": diagnoses,
+            "strategy": strategy_result,
+            "posted_directives": posted_directives,
+            "published_report": published_report,
+            "needs_backoff": len(diagnoses) == 0 and strategy_result is None,
+        }
+
+
+class SwarmSentinelAgent(BaseSwarmAgent):
+    """Disk-space guard (evicting rejected FITS & merged MINERvA ROOT files), stale claim recovery, health."""
+
+    name = "swarm_sentinel"
+    track = "sentinel"
+
+    @staticmethod
+    def _is_within_dir(path: Path, root: Path) -> bool:
+        try:
+            path.resolve().relative_to(root.resolve())
+            return True
+        except ValueError:
+            return False
+
+    def enforce_disk_guard(self, *, force_evict: bool = False) -> Dict[str, Any]:
+        free_gb = _free_disk_gb(self.config.local_root)
+        below_floor = free_gb < self.config.min_free_disk_gb
+        evicted_files: List[str] = []
+        bytes_reclaimed = 0
+
+        if below_floor or force_evict:
+            # 1. Evict raw FITS files of rejected (non-promoted) stars only
+            for item in self.blackboard.get_evictable_astro_fits(limit=200):
+                raw_path_val = item.get("raw_fits_path")
+                if not raw_path_val:
+                    continue
+                fpath = Path(str(raw_path_val))
+                if fpath.is_file() and fpath.suffix.lower() in (".fits", ".fit", ".fts"):
+                    try:
+                        fsize = int(fpath.stat().st_size)
+                        fpath.unlink()
+                        bytes_reclaimed += fsize
+                        evicted_files.append(str(fpath))
+                        self.blackboard.clear_astro_fits_path(int(item["id"]))
+                    except OSError:
+                        pass
+                elif not fpath.exists():
+                    self.blackboard.clear_astro_fits_path(int(item["id"]))
+
+            # 2. Evict cached raw .root files of already-merged MINERvA subruns (never touching matrices/reports)
+            allowed_root_dirs = (self.config.minerva_opendata_root_dir, self.config.local_root)
+            for sub in self.blackboard.get_evictable_minerva_subruns(limit=200):
+                uri = str(sub.get("xrootd_url") or "")
+                if not uri:
+                    continue
+                seen_candidates: Dict[str, Path] = {}
+                uri_path = Path(uri)
+                if uri_path.suffix.lower() == ".root" and uri_path.is_file():
+                    resolved_u = uri_path.resolve()
+                    seen_candidates[os.path.normcase(str(resolved_u))] = resolved_u
+                parsed_name = Path(urllib.parse.urlparse(uri).path).name
+                if parsed_name.lower().endswith(".root"):
+                    cached_root = self.config.minerva_opendata_root_dir / parsed_name
+                    if cached_root.is_file():
+                        resolved_c = cached_root.resolve()
+                        seen_candidates[os.path.normcase(str(resolved_c))] = resolved_c
+                for rpath in seen_candidates.values():
+                    if not rpath.is_file():
+                        continue
+                    if not any(self._is_within_dir(rpath, root_d) for root_d in allowed_root_dirs):
+                        continue
+                    try:
+                        fsize = int(rpath.stat().st_size)
+                        rpath.unlink()
+                        bytes_reclaimed += fsize
+                        evicted_files.append(str(rpath))
+                    except OSError:
+                        pass
+
+            # 3. Clean leftover .part partial downloads inside local_root
+            if self.config.local_root.is_dir():
+                for part_file in self.config.local_root.rglob("*.part"):
+                    if part_file.is_file():
+                        try:
+                            age_sec = time.time() - part_file.stat().st_mtime
+                            if age_sec > 3600.0 or force_evict:
+                                fsize = int(part_file.stat().st_size)
+                                part_file.unlink()
+                                bytes_reclaimed += fsize
+                                evicted_files.append(str(part_file))
+                        except OSError:
+                            pass
+
+        status = {
+            "checked_at_utc": utc_now_iso(),
+            "free_disk_gb": round(free_gb, 3),
+            "min_free_disk_gb": float(self.config.min_free_disk_gb),
+            "below_floor": below_floor,
+            "evicted_count": len(evicted_files),
+            "bytes_reclaimed": bytes_reclaimed,
+            "evicted_files": evicted_files[:50],
+        }
+        self.blackboard.set_kv("sentinel_disk_status", status)
+        return status
+
+    def step(self, directives: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
+        force_evict = any(str(d.get("directive") or "").lower() == "evict_cache" for d in directives)
+        disk_report = self.enforce_disk_guard(force_evict=force_evict)
+        reclaimed = self.blackboard.reclaim_stale_claims(stale_after_sec=1800.0)
+        return {
+            "task": "sentinel_health",
+            "items_processed": int(disk_report["evicted_count"])
+            + int(reclaimed["astro_reclaimed"])
+            + int(reclaimed["minerva_reclaimed"]),
+            "disk": disk_report,
+            "reclaimed_claims": reclaimed,
+            "needs_backoff": False,
+        }

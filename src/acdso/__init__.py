@@ -80,6 +80,9 @@ _LAZY_SUBMODULES = frozenset({
     "physics",
     # Exoplanet Transit Detection & False-Positive Vetting Suite
     "astro",
+    # Non-Sleeping 24/7 Autonomous Scientific Discovery Swarm & Global MCP Server
+    "swarm",
+    "mcp",
 })
 
 _LAZY_ATTRS: Dict[str, Tuple[str, str]] = {
@@ -752,5 +755,8 @@ __all__ = [
     "run_injection_recovery_closure",
     "generate_astro_report",
     "run_astro_cli",
+    # Autonomous 24/7 Scientific Discovery Swarm & Global MCP Server
+    "swarm",
+    "mcp",
 ]
 
