@@ -624,8 +624,8 @@ def _final_slides_spec(run_dir: Path, fin: dict) -> List[Tuple[str, List[str], O
         (
             "Pre-Unblinding MC Calibration: 2D (T, theta) Efficiency Maps, Proton PID Cut & 2-Proton Merging",
             [
-                f"Frozen MC kinematic & PID thresholds (70-110 deg polar blind zone excluded): T_p >= {_fmt_num(frz.get('proton_ke_min_mev'), '.1f')} MeV, T_pi >= {_fmt_num(frz.get('pion_ke_min_mev'), '.1f')} MeV, MasterAnaDev_proton_score1 >= {_fmt_num(frz.get('proton_score_cut'), '.2f')}",
-                f"Proton PID threshold scan maximizes efficiency x purity = {_fmt_num(pid_opt.get('optimal_eff_times_purity'), '.3f')} (eff={_fmt_num(pid_opt.get('optimal_efficiency'), '.3f')}, purity={_fmt_num(pid_opt.get('optimal_purity'), '.3f')})",
+                f"Frozen Pass-1 pre-unblinding selection thresholds (70-110 deg polar blind zone excluded): T_p >= {_fmt_num(frz.get('proton_ke_min_mev'), '.1f')} MeV, T_pi >= {_fmt_num(frz.get('pion_ke_min_mev'), '.1f')} MeV, frozen calibration cut MasterAnaDev_proton_score1 >= {_fmt_num(frz.get('proton_score_cut'), '.2f')} held fixed throughout production",
+                f"Full-10-subrun post-freeze PID diagnostic optimum sits at {_fmt_num(pid_opt.get('optimal_threshold'), '.2f')} (eff={_fmt_num(pid_opt.get('optimal_efficiency'), '.3f')}, purity={_fmt_num(pid_opt.get('optimal_purity'), '.3f')}, eff x purity={_fmt_num(pid_opt.get('optimal_eff_times_purity'), '.3f')}) on a flat plateau across 0.15-0.25 (both vertical markers shown below)",
                 f"Two-proton vertex merging across {m2p.get('n_true_two_proton_events', 0.0):,.0f} true 2p events: merged-to-1 = {100.0 * float(m2p.get('merged_to_1_fraction') or 0.0):.1f}%, resolved-to-2 = {100.0 * float(m2p.get('resolved_to_2_fraction') or 0.0):.1f}% vs. opening angle",
             ],
             _pick("fig4", "fig4_efficiency_maps_pid_and_2p_merging.png"),

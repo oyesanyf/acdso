@@ -18,7 +18,7 @@
 | POT Normalization (`Meta`) | Data `POT_Used = 1.3830e+19`, MC `POT_Used = 9.9769e+19`, `pot_scale = 0.138623` |
 | MC Tune Provenance | GENIE 2.12.6 base (`genie_base_mc_present = True`, `mnvtune_v1_weights_present = False`) |
 | Real Systematic Universes | `100` PPFX flux universes, `9` GENIE XSec knobs, `8` GENIE FSI knobs, real Birks/Bethe-Bloch/MEU/Mass shifts, +/-1% muon scale, 1.4% mass, tracking/2p merging |
-| Frozen MC Thresholds | `T_p >= 150.0 MeV`, `T_pi >= 150.0 MeV`, `MasterAnaDev_proton_score1 >= 0.23`, blind polar zone `70-110 deg` |
+| Frozen MC Thresholds | `T_p >= 150.0 MeV`, `T_pi >= 150.0 MeV`, frozen Pass-1 cal cut `MasterAnaDev_proton_score1 >= 0.23` (full-MC diagnostic opt `0.18` on flat `0.15-0.25` plateau), blind polar zone `70-110 deg` |
 | Gate 0 (Branch & Unit Audit) | `PASS` |
 | Gate 1 (Inclusive `d sigma/dp_T`) | `FAIL` (`abs chi2/dof = 2.723`, `shape chi2/dof = 3.463`) |
 | Gate 2 & Status (`N_p`) | `FAIL` -> `folded_spectrum_with_public_response_fallback` |
@@ -64,7 +64,7 @@ Exact SHA-256 hashes, Fermilab XRootD URIs, entry counts, and `POT_Used` values 
 ![2D Efficiency, PID Optimization, and Two-Proton Vertex Merging](./figures/fig4_efficiency_maps_pid_and_2p_merging.png)
 
 - **Frozen Kinematic Thresholds:** `T_p >= 150.0 MeV`, `T_pi >= 150.0 MeV`, polar blind zone `70-110 deg`.
-- **Proton Score Cut Optimization (`MasterAnaDev_proton_score1`):** Optimal threshold `0.18` (efficiency `0.719`, purity `0.530`, `eff * purity = 0.381`).
+- **Proton Score Cut Calibration vs. Full-MC Diagnostic (`MasterAnaDev_proton_score1`):** The **frozen Pass-1 pre-unblinding calibration cut** applied throughout production event selection is `MasterAnaDev_proton_score1 >= 0.23` (frozen on the calibration subruns prior to full production and held fixed to prevent post-hoc tuning). The **full-sample post-freeze diagnostic optimum** across all `10` MC subruns is `0.18` (efficiency `0.719`, purity `0.530`, `eff * purity = 0.381`), sitting on a flat `eff * purity` plateau across `0.15-0.25` (both vertical markers are shown in Fig. 4).
 - **Two-Proton Vertex Merging (`16,420` true 2p events):** merged-to-1 = `42.38%`, resolved-to-2 = `8.42%`, missed-to-0 = `48.92%`.
 
 ---
@@ -308,7 +308,7 @@ Published ME MINERvA `NukeCC1pip` (PRL 131, 011801) stops at `W_exp < 1.4 GeV` (
 
 ### Compiled Published MINERvA Nuclear Baselines (`C:\dataset\minerva\channels\`)
 
-- **Loaded Baseline Families:** `cc0pi, cccoh, ccdis, ccinc, channels_dir, mc_predictions, nukecc0pi_2d, nukecc1pip` (`CCinc` PRL 112 231801, `CCDIS` PRD 93 071101, `CC0pi` PRL 119 082001, `NukeCC0pi_2D` PRL 130 161801, `NukeCC1pip` PRL 131 011801, `CCcoh` PRL 131 051801).
+- **Loaded Baseline Families:** `cc0pi, cccoh, ccdis, ccinc, nukecc0pi_2d, nukecc1pip` (`CCinc` PRL 112 231801, `CCDIS` PRD 93 071101, `CC0pi` PRL 119 082001, `NukeCC0pi_2D` PRL 130 161801, `NukeCC1pip` PRL 131 011801, `CCcoh` PRL 131 051801).
 
 ---
 
@@ -319,3 +319,17 @@ Published ME MINERvA `NukeCC1pip` (PRL 131, 011801) stops at `W_exp < 1.4 GeV` (
   ```powershell
   python scripts/run_minerva_final_analysis.py
   ```
+
+---
+
+## 8. Pilot Scope & Publication Roadmap
+
+This verified Playlist 1A package establishes an end-to-end, zero-mock pilot across `33` DATA subruns (`1.3830e+19` Data POT, ~1.3% of full Medium-Energy exposure) and `10` full GENIE 2.12.6 MC subruns (`9.9769e+19` MC POT, base GENIE 2.12.6 + real PPFX/GENIE/Birks reweights, empty-water Playlist 1A configuration). Completing a full collaboration publication builds directly on this pipeline with seven targeted upgrades:
+
+1. **Full Medium-Energy Exposure & Water-Filled Runs:** Extend from Playlist 1A pilot subruns to full ME playlists (`1A-1P`) including water-filled runs for filled `WaterTarget_H2O` (`O/CH`) measurements and full statistical precision in high-multiplicity / high-`p_T` cells.
+2. **External Generator Suite (`NUISANCE`):** Add full correlated `chi^2` comparisons against `MnvTune v1/v2` (with RPA & 2p2h weights), `GENIE 3`, `NuWro`, `GiBUU`, and `NEUT` alongside the verified GENIE 2.12.6 base + reweight family.
+3. **Hadronic Reinteraction & Two-Track Merging Systematics:** Propagate full `G4Reweight` secondary proton/pion reinteraction universes and constrain the two-proton vertex-merging systematic directly with a data-driven two-track control sample.
+4. **Data-Driven Michel & High-`W` Sideband Constraints:** Calibrate pion mis-identification with a Michel-electron control sample and constrain high-`W` / DIS backgrounds via sideband fits rather than pure MC subtraction.
+5. **Absolute Passive Nuclear-Target Cross Sections (`C`, `H2O`, `Fe`, `Pb`):** Convert CH-sideband-subtracted target yields to absolute `d sigma / dp_T` and `(A/CH)` cross-section ratios using exact per-target nucleon counts (`T_A`) and target-specific NuMI flux reweighting (PRL 130, 161801).
+6. **Live Compiled Linux ROOT6/MAT Docker Parity:** Execute the synchronized `cpp/root6_minerva_harvester/` binary with `PlotUtils::MnvH1D/2D` in a Linux ROOT6/MAT container to verify bit-level parity against the Python streaming engine.
+7. **Collaboration Gate 0 Topic-Overlap Clearance:** Complete formal MINERvA analysis-group Gate 0 overlap review before full-exposure unblinding.

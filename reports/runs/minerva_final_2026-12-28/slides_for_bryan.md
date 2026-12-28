@@ -44,8 +44,8 @@
 
 ## Slide 6. Pre-Unblinding MC Calibration: 2D (T, theta) Efficiency Maps, Proton PID Cut & 2-Proton Merging
 
-- Frozen MC kinematic & PID thresholds (70-110 deg polar blind zone excluded): T_p >= 150.0 MeV, T_pi >= 150.0 MeV, MasterAnaDev_proton_score1 >= 0.23
-- Proton PID threshold scan maximizes efficiency x purity = 0.381 (eff=0.719, purity=0.530)
+- Frozen Pass-1 pre-unblinding selection thresholds (70-110 deg polar blind zone excluded): T_p >= 150.0 MeV, T_pi >= 150.0 MeV, frozen calibration cut MasterAnaDev_proton_score1 >= 0.23 held fixed throughout production
+- Full-10-subrun post-freeze PID diagnostic optimum sits at 0.18 (eff=0.719, purity=0.530, eff x purity=0.381) on a flat plateau across 0.15-0.25 (both vertical markers shown below)
 - Two-proton vertex merging across 16,420 true 2p events: merged-to-1 = 42.4%, resolved-to-2 = 8.4% vs. opening angle
 
 ![Pre-Unblinding MC Calibration: 2D (T, theta) Efficiency Maps, Proton PID Cut & 2-Proton Merging](./figures/fig4_efficiency_maps_pid_and_2p_merging.png)

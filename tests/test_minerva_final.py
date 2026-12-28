@@ -448,24 +448,26 @@ def test_final_slides_deck_has_exactly_12_declarative_slides(tmp_path: Path) -> 
 
     dummy_fin = {
         "sample_provenance": {
-            "n_data_subruns": 35,
+            "n_data_subruns": 33,
             "n_mc_subruns": 10,
-            "data_tracker_ch_selected": 30000,
-            "mc_reco_entries": 1800000,
-            "mc_truth_entries": 5400000,
+            "data_reco_entries": 429836,
+            "data_tracker_ch_selected": 55426,
+            "mc_reco_entries": 1864934,
+            "mc_truth_entries": 5441363,
+            "mc_tracker_ch_selected": 437720,
             "n_ppfx_flux_universes": 100,
             "genie_xsec_knobs_active": ["MaCCQE", "MaRES"],
             "genie_fsi_knobs_active": ["FrAbs_N"],
         },
         "pot": {"data_POT_Used": 1.6e19, "mc_POT_Used": 1.0e20},
-        "frozen_selection_thresholds": {"proton_ke_min_mev": 120.0, "pion_ke_min_mev": 65.0, "proton_score_cut": 0.20},
+        "frozen_selection_thresholds": {"proton_ke_min_mev": 150.0, "pion_ke_min_mev": 150.0, "proton_score_cut": 0.23},
         "gate0": {"passed": True},
         "gate1": {
             "observables": {"enu_reco": {"data_counts": [100.0], "mc_base_pot_scaled": [100.0], "reduced_chi2": 1.0}},
             "reference_comparison": {"gate1_verdict": {"passed": True, "details": {"chi2_summary": {"absolute": {"reduced_chi2": 0.8}, "shape_only": {"reduced_chi2": 0.7}}}}},
         },
         "efficiency_pid_and_merging": {
-            "proton_score_optimization": {"optimal_eff_times_purity": 0.5, "optimal_efficiency": 0.7, "optimal_purity": 0.71},
+            "proton_score_optimization": {"optimal_threshold": 0.18, "optimal_eff_times_purity": 0.381, "optimal_efficiency": 0.719, "optimal_purity": 0.530},
             "two_proton_vertex_merging": {"n_true_two_proton_events": 1000.0, "merged_to_1_fraction": 0.3, "resolved_to_2_fraction": 0.5},
         },
         "channels": {
@@ -481,6 +483,17 @@ def test_final_slides_deck_has_exactly_12_declarative_slides(tmp_path: Path) -> 
                 "Pb": {"data_net": 2500.0, "data_net_err": 70.0, "mc_net_pot_scaled": 2400.0, "double_ratio_data_over_mc": 1.04, "double_ratio_err": 0.04},
             },
         },
+        "published_nuclear_suite": {
+            "channels_dir": "C:/dataset/minerva/channels",
+            "mc_predictions": {},
+            "mc_target_summary": {},
+            "cc0pi": {},
+            "cccoh": {},
+            "ccdis": {},
+            "ccinc": {},
+            "nukecc0pi_2d": {},
+            "nukecc1pip": {},
+        },
     }
     slides = mod._final_slides_spec(tmp_path, dummy_fin)
     assert len(slides) == 12
@@ -489,9 +502,22 @@ def test_final_slides_deck_has_exactly_12_declarative_slides(tmp_path: Path) -> 
     html_text = html_path.read_text(encoding="utf-8")
     assert "## Slide 1." in md_text and "## Slide 12." in md_text and "## Slide 13." not in md_text
     assert "Slide 1 / 12" in html_text and "Slide 12 / 12" in html_text
+    assert "0.23" in md_text and "0.18" in md_text
     assert "https://github.com/oyesanyf/acdso" in md_text
     assert '<a href="https://github.com/oyesanyf/acdso"' in html_text
     assert "https://github.com/oyesanyf/acdso/blob/main/docs/minerva_final/README.md" in html_text
     assert "https://github.com/oyesanyf/acdso/tree/main/cpp/root6_minerva_harvester" in html_text
     assert "?" not in md_text  # Strictly declarative, zero questions asking Bryan for directions
+
+    # Also verify build_final_readme cleanly handles Nit #1 (0.23 vs 0.18), Nit #2 (filtered baseline keys), and Section 8 Roadmap
+    run_path = Path(__file__).resolve().parents[1] / "scripts" / "run_minerva_final_analysis.py"
+    run_spec = importlib.util.spec_from_file_location("run_minerva_final_analysis", run_path)
+    assert run_spec is not None and run_spec.loader is not None
+    run_mod = importlib.util.module_from_spec(run_spec)
+    run_spec.loader.exec_module(run_mod)
+    readme_text = run_mod.build_final_readme(dummy_fin)
+    assert "0.23" in readme_text and "0.18" in readme_text
+    assert "`cc0pi, cccoh, ccdis, ccinc, nukecc0pi_2d, nukecc1pip`" in readme_text
+    assert "channels_dir" not in readme_text and "mc_predictions" not in readme_text
+    assert "## 8. Pilot Scope & Publication Roadmap" in readme_text
 
