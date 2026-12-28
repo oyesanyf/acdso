@@ -654,8 +654,10 @@ class SwarmCoordinator:
                     "physicist": phys,
                 }
             if track == "literature":
-                lit = self.literature_synthesizer.run_cycle()
+                # Run cognitive strategist FIRST so LiteratureSynthesizerAgent embeds the fresh
+                # fused plain-language briefing in the combined digest and writes latest_digest last
                 strat = self.scientific_strategist.run_cycle()
+                lit = self.literature_synthesizer.run_cycle()
                 items = int(lit.get("items_processed") or 0) + int(strat.get("items_processed") or 0)
                 return {
                     "track": "literature",
@@ -819,6 +821,15 @@ class SwarmCoordinator:
 
                     if not due_tracks:
                         due_tracks = list(selected)
+
+                    # Proactively trigger ScientificStrategistAgent whenever pending detector_quirk
+                    # messages await diagnosis (don't wait for literature_interval_sec)
+                    if (
+                        "literature" not in due_tracks
+                        and "strategist" not in due_tracks
+                        and self.blackboard.pending_message_count("scientific_strategist") > 0
+                    ):
+                        due_tracks.append("strategist")
 
                     cycle_res = self.run_once(tracks=due_tracks)
                     cycles_completed += 1

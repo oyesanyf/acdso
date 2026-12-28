@@ -12,7 +12,7 @@ import importlib
 import inspect
 import json
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, Union
 
 from acdso.swarm.agents import (
     DEFAULT_ARXIV_API_URL,
@@ -680,18 +680,32 @@ class AcdsoDiscoveryTools:
         tier: str = "fast_gpu",
     ) -> str:
         """Analyze papers and collaborator emails/notes via local multi-model LLM fusion."""
-        inputs: List[str] = []
+        inputs: List[Union[str, Path]] = []
+        missing_files: List[str] = []
         if content.strip():
             inputs.append(content)
         if file_paths.strip():
             for raw_tok in file_paths.replace("\r", "\n").splitlines():
                 for tok in raw_tok.split(","):
                     cleaned = tok.strip()
-                    if cleaned:
-                        inputs.append(cleaned)
+                    if not cleaned:
+                        continue
+                    p = Path(cleaned)
+                    if not p.is_file():
+                        missing_files.append(str(p))
+                    inputs.append(p)
         if not inputs:
             return strict_json_dumps(
                 {"ok": False, "error": "Provide non-empty content or file_paths."},
+                indent=2,
+            )
+        if missing_files and len(missing_files) == len(inputs):
+            return strict_json_dumps(
+                {
+                    "ok": False,
+                    "error": f"Requested file(s) not found: {', '.join(missing_files)}",
+                    "missing_files": missing_files,
+                },
                 indent=2,
             )
         engine = self._build_fusion_engine()
@@ -829,9 +843,13 @@ class AcdsoDiscoveryTools:
                 rel_parent = rel_p.parent.as_posix().strip(".")
                 if rel_parent:
                     branch_for_path = (
-                        self.publish_branch if rel_parent.startswith("reports/runs/autonomous_24x7") else "main"
+                        self.publish_branch
+                        if rel_parent.startswith(("reports/runs/autonomous_24x7", "docs/autonomous_discoveries"))
+                        else "main"
                     )
                     github_report_url = f"{gh_base['repository']}/tree/{branch_for_path}/{rel_parent}"
+                else:
+                    github_report_url = f"{gh_base['repository']}/blob/main/{rel_p.as_posix()}"
             except ValueError:
                 github_report_url = None
 

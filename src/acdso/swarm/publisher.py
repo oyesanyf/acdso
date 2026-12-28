@@ -586,10 +586,26 @@ class SwarmReportPublisher:
                 tracker.append(str(p_md))
 
             # 3. Standalone HTML report (with clickable GitHub navigation links)
-            html_doc = (
-                sanitize_clean_text(html_body)
-                if html_body is not None
-                else _render_standalone_report_html(
+            if html_body is not None:
+                html_doc = sanitize_clean_text(html_body)
+                if gh_urls["repository"] not in html_doc:
+                    gh_banner = (
+                        "<div class='acdso-gh-banner' style='padding:0.6rem 1rem;background:#161b22;"
+                        "border-bottom:1px solid #30363d;font-family:system-ui,sans-serif;font-size:0.9rem;'>"
+                        f"<a href='{html_lib.escape(gh_urls['repository'])}' target='_blank' rel='noopener noreferrer'>GitHub Repository</a> | "
+                        f"<a href='{html_lib.escape(gh_urls['report_tree'])}' target='_blank' rel='noopener noreferrer'>Published Report on GitHub</a> | "
+                        f"<a href='{html_lib.escape(gh_urls['report_main_tree'])}' target='_blank' rel='noopener noreferrer'>Main Branch Path</a> | "
+                        f"<a href='{html_lib.escape(gh_urls['discovery_log'])}' target='_blank' rel='noopener noreferrer'>Discovery Log</a>"
+                        "</div>\n"
+                    )
+                    body_match = re.search(r"<body[^>]*>", html_doc, flags=re.IGNORECASE)
+                    if body_match is not None:
+                        ins = body_match.end()
+                        html_doc = html_doc[:ins] + "\n" + gh_banner + html_doc[ins:]
+                    else:
+                        html_doc = gh_banner + html_doc
+            else:
+                html_doc = _render_standalone_report_html(
                     title=title,
                     track=safe_track,
                     run_id=safe_run_id,
@@ -599,7 +615,6 @@ class SwarmReportPublisher:
                     figure_rel_paths=figure_rel_paths,
                     github_urls=gh_urls,
                 )
-            )
             for target_dir, tracker in ((local_dir, files_local), (repo_dir, files_repo)):
                 p_html = target_dir / "report.html"
                 p_html.write_text(html_doc, encoding="utf-8")

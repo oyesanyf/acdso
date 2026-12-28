@@ -24,7 +24,10 @@ Safety & Scientific Governance Invariants:
 from __future__ import annotations
 
 import ast
+import email
+from email import policy as email_policy
 import importlib
+import ipaddress
 import json
 import math
 import os
@@ -37,6 +40,8 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import xml.etree.ElementTree as ET
+import zipfile
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -46,7 +51,8 @@ from acdso.swarm.blackboard import sanitize_clean_text, strict_json_dumps, utc_n
 
 DEFAULT_OLLAMA_BASE_URL: str = "http://127.0.0.1:11434"
 DEFAULT_PROBE_TIMEOUT_SEC: float = 0.4
-DEFAULT_CHAT_TIMEOUT_SEC: float = 45.0
+DEFAULT_CHAT_TIMEOUT_SEC: float = 90.0
+DEFAULT_DEEP_CHAT_TIMEOUT_SEC: float = 240.0
 
 # Fail-closed guard blocking accidental external cloud API egress
 BLOCKED_EXTERNAL_CLOUD_HOSTS: frozenset[str] = frozenset(
@@ -64,7 +70,38 @@ BLOCKED_EXTERNAL_CLOUD_HOSTS: frozenset[str] = frozenset(
         "api.fireworks.ai",
         "api.perplexity.ai",
         "api.x.ai",
+        "api-inference.huggingface.co",
+        "router.huggingface.co",
+        "api.replicate.com",
+        "api.cerebras.ai",
+        "api.sambanova.ai",
+        "dashscope.aliyuncs.com",
+        "api.moonshot.cn",
+        "open.bigmodel.cn",
+        "api.siliconflow.cn",
+        "integrate.api.nvidia.com",
+        "models.inference.ai.azure.com",
     }
+)
+
+_BLOCKED_CLOUD_SUFFIXES: Tuple[str, ...] = (
+    ".openai.azure.com",
+    ".amazonaws.com",
+    ".googleapis.com",
+    ".huggingface.co",
+    ".inference.ai.azure.com",
+)
+
+_ALLOWED_PRIVATE_HOST_SUFFIXES: Tuple[str, ...] = (
+    ".localhost",
+    ".local",
+    ".internal",
+    ".lan",
+    ".home.arpa",
+    ".ts.net",
+    ".private",
+    ".corp",
+    ".localdomain",
 )
 
 # Model substrings always skipped for text reasoning / consensus deliberation
@@ -75,6 +112,11 @@ EXCLUDED_MODEL_SUBSTRINGS: Tuple[str, ...] = (
     "llava",
     "-coder",
     "coder:",
+    "codellama",
+    "starcoder",
+    "translategemma",
+    "-vl",
+    ":vl",
     "vision",
     "whisper",
     "clip",
@@ -83,6 +125,7 @@ EXCLUDED_MODEL_SUBSTRINGS: Tuple[str, ...] = (
     "bge-",
     "mxbai",
     "nomic-embed",
+    "all-minilm",
     "snowflake-arctic-embed",
 )
 
@@ -145,6 +188,21 @@ FORBIDDEN_ADAPTER_CALLS: frozenset[str] = frozenset(
 
 FORBIDDEN_ADAPTER_ATTR_CALLS: frozenset[str] = frozenset(
     {
+        "eval",
+        "exec",
+        "compile",
+        "open",
+        "input",
+        "breakpoint",
+        "globals",
+        "locals",
+        "vars",
+        "getattr",
+        "setattr",
+        "delattr",
+        "dir",
+        "memoryview",
+        "format_map",
         "system",
         "popen",
         "Popen",
@@ -170,6 +228,75 @@ FORBIDDEN_ADAPTER_ATTR_CALLS: frozenset[str] = frozenset(
         "request",
         "load",
         "loads_unsafe",
+        "loadtxt",
+        "savetxt",
+        "genfromtxt",
+        "fromfile",
+        "tofile",
+        "save",
+        "savez",
+        "savez_compressed",
+        "memmap",
+        "read_csv",
+        "to_csv",
+        "read_pickle",
+        "to_pickle",
+        "read_json",
+        "to_json",
+        "read_parquet",
+        "to_parquet",
+        "read_html",
+        "to_html",
+        "read_sql",
+        "to_sql",
+        "read_excel",
+        "to_excel",
+        "read_hdf",
+        "to_hdf",
+        "read_feather",
+        "to_feather",
+        "read_table",
+        "read_fwf",
+        "read_clipboard",
+        "to_clipboard",
+        "ctypes",
+        "ctypeslib",
+        "f2py",
+        "distutils",
+    }
+)
+
+FORBIDDEN_INTROSPECTION_ATTRS: frozenset[str] = frozenset(
+    {
+        "gi_frame",
+        "gi_code",
+        "gi_yieldfrom",
+        "cr_frame",
+        "cr_code",
+        "cr_await",
+        "ag_frame",
+        "ag_code",
+        "tb_frame",
+        "tb_next",
+        "f_back",
+        "f_builtins",
+        "f_globals",
+        "f_locals",
+        "f_code",
+        "f_trace",
+        "co_code",
+        "co_consts",
+        "func_globals",
+        "func_code",
+        "im_func",
+        "im_self",
+    }
+)
+
+ALLOWED_ADAPTER_SUBMODULES: frozenset[str] = frozenset(
+    {
+        "collections.abc",
+        "numpy.typing",
     }
 )
 
@@ -191,6 +318,9 @@ FORBIDDEN_DUNDER_ATTRS: frozenset[str] = frozenset(
         "__reduce__",
         "__reduce_ex__",
         "__getattribute__",
+        "__traceback__",
+        "__cause__",
+        "__context__",
     }
 )
 
@@ -372,20 +502,66 @@ def measure_runtime_free_memory() -> Tuple[float, float]:
 
 
 def is_external_cloud_url(url: str) -> bool:
-    """Return True if ``url`` targets a known external cloud LLM API hostname."""
+    """Fail-closed check returning True unless ``url`` is an HTTP(S) local/private self-hosted endpoint.
+
+    Blocks non-HTTP(S) schemes (e.g. ``file://``, ``ftp://``), cloud metadata/link-local SSRF
+    ranges (``169.254.0.0/16``, ``fe80::/10``, ``0.0.0.0``, ``::``), known cloud LLM APIs,
+    and all publicly routable IP addresses or internet domains.
+    """
     try:
         parsed = urllib.parse.urlparse(url.strip())
+        scheme = (parsed.scheme or "").lower()
         host = (parsed.hostname or "").lower().strip(".")
     except Exception:
         return True
-    if not host:
+    if scheme not in ("http", "https") or not host:
         return True
     if host in BLOCKED_EXTERNAL_CLOUD_HOSTS:
         return True
     for blocked in BLOCKED_EXTERNAL_CLOUD_HOSTS:
         if host.endswith("." + blocked):
             return True
-    return False
+    for blocked_suf in _BLOCKED_CLOUD_SUFFIXES:
+        if host.endswith(blocked_suf):
+            return True
+
+    # Strip IPv6 zone identifier (e.g. fe80::1%eth0) before mathematical IP parsing
+    host_ip_cand = host.split("%", 1)[0]
+    ip_obj: Optional[Union[ipaddress.IPv4Address, ipaddress.IPv6Address]] = None
+    try:
+        ip_obj = ipaddress.ip_address(host_ip_cand)
+    except ValueError:
+        ip_obj = None
+
+    if ip_obj is not None:
+        if isinstance(ip_obj, ipaddress.IPv6Address) and ip_obj.ipv4_mapped is not None:
+            ip_obj = ip_obj.ipv4_mapped
+        # Explicitly reject unspecified, link-local/cloud-metadata, and multicast first
+        if ip_obj.is_unspecified or ip_obj.is_link_local or ip_obj.is_multicast:
+            return True
+        # Check loopback BEFORE is_reserved (Python's IPv6Address('::1').is_reserved is True)
+        if ip_obj.is_loopback:
+            return False
+        if ip_obj.is_reserved:
+            return True
+        if isinstance(ip_obj, ipaddress.IPv4Address):
+            cgnat_net = ipaddress.IPv4Network("100.64.0.0/10")
+            if ip_obj in cgnat_net:
+                return False
+            return not ip_obj.is_private
+        # IPv6: allow only ULA (fc00::/7); loopback/link-local/unspecified handled above
+        ula_net = ipaddress.IPv6Network("fc00::/7")
+        return ip_obj not in ula_net
+
+    # Non-IP hostname: allow ONLY localhost, single-label internal hostnames, or explicit private suffixes
+    if host == "localhost" or host == "host.docker.internal":
+        return False
+    if "." not in host:
+        return False
+    for allowed_suf in _ALLOWED_PRIVATE_HOST_SUFFIXES:
+        if host.endswith(allowed_suf):
+            return False
+    return True
 
 
 def infer_model_family(model_name: str) -> str:
@@ -525,6 +701,7 @@ class FusionConfig:
     ollama_base_url: str = DEFAULT_OLLAMA_BASE_URL
     probe_timeout_sec: float = DEFAULT_PROBE_TIMEOUT_SEC
     chat_timeout_sec: float = DEFAULT_CHAT_TIMEOUT_SEC
+    deep_chat_timeout_sec: Optional[float] = None
     allow_ollama: bool = True
     openai_base_url: Optional[str] = None
     openai_models: Tuple[str, ...] = ()
@@ -582,7 +759,8 @@ def compute_memory_budget_params_b(
     if tier_norm == "deep":
         return hard_max, hard_max
 
-    # fast_gpu tier prefers models fitting cleanly inside <= 6-10B GPU VRAM budget
+    # fast_gpu tier prefers models fitting cleanly inside <= 10B GPU/workstation budget
+    # (never downgrading to 1.5B-3B on >=12 GB free RAM hosts when Ollama already holds one model in VRAM)
     if free_vram_mb >= 24576.0:
         pref_max = min(hard_max, 34.0)
     elif free_vram_mb >= 14336.0:
@@ -622,6 +800,15 @@ def select_diverse_fusion_panel(
             continue
 
         if spec.backend == "ollama":
+            if spec.params_b is None and spec.size_gb is None and free_ram_gb < 12.0:
+                rejected.append(
+                    {
+                        "model": spec.name,
+                        "backend": spec.backend,
+                        "reason": "oom_unknown_model_size_under_low_ram",
+                    }
+                )
+                continue
             if spec.params_b is not None:
                 if spec.params_b > hard_max:
                     rejected.append(
@@ -877,6 +1064,23 @@ def probe_openai_compatible_backend(
 # ---------------------------------------------------------------------------
 
 
+_FORMAT_TRAVERSAL_RE = re.compile(r"\{[^}:!]*[\.\[][^{}]*\}")
+
+
+def _is_allowed_adapter_module(mod_name: str) -> bool:
+    """Allow only exact top-level pure-data modules or explicitly allowlisted pure submodules."""
+    if mod_name == "__future__":
+        return True
+    parts = [p for p in mod_name.split(".") if p]
+    if not parts:
+        return False
+    if any(p.startswith("_") for p in parts):
+        return False
+    if len(parts) == 1:
+        return parts[0] in ALLOWED_ADAPTER_IMPORTS
+    return mod_name in ALLOWED_ADAPTER_SUBMODULES
+
+
 def validate_adapter_code_ast(code: str) -> Dict[str, Any]:
     """Statically validate synthesized Python adapter code via ``ast.parse`` (fail-closed)."""
     clean_code = _extract_python_code(code)
@@ -910,21 +1114,26 @@ def validate_adapter_code_ast(code: str) -> Dict[str, Any]:
             violations.append(f"async_function_disallowed:{node.name}")
         elif isinstance(node, ast.Import):
             for alias in node.names:
-                top_mod = alias.name.split(".", 1)[0]
-                if top_mod not in ALLOWED_ADAPTER_IMPORTS:
+                if not _is_allowed_adapter_module(alias.name):
                     violations.append(f"forbidden_import:{alias.name}")
         elif isinstance(node, ast.ImportFrom):
             mod = node.module or ""
-            top_mod = mod.split(".", 1)[0]
-            if node.level != 0 or top_mod not in ALLOWED_ADAPTER_IMPORTS:
+            if node.level != 0 or not _is_allowed_adapter_module(mod):
                 violations.append(f"forbidden_import_from:{mod or '.'}")
+            for alias in node.names:
+                if alias.name == "*" or (mod != "__future__" and alias.name.startswith("_")):
+                    violations.append(f"forbidden_import_symbol:{mod}.{alias.name}")
+                elif alias.name in FORBIDDEN_ADAPTER_CALLS or alias.name in FORBIDDEN_ADAPTER_ATTR_CALLS:
+                    violations.append(f"forbidden_import_symbol:{mod}.{alias.name}")
         elif isinstance(node, ast.Name):
             if node.id in FORBIDDEN_ADAPTER_CALLS or node.id in FORBIDDEN_DUNDER_ATTRS:
                 violations.append(f"forbidden_identifier:{node.id}")
         elif isinstance(node, ast.Attribute):
-            if node.attr in FORBIDDEN_DUNDER_ATTRS:
+            if node.attr in FORBIDDEN_DUNDER_ATTRS or node.attr.startswith("_"):
                 violations.append(f"forbidden_dunder_attribute:{node.attr}")
-            if node.attr in FORBIDDEN_ADAPTER_ATTR_CALLS:
+            if node.attr in FORBIDDEN_INTROSPECTION_ATTRS:
+                violations.append(f"forbidden_introspection_attribute:{node.attr}")
+            if node.attr in FORBIDDEN_ADAPTER_ATTR_CALLS or node.attr in FORBIDDEN_ADAPTER_CALLS:
                 violations.append(f"forbidden_attribute_access:{node.attr}")
         elif isinstance(node, ast.Call):
             fn = node.func
@@ -934,8 +1143,14 @@ def validate_adapter_code_ast(code: str) -> Dict[str, Any]:
                 elif fn.id == "type" and len(node.args) > 1:
                     violations.append("forbidden_dynamic_type_creation")
             elif isinstance(fn, ast.Attribute):
-                if fn.attr in FORBIDDEN_ADAPTER_ATTR_CALLS:
+                if fn.attr in FORBIDDEN_ADAPTER_ATTR_CALLS or fn.attr in FORBIDDEN_ADAPTER_CALLS:
                     violations.append(f"forbidden_method_call:{fn.attr}")
+                elif fn.attr == "format":
+                    if isinstance(fn.value, ast.Constant) and isinstance(fn.value.value, str):
+                        if _FORMAT_TRAVERSAL_RE.search(fn.value.value):
+                            violations.append("forbidden_format_attribute_traversal")
+                    else:
+                        violations.append("forbidden_dynamic_format_call")
 
     adapt_fns = [fn for fn in function_names if fn.startswith("adapt_")]
     if not adapt_fns:
@@ -957,43 +1172,79 @@ def validate_adapter_code_ast(code: str) -> Dict[str, Any]:
 
 
 def _build_sandbox_harness(clean_code: str, sample_rows: Sequence[Mapping[str, Any]], entrypoint: str) -> str:
-    """Build an isolated Python verification harness restricting builtins & imports at runtime."""
+    """Build an isolated Python verification harness restricting builtins & imports without leaking host builtins."""
     code_json = strict_json_dumps(clean_code)
     rows_json = strict_json_dumps(list(sample_rows))
     allowed_json = strict_json_dumps(sorted(ALLOWED_ADAPTER_IMPORTS))
+    allowed_sub_json = strict_json_dumps(sorted(ALLOWED_ADAPTER_SUBMODULES))
     return (
-        "import builtins\n"
-        "import json\n"
-        "import math\n"
-        f"ALLOWED_IMPORTS = set({allowed_json})\n"
-        "_REAL_IMPORT = builtins.__import__\n"
-        "def _safe_import(name, globals=None, locals=None, fromlist=(), level=0):\n"
-        "    top = str(name).split('.', 1)[0]\n"
-        "    if level != 0 or top not in ALLOWED_IMPORTS:\n"
-        "        raise ImportError(f'Sandbox blocked import: {name}')\n"
-        "    return _REAL_IMPORT(name, globals, locals, fromlist, level)\n"
-        "SAFE_BUILTINS = {\n"
-        "    '__import__': _safe_import,\n"
-        "    'abs': abs, 'all': all, 'any': any, 'bool': bool, 'dict': dict, 'enumerate': enumerate,\n"
-        "    'filter': filter, 'float': float, 'frozenset': frozenset, 'int': int, 'isinstance': isinstance,\n"
-        "    'len': len, 'list': list, 'map': map, 'max': max, 'min': min, 'pow': pow, 'range': range,\n"
-        "    'repr': repr, 'reversed': reversed, 'round': round, 'set': set, 'slice': slice, 'sorted': sorted,\n"
-        "    'str': str, 'sum': sum, 'tuple': tuple, 'zip': zip,\n"
-        "    'Exception': Exception, 'ValueError': ValueError, 'TypeError': TypeError, 'KeyError': KeyError,\n"
-        "    'RuntimeError': RuntimeError, 'None': None, 'True': True, 'False': False,\n"
-        "}\n"
-        "ns = {'__builtins__': SAFE_BUILTINS}\n"
-        f"src_code = {code_json}\n"
-        f"sample_rows = {rows_json}\n"
-        "exec(compile(src_code, '<acdso_schema_adapter>', 'exec'), ns, ns)\n"
-        f"fn = ns[{strict_json_dumps(entrypoint)}]\n"
-        "out = fn(sample_rows)\n"
-        "if hasattr(out, 'to_dict'):\n"
-        "    out_serial = out.to_dict(orient='records')\n"
-        "else:\n"
-        "    out_serial = out\n"
-        "print(json.dumps({'ok': True, 'row_count': len(out_serial) if hasattr(out_serial, '__len__') else 1, 'sample_output': out_serial[:5] if isinstance(out_serial, list) else out_serial}, allow_nan=False))\n"
+        "def _run_isolated():\n"
+        "    import builtins as _b\n"
+        "    import json as _json\n"
+        "    try:\n"
+        "        import resource as _res\n"
+        "        _res.setrlimit(_res.RLIMIT_CPU, (15, 15))\n"
+        "    except Exception:\n"
+        "        pass\n"
+        f"    allowed_top = set({allowed_json})\n"
+        f"    allowed_sub = set({allowed_sub_json})\n"
+        "    _real_import = _b.__import__\n"
+        "    _real_exec = _b.exec\n"
+        "    _real_compile = _b.compile\n"
+        "    _real_print = _b.print\n"
+        "    _real_hasattr = _b.hasattr\n"
+        "    def _safe_import(name, globals=None, locals=None, fromlist=(), level=0):\n"
+        "        mod_str = str(name)\n"
+        "        if level == 0 and mod_str == '__future__':\n"
+        "            return _real_import(name, globals, locals, fromlist, level)\n"
+        "        parts = [p for p in mod_str.split('.') if p]\n"
+        "        if level != 0 or not parts or any(p.startswith('_') for p in parts):\n"
+        "            raise ImportError(f'Sandbox blocked import: {mod_str}')\n"
+        "        if len(parts) == 1:\n"
+        "            if parts[0] not in allowed_top:\n"
+        "                raise ImportError(f'Sandbox blocked import: {mod_str}')\n"
+        "        elif mod_str not in allowed_sub:\n"
+        "            raise ImportError(f'Sandbox blocked submodule import: {mod_str}')\n"
+        "        return _real_import(name, globals, locals, fromlist, level)\n"
+        "    safe_builtins = {\n"
+        "        '__import__': _safe_import,\n"
+        "        'abs': _b.abs, 'all': _b.all, 'any': _b.any, 'bool': _b.bool, 'dict': _b.dict, 'enumerate': _b.enumerate,\n"
+        "        'filter': _b.filter, 'float': _b.float, 'frozenset': _b.frozenset, 'int': _b.int, 'isinstance': _b.isinstance,\n"
+        "        'len': _b.len, 'list': _b.list, 'map': _b.map, 'max': _b.max, 'min': _b.min, 'pow': _b.pow, 'range': _b.range,\n"
+        "        'repr': _b.repr, 'reversed': _b.reversed, 'round': _b.round, 'set': _b.set, 'slice': _b.slice, 'sorted': _b.sorted,\n"
+        "        'str': _b.str, 'sum': _b.sum, 'tuple': _b.tuple, 'zip': _b.zip,\n"
+        "        'Exception': _b.Exception, 'ValueError': _b.ValueError, 'TypeError': _b.TypeError, 'KeyError': _b.KeyError,\n"
+        "        'RuntimeError': _b.RuntimeError, 'None': None, 'True': True, 'False': False,\n"
+        "    }\n"
+        "    del _b\n"
+        "    ns = {'__builtins__': safe_builtins}\n"
+        f"    src_code = {code_json}\n"
+        f"    sample_rows = {rows_json}\n"
+        "    _real_exec(_real_compile(src_code, '<acdso_schema_adapter>', 'exec'), ns, ns)\n"
+        f"    fn = ns[{strict_json_dumps(entrypoint)}]\n"
+        "    out = fn(sample_rows)\n"
+        "    if _real_hasattr(out, 'to_dict'):\n"
+        "        out_serial = out.to_dict(orient='records')\n"
+        "    else:\n"
+        "        out_serial = out\n"
+        "    row_cnt = len(out_serial) if _real_hasattr(out_serial, '__len__') else 1\n"
+        "    sample_out = out_serial[:5] if isinstance(out_serial, list) else out_serial\n"
+        "    _real_print(_json.dumps({'ok': True, 'row_count': row_cnt, 'sample_output': sample_out}, allow_nan=False))\n"
+        "_run_isolated()\n"
     )
+
+
+_DOCKER_UNAVAILABLE_MARKERS: Tuple[str, ...] = (
+    "cannot connect to the docker daemon",
+    "error during connect",
+    "pipe/docker_engine",
+    "dockerdesktoplinuxengine",
+    "unable to find image",
+    "no such image",
+    "pull access denied",
+    "executable file not found",
+    "is the docker daemon running",
+)
 
 
 def verify_adapter_sandboxed(
@@ -1064,7 +1315,34 @@ def verify_adapter_sandboxed(
                         "error": None,
                         "approval_status": "PENDING_HUMAN_REVIEW",
                     }
-                docker_fallback_reason = sanitize_clean_text((proc.stderr or proc.stdout or f"exit {proc.returncode}")[-300:])
+                combined_err = sanitize_clean_text((proc.stderr or proc.stdout or f"exit {proc.returncode}")[-500:])
+                low_err = combined_err.lower()
+                if any(marker in low_err for marker in _DOCKER_UNAVAILABLE_MARKERS):
+                    docker_fallback_reason = combined_err[:300]
+                else:
+                    # Fail closed: container ran and adapter failed/OOM'd; NEVER re-run untrusted code on host
+                    return {
+                        "sandbox_verified": False,
+                        "sandbox_backend": "docker",
+                        "target_contract": target_contract,
+                        "ast_valid": True,
+                        "safety_violations": [],
+                        "sandbox_output": None,
+                        "error": combined_err,
+                        "approval_status": "PENDING_HUMAN_REVIEW",
+                    }
+            except subprocess.TimeoutExpired:
+                # Fail closed: container execution timed out; NEVER re-run untrusted code on host
+                return {
+                    "sandbox_verified": False,
+                    "sandbox_backend": "docker",
+                    "target_contract": target_contract,
+                    "ast_valid": True,
+                    "safety_violations": [],
+                    "sandbox_output": None,
+                    "error": f"Docker sandbox execution timed out after {eff_timeout:.1f}s.",
+                    "approval_status": "PENDING_HUMAN_REVIEW",
+                }
             except Exception as exc:  # noqa: BLE001
                 docker_fallback_reason = sanitize_clean_text(str(exc))
         else:
@@ -1177,6 +1455,13 @@ def _collect_source_numbers(obj: Any, acc: Set[float]) -> None:
             _collect_source_numbers(item, acc)
 
 
+_STRUCTURAL_LABEL_RE = re.compile(
+    r"\b(?:slide|slides|gate|gates|stage|stages|target|targets|phase|tier|step)\s+\d+(?:\s*[-–]\s*\d+)?\b"
+    r"|\b\d+[- ]slide\b|\b24/7\b|\(\d+\)",
+    re.IGNORECASE,
+)
+
+
 def audit_slide_numeric_grounding(
     slides: Sequence[Mapping[str, Any]],
     source_evidence: Mapping[str, Any],
@@ -1184,16 +1469,23 @@ def audit_slide_numeric_grounding(
     """Verify every quantitative number cited in slides against ``source_evidence``."""
     source_nums: Set[float] = set()
     _collect_source_numbers(source_evidence, source_nums)
-    # Allow slide indices and small structural ordinals (0..n_slides, 100 for percentages)
-    structural_ordinals: Set[float] = {float(i) for i in range(0, max(15, len(slides) + 2))} | {100.0}
 
     verified: List[float] = []
     ungrounded: List[Dict[str, Any]] = []
 
-    def _matches_source(val: float) -> bool:
-        if val in structural_ordinals:
-            return True
+    def _matches_source(val: float, context_after: str) -> bool:
         aval = abs(val)
+        ctx = context_after.lower()
+        allowed_scales: List[float] = []
+        if "%" in ctx[:6] or "percent" in ctx[:14]:
+            allowed_scales.append(1e2)
+        if "ppm" in ctx[:10]:
+            allowed_scales.append(1e6)
+        if re.match(r"^\s*(?:mev|kev|ms|mm|khz)\b", ctx):
+            allowed_scales.append(1e3)
+        if re.match(r"^\s*(?:gev|km|mhz)\b", ctx):
+            allowed_scales.append(1e-3)
+
         for s in source_nums:
             asrc = abs(s)
             if asrc == 0.0 and aval == 0.0:
@@ -1201,8 +1493,8 @@ def audit_slide_numeric_grounding(
             # Direct match within 1.5% relative tolerance or 1e-6 absolute
             if abs(aval - asrc) <= max(1e-6, 0.015 * max(aval, asrc)):
                 return True
-            # Allow unit/percent scaling (e.g. 0.0028 -> 2800 ppm, 0.95 -> 95%)
-            for scale in (1e2, 1e3, 1e6, 1e-2, 1e-3, 1e-6):
+            # Unit-conditioned scaling only when matching unit token follows the cited number
+            for scale in allowed_scales:
                 scaled = asrc * scale
                 if abs(aval - scaled) <= max(1e-6, 0.015 * max(aval, scaled)):
                     return True
@@ -1219,13 +1511,14 @@ def audit_slide_numeric_grounding(
         if isinstance(bullets, list):
             parts.extend(str(b) for b in bullets)
         blob = _URL_RE.sub(" ", " ".join(parts))
+        blob = _STRUCTURAL_LABEL_RE.sub(" ", blob)
         for m in _NUMBER_RE.finditer(blob):
             fv = _safe_float(m.group(0))
             if fv is None:
                 continue
-            if _matches_source(fv):
-                if fv not in structural_ordinals:
-                    verified.append(fv)
+            ctx_after = blob[m.end() : m.end() + 18]
+            if _matches_source(fv, ctx_after):
+                verified.append(fv)
             else:
                 ungrounded.append({"slide_number": snum, "value": fv, "token": m.group(0)})
 
@@ -1371,6 +1664,17 @@ class LocalLLMFusionEngine:
         raw = self.probe_status(tier=tier)
         return {k: v for k, v in raw.items() if not k.startswith("_")}
 
+    def _effective_chat_timeout(self, spec: ModelSpec, tier: str) -> float:
+        base = max(1.0, float(self.config.chat_timeout_sec))
+        is_large = str(tier).strip().lower() == "deep" or (spec.params_b is not None and spec.params_b > 12.0)
+        if not is_large:
+            return base
+        if self.config.deep_chat_timeout_sec is not None:
+            return max(1.0, float(self.config.deep_chat_timeout_sec))
+        if abs(base - DEFAULT_CHAT_TIMEOUT_SEC) < 1e-9:
+            return DEFAULT_DEEP_CHAT_TIMEOUT_SEC
+        return base
+
     def _call_chat_model(
         self,
         spec: ModelSpec,
@@ -1378,9 +1682,22 @@ class LocalLLMFusionEngine:
         user_prompt: str,
         *,
         expect_json: bool = True,
+        tier: str = "fast_gpu",
+        num_predict: int = 2048,
     ) -> Dict[str, Any]:
         t0 = time.monotonic()
-        timeout_s = max(1.0, float(self.config.chat_timeout_sec))
+        timeout_s = self._effective_chat_timeout(spec, tier)
+        if is_external_cloud_url(spec.endpoint_url):
+            return {
+                "ok": False,
+                "model": spec.name,
+                "family": spec.family,
+                "backend": spec.backend,
+                "latency_ms": round((time.monotonic() - t0) * 1000.0, 2),
+                "raw_text": "",
+                "parsed_json": None,
+                "error": "Blocked external cloud URL under Zero External Cloud Egress policy.",
+            }
         try:
             if spec.backend == "ollama":
                 url = spec.endpoint_url.rstrip("/") + "/api/chat"
@@ -1391,7 +1708,10 @@ class LocalLLMFusionEngine:
                         {"role": "user", "content": user_prompt},
                     ],
                     "stream": False,
-                    "options": {"temperature": float(self.config.temperature)},
+                    "options": {
+                        "temperature": float(self.config.temperature),
+                        "num_predict": max(256, int(num_predict)),
+                    },
                 }
                 if expect_json:
                     payload["format"] = "json"
@@ -1507,11 +1827,20 @@ class LocalLLMFusionEngine:
             }
 
         # Stage 1: Independent proposals across distinct open-weight families
+        stage_num_predict = 4096 if task_name == "draft_plain_language_slides" else 2048
         proposer_outputs: List[Dict[str, Any]] = []
         if self.config.parallel and len(panel.proposers) > 1:
             with ThreadPoolExecutor(max_workers=min(3, len(panel.proposers))) as pool:
                 futs = [
-                    pool.submit(self._call_chat_model, spec, system_prompt, user_prompt, expect_json=True)
+                    pool.submit(
+                        self._call_chat_model,
+                        spec,
+                        system_prompt,
+                        user_prompt,
+                        expect_json=True,
+                        tier=panel.tier,
+                        num_predict=stage_num_predict,
+                    )
                     for spec in panel.proposers
                 ]
                 for fut in as_completed(futs):
@@ -1522,7 +1851,14 @@ class LocalLLMFusionEngine:
         else:
             for spec in panel.proposers:
                 proposer_outputs.append(
-                    self._call_chat_model(spec, system_prompt, user_prompt, expect_json=True)
+                    self._call_chat_model(
+                        spec,
+                        system_prompt,
+                        user_prompt,
+                        expect_json=True,
+                        tier=panel.tier,
+                        num_predict=stage_num_predict,
+                    )
                 )
 
         ok_proposers = [p for p in proposer_outputs if p["ok"]]
@@ -1576,7 +1912,14 @@ class LocalLLMFusionEngine:
             f"Independent Proposals:\n{proposals_digest[:6000]}\n\n"
             "Identify agreements, disagreements, unsupported numbers, and edge cases."
         )
-        critic_out = self._call_chat_model(critic_spec, critic_system, critic_user, expect_json=True)
+        critic_out = self._call_chat_model(
+            critic_spec,
+            critic_system,
+            critic_user,
+            expect_json=True,
+            tier=panel.tier,
+            num_predict=2048,
+        )
         critic_parsed = critic_out.get("parsed_json") if isinstance(critic_out.get("parsed_json"), Mapping) else None
 
         # Stage 3: Consensus Synthesizer merging proposals + critic audit
@@ -1595,7 +1938,14 @@ class LocalLLMFusionEngine:
             f"Stage 2 Critic Audit:\n{strict_json_dumps(critic_parsed if critic_parsed is not None else critic_out.get('raw_text', ''))[:2500]}\n\n"
             "Produce the final strict JSON object."
         )
-        synth_out = self._call_chat_model(synth_spec, synth_system, synth_user, expect_json=True)
+        synth_out = self._call_chat_model(
+            synth_spec,
+            synth_system,
+            synth_user,
+            expect_json=True,
+            tier=panel.tier,
+            num_predict=stage_num_predict,
+        )
 
         # Pick best parsed JSON result (Stage 3 -> best Stage 1 -> deterministic fallback)
         merged_result: Dict[str, Any]
@@ -1902,6 +2252,54 @@ class LocalLLMFusionEngine:
     # Task 2: Reading Papers & Collaborator Emails / Notes
     # ------------------------------------------------------------------
 
+    @staticmethod
+    def _extract_document_text(path: Path) -> str:
+        """Extract real text from PDF, DOCX, EML, or plain-text collaborator documents."""
+        suf = path.suffix.lower()
+        if suf == ".pdf":
+            pypdf_mod = importlib.import_module("pypdf")
+            reader = pypdf_mod.PdfReader(str(path))
+            return "\n".join((page.extract_text() or "") for page in reader.pages[:25])
+        if suf == ".docx":
+            with zipfile.ZipFile(path, "r") as zf:
+                xml_bytes = zf.read("word/document.xml")
+            root = ET.fromstring(xml_bytes)
+            paragraphs: List[str] = []
+            for p_el in root.iter():
+                if p_el.tag.endswith("}p") or p_el.tag == "p":
+                    texts = [
+                        (t_el.text or "")
+                        for t_el in p_el.iter()
+                        if (t_el.tag.endswith("}t") or t_el.tag == "t") and t_el.text
+                    ]
+                    if texts:
+                        paragraphs.append("".join(texts))
+            return "\n".join(paragraphs)
+        if suf == ".eml":
+            msg = email.message_from_bytes(path.read_bytes(), policy=email_policy.default)
+            header_lines = [
+                f"{hdr}: {msg.get(hdr, '')}"
+                for hdr in ("Subject", "From", "To", "Date")
+                if msg.get(hdr)
+            ]
+            body_parts: List[str] = []
+            parts = list(msg.walk()) if msg.is_multipart() else [msg]
+            for part in parts:
+                if part.is_multipart():
+                    continue
+                if part.get_content_type() != "text/plain":
+                    continue
+                if part.get_content_disposition() == "attachment":
+                    continue
+                raw_payload = part.get_payload(decode=True)
+                if isinstance(raw_payload, (bytes, bytearray)):
+                    charset = part.get_content_charset() or "utf-8"
+                    decoded = bytes(raw_payload).decode(charset, errors="replace").strip()
+                    if decoded:
+                        body_parts.append(decoded)
+            return "\n".join(header_lines + [""] + body_parts).strip()
+        return path.read_text(encoding="utf-8", errors="replace")
+
     def analyze_papers_and_emails(
         self,
         texts_or_paths: Sequence[Union[str, Path]],
@@ -1914,27 +2312,50 @@ class LocalLLMFusionEngine:
         read_errors: List[str] = []
 
         for idx, item in enumerate(texts_or_paths):
+            if isinstance(item, Path):
+                if not item.is_file():
+                    read_errors.append(f"{item}: file_not_found")
+                    continue
+                suf = item.suffix.lower()
+                try:
+                    text = self._extract_document_text(item)
+                    documents.append(
+                        {
+                            "source": str(item),
+                            "kind": suf.lstrip(".") or "file",
+                            "content": sanitize_clean_text(text)[:8000],
+                        }
+                    )
+                except Exception as exc:  # noqa: BLE001
+                    read_errors.append(f"{item}: {sanitize_clean_text(str(exc))}")
+                continue
+
             raw_str = str(item).strip()
             if not raw_str:
                 continue
-            # Treat as local file path only if it looks like a single-line path and exists on disk
+            # Treat string as local file path only if single-line and exists on disk
             as_path = Path(raw_str) if ("\n" not in raw_str and len(raw_str) < 260) else None
             if as_path is not None and as_path.is_file():
                 suf = as_path.suffix.lower()
                 try:
-                    if suf == ".pdf":
-                        pypdf_mod = importlib.import_module("pypdf")
-                        reader = pypdf_mod.PdfReader(str(as_path))
-                        text = "\n".join((page.extract_text() or "") for page in reader.pages[:25])
-                    else:
-                        text = as_path.read_text(encoding="utf-8", errors="replace")
+                    text = self._extract_document_text(as_path)
                     documents.append(
-                        {"source": str(as_path), "kind": suf.lstrip(".") or "file", "content": sanitize_clean_text(text)[:8000]}
+                        {
+                            "source": str(as_path),
+                            "kind": suf.lstrip(".") or "file",
+                            "content": sanitize_clean_text(text)[:8000],
+                        }
                     )
                 except Exception as exc:  # noqa: BLE001
                     read_errors.append(f"{as_path}: {sanitize_clean_text(str(exc))}")
             else:
-                documents.append({"source": f"inline_text_{idx + 1}", "kind": "inline", "content": sanitize_clean_text(raw_str)[:8000]})
+                documents.append(
+                    {
+                        "source": f"inline_text_{idx + 1}",
+                        "kind": "inline",
+                        "content": sanitize_clean_text(raw_str)[:8000],
+                    }
+                )
 
         combined_text = "\n\n---\n\n".join(f"[{d['source']}]\n{d['content']}" for d in documents)
 
@@ -2127,6 +2548,12 @@ class LocalLLMFusionEngine:
         system_prompt = (
             "You are a senior detector physicist diagnosing unexpected data-quality or physics anomalies "
             "for MINERvA (Fermilab neutrino-nucleus scattering) and NASA TESS/Kepler exoplanet transit vetting. "
+            "Verified experiment facts to consider when relevant: "
+            "(1) MINERvA Playlist minervame1A ran with WaterTarget_H2O drained (empty; filled in later playlists like 1E/1F); "
+            "(2) Legacy/base GENIE anatuples have mc_cvweight_totalXsec == 1.0 requiring explicit MnvTune-v1/2p2h/RPA reweighting; "
+            "(3) MasterAnaDev_sec_protons_* vs prong_part_score branch names vary across tuple versions; "
+            "(4) TESS reaction-wheel momentum dumps (~2.5-3.1 days, QUALITY bit 5) can alias into BLS peaks; "
+            "(5) Odd/even transit depth asymmetry or photocenter centroid shift indicates a blended eclipsing binary (BEB). "
             "Explicitly separate calibration/software artifacts from genuine physics signals, propose concrete "
             "falsifiable checks, and ALWAYS require human review before changing cuts or gates. "
             "NEVER override ACDSO Gates 0-2 or blinding locks. Return ONLY strict JSON."
@@ -2281,6 +2708,33 @@ class LocalLLMFusionEngine:
             "    return adapted\n"
         )
 
+    @staticmethod
+    def _synthesize_sample_rows_from_schema(schema_sample: Mapping[str, Any]) -> List[Dict[str, Any]]:
+        """Build a deterministic type-accurate sample row from declared schema columns for sandbox smoke testing."""
+        raw_cols = schema_sample.get("columns") or schema_sample.get("branches") or schema_sample.get("fields") or {}
+        row: Dict[str, Any] = {}
+        if isinstance(raw_cols, Mapping):
+            for k, dtype in raw_cols.items():
+                key = sanitize_clean_text(str(k))
+                dt_low = str(dtype).lower()
+                if "int" in dt_low:
+                    row[key] = 1
+                elif "bool" in dt_low:
+                    row[key] = True
+                elif "str" in dt_low or "char" in dt_low or "obj" in dt_low:
+                    row[key] = "sample"
+                else:
+                    row[key] = 1.5
+        elif isinstance(raw_cols, list):
+            for item in raw_cols:
+                if isinstance(item, Mapping) and item.get("name"):
+                    key = sanitize_clean_text(str(item["name"]))
+                    dt_low = str(item.get("dtype") or item.get("type") or "float").lower()
+                    row[key] = 1 if "int" in dt_low else ("sample" if "str" in dt_low else 1.5)
+                elif isinstance(item, str):
+                    row[sanitize_clean_text(item)] = 1.5
+        return [row] if row else [{"_sample": 1.0}]
+
     def generate_schema_adapter(
         self,
         schema_sample: Mapping[str, Any],
@@ -2355,9 +2809,14 @@ class LocalLLMFusionEngine:
         res["approval_status"] = "PENDING_HUMAN_REVIEW"
 
         if verify_sandbox:
+            eff_sample_rows = (
+                list(sample_rows)
+                if sample_rows
+                else self._synthesize_sample_rows_from_schema(schema_sample)
+            )
             sbx = verify_adapter_sandboxed(
                 ast_report["clean_code"],
-                sample_rows=sample_rows,
+                sample_rows=eff_sample_rows,
                 target_contract=contract,
                 use_docker=use_docker,
             )
@@ -2540,7 +2999,11 @@ class LocalLLMFusionEngine:
                 last_bullets.append(f"Full Repository & Code: {repo_url}")
             if isinstance(last_bullets, list) and not any(inferred_report_url in str(b) for b in last_bullets):
                 last_bullets.append(f"Direct Report Artifacts: {inferred_report_url}")
-            if isinstance(last_bullets, list) and not any(inferred_main_url in str(b) for b in last_bullets):
+            if (
+                inferred_main_url != inferred_report_url
+                and isinstance(last_bullets, list)
+                and not any(inferred_main_url in str(b) for b in last_bullets)
+            ):
                 last_bullets.append(f"Main Branch Reference: {inferred_main_url}")
 
         grounding = audit_slide_numeric_grounding(cleaned_slides, evidence_clean)

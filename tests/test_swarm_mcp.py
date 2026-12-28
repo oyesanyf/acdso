@@ -30,6 +30,7 @@ import struct
 import subprocess
 import threading
 import time
+import zipfile
 import zlib
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -64,6 +65,8 @@ from acdso.swarm import (
     SwarmCoordinator,
     SwarmReportPublisher,
     SwarmSentinelAgent,
+    audit_slide_numeric_grounding,
+    compute_memory_budget_params_b,
     is_external_cloud_url,
     probe_ollama_models,
     probe_openai_compatible_backend,
@@ -1540,5 +1543,271 @@ def test_6_new_fusion_mcp_tools_offline_fallback_and_strategist_agent(tmp_path: 
             assert Path(strat_res["published_report"]["local_report_dir"]).is_dir()
             assert Path(strat_res["published_report"]["repo_report_dir"]).is_dir()
             assert coord.blackboard.get_kv("latest_fusion_plain_summary") is not None
+            # Verify combined digest written by LiteratureSynthesizerAgent immediately includes the fresh fusion briefing
+            digest_json = json.loads(
+                (repo_dir / "docs" / "autonomous_discoveries" / "latest_digest.json").read_text(encoding="utf-8")
+            )
+            assert digest_json["latest_track"] == "digest"
+            assert "Multi-Model Fusion Strategy Briefing" in str(digest_json["summary"].get("executive_summary", ""))
+
+
+def test_adversarial_ast_sandbox_ssrf_grounding_docs_and_nonloop_regressions(tmp_path: Path) -> None:
+    # 1. Adversarial AST + sandbox escapes MUST all fail closed
+    escape_payloads = [
+        # Traceback frame escape
+        (
+            "def adapt_tabular(rows):\n"
+            "    try:\n"
+            "        1 / 0\n"
+            "    except Exception as e:\n"
+            "        return e.__traceback__.tb_frame.f_back.f_globals['_REAL_IMPORT']('os').getcwd()\n"
+        ),
+        # Generator frame escape
+        (
+            "def adapt_tabular(rows):\n"
+            "    def g():\n"
+            "        yield 1\n"
+            "    gen = g()\n"
+            "    for _ in gen:\n"
+            "        return gen.gi_frame.f_back.f_globals['builtins'].eval('1+1')\n"
+        ),
+        # Format string attribute traversal
+        (
+            "def adapt_tabular(rows):\n"
+            "    return [{'leak': '{0.__class__.__mro__}'.format(0)}]\n"
+        ),
+        # Dangerous submodule import (numpy.ctypeslib)
+        (
+            "import numpy.ctypeslib\n"
+            "def adapt_tabular(rows):\n"
+            "    return list(rows)\n"
+        ),
+        # Private module attribute access
+        (
+            "import collections\n"
+            "def adapt_tabular(rows):\n"
+            "    return [{'sys': str(collections._sys)}]\n"
+        ),
+        # Pandas file I/O & eval
+        (
+            "import pandas as pd\n"
+            "def adapt_tabular(rows):\n"
+            "    return pd.read_csv('/etc/passwd').to_dict(orient='records')\n"
+        ),
+        (
+            "import pandas as pd\n"
+            "def adapt_tabular(rows):\n"
+            "    return [{'x': pd.eval('1+1')}]\n"
+        ),
+        # NumPy file I/O
+        (
+            "import numpy as np\n"
+            "def adapt_tabular(rows):\n"
+            "    return [{'x': np.loadtxt('/etc/passwd').tolist()}]\n"
+        ),
+    ]
+    for bad_code in escape_payloads:
+        ast_out = validate_adapter_code_ast(bad_code)
+        assert ast_out["valid"] is False, f"AST validator failed to reject: {bad_code}"
+        sbx_out = verify_adapter_sandboxed(bad_code, sample_rows=[{"a": 1}])
+        assert sbx_out["sandbox_verified"] is False
+        assert sbx_out["sandbox_backend"] == "rejected_ast"
+        assert sbx_out["approval_status"] == "REJECTED_UNSAFE_AST"
+
+    # Safe adapter with collections.abc + numeric format string succeeds cleanly
+    clean_code = (
+        "from collections.abc import Mapping, Sequence\n"
+        "def adapt_tabular(rows: Sequence[Mapping[str, float]]):\n"
+        "    return [{'v': '{:.2f}'.format(float(r['x']))} for r in rows]\n"
+    )
+    clean_sbx = verify_adapter_sandboxed(clean_code, sample_rows=[{"x": 3.14159}])
+    assert clean_sbx["sandbox_verified"] is True
+    assert clean_sbx["sandbox_output"]["sample_output"] == [{"v": "3.14"}]
+
+    # Infinite loop inside sandbox terminates cleanly on timeout
+    loop_code = "def adapt_tabular(rows):\n    while True:\n        pass\n"
+    timeout_sbx = verify_adapter_sandboxed(loop_code, sample_rows=[{"x": 1}], timeout_sec=2.0)
+    assert timeout_sbx["sandbox_verified"] is False
+    assert "timed out" in str(timeout_sbx["error"]).lower()
+
+    # Schema-derived default sample rows when sample_rows omitted
+    det_engine = LocalLLMFusionEngine(FusionConfig(allow_ollama=False))
+    auto_sbx = det_engine.generate_schema_adapter(
+        {"columns": {"BTJD_TIME": "float64", "PDCSAP_FLUX": "float64"}},
+        target_contract="lightcurve",
+        verify_sandbox=True,
+        sample_rows=None,
+    )
+    assert auto_sbx["result"]["ast_valid"] is True
+    assert auto_sbx["result"]["sandbox_verified"] is True
+    assert auto_sbx["result"]["sandbox_output"]["row_count"] == 1
+
+    # 2. Fail-closed Zero External Cloud Egress & SSRF URL blocking
+    for blocked_url in (
+        "file://localhost/C:/Windows/win.ini",
+        "ftp://127.0.0.1:21/model",
+        "http://169.254.169.254/latest/meta-data/",
+        "http://[::ffff:169.254.169.254]/v1",
+        "http://0.0.0.0:8000/v1",
+        "https://bedrock-runtime.us-east-1.amazonaws.com/v1",
+        "https://myorg.openai.azure.com/openai",
+        "https://api-inference.huggingface.co/v1",
+        "http://8.8.8.8:8000/v1",
+        "https://example.com/v1",
+    ):
+        assert is_external_cloud_url(blocked_url) is True, f"Should block {blocked_url}"
+
+    for allowed_url in (
+        "http://127.0.0.1:11434",
+        "http://[::1]:11434",
+        "http://localhost:8000/v1",
+        "http://192.168.1.50:8000/v1",
+        "http://10.0.0.5:8000/v1",
+        "http://100.64.1.2:8000/v1",
+        "http://vllm:8000/v1",
+        "http://ollama.local:11434",
+    ):
+        assert is_external_cloud_url(allowed_url) is False, f"Should allow {allowed_url}"
+
+    # 3. Missing file_paths returns ok=False; real .docx and .eml files parse genuinely
+    repo_dir, _ = _init_temp_git_repo(tmp_path, slug="oyesanyf/acdso")
+    local_root = tmp_path / "local_reg"
+    tools = AcdsoDiscoveryTools(
+        local_root=local_root,
+        repo_root=repo_dir,
+        allow_ollama=False,
+        auto_git_commit=False,
+        auto_git_push=False,
+    )
+    missing_resp = json.loads(tools.fusion_read_papers_and_emails(file_paths=str(tmp_path / "missing_paper.pdf")))
+    assert missing_resp["ok"] is False
+    assert "not found" in str(missing_resp["error"]).lower()
+
+    # Build genuine minimal .docx (OOXML ZIP) & .eml collaborator email
+    docx_path = tmp_path / "minerva_notes.docx"
+    with zipfile.ZipFile(docx_path, "w") as zf:
+        zf.writestr(
+            "word/document.xml",
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+            "<w:body><w:p><w:r><w:t>Must verify Wiener-SVD closure in 1.4-1.8 GeV before unblinding.</w:t></w:r></w:p></w:body>"
+            "</w:document>",
+        )
+    eml_path = tmp_path / "collab.eml"
+    eml_path.write_text(
+        "From: collaborator@fnal.gov\r\n"
+        "Subject: Playlist 1A WaterTarget_H2O\r\n"
+        "Content-Type: text/plain; charset=utf-8\r\n\r\n"
+        "TODO: Check mc_cvweight_totalXsec == 1.0 and exclude empty WaterTarget_H2O.\r\n",
+        encoding="utf-8",
+    )
+    doc_resp = json.loads(tools.fusion_read_papers_and_emails(file_paths=f"{docx_path},{eml_path}"))
+    assert doc_resp["ok"] is True
+    assert len(doc_resp["result"]["sources_analyzed"]) == 2
+    assert any("Wiener-SVD" in r for r in doc_resp["result"]["physics_requirements"])
+    assert any("mc_cvweight_totalXsec" in a for a in doc_resp["result"]["action_checklist"])
+
+    # 4. Tightened numeric grounding catches hallucinated 14, 100, 4200000 while allowing valid unit conversions
+    bad_g = audit_slide_numeric_grounding(
+        [
+            {
+                "slide_number": 1,
+                "title": "Slide 1: Summary",
+                "key_takeaway": "We saw 14 sigma and 100 events and 4200000 GeV.",
+                "bullets": [],
+                "speaker_notes": "",
+            }
+        ],
+        {"events": 4200},
+    )
+    assert bad_g["ungrounded_number_count"] == 3
+    good_g = audit_slide_numeric_grounding(
+        [
+            {
+                "slide_number": 3,
+                "title": "Slide 3: Gate 1 Transit Vetting",
+                "key_takeaway": "Depth is 2800 ppm with 95% confidence across Gate 0-2.",
+                "bullets": ["Stage 2 verified 4200 events."],
+                "speaker_notes": "",
+            }
+        ],
+        {"depth": 0.0028, "conf": 0.95, "events": 4200},
+    )
+    assert good_g["ungrounded_number_count"] == 0
+
+    # 5. Low-RAM budget vs workstation Ollama-resident-VRAM budget & dynamic deep chat timeout scaling
+    pref_low, hard_low = compute_memory_budget_params_b(free_ram_gb=8.0, free_vram_mb=2048.0, tier="fast_gpu")
+    assert pref_low == 4.0 and hard_low == 4.0
+    pref_warm, hard_warm = compute_memory_budget_params_b(free_ram_gb=107.0, free_vram_mb=2600.0, tier="fast_gpu")
+    assert pref_warm == 10.0 and hard_warm == 34.0
+    big_spec = ModelSpec("qwen2.5:32b", "qwen", "ollama", "http://127.0.0.1:11434", params_b=32.0, size_gb=18.5)
+    small_spec = ModelSpec("qwen2.5:7b", "qwen", "ollama", "http://127.0.0.1:11434", params_b=7.0, size_gb=4.4)
+    assert det_engine._effective_chat_timeout(small_spec, "fast_gpu") == 90.0
+    assert det_engine._effective_chat_timeout(big_spec, "deep") == 240.0
+
+    # 6. Non-loop strategist <-> physicist, focus_sector, queue_playlist auto-discovery, custom HTML GitHub banner
+    pl_dir = tmp_path / "pl_autodisc"
+    pl_dir.mkdir(parents=True, exist_ok=True)
+    (pl_dir / "MAD_minervame1B_MC_xrd.txt").write_text("root://fndca1.fnal.gov/subrun_b0.root\n", encoding="utf-8")
+
+    with SwarmBlackboard(local_root / "nonloop.sqlite3") as bb:
+        pub = SwarmReportPublisher(local_root=local_root, repo_root=repo_dir, auto_git_commit=False, auto_git_push=False)
+        acfg = SwarmAgentConfig(
+            local_root=local_root,
+            repo_root=repo_dir,
+            minerva_playlist_dirs=(pl_dir,),
+            allow_remote_astro=False,
+            allow_remote_minerva=False,
+            allow_remote_arxiv=False,
+            allow_ollama=False,
+            auto_publish_reports=False,
+        )
+        # Open literature breaker -> ScientificStrategistAgent MUST still run (independent 'strategist' track)
+        for idx in range(5):
+            bb.record_breaker_failure("literature", f"arxiv_err_{idx}", failure_threshold=5)
+        strat = ScientificStrategistAgent(bb, pub, acfg)
+        s_res = strat.run_cycle()
+        assert s_res["status"] == "ok"
+        assert len(s_res["posted_directives"]) == 3  # analyze_milestone, queue_playlist, focus_sector
+
+        # Physicist consumes strategic analyze_milestone without creating bogus milestone or quirk loop
+        phys = MinervaPhysicistAgent(bb, pub, acfg)
+        p_res = phys.run_cycle()
+        assert p_res["items_processed"] == 0
+        assert bb.list_minerva_milestones() == []
+        assert bb.pending_message_count("scientific_strategist") == 0
+        focus_kv = bb.get_kv("minerva_strategic_focus")
+        assert isinstance(focus_kv, dict) and focus_kv["playlist"] == "minervame1A"
+
+        # AstroHunter honors focus_sector directive
+        bb.set_kv("astro_benchmarks_seeded", True)
+        bb.enqueue_directive("astro_hunter", "focus_sector", {"sector": 42, "tmag_max": 11.5})
+        hunter = AstroHunterAgent(bb, pub, acfg)
+        hunter.run_cycle()
+        assert bb.get_kv("focus_tmag_max") == 11.5
+        # next_tess_sector was set to 42 and then advanced by replenish_queue to 43
+        assert bb.get_kv("next_tess_sector") == 43
+
+        # MinervaHarvester honors queue_playlist directive via auto-discovery (even before discover_playlists)
+        harv = MinervaHarvesterAgent(bb, pub, acfg)
+        dir_inserted = harv._apply_directives(
+            [{"directive": "queue_playlist", "payload": {"playlist": "minervame1B", "stream_type": "MC", "max_subruns": 5}}]
+        )
+        assert dir_inserted == 1
+
+        # Custom html_body report still injects prominent clickable GitHub URLs
+        custom_pub = pub.publish_report(
+            track="fusion",
+            run_id="custom_html_gh_test",
+            title="Custom HTML Test",
+            summary_data={"ok": True},
+            markdown_body="Custom HTML body test.",
+            html_body="<html><body><h1>Custom Body</h1></body></html>",
+            commit_and_push=False,
+        )
+        custom_html = (custom_pub.repo_report_dir / "report.html").read_text(encoding="utf-8")
+        assert "https://github.com/oyesanyf/acdso" in custom_html
+        assert "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries/" in custom_html
+
 
 

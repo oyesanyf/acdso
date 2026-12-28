@@ -992,9 +992,12 @@ class AstroHunterAgent(BaseSwarmAgent):
                 try:
                     raw_cursor = self.blackboard.get_kv("last_tap_tid", 0)
                     last_tid = int(raw_cursor) if isinstance(raw_cursor, (int, float)) else 0
+                    raw_tmag = self.blackboard.get_kv("focus_tmag_max", 12.5)
+                    tmag_val = _safe_float(raw_tmag, 12.5)
+                    tmag_cap = max(6.0, min(16.0, tmag_val if tmag_val is not None else 12.5))
                     adql = (
                         "SELECT TOP 40 tid, toi, st_tmag, pl_orbper "
-                        f"FROM toi WHERE tid IS NOT NULL AND st_tmag < 12.5 AND tid > {max(0, last_tid)} "
+                        f"FROM toi WHERE tid IS NOT NULL AND st_tmag < {tmag_cap:.2f} AND tid > {max(0, last_tid)} "
                         "ORDER BY tid ASC"
                     )
                     rows = query_nasa_exoplanet_tap(
@@ -1007,7 +1010,7 @@ class AstroHunterAgent(BaseSwarmAgent):
                         last_tid = 0
                         adql_wrap = (
                             "SELECT TOP 40 tid, toi, st_tmag, pl_orbper "
-                            "FROM toi WHERE tid IS NOT NULL AND st_tmag < 12.5 "
+                            f"FROM toi WHERE tid IS NOT NULL AND st_tmag < {tmag_cap:.2f} "
                             "ORDER BY tid ASC"
                         )
                         rows = query_nasa_exoplanet_tap(
@@ -1068,6 +1071,17 @@ class AstroHunterAgent(BaseSwarmAgent):
                 )
                 if ok:
                     queued += 1
+            elif action == "focus_sector":
+                sec_raw = payload.get("sector")
+                if sec_raw is not None:
+                    try:
+                        sec_int = max(1, min(90, int(sec_raw)))
+                        self.blackboard.set_kv("next_tess_sector", sec_int)
+                    except (TypeError, ValueError):
+                        pass
+                tmag_raw = _safe_float(payload.get("tmag_max"))
+                if tmag_raw is not None and 6.0 <= tmag_raw <= 16.0:
+                    self.blackboard.set_kv("focus_tmag_max", tmag_raw)
         return queued
 
     def _process_target(self, target: Mapping[str, Any]) -> Dict[str, Any]:
@@ -1471,6 +1485,38 @@ class MinervaHarvesterAgent(BaseSwarmAgent):
                             "priority": priority,
                         }
                         for idx, u in enumerate(lines[: max(1, max_sub)])
+                    ]
+                    inserted += self.blackboard.enqueue_minerva_subruns_bulk(items)
+            else:
+                # Auto-discover matching official playlist file for (playlist, stream_type)
+                pl_low = playlist.strip().lower()
+                st_tag = f"_{stream_type.strip().lower()}"
+                found_lines: List[str] = []
+                for pdir in self.config.minerva_playlist_dirs:
+                    if not pdir.is_dir():
+                        continue
+                    for cand in sorted(pdir.glob("*.txt")):
+                        cname = cand.name.lower()
+                        if pl_low in cname and st_tag in cname and "1file" not in cname:
+                            found_lines = [
+                                ln.strip()
+                                for ln in cand.read_text(encoding="utf-8", errors="replace").splitlines()
+                                if ln.strip() and not ln.strip().startswith("#")
+                            ]
+                            break
+                    if found_lines:
+                        break
+                if found_lines:
+                    max_sub = int(payload.get("max_subruns") or len(found_lines))
+                    items = [
+                        {
+                            "playlist": playlist,
+                            "stream_type": stream_type,
+                            "subrun_index": idx,
+                            "xrootd_url": u,
+                            "priority": priority,
+                        }
+                        for idx, u in enumerate(found_lines[: max(1, max_sub)])
                     ]
                     inserted += self.blackboard.enqueue_minerva_subruns_bulk(items)
         return inserted
@@ -1948,7 +1994,29 @@ class MinervaPhysicistAgent(BaseSwarmAgent):
                 raw_payload = d.get("payload")
                 dir_payload: Mapping[str, Any] = raw_payload if isinstance(raw_payload, Mapping) else {}
                 pl = str(dir_payload.get("playlist") or "minervame1A")
-                grouped.setdefault(pl, []).append(dir_payload)
+                raw_meta = dir_payload.get("metadata")
+                has_physics_payload = isinstance(raw_meta, Mapping) or any(
+                    k in dir_payload
+                    for k in ("response_matrix", "truth_counts", "w_exp_gev", "vtx_z_mm", "branch_audit_ok")
+                )
+                if has_physics_payload:
+                    # Wrap flat physics payloads under 'metadata' if needed
+                    pkt_for_pl: Mapping[str, Any] = (
+                        dir_payload if isinstance(raw_meta, Mapping) else {"playlist": pl, "metadata": dict(dir_payload)}
+                    )
+                    grouped.setdefault(pl, []).append(pkt_for_pl)
+                else:
+                    # Strategic focus directive without raw data: record priority focus without
+                    # synthesizing a bogus empty milestone or triggering a self-reinforcing quirk loop
+                    self.blackboard.set_kv(
+                        "minerva_strategic_focus",
+                        {
+                            "playlist": pl,
+                            "focus": sanitize_clean_text(str(dir_payload.get("focus") or "")),
+                            "source": sanitize_clean_text(str(dir_payload.get("source") or "directive")),
+                            "updated_at_utc": utc_now_iso(),
+                        },
+                    )
 
         milestones: List[Dict[str, Any]] = []
         for pl, pkts in grouped.items():
@@ -2113,7 +2181,7 @@ class ScientificStrategistAgent(BaseSwarmAgent):
     """
 
     name = "scientific_strategist"
-    track = "literature"
+    track = "strategist"
 
     def __init__(
         self,
@@ -2157,6 +2225,8 @@ class ScientificStrategistAgent(BaseSwarmAgent):
             if target not in allowed_targets or not directive:
                 continue
             if directive in FORBIDDEN_AUTONOMOUS_DIRECTIVES or "unblind" in directive or "bypass" in directive:
+                continue
+            if self.blackboard.has_pending_directive(target, directive):
                 continue
             raw_payload = rec_dir.get("payload")
             payload = dict(raw_payload) if isinstance(raw_payload, Mapping) else {}

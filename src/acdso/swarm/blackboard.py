@@ -603,6 +603,19 @@ class SwarmBlackboard:
             )
             return int(cur.lastrowid or 0)
 
+    def has_pending_directive(self, target_agent: str, directive: str) -> bool:
+        """Return True if an unconsumed directive with the same target and action is already queued."""
+        conn = self._get_connection()
+        row = conn.execute(
+            """
+            SELECT 1 FROM directives
+            WHERE target_agent = ? AND directive = ? AND consumed = 0
+            LIMIT 1
+            """,
+            (str(target_agent), sanitize_clean_text(str(directive))),
+        ).fetchone()
+        return row is not None
+
     def consume_directives(
         self,
         target_agent: str,
