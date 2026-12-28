@@ -3378,12 +3378,17 @@ def generate_final_figures(report: Mapping[str, Any], figures_dir: Path) -> Dict
             ax1.plot(thrs, [c["efficiency"] for c in curve], color="#38bdf8", lw=1.8, label="Efficiency")
             ax1.plot(thrs, [c["purity"] for c in curve], color="#34d399", lw=1.8, label="Purity")
             ax1.plot(thrs, [c["eff_times_purity"] for c in curve], color="#f97316", lw=2.2, label=r"$\varepsilon \times P$")
-            ax1.axvline(float(pid_opt["optimal_threshold"]), color="#fbbf24", ls="--", lw=1.4, label=f"Frozen={float(pid_opt['optimal_threshold']):.2f}")
+            opt_cut = float(pid_opt["optimal_threshold"])
+            frz_raw = (report.get("frozen_selection_thresholds") or {}).get("proton_score_cut")
+            frozen_cut = float(frz_raw) if frz_raw is not None else opt_cut
+            ax1.axvline(frozen_cut, color="#fbbf24", ls="--", lw=1.6, label=f"Frozen cal cut={frozen_cut:.2f}")
+            if abs(frozen_cut - opt_cut) > 1e-6:
+                ax1.axvline(opt_cut, color="#f472b6", ls=":", lw=1.6, label=f"Full-MC opt={opt_cut:.2f}")
             ax1.set_title("Proton PID Score Threshold Scan", fontsize=9.8, fontweight="bold")
             ax1.set_xlabel("MasterAnaDev_proton_score1")
             ax1.set_ylabel("Metric")
             ax1.grid(True)
-            ax1.legend(fontsize=7.5, facecolor="#0f172a", edgecolor="#475569")
+            ax1.legend(fontsize=7.2, facecolor="#0f172a", edgecolor="#475569")
 
         abins = m2p.get("by_opening_angle") or []
         if abins:
