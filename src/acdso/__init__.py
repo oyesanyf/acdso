@@ -78,6 +78,9 @@ _LAZY_SUBMODULES = frozenset({
     "contracts",
     # Physics & Scientific Machine Learning Suite
     "physics",
+    # Non-Sleeping 24/7 Autonomous Scientific Discovery Swarm & Global MCP Server
+    "swarm",
+    "mcp",
 })
 
 _LAZY_ATTRS: Dict[str, Tuple[str, str]] = {
@@ -675,5 +678,8 @@ __all__ = [
     "run_gate2_on_geant4_response",
     "run_minerva_phase2_pipeline",
     "generate_phase2_figures",
+    # Autonomous 24/7 Scientific Discovery Swarm & Global MCP Server
+    "swarm",
+    "mcp",
 ]
 
