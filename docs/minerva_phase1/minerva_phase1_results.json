@@ -1,0 +1,200 @@
+{
+  "generated_utc": "2026-12-28T00:47:26.160438+00:00",
+  "scope": "Phase 1 Real MINERvA Data Diagnostics & Wiener-SVD (+ A_C) Readiness Audit (No Playlist 1A MC Yet; Data Multiplicity Blinded)",
+  "kinematic_cuts": {
+    "muon_theta_max_deg": 20.0,
+    "muon_p_parallel_min_gev_c": 1.5,
+    "muon_p_parallel_max_gev_c": 60.0,
+    "proton_ke_min_mev": 125.0,
+    "pion_ke_min_mev": 35.0,
+    "hadron_polar_blind_min_deg": 70.0,
+    "hadron_polar_blind_max_deg": 110.0,
+    "pt_edges_gev_c": [0.0, 0.25, 0.4, 0.55, 0.85, 1.25, 2.5],
+    "multiplicity_bins": ["0", "1", "2", ">=3"]
+  },
+  "grid": {
+    "kinematic_name": "p_T_mu",
+    "kinematic_unit": "GeV/c",
+    "multiplicity_name": "N_p",
+    "kinematic_edges": [0.0, 0.25, 0.4, 0.55, 0.85, 1.25, 2.5],
+    "max_multiplicity": 3,
+    "n_mult_bins": 4,
+    "n_kin_bins": 6,
+    "n_cells": 24,
+    "multiplicity_labels": ["0", "1", "2", ">=3"]
+  },
+  "inventory": {
+    "total_files": 612,
+    "total_bytes": 234217486,
+    "sections": {
+      "channels": {"file_count": 561, "total_bytes": 33909450},
+      "flux": {"file_count": 6, "total_bytes": 3093644},
+      "catalog": {"file_count": 26, "total_bytes": 445697},
+      "opendata_root": {"file_count": 2, "total_bytes": 196119553},
+      "acdso_ready": {"file_count": 9, "total_bytes": 25874}
+    }
+  },
+  "flux_summaries": [
+    {
+      "file": "MINERvA_ME_NuMu_Flux_Nuclear_Targets_Constrained.root",
+      "key": "flux_ch;1",
+      "n_bins": 128,
+      "energy_unit": "GeV",
+      "integrated_flux": 0.0006256193869372336,
+      "mean_energy_gev": 5.957124650996803,
+      "peak_energy_gev": 5.85
+    },
+    {
+      "file": "MINERvA_ME_Flux_No_Constraint.root",
+      "key": "reweightedflux_rebinned_CV_WithStatErr;1",
+      "n_bins": 38,
+      "energy_unit": "GeV",
+      "integrated_flux": 0.0006913562227803805,
+      "mean_energy_gev": 5.956264628039716,
+      "peak_energy_gev": 5.75
+    },
+    {
+      "file": "minerva_le_flux.root",
+      "key": "numu_fhc;1",
+      "n_bins": 200,
+      "energy_unit": "GeV",
+      "integrated_flux": 142.94351136733167,
+      "mean_energy_gev": 4.373204810309707,
+      "peak_energy_gev": 3.25
+    }
+  ],
+  "playlist1a_data_run00010066": {
+    "filename": "MasterAnaDev_data_AnaTuple_run00010066_Playlist.root",
+    "size_bytes": 196118266,
+    "tree": "MasterAnaDev",
+    "num_entries": 6304,
+    "num_branches": 3687,
+    "num_scalar_branches": 2829,
+    "num_jagged_branches": 858,
+    "meta_pot": {
+      "POT_Used": 2.0497721920490272e+17,
+      "POT_Total": 2.0497748259222675e+17,
+      "Total_Reco_Entries": 6304.0
+    },
+    "gate0_branch_audit": {
+      "passed": true,
+      "sample_entries": 2000,
+      "resolved_branches": {
+        "muon_pt": "MasterAnaDev_leptonE",
+        "muon_pz": "MasterAnaDev_leptonE",
+        "muon_theta": "muon_theta",
+        "prong_proton_score": "MasterAnaDev_proton_score1",
+        "prong_momentum": "prong_part_E",
+        "prong_direction": "prong_axis_vector",
+        "prong_exiting": "FailContainedProng",
+        "michel_electrons": "improved_nmichel"
+      },
+      "missing_branches": [],
+      "unpopulated_branches": []
+    },
+    "cutflow": {
+      "total_events": 6304,
+      "after_fiducial_z": 2658,
+      "after_hex_apothem": 1656,
+      "after_minos_match": 913,
+      "after_negative_charge_numu": 874,
+      "after_deadtime_le_1": 860,
+      "after_muon_theta_lt_20deg": 844,
+      "after_muon_pz_1p5_to_60gev": 843,
+      "inclusive_selection_fraction": 0.1337246192893401
+    },
+    "inclusive_pt_counts": {
+      "edges_gev_c": [0.0, 0.25, 0.4, 0.55, 0.85, 1.25, 2.5],
+      "counts": [69, 125, 148, 245, 156, 83],
+      "total_in_pt_range": 826
+    },
+    "w_exp_regions": {
+      "n_valid_w_events": 815,
+      "delta_region_lt_1p4_gev": 309,
+      "higher_res_region_1p4_to_1p8_gev": 158,
+      "sis_dis_region_ge_1p8_gev": 348,
+      "frac_delta_lt_1p4": 0.3791411042944785,
+      "frac_higher_res_1p4_to_1p8": 0.19386503067484662,
+      "frac_sis_dis_ge_1p8": 0.4269938650306748,
+      "median_w_gev": 1.6391324847845745,
+      "mean_w_gev": 1.9075366092572283
+    },
+    "pid_and_michel_diagnostics": {
+      "proton_score1": {
+        "n_valid": 468,
+        "mean": 0.2770973713770468,
+        "median": 0.14286270183007171,
+        "frac_above_0p2": 0.4465811965811966,
+        "frac_above_0p5": 0.24786324786324787
+      },
+      "pion_score1": {
+        "n_valid": 468,
+        "mean": 0.4539546665723723,
+        "median": 0.4849119992006017,
+        "frac_above_0p5": 0.4807692307692308
+      },
+      "improved_nmichel": {
+        "n_valid": 843,
+        "frac_with_michel_ge_1": 0.26334519572953735,
+        "mean_michel_per_event": 0.3748517200474496,
+        "counts_0_1_2plus": [621, 150, 72]
+      }
+    }
+  },
+  "higher_resonance_nukecc1pip_baseline": {
+    "published_w_cutoff_gev": 1.4,
+    "higher_resonance_frontier_gev": [1.4, 1.8],
+    "targets": {
+      "CH": {"peak_w_gev": 1.25, "integrated_xsec_cm2_per_nucleon": 2.415834e-39, "integrated_err_cm2_per_nucleon": 1.873133e-40, "mean_abs_offdiag_corr": 0.561213},
+      "C": {"A": 12.0, "peak_w_gev": 1.25, "integrated_xsec_cm2_per_nucleon": 2.029004e-39, "integrated_err_cm2_per_nucleon": 5.512667e-40, "mean_abs_offdiag_corr": 0.235074},
+      "H2O": {"peak_w_gev": 1.15, "integrated_xsec_cm2_per_nucleon": 1.768583e-39, "integrated_err_cm2_per_nucleon": 4.329390e-40, "mean_abs_offdiag_corr": 0.275006},
+      "Fe": {"A": 55.845, "peak_w_gev": 1.25, "integrated_xsec_cm2_per_nucleon": 1.548082e-39, "integrated_err_cm2_per_nucleon": 3.110163e-40, "mean_abs_offdiag_corr": 0.277518},
+      "Pb": {"A": 207.2, "peak_w_gev": 1.35, "integrated_xsec_cm2_per_nucleon": 1.052966e-39, "integrated_err_cm2_per_nucleon": 1.866614e-40, "mean_abs_offdiag_corr": 0.319475}
+    },
+    "a_scaling_fit": {
+      "targets_fitted": ["C (A=12)", "Fe (A=55.85)", "Pb (A=207.2)"],
+      "power_law_per_nucleon_alpha": -0.23791055708686284,
+      "power_law_per_nucleon_err": 0.1114485264842127,
+      "nuclear_exponent_1_plus_alpha": 0.7620894429131372,
+      "reduced_chi2": 0.1070700564433521
+    }
+  },
+  "wiener_svd_readiness_benchmarks": {
+    "note": "Methodology verification using parameterized response matrix against real MINERvA spectra/covariances; real GEANT4 MC response awaits Playlist 1A MC.",
+    "nukecc1pip_ch_wexp_4bin": {
+      "ac_operator_identity_max_err": 1.6945993219774635e-13,
+      "wiener_effective_dof": 3.6987049903588107,
+      "wiener_svd_vs_ac_true_chi2": 9.492173326020308e-23,
+      "dagostini_4iter_max_rel_bias": 0.33873852859736464,
+      "dagostini_vs_true_chi2": 12.43194799358481,
+      "matrix_inv_max_rel_bias": 6.435888523446113e-16
+    },
+    "grid_24cell_playlist1a_pt_anchored": {
+      "n_cells": 24,
+      "condition_number": 2.8230307822349503,
+      "ac_identity_max_err": 3.140820936664568e-13,
+      "wiener_filter_min": 0.28155109022603975,
+      "wiener_filter_max": 0.9999694287064009,
+      "wiener_effective_dof": 21.51005194583189,
+      "wiener_svd_vs_ac_truth_max_rel_err": 3.8601742000714346e-13,
+      "dagostini_4iter_max_rel_bias": 0.00046149593277596375
+    }
+  },
+  "published_covariance_audits_count": 20,
+  "channel_families_count": 17,
+  "gate_runner": {
+    "primary_unfolding": "wiener_svd",
+    "gate0_advisory": true,
+    "blinded": true,
+    "is_unblinded": false,
+    "gate0_passed": true,
+    "blocking_gates": ["gate1: not run", "gate2: not run"],
+    "blinding_enforcement_check": "VERIFIED FAIL-CLOSED: Refusing to unblind data multiplicity cross section until Gates 0, 1, and 2 ALL pass. Blocking gates: gate1: not run; gate2: not run."
+  },
+  "figures": [
+    "figures/fig1_numi_flux_and_playlist1a_cutflow.png",
+    "figures/fig2_higher_resonances_w_region.png",
+    "figures/fig3_wiener_svd_ac_and_covariance.png",
+    "figures/fig4_playlist1a_pid_birks_diagnostics.png"
+  ]
+}
