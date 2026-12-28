@@ -1,0 +1,371 @@
+{
+  "blinded": true,
+  "is_unblinded": false,
+  "blocking_gates": [
+    "gate1: FAILED (inclusive reduced chi2=2.912 exceeds threshold 2.000)",
+    "gate2: not run"
+  ],
+  "nominal_grid": {
+    "kinematic_name": "p_T_mu",
+    "kinematic_unit": "GeV/c",
+    "multiplicity_name": "N_p",
+    "kinematic_edges": [
+      0.0,
+      0.25,
+      0.4,
+      0.55,
+      0.85,
+      1.25,
+      2.5
+    ],
+    "max_multiplicity": 3,
+    "n_mult_bins": 4,
+    "n_kin_bins": 6,
+    "n_cells": 24,
+    "multiplicity_labels": [
+      "0",
+      "1",
+      "2",
+      ">=3"
+    ]
+  },
+  "active_grid": {
+    "kinematic_name": "p_T_mu",
+    "kinematic_unit": "GeV/c",
+    "multiplicity_name": "N_p",
+    "kinematic_edges": [
+      0.0,
+      0.25,
+      0.4,
+      0.55,
+      0.85,
+      1.25,
+      2.5
+    ],
+    "max_multiplicity": 3,
+    "n_mult_bins": 4,
+    "n_kin_bins": 6,
+    "n_cells": 24,
+    "multiplicity_labels": [
+      "0",
+      "1",
+      "2",
+      ">=3"
+    ]
+  },
+  "gate0": {
+    "gate": "gate0",
+    "passed": true,
+    "timestamp_utc": "2026-12-28T20:40:17.380811+00:00",
+    "summary": "Gate 0 passed: topic cleared and branch/unit contracts verified.",
+    "details": {
+      "topic_cleared": true,
+      "require_topic_clearance": false,
+      "notes": "MINERvA Playlist 1A Final multi-subrun audit (33 DATA, 10 MC)",
+      "branch_audit": {
+        "passed": true,
+        "filepath": "C:\\dataset\\minerva\\opendata_root\\MasterAnaDev_mc_AnaTuple_run00110000_Playlist.root",
+        "tree": "MasterAnaDev",
+        "num_entries": 186434,
+        "sample_entries": 500,
+        "resolved_branches": {
+          "muon_pt": "MasterAnaDev_leptonE",
+          "muon_pz": "MasterAnaDev_leptonE",
+          "muon_theta": "muon_theta",
+          "prong_proton_score": "MasterAnaDev_proton_score1",
+          "prong_momentum": "prong_part_E",
+          "prong_direction": "prong_axis_vector",
+          "prong_exiting": "FailContainedProng",
+          "michel_electrons": "improved_nmichel",
+          "truth_kinematics": "mc_incomingE"
+        },
+        "missing_branches": [],
+        "unpopulated_branches": [],
+        "branch_details": {
+          "muon_pt": {
+            "matched_branch": "MasterAnaDev_leptonE",
+            "candidates": [
+              "muon_pT",
+              "MasterAnaDev_muon_pT",
+              "ev_muon_pT",
+              "ptmu",
+              "reco_pT_mu",
+              "MasterAnaDev_leptonE"
+            ],
+            "exists": true,
+            "is_jagged": true,
+            "typename": "std::array<double,4>",
+            "interpretation": "",
+            "populated": true,
+            "n_events_sampled": 500,
+            "n_nonempty_events": 500,
+            "n_total_elements": 2000,
+            "n_finite_non_sentinel": 2000,
+            "min_value": -17463.674669668577,
+            "max_value": 51184.69500353361,
+            "mean_value": 2313.902065039505
+          },
+          "muon_pz": {
+            "matched_branch": "MasterAnaDev_leptonE",
+            "candidates": [
+              "muon_pz",
+              "MasterAnaDev_muon_pz",
+              "pzmu",
+              "reco_p_parallel_mu",
+              "MasterAnaDev_leptonE"
+            ],
+            "exists": true,
+            "is_jagged": true,
+            "typename": "std::array<double,4>",
+            "interpretation": "",
+            "populated": true,
+            "n_events_sampled": 500,
+            "n_nonempty_events": 500,
+            "n_total_elements": 2000,
+            "n_finite_non_sentinel": 2000,
+            "min_value": -17463.674669668577,
+            "max_value": 51184.69500353361,
+            "mean_value": 2313.902065039505
+          },
+          "muon_theta": {
+            "matched_branch": "muon_theta",
+            "candidates": [
+              "muon_theta",
+              "MasterAnaDev_muon_theta",
+              "muon_theta_allNodes",
+              "thetamu_deg",
+              "reco_theta_mu"
+            ],
+            "exists": true,
+            "is_jagged": false,
+            "typename": "double",
+            "interpretation": "",
+            "populated": true,
+            "n_events_sampled": 500,
+            "n_nonempty_events": 500,
+            "n_total_elements": 500,
+            "n_finite_non_sentinel": 500,
+            "min_value": 0.009548935526938139,
+            "max_value": 1.2411856925909328,
+            "mean_value": 0.240156399637793
+          },
+          "prong_proton_score": {
+            "matched_branch": "MasterAnaDev_proton_score1",
+            "candidates": [
+              "prong_proton_score",
+              "MasterAnaDev_proton_score1",
+              "MasterAnaDev_proton_score",
+              "MasterAnaDev_pion_score1",
+              "proton_score",
+              "prong_part_score",
+              "prong_dEdXMeanFrontTracker"
+            ],
+            "exists": true,
+            "is_jagged": false,
+            "typename": "double",
+            "interpretation": "",
+            "populated": true,
+            "n_events_sampled": 500,
+            "n_nonempty_events": 202,
+            "n_total_elements": 500,
+            "n_finite_non_sentinel": 202,
+            "min_value": 0.0013419279311758237,
+            "max_value": 1.0,
+            "mean_value": 0.25395548569493503
+          },
+          "prong_momentum": {
+            "matched_branch": "prong_part_E",
+            "candidates": [
+              "prong_momentum",
+              "prong_KE",
+              "prong_part_E",
+              "MasterAnaDev_prong_P",
+              "MasterAnaDev_proton_P",
+              "MasterAnaDev_proton_KE",
+              "MasterAnaDev_proton_E_Birks_bias",
+              "MasterAnaDev_sec_protons_E_Birks_bias",
+              "prong_TotalVisE"
+            ],
+            "exists": true,
+            "is_jagged": true,
+            "typename": "std::vector<std::vector<double>>",
+            "interpretation": "",
+            "populated": true,
+            "n_events_sampled": 500,
+            "n_nonempty_events": 500,
+            "n_total_elements": 3512,
+            "n_finite_non_sentinel": 3512,
+            "min_value": -17463.674669668577,
+            "max_value": 51184.69500353361,
+            "mean_value": 1490.812739432487
+          },
+          "prong_direction": {
+            "matched_branch": "prong_axis_vector",
+            "candidates": [
+              "prong_theta",
+              "prong_axis_vector",
+              "MasterAnaDev_prong_theta",
+              "MasterAnaDev_proton_theta",
+              "MasterAnaDev_proton_theta_beam",
+              "prong_dir_z",
+              "prong_axis_vector_sz",
+              "VertexTrackMultiplicity"
+            ],
+            "exists": true,
+            "is_jagged": true,
+            "typename": "std::vector<std::vector<double>>",
+            "interpretation": "",
+            "populated": true,
+            "n_events_sampled": 500,
+            "n_nonempty_events": 500,
+            "n_total_elements": 2942,
+            "n_finite_non_sentinel": 570,
+            "min_value": -3.1343830635551764,
+            "max_value": 3.118252698829028,
+            "mean_value": 0.1755524042269425
+          },
+          "prong_exiting": {
+            "matched_branch": "FailContainedProng",
+            "candidates": [
+              "prong_exiting",
+              "prong_is_exiting",
+              "MasterAnaDev_prong_exiting",
+              "FailContainedProng",
+              "HasNoBackExitingTracks",
+              "prong_ecalo_exit",
+              "prong_stopped",
+              "prong_length"
+            ],
+            "exists": true,
+            "is_jagged": false,
+            "typename": "std::int32_t",
+            "interpretation": "",
+            "populated": true,
+            "n_events_sampled": 500,
+            "n_nonempty_events": 500,
+            "n_total_elements": 500,
+            "n_finite_non_sentinel": 500,
+            "min_value": 0.0,
+            "max_value": 1.0,
+            "mean_value": 0.586
+          },
+          "michel_electrons": {
+            "matched_branch": "improved_nmichel",
+            "candidates": [
+              "improved_nmichel",
+              "FittedMichel_michel_fitPass",
+              "FittedMichel_reco_michel_index",
+              "n_michel",
+              "has_michel_category",
+              "has_michel_ndigits",
+              "has_michel_vertex_type",
+              "improved_michel_match_vec",
+              "n_improved_michel",
+              "michel_count",
+              "MasterAnaDev_has_michel"
+            ],
+            "exists": true,
+            "is_jagged": false,
+            "typename": "std::int32_t",
+            "interpretation": "",
+            "populated": true,
+            "n_events_sampled": 500,
+            "n_nonempty_events": 500,
+            "n_total_elements": 500,
+            "n_finite_non_sentinel": 500,
+            "min_value": 0.0,
+            "max_value": 6.0,
+            "mean_value": 0.276
+          },
+          "truth_kinematics": {
+            "matched_branch": "mc_incomingE",
+            "candidates": [
+              "mc_incomingE",
+              "mc_primFSLepton",
+              "mc_FSPartPDG",
+              "mc_FSPartE",
+              "true_pT_mu",
+              "truth_muon_pT"
+            ],
+            "exists": true,
+            "is_jagged": false,
+            "typename": "double",
+            "interpretation": "",
+            "populated": true,
+            "n_events_sampled": 500,
+            "n_nonempty_events": 500,
+            "n_total_elements": 500,
+            "n_finite_non_sentinel": 500,
+            "min_value": 2206.380549478422,
+            "max_value": 57754.27834388547,
+            "mean_value": 8456.890628616133
+          }
+        }
+      }
+    }
+  },
+  "gate1": {
+    "gate": "gate1",
+    "passed": false,
+    "timestamp_utc": "2026-12-28T21:09:39.778251+00:00",
+    "summary": "inclusive reduced chi2=2.912 exceeds threshold 2.000",
+    "details": {
+      "n_kin_bins": 8,
+      "measured_inclusive_xsec": [
+        2.7006418352494333e-39,
+        1.1581288659626112e-38,
+        2.4074237902221336e-38,
+        3.4282299532526756e-38,
+        3.5681239071696705e-38,
+        2.9377298126967744e-38,
+        1.7492340688611965e-38,
+        2.338886534896532e-39
+      ],
+      "published_inclusive_xsec": [
+        3.5908719139131505e-39,
+        1.3744683178208558e-38,
+        2.6794249920338246e-38,
+        3.6728243667260337e-38,
+        3.7917743430625277e-38,
+        3.1428015147854867e-38,
+        1.7237929099313198e-38,
+        2.296114914317683e-39
+      ],
+      "chi2_summary": {
+        "n_bins": 8,
+        "absolute": {
+          "chi2": 23.299459519548456,
+          "dof": 8,
+          "reduced_chi2": 2.912432439943557,
+          "p_value": 0.003000315960721314,
+          "shape_only": false
+        },
+        "shape_only": {
+          "chi2": 26.090305322930742,
+          "dof": 7,
+          "reduced_chi2": 3.727186474704392,
+          "p_value": 0.0004852930483675504,
+          "shape_only": true
+        },
+        "diagonal_pulls": [
+          2.207749650123718,
+          1.4881403759817327,
+          0.9206344776223742,
+          0.5593392880408641,
+          0.46278761589829887,
+          0.4765151940882036,
+          -0.10371408728770591,
+          -0.1880379733698217
+        ],
+        "max_abs_pull": 2.207749650123718,
+        "covariance_rank": 8,
+        "covariance_condition_number": 20996.06046419306,
+        "covariance_min_rel_eigenvalue": 0.00015307363954924211,
+        "is_psd": true
+      },
+      "max_reduced_chi2_threshold": 2.0,
+      "max_abs_pull_threshold": null
+    }
+  },
+  "gate2": null
+}

@@ -2342,7 +2342,7 @@ def _load_tabular_or_scientific(path: Path) -> Any:
     # Fallback whitespace table
     arr = _parse_numeric_table(path)
     if arr is not None:
-        return pd.DataFrame(arr, columns=[f"col_{i}" for i in range(arr.shape[1])])
+        return pd.DataFrame(arr, columns=pd.Index([f"col_{i}" for i in range(arr.shape[1])]))
     raise ValueError(f"Unsupported file type for physics analysis: {ext}")
 
 

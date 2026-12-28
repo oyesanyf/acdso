@@ -37,6 +37,7 @@
 #include <cstdint>
 #include <fstream>
 #include <iomanip>
+#include <initializer_list>
 #include <iostream>
 #include <memory>
 #include <sstream>
@@ -75,9 +76,19 @@ constexpr double kSeamOffsetMm   = 205.0;  // Target 1/2/5 seam offset along 150
 constexpr double kMaxThetaDeg    = 20.0;
 constexpr double kMinPzGeV       = 1.5;
 constexpr double kMaxPzGeV       = 60.0;
+constexpr double kNumiBeamTiltRad = 0.05887;
 constexpr double kBlindMinDeg    = 70.0;
 constexpr double kBlindMaxDeg    = 110.0;
 constexpr double kRadToDeg       = 180.0 / 3.14159265358979323846;
+
+inline void rotate_detector_to_beam(double px_d, double py_d, double pz_d,
+                                    double& px_b, double& py_b, double& pz_b) {
+    const double c = std::cos(kNumiBeamTiltRad);
+    const double s = std::sin(kNumiBeamTiltRad);
+    px_b = px_d;
+    py_b = c * py_d + s * pz_d;
+    pz_b = -s * py_d + c * pz_d;
+}
 
 // Joint 4x6 = 24-cell multiplicity x p_T grid (GeV/c)
 constexpr int kNMultBins = 4;  // N = 0, 1, 2, >=3
@@ -367,6 +378,128 @@ bool has_branch(TTree* tree, const char* name) {
     return tree != nullptr && tree->GetBranch(name) != nullptr;
 }
 
+const char* first_existing_branch(TTree* tree, std::initializer_list<const char*> candidates) {
+    for (const char* name : candidates) {
+        if (has_branch(tree, name)) {
+            return name;
+        }
+    }
+    return nullptr;
+}
+
+double compute_median(std::vector<double>& vals) {
+    if (vals.empty()) return 0.0;
+    const size_t mid = vals.size() / 2;
+    std::nth_element(vals.begin(), vals.begin() + mid, vals.end());
+    double m = vals[mid];
+    if (vals.size() % 2 == 0) {
+        const auto max_it = std::max_element(vals.begin(), vals.begin() + mid);
+        m = 0.5 * (*max_it + m);
+    }
+    return m;
+}
+
+struct BranchUnitScales {
+    double lepton_e_to_gev   = 1e-3;
+    double recoil_e_to_gev   = 1e-3;
+    double q2_to_gev2        = 1e-6;
+    double w_to_gev          = 1e-3;
+    double mc_enu_to_gev     = 1e-3;
+    double mc_lep_to_gev     = 1e-3;
+    double mc_fse_to_gev     = 1e-3;
+    bool   theta_is_rad      = true;
+};
+
+BranchUnitScales detect_branch_scales(
+    TTree* tree,
+    const char* b_recoil,
+    bool recoil_is_arr,
+    const char* b_q2,
+    const char* b_w,
+    const char* b_theta,
+    bool theta_is_arr
+) {
+    BranchUnitScales sc;
+    if (!tree) return sc;
+
+    TTreeReader pre(tree);
+    auto p_d = [&](const char* b) -> std::unique_ptr<TTreeReaderValue<double>> {
+        return (b && has_branch(tree, b)) ? std::make_unique<TTreeReaderValue<double>>(pre, b) : nullptr;
+    };
+    auto p_da = [&](const char* b) -> std::unique_ptr<TTreeReaderArray<double>> {
+        return (b && has_branch(tree, b)) ? std::make_unique<TTreeReaderArray<double>>(pre, b) : nullptr;
+    };
+
+    auto r_lep   = p_da("MasterAnaDev_leptonE");
+    auto r_rec_s = (!recoil_is_arr) ? p_d(b_recoil) : nullptr;
+    auto r_rec_a = recoil_is_arr ? p_da(b_recoil) : nullptr;
+    auto r_q2    = p_d(b_q2);
+    auto r_w     = p_d(b_w);
+    auto r_th_s  = (!theta_is_arr) ? p_d(b_theta) : nullptr;
+    auto r_th_a  = theta_is_arr ? p_da(b_theta) : nullptr;
+    auto r_mc_e  = p_d("mc_incomingE");
+    auto r_mc_l  = p_da("mc_primFSLepton");
+    auto r_mc_fs = p_da("mc_FSPartE");
+
+    std::vector<double> v_lep, v_rec, v_q2, v_w, v_th, v_mce, v_mcl, v_mcfs;
+    int64_t n = 0;
+    while (pre.Next() && n < 2000) {
+        ++n;
+        if (r_lep && r_lep->GetSize() >= 4) {
+            const double v = std::abs((*r_lep)[3]);
+            if (std::isfinite(v) && v > 0.0) v_lep.push_back(v);
+        }
+        if (r_rec_s && std::isfinite(**r_rec_s) && std::abs(**r_rec_s) > 0.0) {
+            v_rec.push_back(std::abs(**r_rec_s));
+        } else if (r_rec_a && r_rec_a->GetSize() >= 1) {
+            const double v = std::abs((*r_rec_a)[0]);
+            if (std::isfinite(v) && v > 0.0) v_rec.push_back(v);
+        }
+        if (r_q2 && std::isfinite(**r_q2) && **r_q2 > 0.0) {
+            v_q2.push_back(**r_q2);
+        }
+        if (r_w && std::isfinite(**r_w) && **r_w > 0.0) {
+            v_w.push_back(**r_w);
+        }
+        if (r_th_s && std::isfinite(**r_th_s) && **r_th_s >= 0.0) {
+            v_th.push_back(**r_th_s);
+        } else if (r_th_a && r_th_a->GetSize() >= 1) {
+            const double v = (*r_th_a)[0];
+            if (std::isfinite(v) && v >= 0.0) v_th.push_back(v);
+        }
+        if (r_mc_e && std::isfinite(**r_mc_e) && std::abs(**r_mc_e) > 0.0) {
+            v_mce.push_back(std::abs(**r_mc_e));
+        }
+        if (r_mc_l && r_mc_l->GetSize() >= 4) {
+            const double v = std::abs((*r_mc_l)[3]);
+            if (std::isfinite(v) && v > 0.0) v_mcl.push_back(v);
+        }
+        if (r_mc_fs) {
+            for (size_t i = 0; i < r_mc_fs->GetSize() && v_mcfs.size() < 2000; ++i) {
+                const double v = std::abs((*r_mc_fs)[i]);
+                if (std::isfinite(v) && v > 0.0) v_mcfs.push_back(v);
+            }
+        }
+    }
+
+    if (!v_lep.empty())  sc.lepton_e_to_gev = (compute_median(v_lep) > 50.0) ? 1e-3 : 1.0;
+    if (!v_rec.empty())  sc.recoil_e_to_gev = (compute_median(v_rec) > 50.0) ? 1e-3 : 1.0;
+    if (!v_q2.empty())   sc.q2_to_gev2      = (compute_median(v_q2)  > 500.0) ? 1e-6 : 1.0;
+    if (!v_w.empty())    sc.w_to_gev        = (compute_median(v_w)   > 50.0) ? 1e-3 : 1.0;
+    if (!v_mce.empty())  sc.mc_enu_to_gev   = (compute_median(v_mce) > 50.0) ? 1e-3 : 1.0;
+    if (!v_mcl.empty())  sc.mc_lep_to_gev   = (compute_median(v_mcl) > 50.0) ? 1e-3 : 1.0;
+    if (!v_mcfs.empty()) sc.mc_fse_to_gev   = (compute_median(v_mcfs) > 50.0) ? 1e-3 : 1.0;
+    if (b_theta) {
+        const std::string tname(b_theta);
+        if (tname == "muon_theta" || tname == "muon_theta_allNodes") {
+            sc.theta_is_rad = true;
+        } else if (!v_th.empty()) {
+            sc.theta_is_rad = (compute_median(v_th) <= 3.24159265358979323846);
+        }
+    }
+    return sc;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -491,6 +624,39 @@ int main(int argc, char** argv) {
     PlotUtils::MnvH1D mnv_enu_reco("mnv_enu_reco", "MAT Reconstructed E_{#nu};E_{#nu,reco} (GeV);Events", kNEnuBins, kEnuEdges.data());
 #endif
 
+    // Resolve branch aliases identically to acdso.physics.minerva_phase2.MASTERANADEV_BRANCH_ALIASES
+    const char* b_minos = first_existing_branch(first_tree, {"isMinosMatchTrack", "minos_match_track"});
+    const char* b_qp    = first_existing_branch(first_tree, {"MasterAnaDev_minos_trk_qp", "minos_trk_qp", "qp"});
+    const char* b_tdead = first_existing_branch(first_tree, {"phys_n_dead_discr_pair_upstream_prim_track_proj", "tdead"});
+    const char* b_theta = first_existing_branch(first_tree, {"muon_theta", "MasterAnaDev_muon_theta", "thetamu_deg"});
+    bool theta_is_arr = false;
+    if (!b_theta && has_branch(first_tree, "muon_theta_allNodes")) {
+        b_theta = "muon_theta_allNodes";
+        theta_is_arr = true;
+    }
+    const char* b_w = first_existing_branch(first_tree, {"MasterAnaDev_W", "W_exp", "reco_W", "Wexp", "MasterAnaDev_Wexp"});
+    const char* b_recoil = first_existing_branch(
+        first_tree,
+        {"recoilE_SplineCorrected", "MasterAnaDev_recoil_E", "MasterAnaDev_hadron_recoil_CCInc",
+         "MasterAnaDev_hadron_recoil", "recoil_E", "Erecoil"}
+    );
+    bool recoil_is_arr = false;
+    if (!b_recoil && has_branch(first_tree, "recoil_summed_energy")) {
+        b_recoil = "recoil_summed_energy";
+        recoil_is_arr = true;
+    }
+    const char* b_q2 = first_existing_branch(
+        first_tree,
+        {"qsquared_recoil", "MasterAnaDev_Q2_Inclusive", "MasterAnaDev_Q2", "Q2_reco", "q2_reco"}
+    );
+    const char* b_pscore1  = first_existing_branch(first_tree, {"MasterAnaDev_proton_score1", "MasterAnaDev_proton_score", "proton_score1"});
+    const char* b_piscore1 = first_existing_branch(first_tree, {"MasterAnaDev_pion_score1", "pion_score1"});
+    const char* b_nmichel  = first_existing_branch(first_tree, {"improved_nmichel", "n_michel", "n_improved_michel"});
+
+    const BranchUnitScales unit_scales = detect_branch_scales(
+        first_tree, b_recoil, recoil_is_arr, b_q2, b_w, b_theta, theta_is_arr
+    );
+
     // ------------------------------------------------------------------------
     // Step 1: Read Truth tree efficiency denominator (if present on MC)
     // ------------------------------------------------------------------------
@@ -536,11 +702,9 @@ int main(int argc, char** argv) {
                 if (!region_passes_mode(t_reg, cfg.region_mode)) continue;
             }
             if (!tr_primlep || tr_primlep->GetSize() < 4) continue;
-            const double raw_e = (*tr_primlep)[3];
-            const double sc = (std::abs(raw_e) > 100.0) ? 1e-3 : 1.0;
-            const double px = (*tr_primlep)[0] * sc;
-            const double py = (*tr_primlep)[1] * sc;
-            const double pz = (*tr_primlep)[2] * sc;
+            const double sc = unit_scales.mc_lep_to_gev;
+            double px = 0.0, py = 0.0, pz = 0.0;
+            rotate_detector_to_beam((*tr_primlep)[0] * sc, (*tr_primlep)[1] * sc, (*tr_primlep)[2] * sc, px, py, pz);
             const double pmag = std::sqrt(std::max(0.0, px * px + py * py + pz * pz));
             const double pt = std::sqrt(std::max(0.0, px * px + py * py));
             const double theta_deg = (pmag > 0.0) ? (std::acos(std::clamp(pz / pmag, -1.0, 1.0)) * kRadToDeg) : 999.0;
@@ -555,7 +719,7 @@ int main(int argc, char** argv) {
                 for (int idx = 0; idx < n_fs; ++idx) {
                     if ((*tr_fspdg)[idx] != 2212) continue;
                     const double e_raw = (*tr_fse)[idx];
-                    const double e_gev = (std::abs(e_raw) > 50.0) ? (e_raw * 1e-3) : e_raw;
+                    const double e_gev = e_raw * unit_scales.mc_fse_to_gev;
                     const double ke_gev = e_gev - kMProtonGeV;
                     if (!std::isfinite(ke_gev) || ke_gev <= kProtonMinKeGeV) continue;
                     if (tr_fspx && tr_fspy && tr_fspz &&
@@ -587,31 +751,39 @@ int main(int argc, char** argv) {
     // ------------------------------------------------------------------------
     TTreeReader reader(&ana_chain);
     auto bind_double = [&](const char* b) -> std::unique_ptr<TTreeReaderValue<double>> {
-        return has_branch(first_tree, b) ? std::make_unique<TTreeReaderValue<double>>(reader, b) : nullptr;
+        return (b && has_branch(first_tree, b)) ? std::make_unique<TTreeReaderValue<double>>(reader, b) : nullptr;
     };
     auto bind_int = [&](const char* b) -> std::unique_ptr<TTreeReaderValue<int>> {
-        return has_branch(first_tree, b) ? std::make_unique<TTreeReaderValue<int>>(reader, b) : nullptr;
+        return (b && has_branch(first_tree, b)) ? std::make_unique<TTreeReaderValue<int>>(reader, b) : nullptr;
     };
     auto bind_darr = [&](const char* b) -> std::unique_ptr<TTreeReaderArray<double>> {
-        return has_branch(first_tree, b) ? std::make_unique<TTreeReaderArray<double>>(reader, b) : nullptr;
+        return (b && has_branch(first_tree, b)) ? std::make_unique<TTreeReaderArray<double>>(reader, b) : nullptr;
     };
     auto bind_iarr = [&](const char* b) -> std::unique_ptr<TTreeReaderArray<int>> {
-        return has_branch(first_tree, b) ? std::make_unique<TTreeReaderArray<int>>(reader, b) : nullptr;
+        return (b && has_branch(first_tree, b)) ? std::make_unique<TTreeReaderArray<int>>(reader, b) : nullptr;
     };
 
     auto r_vtx          = bind_darr("vtx");
     auto r_leptonE      = bind_darr("MasterAnaDev_leptonE");
-    auto r_minos        = bind_int("isMinosMatchTrack");
-    auto r_qp           = bind_double("MasterAnaDev_minos_trk_qp");
-    auto r_tdead        = bind_int("phys_n_dead_discr_pair_upstream_prim_track_proj");
-    auto r_theta        = bind_double("muon_theta");
-    auto r_w_mad        = bind_double("MasterAnaDev_W");
-    auto r_w_exp        = bind_double("W_exp");
-    auto r_recoilE      = bind_double("recoilE_SplineCorrected");
-    auto r_q2_recoil    = bind_double("qsquared_recoil");
-    auto r_pscore1      = bind_double("MasterAnaDev_proton_score1");
-    auto r_piscore1     = bind_double("MasterAnaDev_pion_score1");
-    auto r_nmichel      = bind_int("improved_nmichel");
+    auto r_minos        = bind_int(b_minos);
+    auto r_qp           = bind_double(b_qp);
+    auto r_tdead        = bind_int(b_tdead);
+    auto r_theta        = (!theta_is_arr) ? bind_double(b_theta) : nullptr;
+    auto r_theta_arr    = theta_is_arr ? bind_darr(b_theta) : nullptr;
+    auto r_w_mad        = bind_double(b_w);
+    auto r_recoilE      = (!recoil_is_arr) ? bind_double(b_recoil) : nullptr;
+    auto r_recoilE_arr  = recoil_is_arr ? bind_darr(b_recoil) : nullptr;
+    auto r_q2_recoil    = bind_double(b_q2);
+    auto r_pscore1      = bind_double(b_pscore1);
+    auto r_pT_dedx      = bind_double("MasterAnaDev_proton_T_fromdEdx");
+    auto r_pth_dedx     = bind_double("MasterAnaDev_proton_theta_fromdEdx");
+    auto r_pE_birks     = bind_double("MasterAnaDev_proton_E_Birks_bias");
+    auto r_ps1_birks    = bind_double("MasterAnaDev_proton_score1_Birks_bias");
+    auto r_sec_pT       = bind_darr("MasterAnaDev_sec_protons_T_fromdEdx");
+    auto r_sec_pth      = bind_darr("MasterAnaDev_sec_protons_theta_fromdEdx");
+    auto r_sec_ps1      = bind_darr("MasterAnaDev_sec_protons_proton_scores1");
+    auto r_piscore1     = bind_double(b_piscore1);
+    auto r_nmichel      = bind_int(b_nmichel);
     auto r_n_short_p    = bind_int("n_anchored_short_trk_prongs");
 
     // GENIE 2.12 MC truth branches (strictly bound only when present in MC AnaTuples)
@@ -702,15 +874,16 @@ int main(int argc, char** argv) {
         }
         ++n_tdead;
 
-        // Muon kinematics (MeV -> GeV auto-scaling matching CVUniverse.h)
+        // Muon kinematics (MeV -> GeV median-detected scaling matching extract_masteranadev_kinematics)
         double emu_gev = 0.0, pt_gev = -1.0, pz_gev = -1.0, theta_deg = 999.0;
+        bool has_emu = false;
         if (r_leptonE && r_leptonE->GetSize() >= 4) {
             const double raw_e = (*r_leptonE)[3];
-            const double scale = (std::abs(raw_e) > 100.0) ? 1e-3 : 1.0;
-            const double px = (*r_leptonE)[0] * scale;
-            const double py = (*r_leptonE)[1] * scale;
-            const double pz = (*r_leptonE)[2] * scale;
+            const double scale = unit_scales.lepton_e_to_gev;
+            double px = 0.0, py = 0.0, pz = 0.0;
+            rotate_detector_to_beam((*r_leptonE)[0] * scale, (*r_leptonE)[1] * scale, (*r_leptonE)[2] * scale, px, py, pz);
             emu_gev = raw_e * scale;
+            has_emu = std::isfinite(emu_gev);
             const double pmag = std::sqrt(std::max(0.0, px * px + py * py + pz * pz));
             pt_gev = std::sqrt(std::max(0.0, px * px + py * py));
             pz_gev = pz;
@@ -718,10 +891,19 @@ int main(int argc, char** argv) {
                 theta_deg = std::acos(std::clamp(pz / pmag, -1.0, 1.0)) * kRadToDeg;
             }
         }
-        if (r_theta && std::isfinite(**r_theta) && **r_theta >= 0.0 && **r_theta < 10.0) {
-            const double th_rad = **r_theta;
+        double raw_th = -1.0;
+        bool has_th = false;
+        if (r_theta && std::isfinite(**r_theta) && **r_theta >= 0.0) {
+            raw_th = **r_theta;
+            has_th = true;
+        } else if (r_theta_arr && r_theta_arr->GetSize() >= 1 && std::isfinite((*r_theta_arr)[0]) && (*r_theta_arr)[0] >= 0.0) {
+            raw_th = (*r_theta_arr)[0];
+            has_th = true;
+        }
+        if (has_th) {
+            const double th_rad = unit_scales.theta_is_rad ? raw_th : (raw_th / kRadToDeg);
             theta_deg = th_rad * kRadToDeg;
-            if (emu_gev > kMMuonGeV) {
+            if (has_emu && emu_gev > kMMuonGeV) {
                 const double pmu_tot = std::sqrt(std::max(0.0, emu_gev * emu_gev - kMMuonGeV * kMMuonGeV));
                 pt_gev = pmu_tot * std::sin(th_rad);
                 pz_gev = pmu_tot * std::cos(th_rad);
@@ -751,9 +933,17 @@ int main(int argc, char** argv) {
 
         // Reconstructed neutrino energy E_nu_reco = E_mu + E_recoil, Q^2, and q_3 (CVUniverse.h)
         double e_had_gev = 0.0;
+        bool has_recoil = false;
+        double raw_rec = 0.0;
         if (r_recoilE && std::isfinite(**r_recoilE)) {
-            const double raw_rec = **r_recoilE;
-            e_had_gev = std::max(0.0, (std::abs(raw_rec) > 100.0) ? (raw_rec * 1e-3) : raw_rec);
+            raw_rec = **r_recoilE;
+            has_recoil = true;
+        } else if (r_recoilE_arr && r_recoilE_arr->GetSize() >= 1 && std::isfinite((*r_recoilE_arr)[0])) {
+            raw_rec = (*r_recoilE_arr)[0];
+            has_recoil = true;
+        }
+        if (has_recoil) {
+            e_had_gev = std::max(0.0, raw_rec * unit_scales.recoil_e_to_gev);
             h_recoil_e.Fill(e_had_gev);
             recoil_e_sum_gev += e_had_gev;
             ++n_recoil_valid;
@@ -764,13 +954,16 @@ int main(int argc, char** argv) {
                 }
             }
         }
-        const double enu_reco_gev = emu_gev + e_had_gev;
+        const bool has_enu_reco = has_emu && has_recoil;
+        const double enu_reco_gev = has_enu_reco ? (emu_gev + e_had_gev) : -1.0;
         const double q2_gev2 = (r_q2_recoil && std::isfinite(**r_q2_recoil) && **r_q2_recoil >= 0.0)
-            ? ((**r_q2_recoil > 100.0) ? (**r_q2_recoil * 1e-6) : **r_q2_recoil)
-            : (4.0 * enu_reco_gev * emu_gev * std::pow(std::sin(0.5 * theta_deg / kRadToDeg), 2));
-        const double q3_gev = std::sqrt(std::max(0.0, q2_gev2 + e_had_gev * e_had_gev));
+            ? (**r_q2_recoil * unit_scales.q2_to_gev2)
+            : (has_enu_reco ? (4.0 * enu_reco_gev * emu_gev * std::pow(std::sin(0.5 * theta_deg / kRadToDeg), 2)) : -1.0);
+        const double q3_gev = (q2_gev2 >= 0.0 && has_recoil)
+            ? std::sqrt(std::max(0.0, q2_gev2 + e_had_gev * e_had_gev))
+            : -1.0;
 
-        if (std::isfinite(enu_reco_gev) && enu_reco_gev > 0.0) {
+        if (has_enu_reco && std::isfinite(enu_reco_gev) && enu_reco_gev >= 0.0) {
             h_enu_reco.Fill(enu_reco_gev);
 #ifdef HAVE_PLOTUTILS
             mnv_enu_reco.Fill(enu_reco_gev);
@@ -785,14 +978,44 @@ int main(int argc, char** argv) {
         if (std::isfinite(q2_gev2) && q2_gev2 >= 0.0) h_q2_reco.Fill(q2_gev2);
         if (std::isfinite(q3_gev) && q3_gev >= 0.0)   h_q3_reco.Fill(q3_gev);
 
-        // Estimate reconstructed proton multiplicity for MC 24x24 response or verified unblinded DATA
+        // Reconstructed proton multiplicity from dedicated MasterAnaDev primary + secondary proton tracks
         int n_p_reco = 0;
-        if (r_pscore1 && std::isfinite(**r_pscore1) && **r_pscore1 >= 0.5) {
+        const bool has_dedicated_proton_t = (r_pT_dedx != nullptr);
+        if (has_dedicated_proton_t) {
+            const double p_ke_mev = **r_pT_dedx;
+            const double p_sc = (r_pscore1 && std::isfinite(**r_pscore1)) ? **r_pscore1 : -1.0;
+            double p_th_deg = 0.0;
+            if (r_pth_dedx && std::isfinite(**r_pth_dedx) && **r_pth_dedx >= 0.0) {
+                p_th_deg = (**r_pth_dedx <= 3.2) ? (**r_pth_dedx * kRadToDeg) : **r_pth_dedx;
+            }
+            const bool p_in_blind = (p_th_deg >= kBlindMinDeg && p_th_deg <= kBlindMaxDeg);
+            if (std::isfinite(p_ke_mev) && p_ke_mev > kProtonMinKeGeV * 1000.0 && !p_in_blind && p_sc >= 0.20) {
+                ++n_p_reco;
+            }
+            if (r_sec_pT && r_sec_ps1) {
+                const int n_sec = static_cast<int>(std::min(r_sec_pT->GetSize(), r_sec_ps1->GetSize()));
+                for (int s_i = 0; s_i < n_sec; ++s_i) {
+                    const double s_ke = (*r_sec_pT)[s_i];
+                    const double s_sc = (*r_sec_ps1)[s_i];
+                    double s_th_deg = 0.0;
+                    if (r_sec_pth && s_i < static_cast<int>(r_sec_pth->GetSize()) && std::isfinite((*r_sec_pth)[s_i]) && (*r_sec_pth)[s_i] >= 0.0) {
+                        const double raw_sth = (*r_sec_pth)[s_i];
+                        s_th_deg = (raw_sth <= 3.2) ? (raw_sth * kRadToDeg) : raw_sth;
+                    }
+                    const bool s_in_blind = (s_th_deg >= kBlindMinDeg && s_th_deg <= kBlindMaxDeg);
+                    if (std::isfinite(s_ke) && s_ke > kProtonMinKeGeV * 1000.0 && !s_in_blind && std::isfinite(s_sc) && s_sc >= 0.20) {
+                        ++n_p_reco;
+                    }
+                }
+            }
+        } else if (r_pscore1 && std::isfinite(**r_pscore1) && **r_pscore1 >= 0.5) {
             n_p_reco = 1;
             if (r_n_short_p && **r_n_short_p > 1) {
                 n_p_reco = std::min(**r_n_short_p, kNMultBins - 1);
             }
         }
+        (void)r_pE_birks;
+        (void)r_ps1_birks;
         const int reco_np_bin = std::min(n_p_reco, kNMultBins - 1);
         const int reco_cell = (reco_pt_bin >= 0) ? (reco_np_bin * kNPtBins + reco_pt_bin) : -1;
         if (reco_cell >= 0 && (is_mc || (cfg.unblind_req && cfg.gates_ok))) {
@@ -803,9 +1026,9 @@ int main(int argc, char** argv) {
         if (is_mc) {
             double enu_true_gev = -1.0;
             if (r_mc_enu && std::isfinite(**r_mc_enu) && **r_mc_enu > 0.0) {
-                enu_true_gev = (**r_mc_enu > 100.0) ? (**r_mc_enu * 1e-3) : **r_mc_enu;
+                enu_true_gev = **r_mc_enu * unit_scales.mc_enu_to_gev;
                 h_enu_true.Fill(enu_true_gev);
-                if (enu_reco_gev > 0.0) {
+                if (has_enu_reco && enu_reco_gev > 0.0) {
                     h_enu_migration.Fill(enu_true_gev, enu_reco_gev);
                 }
                 for (int b = 0; b < kNEnuBins; ++b) {
@@ -848,11 +1071,9 @@ int main(int argc, char** argv) {
             const bool is_cc_numu = (!r_mc_current || **r_mc_current == 1) && (!r_mc_incoming || **r_mc_incoming == 14);
             const bool in_true_region = region_passes_mode(true_reg, cfg.region_mode);
             if (is_cc_numu && in_true_region && reco_cell >= 0 && r_mc_primlep && r_mc_primlep->GetSize() >= 4) {
-                const double raw_te = (*r_mc_primlep)[3];
-                const double t_sc = (std::abs(raw_te) > 100.0) ? 1e-3 : 1.0;
-                const double tpx = (*r_mc_primlep)[0] * t_sc;
-                const double tpy = (*r_mc_primlep)[1] * t_sc;
-                const double tpz = (*r_mc_primlep)[2] * t_sc;
+                const double t_sc = unit_scales.mc_lep_to_gev;
+                double tpx = 0.0, tpy = 0.0, tpz = 0.0;
+                rotate_detector_to_beam((*r_mc_primlep)[0] * t_sc, (*r_mc_primlep)[1] * t_sc, (*r_mc_primlep)[2] * t_sc, tpx, tpy, tpz);
                 const double tpmag = std::sqrt(std::max(0.0, tpx * tpx + tpy * tpy + tpz * tpz));
                 const double tpt = std::sqrt(std::max(0.0, tpx * tpx + tpy * tpy));
                 const double ttheta = (tpmag > 0.0) ? (std::acos(std::clamp(tpz / tpmag, -1.0, 1.0)) * kRadToDeg) : 999.0;
@@ -864,7 +1085,7 @@ int main(int argc, char** argv) {
                         for (int idx = 0; idx < n_fs; ++idx) {
                             if ((*r_mc_fspdg)[idx] != 2212) continue;
                             const double e_raw = (*r_mc_fse)[idx];
-                            const double e_gev = (std::abs(e_raw) > 50.0) ? (e_raw * 1e-3) : e_raw;
+                            const double e_gev = e_raw * unit_scales.mc_fse_to_gev;
                             const double ke_gev = e_gev - kMProtonGeV;
                             if (!std::isfinite(ke_gev) || ke_gev <= kProtonMinKeGeV) continue;
                             if (r_mc_fspx && r_mc_fspy && r_mc_fspz &&
@@ -894,11 +1115,11 @@ int main(int argc, char** argv) {
 
         // Reconstructed W_exp (GeV) across Delta / Higher-Resonance / SIS-DIS regimes
         double w_gev = -1.0;
-        if (r_w_mad && std::isfinite(**r_w_mad) && **r_w_mad > 0.0) {
-            w_gev = (**r_w_mad > 50.0) ? (**r_w_mad * 1e-3) : **r_w_mad;
-        } else if (r_w_exp && std::isfinite(**r_w_exp) && **r_w_exp > 0.0) {
-            w_gev = (**r_w_exp > 50.0) ? (**r_w_exp * 1e-3) : **r_w_exp;
-        } else if (r_recoilE && std::isfinite(**r_recoilE)) {
+        if (r_w_mad) {
+            if (std::isfinite(**r_w_mad) && **r_w_mad > 0.0) {
+                w_gev = **r_w_mad * unit_scales.w_to_gev;
+            }
+        } else if (has_recoil && q2_gev2 >= 0.0) {
             const double w2 = kMNucleonGeV * kMNucleonGeV + 2.0 * kMNucleonGeV * e_had_gev - q2_gev2;
             if (w2 > 0.0) w_gev = std::sqrt(w2);
         }

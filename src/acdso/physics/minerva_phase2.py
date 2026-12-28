@@ -2019,6 +2019,12 @@ def run_shared_nuclear_target_loop(
     bleed_through: Optional[Dict[str, Any]] = None
     mc_sideband_scales: Dict[str, Any] = {}
     water_h2o_mc_events = 0.0
+    water_true_z8_mc_events: Optional[float] = None
+    water_true_z8_unweighted = 0
+    water_reco_z8_mc_events = 0.0
+    water_reco_z8_unweighted = 0
+    water_z8_bleed_through_mc_events = 0.0
+    water_reco_total_mc_events = 0.0
     vx_c = np.zeros(0, dtype=np.float64)
     vy_c = np.zeros(0, dtype=np.float64)
     vz_c = np.zeros(0, dtype=np.float64)
@@ -2032,15 +2038,19 @@ def run_shared_nuclear_target_loop(
         vz_c = np.concatenate(all_mc_vz)
         tz_c = np.concatenate(all_mc_tz)
         w_c = np.concatenate(all_mc_w)
+        tvx_c: Optional[np.ndarray[Any, Any]] = None
+        tvy_c: Optional[np.ndarray[Any, Any]] = None
         if has_true_vtx_all and all_mc_tvx:
+            tvx_c = np.concatenate(all_mc_tvx)
+            tvy_c = np.concatenate(all_mc_tvy)
             tvz_c = np.concatenate(all_mc_tvz)
             bleed_through = compute_target_bleed_through(
                 vx_c,
                 vy_c,
                 vz_c,
                 tz_c,
-                true_vtx_x=np.concatenate(all_mc_tvx),
-                true_vtx_y=np.concatenate(all_mc_tvy),
+                true_vtx_x=tvx_c,
+                true_vtx_y=tvy_c,
                 true_vtx_z=tvz_c,
                 weights=w_c,
             )
@@ -2049,7 +2059,20 @@ def run_shared_nuclear_target_loop(
 
         wtr_mask = target_region_mask(vx_c, vy_c, vz_c, "water_target")
         tz_int_c = np.where(np.isfinite(tz_c), np.rint(tz_c).astype(np.int64), -1)
-        water_h2o_mc_events = float(np.sum(w_c[wtr_mask & (tz_int_c == 8)])) if bool(np.any(wtr_mask)) else 0.0
+        water_reco_total_mc_events = float(np.sum(w_c[wtr_mask])) if bool(np.any(wtr_mask)) else 0.0
+        reco_z8_m = wtr_mask & (tz_int_c == 8)
+        water_reco_z8_mc_events = float(np.sum(w_c[reco_z8_m])) if bool(np.any(reco_z8_m)) else 0.0
+        water_reco_z8_unweighted = int(np.sum(reco_z8_m))
+        if tvx_c is not None and tvy_c is not None and tvz_c is not None:
+            wtr_true_mask = target_region_mask(tvx_c, tvy_c, tvz_c, "water_target")
+            true_z8_m = wtr_true_mask & (tz_int_c == 8)
+            bleed_z8_m = reco_z8_m & (~wtr_true_mask)
+            water_true_z8_mc_events = float(np.sum(w_c[true_z8_m])) if bool(np.any(true_z8_m)) else 0.0
+            water_true_z8_unweighted = int(np.sum(true_z8_m))
+            water_z8_bleed_through_mc_events = float(np.sum(w_c[bleed_z8_m])) if bool(np.any(bleed_z8_m)) else 0.0
+            water_h2o_mc_events = water_true_z8_mc_events
+        else:
+            water_h2o_mc_events = water_reco_z8_mc_events
 
     sideband_subtraction_data: Dict[str, Any] = {}
     sideband_subtraction_mc: Dict[str, Any] = {}
@@ -2098,10 +2121,34 @@ def run_shared_nuclear_target_loop(
                 region_name=spec.canonical_cpp_name or r_key,
             )
 
+    if vx_c.size == 0:
+        water_empty = False
+    elif water_true_z8_mc_events is not None:
+        water_empty = bool(
+            water_true_z8_mc_events == 0.0
+            or (
+                water_true_z8_unweighted <= 5
+                and water_reco_total_mc_events > 0.0
+                and (water_true_z8_mc_events / water_reco_total_mc_events) < 0.05
+            )
+        )
+    else:
+        water_empty = bool(
+            water_reco_z8_mc_events == 0.0
+            or (
+                water_reco_z8_unweighted <= 5
+                and water_reco_total_mc_events > 0.0
+                and (water_reco_z8_mc_events / water_reco_total_mc_events) < 0.05
+            )
+        )
+
     water_note = (
-        "Playlist 1A MC WaterTarget_H2O (5170 <= vtx_z <= 5420 mm) has zero mc_targetZ == 8 (H2O/O16) events "
-        "(empty-water / Tracker+Passive target configuration)."
-        if (vx_c.size > 0 and water_h2o_mc_events == 0.0)
+        f"Playlist 1A MC WaterTarget_H2O (5170 <= true_vtx_z <= 5420 mm) has "
+        f"{float(water_h2o_mc_events):.1f} true mc_targetZ == 8 H2O signal events "
+        f"(empty-water / Tracker+Passive target configuration; "
+        f"{float(water_reco_z8_mc_events):.1f} reconstructed-vertex mc_targetZ == 8 events "
+        f"in [5170, 5420] mm are trace adjacent-material/Mylar/air bleed-through background)."
+        if water_empty
         else None
     )
 
@@ -2114,7 +2161,11 @@ def run_shared_nuclear_target_loop(
         "sideband_subtraction_data": sideband_subtraction_data,
         "sideband_subtraction_mc": sideband_subtraction_mc,
         "water_target_h2o_mc_events": water_h2o_mc_events,
-        "water_target_empty_in_mc": bool(vx_c.size > 0 and water_h2o_mc_events == 0.0),
+        "water_target_true_h2o_mc_events": water_true_z8_mc_events,
+        "water_target_reco_z8_mc_events": water_reco_z8_mc_events,
+        "water_target_z8_bleed_through_mc_events": water_z8_bleed_through_mc_events,
+        "water_target_reco_total_mc_events": water_reco_total_mc_events,
+        "water_target_empty_in_mc": water_empty,
         "water_target_note": water_note,
         "bleed_through_diagnostics": bleed_through,
     }
