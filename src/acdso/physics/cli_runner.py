@@ -579,11 +579,12 @@ def _analyze_nukecc1pip_w_region(channels_dir: Path) -> Dict[str, Any]:
                 diag_c = np.diag(raw_c)
                 if bool(np.all(diag_c > 0.0)) and bool(np.all(errs > 0.0)):
                     ratio = float(np.median((errs * errs) / diag_c))
-                    cov_aligned = 0.5 * (raw_c + raw_c.T) * ratio
-                    int_var = float(widths @ cov_aligned @ widths)
+                    cov_sym: np.ndarray[Any, Any] = 0.5 * (raw_c + raw_c.T) * ratio
+                    cov_aligned = cov_sym
+                    int_var = float(widths @ cov_sym @ widths)
                     if int_var > 0.0:
                         int_err = float(math.sqrt(int_var))
-                    corr = covariance_to_correlation(cov_aligned)
+                    corr = covariance_to_correlation(cov_sym)
                     off = corr[~np.eye(len(vals), dtype=bool)]
                     corr_mean = float(np.mean(np.abs(off))) if off.size > 0 else 0.0
 
@@ -1679,10 +1680,9 @@ def _generate_publication_figures(
 ) -> Dict[str, str]:
     saved: Dict[str, str] = {}
     try:
-        import matplotlib
-
+        matplotlib: Any = importlib.import_module("matplotlib")
         matplotlib.use("Agg")
-        import matplotlib.pyplot as plt
+        plt: Any = importlib.import_module("matplotlib.pyplot")
     except ImportError:
         return saved
 
@@ -2588,10 +2588,9 @@ def _run_single_file_physics(
     rel_figures: Dict[str, str] = {}
     if plots and df is not None and len(df) > 0:
         try:
-            import matplotlib
-
+            matplotlib: Any = importlib.import_module("matplotlib")
             matplotlib.use("Agg")
-            import matplotlib.pyplot as plt
+            plt: Any = importlib.import_module("matplotlib.pyplot")
             import pandas as pd
 
             num_cols = [c for c in df.columns if pd.api.types.is_numeric_dtype(df[c])]

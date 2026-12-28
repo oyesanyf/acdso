@@ -3541,11 +3541,10 @@ def generate_phase2_figures(
     """Generate publication Matplotlib figures for Phase 2 (returns empty dict if matplotlib missing)."""
     saved: Dict[str, str] = {}
     try:
-        import matplotlib
-
+        matplotlib: Any = importlib.import_module("matplotlib")
         matplotlib.use("Agg")
-        import matplotlib.gridspec as gridspec
-        import matplotlib.pyplot as plt
+        gridspec: Any = importlib.import_module("matplotlib.gridspec")
+        plt: Any = importlib.import_module("matplotlib.pyplot")
     except ImportError:
         return saved
 
