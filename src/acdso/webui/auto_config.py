@@ -37,6 +37,14 @@ _PHYSICS_FILE_RE = re.compile(
     r"(minerva|nuisance|nukecc|cc0pi|ccinc|cc1pi|numi|flux|unfold|wexp|proton|pion|hadron|particle|hep)",
     re.IGNORECASE,
 )
+_ASTRO_COL_RE = re.compile(
+    r"^(pdcsap_flux|sap_flux|pdcsap_flux_err|sap_flux_err|mom_centr1|mom_centr2|psf_centr1|psf_centr2|sap_quality|cadenceno)$",
+    re.IGNORECASE,
+)
+_ASTRO_FILE_RE = re.compile(
+    r"(_lc\.fits$|_lc\.fit$|_llc\.fits$|_slc\.fits$|^tess\d+|kplr\d+|ktwo\d+|toi[-_]?\d+|lightcurve)",
+    re.IGNORECASE,
+)
 _ERR_COL_RE = re.compile(r"(^|_)(err|error|unc|uncertainty|sigma|std)(_|$)", re.IGNORECASE)
 _TIME_SURV_RE = re.compile(r"^(time|duration|tenure|survival_?time|time_to_event|futime|days|months)$", re.IGNORECASE)
 _EVENT_SURV_RE = re.compile(r"^(event|status|censored|observed|death|churned|failed)$", re.IGNORECASE)
@@ -123,6 +131,24 @@ def format_cli_command(
         _add_cols("predict", "--predict")
         if not flags.get("predict"):
             _add_cols("target", "--target")
+
+    if task == "astro":
+        if flags.get("astro_target"):
+            parts += ["--astro-target", _quote_cli_arg(str(flags["astro_target"]))]
+        dm = str(flags.get("detrend_method") or "savgol").strip().lower()
+        if dm and dm != "savgol":
+            parts += ["--detrend-method", dm]
+        if flags.get("min_period") not in (None, "", 0.5):
+            parts += ["--min-period", str(flags["min_period"])]
+        if flags.get("max_period") not in (None, "", 20.0):
+            parts += ["--max-period", str(flags["max_period"])]
+        if flags.get("vet_benchmark"):
+            parts += ["--vet-benchmark", _quote_cli_arg(str(flags["vet_benchmark"]))]
+        if flags.get("plots"):
+            parts.append("--plots")
+        if flags.get("gate0_advisory"):
+            parts.append("--gate0-advisory")
+        return " ".join(parts)
 
     if task == "physics":
         pm = str(flags.get("physics_mode") or "auto").strip().lower()
@@ -220,6 +246,7 @@ def scan_folder_dataset(
     subdirs: list[str] = []
     loadable: list[dict[str, Any]] = []
     hep_hits = 0
+    astro_hits = 0
     truncated = False
 
     try:
@@ -263,6 +290,8 @@ def scan_folder_dataset(
 
             if ext == ".root" or _PHYSICS_FILE_RE.search(fname):
                 hep_hits += 1
+            if ext in {".fits", ".fit", ".fts"} and _ASTRO_FILE_RE.search(fname):
+                astro_hits += 1
 
             if ext in allowed:
                 try:
@@ -305,6 +334,8 @@ def scan_folder_dataset(
         root_count >= 1 and hep_hits >= 1
     ):
         dataset_kind = "minerva_hep"
+    elif astro_hits > 0 and root_count == 0:
+        dataset_kind = "astro_lightcurve_folder"
     elif sci_count > 0:
         dataset_kind = "scientific_folder"
     elif tab_count > 0:
@@ -365,6 +396,36 @@ def auto_configure_folder(
         )
         if lean_available:
             reasons.append("Enabled --lean-audit to verify scoped algebraic HEP theorems in lean/AcdsoFormal/Physics.lean.")
+    elif folder.dataset_kind == "astro_lightcurve_folder":
+        fits_n = sum(int(folder.by_extension.get(e, 0)) for e in (".fits", ".fit", ".fts"))
+        flags = {
+            "task": "astro",
+            "dataset_dir": str(folder.path),
+            "detrend_method": "savgol",
+            "min_period": 0.5,
+            "max_period": 20.0,
+            "plots": True,
+            "gate0_advisory": False,
+            "skip_benchmark": True,
+            "simple": False,
+        }
+        reasons.append(
+            f"Detected TESS/Kepler FITS light-curve folder ({fits_n} FITS light-curve file(s) across {folder.total_files:,} files)."
+        )
+        reasons.append(
+            "Selected --task astro --plots to run gap-split transit-safe detrending, BLS periodic search, "
+            "fail-closed Gate 0-2 vetting, and publication figure generation."
+        )
+        cmd = format_cli_command(flags, dataset_dir=str(folder.path))
+        return {
+            "ok": True,
+            "source_kind": "folder",
+            "dataset_kind": folder.dataset_kind,
+            "goal_mode": "astro",
+            "flags": flags,
+            "command": cmd,
+            "reasons": reasons,
+        }
     elif folder.dataset_kind == "scientific_folder":
         flags = {
             "task": "physics",
@@ -473,11 +534,45 @@ def auto_configure_upload(
 
     err_cols = [c for c in columns if _ERR_COL_RE.search(c)]
     physics_col_hits = [c for c in columns if _PHYSICS_COL_RE.search(c)]
+    astro_col_hits = [c for c in columns if _ASTRO_COL_RE.match(c)]
+    upper_cols = {c.upper() for c in columns}
+    is_fits_ext = ext in {".fits", ".fit", ".fts"}
+    is_astro_lightcurve = is_fits_ext and (
+        bool(astro_col_hits)
+        or ({"TIME", "QUALITY"}.issubset(upper_cols) and any("FLUX" in c for c in upper_cols))
+        or bool(_ASTRO_FILE_RE.search(orig_name))
+    )
     is_scientific_ext = ext in SCIENTIFIC_EXTS
     is_physics_tabular = (
         (len(physics_col_hits) >= 2)
         or (bool(_PHYSICS_FILE_RE.search(orig_name)) and (len(physics_col_hits) >= 1 or len(err_cols) >= 1))
     )
+
+    # 0) TESS / Kepler / K2 FITS Light-Curve Files (Exoplanet Transit Detection & Vetting)
+    if is_astro_lightcurve:
+        flags["task"] = "astro"
+        flags["plots"] = True
+        flags["detrend_method"] = "savgol"
+        flags["min_period"] = 0.5
+        flags["max_period"] = 20.0
+        reasons.append(
+            f"Detected TESS/Kepler FITS light curve ({orig_name}) with photometric columns: "
+            f"{', '.join((astro_col_hits or columns)[:4])}."
+        )
+        reasons.append(
+            "Selected --task astro --plots for transit-safe detrending, BLS search, "
+            "fail-closed Gate 0-2 false-positive vetting, and 4 diagnostic figures."
+        )
+        file_disp = str(path) if getattr(record, "is_local", False) else f"uploads/{stored_as}"
+        return {
+            "ok": True,
+            "source_kind": "file",
+            "dataset_kind": "astro_lightcurve",
+            "goal_mode": "astro",
+            "flags": flags,
+            "command": format_cli_command(flags, file_display=file_disp),
+            "reasons": reasons,
+        }
 
     def _pick_physics_observable() -> str | None:
         non_err = [c for c in predictable if c not in err_cols]

@@ -1,0 +1,352 @@
+{
+  "target_id": "TIC 150428135",
+  "benchmark_name": "TOI-700",
+  "timestamp_utc": "2026-12-28T18:10:15.793137+00:00",
+  "all_gates_passed": true,
+  "blocking_gates": [],
+  "verdicts": {
+    "gate0": {
+      "gate": "gate0",
+      "passed": true,
+      "timestamp_utc": "2026-12-28T18:09:01.515193+00:00",
+      "summary": "Gate 0 PASS (168,788 kept cadences, baseline=357.06 d, finite=82.1%, momentum_dump_coincidence=4.2%)",
+      "failures": [],
+      "warnings": [],
+      "metrics": {
+        "target_id": "TIC 150428135",
+        "mission": "TESS",
+        "sectors": [
+          1,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          13
+        ],
+        "raw_cadences": 205534,
+        "kept_cadences": 168788,
+        "finite_fraction": 0.8212169276129497,
+        "baseline_days": 357.0609964712621,
+        "cadence_minutes": 2.000001408850949,
+        "duty_cycle": 0.6565487276164709,
+        "momentum_dump_count": 581,
+        "max_momentum_dump_coincidence": 0.041666666666666664,
+        "momentum_dump_coincidence_by_candidate": [
+          {
+            "candidate_rank": 1,
+            "period_days": 16.051498341054614,
+            "observed_transits": 12,
+            "coincident_with_momentum_dump": 0,
+            "coincidence_fraction": 0.0
+          },
+          {
+            "candidate_rank": 2,
+            "period_days": 9.976618202091581,
+            "observed_transits": 24,
+            "coincident_with_momentum_dump": 1,
+            "coincidence_fraction": 0.041666666666666664
+          },
+          {
+            "candidate_rank": 3,
+            "period_days": 37.426832680486406,
+            "observed_transits": 7,
+            "coincident_with_momentum_dump": 0,
+            "coincidence_fraction": 0.0
+          },
+          {
+            "candidate_rank": 4,
+            "period_days": 27.810490926885013,
+            "observed_transits": 7,
+            "coincident_with_momentum_dump": 0,
+            "coincidence_fraction": 0.0
+          }
+        ],
+        "scattered_light_count": 13184,
+        "scattered_light_fraction": 0.0641451049461403,
+        "advisory_mode": false
+      }
+    },
+    "gate1": {
+      "gate": "gate1",
+      "passed": true,
+      "timestamp_utc": "2026-12-28T18:09:01.515435+00:00",
+      "summary": "Gate 1 PASS (3/4 candidate(s) cleared all false-positive checks)",
+      "failures": [],
+      "warnings": [],
+      "metrics": {
+        "candidate_count": 4,
+        "passing_count": 3,
+        "passing_ranks": [
+          1,
+          3,
+          4
+        ],
+        "thresholds": {
+          "snr_threshold": 7.0,
+          "spn_threshold": 6.0,
+          "min_transits": 3,
+          "max_single_transit_dominance": 0.6,
+          "odd_even_max_sigma": 3.0,
+          "secondary_max_snr": 3.0,
+          "secondary_max_depth_ratio": 0.15,
+          "centroid_max_sigma": 3.0
+        },
+        "candidate_audits": [
+          {
+            "rank": 1,
+            "period_days": 16.051498341054614,
+            "depth_ppm": 2150.098757913277,
+            "snr": 27.816512857279353,
+            "spn": 25.212934888931876,
+            "sde": 26.40597560902358,
+            "n_transits": 12,
+            "single_transit_dominance": 0.10349396073240157,
+            "odd_even_sigma": 1.5258314014585914,
+            "secondary_phase": 0.395,
+            "secondary_snr": 2.7265850311772475,
+            "secondary_depth_ratio": 0.09018236337588671,
+            "centroid_offset_sigma": 1.17366870902228,
+            "passed": true,
+            "failures": []
+          },
+          {
+            "rank": 2,
+            "period_days": 9.976618202091581,
+            "depth_ppm": 515.3382395269856,
+            "snr": 12.468248774299076,
+            "spn": 11.179304311047431,
+            "sde": 11.224691140011727,
+            "n_transits": 24,
+            "single_transit_dominance": 0.12997107048487336,
+            "odd_even_sigma": 3.0767062915177075,
+            "secondary_phase": 0.37,
+            "secondary_snr": 1.5337386583291042,
+            "secondary_depth_ratio": 0.12790300846343472,
+            "centroid_offset_sigma": 0.9730844799255566,
+            "passed": false,
+            "failures": [
+              "odd/even depth mismatch 3.08 sigma > 3.0 sigma (possible eclipsing binary)"
+            ]
+          },
+          {
+            "rank": 3,
+            "period_days": 37.426832680486406,
+            "depth_ppm": 800.2718381584506,
+            "snr": 10.703036947863108,
+            "spn": 9.537432049030931,
+            "sde": 9.64241933081258,
+            "n_transits": 7,
+            "single_transit_dominance": 0.19007818843613553,
+            "odd_even_sigma": 0.7712261480901673,
+            "secondary_phase": 0.535,
+            "secondary_snr": 2.638492581064724,
+            "secondary_depth_ratio": 0.24411215531925476,
+            "centroid_offset_sigma": 1.0643949948002411,
+            "passed": true,
+            "failures": []
+          },
+          {
+            "rank": 4,
+            "period_days": 27.810490926885013,
+            "depth_ppm": 594.083302397741,
+            "snr": 7.927784367642984,
+            "spn": 7.081764152105595,
+            "sde": 6.047814908011298,
+            "n_transits": 7,
+            "single_transit_dominance": 0.22514309646077194,
+            "odd_even_sigma": 0.28700989988717424,
+            "secondary_phase": 0.48,
+            "secondary_snr": 2.9965530333958315,
+            "secondary_depth_ratio": 0.372385364761486,
+            "centroid_offset_sigma": 0.399342525493204,
+            "passed": true,
+            "failures": []
+          }
+        ]
+      }
+    },
+    "gate2": {
+      "gate": "gate2",
+      "passed": true,
+      "timestamp_utc": "2026-12-28T18:10:15.789435+00:00",
+      "summary": "Gate 2 PASS (completeness=100.0%, median_depth_bias=2.6%)",
+      "failures": [],
+      "warnings": [],
+      "metrics": {
+        "closure": {
+          "passed": true,
+          "n_trials": 6,
+          "n_recovered": 6,
+          "completeness": 1.0,
+          "min_completeness_required": 0.8,
+          "median_abs_depth_bias": 0.026247840421226826,
+          "median_signed_depth_bias": -0.026247840421226826,
+          "max_median_depth_bias_allowed": 0.15,
+          "max_recovered_period_rel_error": 3.338517012466695e-05,
+          "period_tol_rel": 0.01,
+          "n_harmonic_flags": 0,
+          "detrend_method": "savgol",
+          "detrend_window_days": 1.5,
+          "bls_backend": "auto",
+          "trials": [
+            {
+              "trial_id": 0,
+              "injected_period_days": 7.3,
+              "injected_t0_btjd": 1330.345410423124,
+              "injected_duration_days": 0.12,
+              "injected_depth": 0.0014,
+              "injected_depth_ppm": 1400.0,
+              "recovered_period_days": 7.299931540605425,
+              "recovered_duration_days": 0.1008,
+              "recovered_depth": 0.0014207669895371922,
+              "recovered_depth_ppm": 1420.766989537192,
+              "recovered_snr": 41.318297858740635,
+              "recovered_spn": 34.44115530842959,
+              "period_rel_error": 9.377999256789096e-06,
+              "depth_rel_bias": 0.014833563955137267,
+              "harmonic_flag": null,
+              "recovered": true
+            },
+            {
+              "trial_id": 1,
+              "injected_period_days": 7.3,
+              "injected_t0_btjd": 1328.633163842136,
+              "injected_duration_days": 0.12,
+              "injected_depth": 0.0026,
+              "injected_depth_ppm": 2600.0,
+              "recovered_period_days": 7.29975628825809,
+              "recovered_duration_days": 0.1008,
+              "recovered_depth": 0.0024439149738463284,
+              "recovered_depth_ppm": 2443.9149738463284,
+              "recovered_snr": 64.85802137384835,
+              "recovered_spn": 52.1072286848015,
+              "period_rel_error": 3.338517012466695e-05,
+              "depth_rel_bias": -0.06003270236679673,
+              "harmonic_flag": null,
+              "recovered": true
+            },
+            {
+              "trial_id": 2,
+              "injected_period_days": 12.6,
+              "injected_t0_btjd": 1334.7583286686213,
+              "injected_duration_days": 0.12,
+              "injected_depth": 0.0014,
+              "injected_depth_ppm": 1400.0,
+              "recovered_period_days": 12.600229355690061,
+              "recovered_duration_days": 0.1008,
+              "recovered_depth": 0.0013503423837245565,
+              "recovered_depth_ppm": 1350.3423837245566,
+              "recovered_snr": 28.867256540464094,
+              "recovered_spn": 23.965585600130133,
+              "period_rel_error": 1.8202832544558656e-05,
+              "depth_rel_bias": -0.03546972591103106,
+              "harmonic_flag": null,
+              "recovered": true
+            },
+            {
+              "trial_id": 3,
+              "injected_period_days": 12.6,
+              "injected_t0_btjd": 1333.3362810313065,
+              "injected_duration_days": 0.12,
+              "injected_depth": 0.0026,
+              "injected_depth_ppm": 2600.0,
+              "recovered_period_days": 12.600025038794847,
+              "recovered_duration_days": 0.1008,
+              "recovered_depth": 0.0023666697027550088,
+              "recovered_depth_ppm": 2366.669702755009,
+              "recovered_snr": 47.98724709018224,
+              "recovered_spn": 40.00791360042034,
+              "period_rel_error": 1.9872059402600266e-06,
+              "depth_rel_bias": -0.08974242201730429,
+              "harmonic_flag": null,
+              "recovered": true
+            },
+            {
+              "trial_id": 4,
+              "injected_period_days": 22.4,
+              "injected_t0_btjd": 1330.1321958298813,
+              "injected_duration_days": 0.12,
+              "injected_depth": 0.0014,
+              "injected_depth_ppm": 1400.0,
+              "recovered_period_days": 22.40006534607267,
+              "recovered_duration_days": 0.1008,
+              "recovered_depth": 0.0013761636630960083,
+              "recovered_depth_ppm": 1376.1636630960083,
+              "recovered_snr": 22.249715638271862,
+              "recovered_spn": 18.939841530249215,
+              "period_rel_error": 2.917235387066088e-06,
+              "depth_rel_bias": -0.017025954931422598,
+              "harmonic_flag": null,
+              "recovered": true
+            },
+            {
+              "trial_id": 5,
+              "injected_period_days": 22.4,
+              "injected_t0_btjd": 1343.953253488667,
+              "injected_duration_days": 0.12,
+              "injected_depth": 0.0026,
+              "injected_depth_ppm": 2600.0,
+              "recovered_period_days": 22.399802289195442,
+              "recovered_duration_days": 0.1008,
+              "recovered_depth": 0.002568225358485332,
+              "recovered_depth_ppm": 2568.225358485332,
+              "recovered_snr": 43.96740530496013,
+              "recovered_spn": 37.443271205922926,
+              "period_rel_error": 8.826375203417416e-06,
+              "depth_rel_bias": -0.01222101596717993,
+              "harmonic_flag": null,
+              "recovered": true
+            }
+          ]
+        },
+        "benchmark_verification": {
+          "benchmark_name": "TOI-700",
+          "tic_id": "TIC 150428135",
+          "reference": "Gilbert et al. (2020) AJ 160 116; Rodriguez et al. (2020) AJ 160 117; Gilbert et al. (2023) ApJL 944 L35",
+          "tolerance_rel": 0.01,
+          "n_matched_planets": 4,
+          "n_catalog_planets": 4,
+          "planets": [
+            {
+              "planet": "TOI-700 b",
+              "published_period_days": 9.977,
+              "recovered_period_days": 9.976618202091581,
+              "period_rel_error": 3.8267806797564525e-05,
+              "candidate_rank": 2,
+              "matched": true
+            },
+            {
+              "planet": "TOI-700 c",
+              "published_period_days": 16.0511,
+              "recovered_period_days": 16.051498341054614,
+              "period_rel_error": 2.481705643928902e-05,
+              "candidate_rank": 1,
+              "matched": true
+            },
+            {
+              "planet": "TOI-700 d",
+              "published_period_days": 37.426,
+              "recovered_period_days": 37.426832680486406,
+              "period_rel_error": 2.224871710586379e-05,
+              "candidate_rank": 3,
+              "matched": true
+            },
+            {
+              "planet": "TOI-700 e",
+              "published_period_days": 27.8098,
+              "recovered_period_days": 27.810490926885013,
+              "period_rel_error": 2.4844726859370064e-05,
+              "candidate_rank": 4,
+              "matched": true
+            }
+          ]
+        }
+      }
+    }
+  }
+}
