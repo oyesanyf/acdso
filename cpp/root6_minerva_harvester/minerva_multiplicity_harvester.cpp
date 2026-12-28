@@ -75,9 +75,19 @@ constexpr double kSeamOffsetMm   = 205.0;  // Target 1/2/5 seam offset along 150
 constexpr double kMaxThetaDeg    = 20.0;
 constexpr double kMinPzGeV       = 1.5;
 constexpr double kMaxPzGeV       = 60.0;
+constexpr double kNumiBeamTiltRad = 0.05887;
 constexpr double kBlindMinDeg    = 70.0;
 constexpr double kBlindMaxDeg    = 110.0;
 constexpr double kRadToDeg       = 180.0 / 3.14159265358979323846;
+
+inline void rotate_detector_to_beam(double px_d, double py_d, double pz_d,
+                                    double& px_b, double& py_b, double& pz_b) {
+    const double c = std::cos(kNumiBeamTiltRad);
+    const double s = std::sin(kNumiBeamTiltRad);
+    px_b = px_d;
+    py_b = c * py_d + s * pz_d;
+    pz_b = -s * py_d + c * pz_d;
+}
 
 // Joint 4x6 = 24-cell multiplicity x p_T grid (GeV/c)
 constexpr int kNMultBins = 4;  // N = 0, 1, 2, >=3
@@ -538,9 +548,8 @@ int main(int argc, char** argv) {
             if (!tr_primlep || tr_primlep->GetSize() < 4) continue;
             const double raw_e = (*tr_primlep)[3];
             const double sc = (std::abs(raw_e) > 100.0) ? 1e-3 : 1.0;
-            const double px = (*tr_primlep)[0] * sc;
-            const double py = (*tr_primlep)[1] * sc;
-            const double pz = (*tr_primlep)[2] * sc;
+            double px = 0.0, py = 0.0, pz = 0.0;
+            rotate_detector_to_beam((*tr_primlep)[0] * sc, (*tr_primlep)[1] * sc, (*tr_primlep)[2] * sc, px, py, pz);
             const double pmag = std::sqrt(std::max(0.0, px * px + py * py + pz * pz));
             const double pt = std::sqrt(std::max(0.0, px * px + py * py));
             const double theta_deg = (pmag > 0.0) ? (std::acos(std::clamp(pz / pmag, -1.0, 1.0)) * kRadToDeg) : 999.0;
@@ -610,6 +619,13 @@ int main(int argc, char** argv) {
     auto r_recoilE      = bind_double("recoilE_SplineCorrected");
     auto r_q2_recoil    = bind_double("qsquared_recoil");
     auto r_pscore1      = bind_double("MasterAnaDev_proton_score1");
+    auto r_pT_dedx      = bind_double("MasterAnaDev_proton_T_fromdEdx");
+    auto r_pth_dedx     = bind_double("MasterAnaDev_proton_theta_fromdEdx");
+    auto r_pE_birks     = bind_double("MasterAnaDev_proton_E_Birks_bias");
+    auto r_ps1_birks    = bind_double("MasterAnaDev_proton_score1_Birks_bias");
+    auto r_sec_pT       = bind_darr("MasterAnaDev_sec_protons_T_fromdEdx");
+    auto r_sec_pth      = bind_darr("MasterAnaDev_sec_protons_theta_fromdEdx");
+    auto r_sec_ps1      = bind_darr("MasterAnaDev_sec_protons_proton_scores1");
     auto r_piscore1     = bind_double("MasterAnaDev_pion_score1");
     auto r_nmichel      = bind_int("improved_nmichel");
     auto r_n_short_p    = bind_int("n_anchored_short_trk_prongs");
@@ -707,9 +723,8 @@ int main(int argc, char** argv) {
         if (r_leptonE && r_leptonE->GetSize() >= 4) {
             const double raw_e = (*r_leptonE)[3];
             const double scale = (std::abs(raw_e) > 100.0) ? 1e-3 : 1.0;
-            const double px = (*r_leptonE)[0] * scale;
-            const double py = (*r_leptonE)[1] * scale;
-            const double pz = (*r_leptonE)[2] * scale;
+            double px = 0.0, py = 0.0, pz = 0.0;
+            rotate_detector_to_beam((*r_leptonE)[0] * scale, (*r_leptonE)[1] * scale, (*r_leptonE)[2] * scale, px, py, pz);
             emu_gev = raw_e * scale;
             const double pmag = std::sqrt(std::max(0.0, px * px + py * py + pz * pz));
             pt_gev = std::sqrt(std::max(0.0, px * px + py * py));
@@ -785,14 +800,44 @@ int main(int argc, char** argv) {
         if (std::isfinite(q2_gev2) && q2_gev2 >= 0.0) h_q2_reco.Fill(q2_gev2);
         if (std::isfinite(q3_gev) && q3_gev >= 0.0)   h_q3_reco.Fill(q3_gev);
 
-        // Estimate reconstructed proton multiplicity for MC 24x24 response or verified unblinded DATA
+        // Reconstructed proton multiplicity from dedicated MasterAnaDev primary + secondary proton tracks
         int n_p_reco = 0;
-        if (r_pscore1 && std::isfinite(**r_pscore1) && **r_pscore1 >= 0.5) {
+        const bool has_dedicated_proton_t = (r_pT_dedx != nullptr);
+        if (has_dedicated_proton_t) {
+            const double p_ke_mev = **r_pT_dedx;
+            const double p_sc = (r_pscore1 && std::isfinite(**r_pscore1)) ? **r_pscore1 : -1.0;
+            double p_th_deg = 0.0;
+            if (r_pth_dedx && std::isfinite(**r_pth_dedx) && **r_pth_dedx >= 0.0) {
+                p_th_deg = (**r_pth_dedx <= 3.2) ? (**r_pth_dedx * kRadToDeg) : **r_pth_dedx;
+            }
+            const bool p_in_blind = (p_th_deg >= kBlindMinDeg && p_th_deg <= kBlindMaxDeg);
+            if (std::isfinite(p_ke_mev) && p_ke_mev > kProtonMinKeGeV * 1000.0 && !p_in_blind && p_sc >= 0.20) {
+                ++n_p_reco;
+            }
+            if (r_sec_pT && r_sec_ps1) {
+                const int n_sec = static_cast<int>(std::min(r_sec_pT->GetSize(), r_sec_ps1->GetSize()));
+                for (int s_i = 0; s_i < n_sec; ++s_i) {
+                    const double s_ke = (*r_sec_pT)[s_i];
+                    const double s_sc = (*r_sec_ps1)[s_i];
+                    double s_th_deg = 0.0;
+                    if (r_sec_pth && s_i < static_cast<int>(r_sec_pth->GetSize()) && std::isfinite((*r_sec_pth)[s_i]) && (*r_sec_pth)[s_i] >= 0.0) {
+                        const double raw_sth = (*r_sec_pth)[s_i];
+                        s_th_deg = (raw_sth <= 3.2) ? (raw_sth * kRadToDeg) : raw_sth;
+                    }
+                    const bool s_in_blind = (s_th_deg >= kBlindMinDeg && s_th_deg <= kBlindMaxDeg);
+                    if (std::isfinite(s_ke) && s_ke > kProtonMinKeGeV * 1000.0 && !s_in_blind && std::isfinite(s_sc) && s_sc >= 0.20) {
+                        ++n_p_reco;
+                    }
+                }
+            }
+        } else if (r_pscore1 && std::isfinite(**r_pscore1) && **r_pscore1 >= 0.5) {
             n_p_reco = 1;
             if (r_n_short_p && **r_n_short_p > 1) {
                 n_p_reco = std::min(**r_n_short_p, kNMultBins - 1);
             }
         }
+        (void)r_pE_birks;
+        (void)r_ps1_birks;
         const int reco_np_bin = std::min(n_p_reco, kNMultBins - 1);
         const int reco_cell = (reco_pt_bin >= 0) ? (reco_np_bin * kNPtBins + reco_pt_bin) : -1;
         if (reco_cell >= 0 && (is_mc || (cfg.unblind_req && cfg.gates_ok))) {
@@ -850,9 +895,8 @@ int main(int argc, char** argv) {
             if (is_cc_numu && in_true_region && reco_cell >= 0 && r_mc_primlep && r_mc_primlep->GetSize() >= 4) {
                 const double raw_te = (*r_mc_primlep)[3];
                 const double t_sc = (std::abs(raw_te) > 100.0) ? 1e-3 : 1.0;
-                const double tpx = (*r_mc_primlep)[0] * t_sc;
-                const double tpy = (*r_mc_primlep)[1] * t_sc;
-                const double tpz = (*r_mc_primlep)[2] * t_sc;
+                double tpx = 0.0, tpy = 0.0, tpz = 0.0;
+                rotate_detector_to_beam((*r_mc_primlep)[0] * t_sc, (*r_mc_primlep)[1] * t_sc, (*r_mc_primlep)[2] * t_sc, tpx, tpy, tpz);
                 const double tpmag = std::sqrt(std::max(0.0, tpx * tpx + tpy * tpy + tpz * tpz));
                 const double tpt = std::sqrt(std::max(0.0, tpx * tpx + tpy * tpy));
                 const double ttheta = (tpmag > 0.0) ? (std::acos(std::clamp(tpz / tpmag, -1.0, 1.0)) * kRadToDeg) : 999.0;

@@ -2098,10 +2098,16 @@ def run_shared_nuclear_target_loop(
                 region_name=spec.canonical_cpp_name or r_key,
             )
 
+    water_reg_bt = ((bleed_through or {}).get("per_region") or {}).get("WaterTarget_H2O") or {}
+    water_tot_w = float(water_reg_bt.get("total_weighted_events") or mc_region_counts.get("water_target", 0.0))
+    water_o8_frac = (water_h2o_mc_events / water_tot_w) if water_tot_w > 0.0 else 0.0
+    water_purity = float(water_reg_bt.get("region_purity") or 0.0)
+    water_empty = bool(vx_c.size > 0 and (water_h2o_mc_events == 0.0 or (water_purity < 0.05 and water_o8_frac < 0.05)))
     water_note = (
-        "Playlist 1A MC WaterTarget_H2O (5170 <= vtx_z <= 5420 mm) has zero mc_targetZ == 8 (H2O/O16) events "
-        "(empty-water / Tracker+Passive target configuration)."
-        if (vx_c.size > 0 and water_h2o_mc_events == 0.0)
+        f"Playlist 1A MC WaterTarget_H2O (5170 <= vtx_z <= 5420 mm) confirms empty-water configuration "
+        f"(region_purity={water_purity:.3f}, trace mc_targetZ==8={water_h2o_mc_events:.1f}/{water_tot_w:.1f} "
+        f"= {100.0 * water_o8_frac:.2f}%)."
+        if water_empty
         else None
     )
 
@@ -2114,7 +2120,7 @@ def run_shared_nuclear_target_loop(
         "sideband_subtraction_data": sideband_subtraction_data,
         "sideband_subtraction_mc": sideband_subtraction_mc,
         "water_target_h2o_mc_events": water_h2o_mc_events,
-        "water_target_empty_in_mc": bool(vx_c.size > 0 and water_h2o_mc_events == 0.0),
+        "water_target_empty_in_mc": water_empty,
         "water_target_note": water_note,
         "bleed_through_diagnostics": bleed_through,
     }

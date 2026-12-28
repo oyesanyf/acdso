@@ -181,3 +181,26 @@ def test_inspect_mc_provenance_detects_genie_base_vs_mnvtune(tmp_path: Path) -> 
         requested_entry_stop=None,
     )
     assert prov_tuned["mnvtune_v1_weights_present"] is True
+
+
+def test_batch_worker_script_and_manifest_upgrade_branches() -> None:
+    mod = _load_pull_module()
+    assert "mc_wgt_ppfx1_Total" in mod.MINERVA_CORE_RECO_BRANCHES
+    assert "MasterAnaDev_proton_T_fromdEdx" in mod.MINERVA_CORE_RECO_BRANCHES
+    assert "MasterAnaDev_sec_protons_T_fromdEdx" in mod.MINERVA_CORE_RECO_BRANCHES
+    assert "truth_genie_wgt_MaRES" in mod.MINERVA_CORE_TRUTH_BRANCHES
+    assert "truth_genie_wgt_FrAbs_N" in mod.MINERVA_CORE_TRUTH_BRANCHES
+
+    script = mod._build_batch_worker_script(
+        [{"uri": "root://example/a.root", "out_final": "/out/a.root"}],
+        entry_stop=None,
+        truth_entry_stop=None,
+        reco_branches=("vtx",),
+        truth_branches=("mc_incomingE",),
+        timeout_sec=120,
+        workers=2,
+    )
+    assert "ProcessPoolExecutor" in script
+    assert "BATCH_META_JSON:" in script
+    assert "os.replace(out_part, out_final)" in script
+
