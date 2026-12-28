@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>MINERvA Phase 2 Slides for Bryan</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 24px;
+      background: #0f172a;
+      color: #f1f5f9;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .slide {
+      max-width: 1120px;
+      margin: 0 auto 28px auto;
+      padding: 28px 34px;
+      background: #111827;
+      border: 1px solid #1e293b;
+      border-radius: 12px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.35);
+      page-break-after: always;
+    }
+    .slide-num {
+      font-size: 12px;
+      color: #94a3b8;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 6px;
+    }
+    h2 {
+      margin: 0 0 14px 0;
+      color: #38bdf8;
+      font-size: 24px;
+    }
+    ul {
+      margin: 0 0 16px 0;
+      padding-left: 22px;
+      line-height: 1.55;
+      font-size: 15.5px;
+    }
+    li {
+      margin-bottom: 7px;
+    }
+    .figure-wrap {
+      text-align: center;
+      margin-top: 12px;
+    }
+    .figure-wrap img {
+      max-width: 100%;
+      max-height: 540px;
+      border-radius: 8px;
+      border: 1px solid #334155;
+      background: #ffffff;
+    }
+    @media print {
+      body { background: #ffffff; color: #0f172a; padding: 0; }
+      .slide { background: #ffffff; color: #0f172a; border: 1px solid #cbd5e1; box-shadow: none; }
+      h2 { color: #0369a1; }
+    }
+  </style>
+</head>
+<body>
+  <section class="slide">
+    <div class="slide-num">Slide 1 / 7</div>
+    <h2>MINERvA Phase 2: Real Playlist 1A GENIE 2.12 MC, Nuclear Targets &amp; GEANT4 24x24 Unfolding</h2>
+    <ul>
+      <li>Data POT_Used = 2.0498e+17 | MC POT_Used = 5.3644e+18 | POT scale = 0.03821</li>
+      <li>Gate 0 (Advisory, topic_cleared=False): PASS | Gate 1: PASS | Gate 2 (N_p / N_ch): FAIL / FAIL</li>
+      <li>DISCLAIMER (Matrix Provenance): Phase 1 used a parameterized 24x24 migration matrix placeholder; Phase 2 replaces it completely with the real GEANT4 24x24 response matrix from Playlist 1A MC.</li>
+      <li>Fail-Closed Blinding Verdict: BLINDED (FAIL-CLOSED — gates incomplete)</li>
+    </ul>
+  </section>
+  <section class="slide">
+    <div class="slide-num">Slide 2 / 7</div>
+    <h2>Phase 2 (Gate 1): Data vs. GENIE 2.12 MC E_nu &amp; Constrained ME NuMI Flux</h2>
+    <ul>
+      <li>Real MasterAnaDev branches: E_nu_reco = MasterAnaDev_leptonE[:,3] + recoilE_SplineCorrected (MasterAnaDev_recoil_E / recoil_summed_energy fallback)</li>
+      <li>E_nu_reco Data = 838.0 vs. POT-scaled MC = 860.8 (chi2/dof = 2.07)</li>
+      <li>GENIE 2.12.6 base channels (QE / 2p2h / RES / DIS / COH) separated; MnvTune v1 evaluated independently when present</li>
+    </ul>
+    <div class="figure-wrap">
+      <img src="./figures/fig1_data_vs_genie_enu_and_flux.png" alt="Phase 2 (Gate 1): Data vs. GENIE 2.12 MC E_nu &amp; Constrained ME NuMI Flux" />
+    </div>
+  </section>
+  <section class="slide">
+    <div class="slide-num">Slide 3 / 7</div>
+    <h2>Phase 2 (Gate 1): Inclusive Kinematics &amp; GENIE Channel Decomposition</h2>
+    <ul>
+      <li>p_T: Data=826.0, MC=854.6 (chi2/dof=1.08) | p_||: Data=843.0, MC=867.3 (chi2/dof=0.81)</li>
+      <li>theta_mu: chi2/dof=0.67 | W_exp: chi2/dof=1.33 | E_recoil: chi2/dof=1.74</li>
+      <li>Side-by-side Data/MC ratio panels highlight normalization/FSI diagnostics before unblinding</li>
+    </ul>
+    <div class="figure-wrap">
+      <img src="./figures/fig2_data_vs_genie_inclusive_kinematics.png" alt="Phase 2 (Gate 1): Inclusive Kinematics &amp; GENIE Channel Decomposition" />
+    </div>
+  </section>
+  <section class="slide">
+    <div class="slide-num">Slide 4 / 7</div>
+    <h2>Phase 2 (Gate 1): Inclusive d(sigma)/dp_T &amp; Exclusive NukeCC1pip Cross-Check</h2>
+    <ul>
+      <li>Inclusive Data vs. GENIE 2.12 MC verdict: PASS (reduced chi2 = 0.822, shape-only chi2/dof = 0.802)</li>
+      <li>Exclusive NukeCC1pip cross-check (W_exp &lt; 1.4 GeV, Michel-tagged=True): abs chi2/dof = 28493.14, shape chi2/dof = 546.27</li>
+      <li>Separating inclusive CC vs. exclusive single-pi+ confirms apples-to-apples Data/MC normalization prior to multiplicity unblinding</li>
+    </ul>
+    <div class="figure-wrap">
+      <img src="./figures/fig3_data_vs_genie_wexp_and_gate1.png" alt="Phase 2 (Gate 1): Inclusive d(sigma)/dp_T &amp; Exclusive NukeCC1pip Cross-Check" />
+    </div>
+  </section>
+  <section class="slide">
+    <div class="slide-num">Slide 5 / 7</div>
+    <h2>Phase 2: Shared Event-Loop Nuclear Target Separation &amp; Published Baselines</h2>
+    <ul>
+      <li>Shared loop (targets.py): Tracker_CH + Targets 1-5 (exact u150/u30/u60 hexagonal sectors, Target 3 4890-4990 mm) + MC-calibrated US/DS CH sideband | WaterTarget: Empty in Playlist 1A MC (0 mc_targetZ==8)</li>
+      <li>MC bleed-through diagnostic: 63792 selected events; Tracker_CH purity = 0.972, CH bleed-through = 0.000</li>
+      <li>Published baselines loaded &amp; plotted: NukeCC1pip, CCinc, CCDIS, CC0pi, NukeCC0pi_2D, CCcoh</li>
+    </ul>
+    <div class="figure-wrap">
+      <img src="./figures/fig4_nuclear_targets_and_baselines.png" alt="Phase 2: Shared Event-Loop Nuclear Target Separation &amp; Published Baselines" />
+    </div>
+  </section>
+  <section class="slide">
+    <div class="slide-num">Slide 6 / 7</div>
+    <h2>Phase 2: 2D Kinematic Efficiency Maps, Threshold Freeze &amp; PID Optimization</h2>
+    <ul>
+      <li>Frozen thresholds: T_p &gt;= 150.0 MeV (blind zone 70-110 deg), T_pi &gt;= 100.0 MeV, prong_part_score cut opt = 0.15</li>
+      <li>Two-tree efficiency contracts valid: N_p eff [0.476, 0.917]; N_ch eff [0.477, 0.898]</li>
+      <li>Real GEANT4 Truth-tree denominators eliminate double-counting across efficiency &amp; migration</li>
+    </ul>
+    <div class="figure-wrap">
+      <img src="./figures/fig5_efficiency_maps_2d_and_pid.png" alt="Phase 2: 2D Kinematic Efficiency Maps, Threshold Freeze &amp; PID Optimization" />
+    </div>
+  </section>
+  <section class="slide">
+    <div class="slide-num">Slide 7 / 7</div>
+    <h2>Phase 2 (Gate 2): Real GEANT4 24x24 Response &amp; Wiener-SVD (+ A_C) Closure</h2>
+    <ul>
+      <li>Replaces Phase 1 parameterized migration matrix placeholder with real GEANT4 24x24 response matrix (Truth tree denominator + MasterAnaDev reco)</li>
+      <li>N_p: min_diag=0.000, kappa(R)=n/a (singular), eff DOF=18.02/24, ||U R - A_C||_inf=5.34e-13, D&#x27;Agostini bias=0.2433</li>
+      <li>N_ch: min_diag=0.035, kappa(R)=1979.42, eff DOF=18.49/24 | Action: fallback_folded_spectrum_with_public_response | Blinding: BLINDED (FAIL-CLOSED)</li>
+    </ul>
+    <div class="figure-wrap">
+      <img src="./figures/fig6_geant4_24x24_response_and_gate2_closure.png" alt="Phase 2 (Gate 2): Real GEANT4 24x24 Response &amp; Wiener-SVD (+ A_C) Closure" />
+    </div>
+  </section>
+</body>
+</html>

@@ -1497,6 +1497,7 @@ class TestWebUIR7StartupAndFlags:
             "survival",
             "recommender",
             "transfer",
+            "physics",
         )
         assert tuple(FLAGS_BY_NAME["task"].choices) == expected_tasks
 

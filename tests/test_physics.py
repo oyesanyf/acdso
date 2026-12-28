@@ -1740,3 +1740,132 @@ class TestWienerSVDAndEfficiencyMaps:
         wide_bin = m_diag["by_opening_angle"][-1]
         assert narrow_bin["merged_to_1_fraction"] > wide_bin["merged_to_1_fraction"] + 0.25
         json.dumps(m_diag, allow_nan=False)
+
+
+class TestNativeRoot6HarvesterBridge:
+    """Verify native compiled C++17 ROOT6/MAT harvester sources, bridge, and fail-closed blinding."""
+
+    def test_root6_cpp_sources_and_bridge_never_import_pyroot(self, tmp_path):
+        from acdso.physics import (
+            build_root6_harvester_command,
+            detect_root6_environment,
+            load_harvested_root6_outputs,
+        )
+
+        env = detect_root6_environment()
+        assert env["preferred_production_backend"] == "root6_cpp"
+        assert env["pyroot_used"] is False
+        assert env["cpp_source_present"] is True
+        assert env["cmake_present"] is True
+
+        cpp_text = Path(env["cpp_source_path"]).read_text(encoding="utf-8")
+        assert "TTreeReader" in cpp_text
+        assert "TChain" in cpp_text
+        assert "HAVE_PLOTUTILS" in cpp_text
+        assert "BLINDING_VIOLATION" in cpp_text
+        # GENIE 2.12 base-model E_nu cross-checks & explicit nuclear-target separation
+        assert "h_enu_reco" in cpp_text
+        assert "mc_incomingE" in cpp_text
+        assert "mc_intType" in cpp_text
+        assert "mc_targetZ" in cpp_text
+        assert "genie_base_mc_present" in cpp_text
+        assert "classify_detector_region" in cpp_text
+        assert "PlasticSideband_US_DS" in cpp_text
+
+        fake_bin = tmp_path / "minerva_multiplicity_harvester"
+        out_root = tmp_path / "harvested.root"
+        out_json = tmp_path / "harvest_summary.json"
+
+        # Invalid region rejected cleanly
+        with pytest.raises(ValueError, match="region"):
+            build_root6_harvester_command(
+                fake_bin,
+                input_files=[tmp_path / "data.root"],
+                region="invalid_region",
+                output_root=out_root,
+                output_json=out_json,
+            )
+
+        # Fail-closed blinding check in command builder
+        with pytest.raises(ValueError, match="blinding"):
+            build_root6_harvester_command(
+                fake_bin,
+                input_files=[tmp_path / "data.root"],
+                output_root=out_root,
+                output_json=out_json,
+                unblind_multiplicity=True,
+                gates_verified=False,
+            )
+
+        argv = build_root6_harvester_command(
+            fake_bin,
+            input_files=[tmp_path / "run1.root"],
+            region="tracker_ch",
+            output_root=out_root,
+            output_json=out_json,
+            max_events=5000,
+        )
+        assert "--input" in argv
+        assert "--region" in argv and "tracker_ch" in argv
+        assert "--output-root" in argv
+        assert "--output-json" in argv
+        assert "--unblind-multiplicity" not in argv
+
+        # Load harvested JSON summary produced by native C++ harvester
+        out_json.write_text(
+            json.dumps(
+                {
+                    "harvester_backend": "root6_cpp",
+                    "root_version": "6.32/02",
+                    "plotutils_mat_enabled": True,
+                    "sample_kind": "DATA",
+                    "blinded": True,
+                    "cutflow": {"total_events": 6304, "after_muon_pz_1p5_to_60gev": 843},
+                    "w_exp_regions": {
+                        "n_valid_w_events": 815,
+                        "delta_region_lt_1p4_gev": 309,
+                        "higher_res_region_1p4_to_1p8_gev": 158,
+                        "sis_dis_region_ge_1p8_gev": 348,
+                    },
+                }
+            ),
+            encoding="utf-8",
+        )
+        loaded = load_harvested_root6_outputs(out_json)
+        assert loaded["harvester_backend"] == "root6_cpp"
+        assert loaded["blinded"] is True
+        assert loaded["cutflow"]["after_muon_pz_1p5_to_60gev"] == 843
+
+    def test_published_nuclear_comparisons_and_provenance_audit(self, tmp_path):
+        from acdso.physics.cli_runner import _analyze_published_nuclear_comparisons
+
+        # Mirror exact NUISANCE table layouts for CCinc, CCDIS, and CC0pi nuclear target ratios
+        (tmp_path / "channels" / "CCinc").mkdir(parents=True)
+        (tmp_path / "channels" / "CCDIS").mkdir(parents=True)
+        (tmp_path / "channels" / "CC0pi").mkdir(parents=True)
+        (tmp_path / "channels" / "NukeCC0pi_2D").mkdir(parents=True)
+        (tmp_path / "channels" / "NukeCC0pi_2D" / "nuke_cc0pi_2d.root").write_bytes(b"root")
+
+        (tmp_path / "channels" / "CCinc" / "CCinc_Pb208_CH_ratio_x_data.csv").write_text(
+            "0.0 0.936 0.041\n0.1 1.021 0.035\n1.1 1.758 0.103\n1.5 0.000 0.000\n",
+            encoding="utf-8",
+        )
+        (tmp_path / "channels" / "CCDIS" / "CCDIS_Pb208_CH_ratio_x_data.csv").write_text(
+            "0.00 0.875\n0.10 0.974\n0.40 1.154\n0.75 0.0\n",
+            encoding="utf-8",
+        )
+        (tmp_path / "channels" / "CC0pi" / "Q2_TgtRatio_Fe_data.txt").write_text(
+            "0.15 1.559 0.190\n0.375 1.212 0.119\n1.1 0.645 0.180\n1.5 0 0\n",
+            encoding="utf-8",
+        )
+
+        res = _analyze_published_nuclear_comparisons(tmp_path)
+        assert math.isclose(res["ccinc_nuclear_ratios"]["vs_x"]["Pb208"]["first_bin_ratio"], 0.936)
+        assert math.isclose(res["ccinc_nuclear_ratios"]["vs_x"]["Pb208"]["last_bin_ratio"], 1.758)
+        assert math.isclose(res["ccdis_nuclear_ratios"]["vs_x"]["Pb208"]["first_bin_ratio"], 0.875)
+        assert math.isclose(res["ccdis_nuclear_ratios"]["vs_x"]["Pb208"]["last_bin_ratio"], 1.154)
+        assert math.isclose(res["cc0pi_q2_nuclear_ratios"]["vs_Q2"]["Fe"]["low_q2_ratio"], 1.559)
+        assert math.isclose(res["cc0pi_q2_nuclear_ratios"]["vs_Q2"]["Fe"]["high_q2_ratio"], 0.645)
+        assert res["nukecc0pi_2d"]["present"] is True
+        assert "5980 <= vtx_z <= 8422" in res["nuclear_target_separation_method"]["multiplicity_analysis_target"]
+        json.dumps(res, allow_nan=False)

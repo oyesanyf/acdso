@@ -74,11 +74,15 @@ from acdso.physics import (  # noqa: E402
     compute_shape_only_covariance,
     correlated_chi2_summary,
     covariance_to_correlation,
+    detect_root6_environment,
     flatten_jagged_chunk,
+    generate_phase2_figures,
+    inspect_minerva_anatuple,
     inspect_root_branches,
     iter_root_jagged,
     list_root_keys,
     load_root_table,
+    run_minerva_phase2_pipeline,
     scale_smearing_matrix_for_xsec,
     unfold_dagostini,
     unfold_matrix_inversion,
@@ -1098,9 +1102,15 @@ def _analyze_playlist1a_data_events(
 def _run_wiener_svd_real_spectrum_benchmark(
     nuke_w: Dict[str, Any],
     playlist1a: Optional[Dict[str, Any]],
+    *,
+    phase2_summary: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
-    """Verify ACDSO's primary Wiener-SVD (+ A_C) unfolding vs Iterative D'Agostini & Matrix Inversion
-    directly using real MINERvA cross-section/covariance structure (NukeCC1pip CH W_exp + Playlist 1A p_T)."""
+    """Verify ACDSO's primary Wiener-SVD (+ A_C) unfolding vs Iterative D'Agostini & Matrix Inversion.
+
+    Uses the real GEANT4 24x24 response matrix from ``minerva_phase2.py`` when Playlist 1A MC
+    has been processed; otherwise runs the Phase 1 parameterized migration matrix readiness
+    benchmark with explicit placeholder provenance disclaimers.
+    """
     out: Dict[str, Any] = {}
 
     # 1) Real MINERvA NukeCC1pip CH W_exp 4-bin spectrum + real published 4x4 covariance matrix
@@ -1158,8 +1168,31 @@ def _run_wiener_svd_real_spectrum_benchmark(
             "ac_folded_true": [float(v) for v in (wsvd.smearing_matrix @ true_xsec).tolist()],
         }
 
-    # 2) Full 24x24 (4 multiplicity x 6 p_T) Wiener-SVD (+ A_C) vs D'Agostini readiness benchmark anchored to
-    #    the real Playlist 1A Data inclusive p_T distribution
+    if phase2_summary and (phase2_summary.get("geant4_diagnostics") or {}).get("wiener_svd_24x24_crosscheck"):
+        g4_diag = phase2_summary["geant4_diagnostics"]
+        w_real = g4_diag["wiener_svd_24x24_crosscheck"]
+        out["grid_24cell_wiener_svd_benchmark"] = {
+            "n_cells": 24,
+            "matrix_source": "real_geant4_24x24",
+            "anchored_to_real_playlist1a_pt_shape": True,
+            "condition_number": w_real.get("condition_number"),
+            "ac_identity_max_err": w_real.get("ac_operator_identity_max_err"),
+            "wiener_filter_min": min(w_real["wiener_filter"]) if w_real.get("wiener_filter") else None,
+            "wiener_filter_max": max(w_real["wiener_filter"]) if w_real.get("wiener_filter") else None,
+            "wiener_effective_dof": w_real.get("wiener_effective_dof"),
+            "wiener_svd_vs_ac_truth_chi2": w_real.get("wiener_svd_vs_ac_chi2"),
+            "dagostini_4iter_max_rel_bias": w_real.get("dagostini_4iter_max_rel_bias"),
+            "inversion_max_rel_bias": w_real.get("inversion_max_rel_bias"),
+            "wiener_filter": w_real.get("wiener_filter"),
+            "smearing_matrix_ac": w_real.get("smearing_matrix_ac"),
+            "smearing_matrix_ac_xsec_diag": w_real.get("smearing_matrix_ac_xsec_diag"),
+            "response_matrix_N_p": g4_diag.get("response_matrix_N_p"),
+            "efficiency_N_p": g4_diag.get("efficiency_N_p"),
+        }
+        return out
+
+    # 2) Phase 1 Parameterized 24x24 readiness benchmark (explicitly disclosed placeholder until
+    #    Playlist 1A MC populates the real GEANT4 24x24 response matrix in Phase 2)
     grid = MultiplicityGridSpec.minerva_default()
     pt_shape = np.array([4500.0, 6200.0, 5800.0, 5100.0, 3200.0, 1400.0], dtype=np.float64)
     if playlist1a and playlist1a.get("inclusive_pt_counts", {}).get("counts"):
@@ -1202,6 +1235,12 @@ def _run_wiener_svd_real_spectrum_benchmark(
 
     out["grid_24cell_wiener_svd_benchmark"] = {
         "n_cells": n_c,
+        "matrix_source": "phase1_parameterized_fallback",
+        "parameterized_matrix_disclaimer": (
+            "Phase 1 parameterized migration matrix placeholder (no Playlist 1A MC supplied); "
+            "replaced in Phase 2 by the real GEANT4 24x24 response matrix from Playlist 1A MC "
+            "(src/acdso/physics/minerva_phase2.py)."
+        ),
         "anchored_to_real_playlist1a_pt_shape": bool(playlist1a and playlist1a.get("inclusive_pt_counts")),
         "condition_number": float(wsvd24.condition_number),
         "ac_identity_max_err": float(np.max(np.abs(wsvd24.unfolding_matrix @ R24 - wsvd24.smearing_matrix))),
@@ -1505,7 +1544,19 @@ def _generate_publication_figures(
         for b in (5.5, 11.5, 17.5):
             ax0.axhline(b, color="#f97316", lw=0.9, ls="--", alpha=0.75)
             ax0.axvline(b, color="#f97316", lw=0.9, ls="--", alpha=0.75)
-        ax0.set_title(r"24$\times$24 Wiener-SVD Additional Smearing Matrix $A_C$", fontsize=11, fontweight="bold")
+        mat_src = wbench.get("matrix_source", "phase1_parameterized_fallback")
+        if mat_src == "real_geant4_24x24":
+            ax0.set_title(
+                r"Real GEANT4 24$\times$24 Response: Wiener-SVD $A_C$",
+                fontsize=10.5,
+                fontweight="bold",
+            )
+        else:
+            ax0.set_title(
+                r"24$\times$24 $A_C$ (Phase 1 Parameterized Placeholder — Replaced by Real GEANT4 in Phase 2)",
+                fontsize=9.2,
+                fontweight="bold",
+            )
         ax0.set_xlabel("True Cell Index (N=0, 1, 2, >=3 x 6 p_T bins)")
         ax0.set_ylabel("Unfolded Cell Index")
 
@@ -1802,15 +1853,28 @@ def _render_markdown_report(report: Dict[str, Any]) -> str:
         )
     if wbench.get("grid_24cell_wiener_svd_benchmark"):
         gb = wbench["grid_24cell_wiener_svd_benchmark"]
-        lines.extend(
-            [
-                f"- **Full 24-Cell ($4 \\times 6$) Joint Multiplicity $\\times p_T$ Benchmark (Anchored to Real Playlist 1A $p_T$ Shape)**:",
-                f"  - Response condition number $\\kappa(R) = {gb['condition_number']:.2f}$",
-                f"  - Exact identity $\\|U_{{\\text{{WSVD}}}} R - A_C\\|_\\infty = {gb['ac_identity_max_err']:.2e}$",
-                f"  - Wiener filter range: `[{gb['wiener_filter_min']:.4f}, {gb['wiener_filter_max']:.4f}]` (strictly in $[0, 1]$, effective DOF = **{gb['wiener_effective_dof']:.2f} / 24**)",
-                f"  - Max relative residual vs $A_C S_{{\\text{{true}}}}$: **{gb['wiener_svd_vs_ac_truth_max_rel_err']:.2e}** vs D'Agostini (4 iter) max rel. bias `{gb['dagostini_4iter_max_rel_bias']:.4f}`.",
-            ]
-        )
+        mat_src = gb.get("matrix_source", "phase1_parameterized_fallback")
+        if mat_src == "real_geant4_24x24":
+            lines.extend(
+                [
+                    "- **Full 24-Cell ($4 \\times 6$) Joint Multiplicity $\\times p_T$ Unfolding (Real GEANT4 $24 \\times 24$ Response Matrix from Playlist 1A MC)**:",
+                    f"  - Response condition number $\\kappa(R) = {gb.get('condition_number')}$",
+                    f"  - Exact identity $\\|U_{{\\text{{WSVD}}}} R - A_C\\|_\\infty = {gb.get('ac_identity_max_err')}$",
+                    f"  - Wiener filter range: `[{gb.get('wiener_filter_min')}, {gb.get('wiener_filter_max')}]` (strictly in $[0, 1]$, effective DOF = **{gb.get('wiener_effective_dof')} / 24**)",
+                    f"  - Wiener-SVD vs. $A_C S_{{\\text{{true}}}}$ $\\chi^2 = {gb.get('wiener_svd_vs_ac_truth_chi2')}$ vs D'Agostini (4 iter) max rel. bias `{gb.get('dagostini_4iter_max_rel_bias')}`.",
+                ]
+            )
+        else:
+            lines.extend(
+                [
+                    "- **Full 24-Cell ($4 \\times 6$) Joint Multiplicity $\\times p_T$ Benchmark (Phase 1 Parameterized Migration Matrix Placeholder — Replaced by Real GEANT4 $24 \\times 24$ Response Matrix in Phase 2)**:",
+                    f"  - *Disclaimer:* {gb.get('parameterized_matrix_disclaimer', 'Phase 1 parameterized migration matrix placeholder.')}",
+                    f"  - Response condition number $\\kappa(R) = {gb['condition_number']:.2f}$",
+                    f"  - Exact identity $\\|U_{{\\text{{WSVD}}}} R - A_C\\|_\\infty = {gb['ac_identity_max_err']:.2e}$",
+                    f"  - Wiener filter range: `[{gb['wiener_filter_min']:.4f}, {gb['wiener_filter_max']:.4f}]` (strictly in $[0, 1]$, effective DOF = **{gb['wiener_effective_dof']:.2f} / 24**)",
+                    f"  - Max relative residual vs $A_C S_{{\\text{{true}}}}$: **{gb['wiener_svd_vs_ac_truth_max_rel_err']:.2e}** vs D'Agostini (4 iter) max rel. bias `{gb['dagostini_4iter_max_rel_bias']:.4f}`.",
+                ]
+            )
 
     lines.extend(
         [
@@ -1931,6 +1995,12 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         action="store_true",
         help="Skip invoking Lean 4 project build during report generation.",
     )
+    parser.add_argument(
+        "--max-mc-entries",
+        type=int,
+        default=None,
+        help="Optional cap on Playlist 1A MC entries when delegating Phase 2 checks.",
+    )
     args = parser.parse_args(argv)
 
     has_uproot = False
@@ -1960,9 +2030,49 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         has_awkward=has_awkward,
         sample_entries=int(args.sample_entries),
     )
+
+    # Delegate Phase 2 checks to src/acdso/physics/minerva_phase2.py whenever real MC is present
+    audited_roots = root_audit.get("file_audits") or []
+    mc_files_present = [Path(f["filepath"]) for f in audited_roots if f.get("sample_kind") == "MC"]
+    data_files_present = [Path(f["filepath"]) for f in audited_roots if f.get("sample_kind") == "DATA"]
+    constrained_flux = dataset_dir / "flux" / "MINERvA_ME_NuMu_Flux_Nuclear_Targets_Constrained.root"
+    phase2_summary: Optional[Dict[str, Any]] = None
+    if (
+        has_uproot
+        and has_awkward
+        and mc_files_present
+        and data_files_present
+        and constrained_flux.is_file()
+    ):
+        entry_stop_mc_reco = args.max_mc_entries
+        entry_stop_mc_truth = args.max_mc_entries
+        if args.max_mc_entries is not None:
+            mc_meta = inspect_minerva_anatuple(mc_files_present[0])
+            n_reco_tot = int((mc_meta.get("reco_tree") or {}).get("num_entries") or 0)
+            n_truth_tot = int((mc_meta.get("truth_tree") or {}).get("num_entries") or 0)
+            if n_reco_tot > 0 and n_truth_tot > 0:
+                entry_stop_mc_truth = max(
+                    1,
+                    int(round(float(int(args.max_mc_entries)) * float(n_truth_tot) / float(n_reco_tot))),
+                )
+        phase2_summary = run_minerva_phase2_pipeline(
+            data_files=data_files_present,
+            mc_files=mc_files_present,
+            flux_path=constrained_flux,
+            channels_dir=dataset_dir / "channels",
+            output_dir=output_dir / "phase2",
+            entry_stop_mc_reco=entry_stop_mc_reco,
+            entry_stop_mc_truth=entry_stop_mc_truth,
+            unfolding_method="wiener_svd",
+            gate0_advisory=bool(args.gate0_advisory),
+            topic_cleared=bool(args.topic_cleared),
+            generate_plots=bool(args.plots),
+        )
+
     wiener_benchmark = _run_wiener_svd_real_spectrum_benchmark(
         higher_res_analysis,
         root_audit.get("playlist1a_event_analysis"),
+        phase2_summary=phase2_summary,
     )
 
     lean_audit: Optional[Dict[str, Any]] = None
@@ -2031,6 +2141,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
     report_payload: Dict[str, Any] = {
         "generated_utc": datetime.now(timezone.utc).isoformat(),
+        "root6_environment": detect_root6_environment(_REPO_ROOT),
         "kinematic_cuts": MINERVA_KINEMATIC_CUTS,
         "grid": grid.to_dict(),
         "inventory": inventory,
@@ -2039,22 +2150,39 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         "higher_resonance_analysis": higher_res_analysis,
         "root_opendata_audit": root_audit,
         "wiener_svd_benchmark": wiener_benchmark,
+        "phase2_summary": phase2_summary,
         "lean_formal_audit": lean_audit,
         "gate_runner": {
             "primary_unfolding": runner.unfolding_method,
             "gate0_advisory": runner.gate0_advisory,
-            "audit": runner.gate_audit_dict(),
-            "blinding_enforcement_check": blinding_check,
+            "audit": (
+                phase2_summary["gate_audit"]
+                if (isinstance(phase2_summary, dict) and isinstance(phase2_summary.get("gate_audit"), dict))
+                else runner.gate_audit_dict()
+            ),
+            "blinding_enforcement_check": (
+                phase2_summary.get("blinding_status", {}).get("fail_closed_verification", blinding_check)
+                if isinstance(phase2_summary, dict)
+                else blinding_check
+            ),
         },
         "figures": {},
     }
 
     if args.plots:
-        report_payload["figures"] = _generate_publication_figures(
+        figs = _generate_publication_figures(
             report_payload,
             output_dir / "figures",
             copy_to_dir=args.copy_figures_to,
         )
+        if isinstance(phase2_summary, dict):
+            p2_figs = generate_phase2_figures(phase2_summary, output_dir / "figures")
+            for k_p2, p_p2 in p2_figs.items():
+                if args.copy_figures_to is not None:
+                    args.copy_figures_to.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(str(p_p2), str(args.copy_figures_to / Path(str(p_p2)).name))
+                figs[str(k_p2)] = str(p_p2)
+        report_payload["figures"] = figs
 
     # Strip large raw plot arrays before saving JSON summary so JSON stays clean & compact
     p1a_audit = report_payload.get("root_opendata_audit", {}).get("playlist1a_event_analysis")

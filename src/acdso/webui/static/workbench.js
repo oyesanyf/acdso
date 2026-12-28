@@ -10,11 +10,19 @@
   const state = {
     uploadId: null,
     uploadFileName: null,
+    uploadIsLocal: false,
+    uploadLocalPath: null,
+    folderId: null,
+    folderPath: null,
+    folderName: null,
+    folderDatasetKind: null,
+    activeSource: null, // 'file' | 'folder' | null
+    autoConfig: null,
     columns: [],
     dtypes: {},
     columnStats: [],
     predictableSet: new Set(),
-    goalMode: 'predict', // 'predict' | 'train'
+    goalMode: 'predict', // 'predict' | 'train' | 'physics'
     jobId: null,
     cursor: 0,
     poll: null,
@@ -110,9 +118,19 @@
     });
   }
 
-  function applyLoadedUpload(data) {
+  function quoteArg(val) {
+    const s = String(val == null ? '' : val);
+    if (!s) return '""';
+    if (/[\s&|<>^;"']/.test(s)) return '"' + s.replace(/"/g, '\\"') + '"';
+    return s;
+  }
+
+  function applyLoadedUpload(data, opts) {
     state.uploadId = data.upload_id;
     state.uploadFileName = data.stored_as || data.filename || null;
+    state.uploadIsLocal = Boolean(data.is_local);
+    state.uploadLocalPath = data.local_path || null;
+    state.activeSource = 'file';
     state.columns = data.columns || [];
     state.dtypes = data.dtypes || {};
     state.columnStats = data.column_stats || [];
@@ -123,6 +141,7 @@
     clearTimeout(horizonCheckTimer);
     if ($('targetSearch')) $('targetSearch').value = '';
     if ($('excludeSearch')) $('excludeSearch').value = '';
+    if ($('f_dataset_dir')) $('f_dataset_dir').value = '';
     $('colCheck').innerHTML = '';
     $('horizonSuggestion').innerHTML = '';
     $('horizonSuggestion').style.display = 'none';
@@ -149,6 +168,348 @@
     refreshCommand();
     checkColumns();
     loadTargetSuggestion();
+    if (opts && opts.autoConfig) {
+      applyAutoConfig(opts.autoConfig);
+    } else if (!opts || !opts.skipAutoConfig) {
+      runAutoConfigure({ silent: true });
+    }
+  }
+
+  function applyLoadedFolder(data) {
+    state.folderId = data.folder_id;
+    state.folderPath = data.path || '';
+    state.folderName = data.name || data.path || 'Folder';
+    state.folderDatasetKind = data.dataset_kind || 'generic_folder';
+    state.activeSource = 'folder';
+    state.uploadId = null;
+    state.uploadFileName = null;
+    state.uploadIsLocal = false;
+    state.uploadLocalPath = null;
+    state.columnsBlocked = false;
+
+    if ($('folderPathInput')) $('folderPathInput').value = state.folderPath;
+    if ($('f_dataset_dir')) $('f_dataset_dir').value = state.folderPath;
+    if ($('fileinfo')) $('fileinfo').style.display = 'none';
+    if ($('colCheck')) $('colCheck').innerHTML = '';
+    flash('', 'err', 'runMsg');
+
+    if ($('folderName')) $('folderName').textContent = state.folderName;
+    if ($('folderMeta')) {
+      $('folderMeta').textContent =
+        Number(data.total_files || 0).toLocaleString() + ' files · ' + fmtSize(data.total_bytes || 0) +
+        (data.truncated ? ' (capped)' : '');
+    }
+
+    const pillsEl = $('folderSummaryPills');
+    if (pillsEl) {
+      const kindLabels = {
+        minerva_hep: 'MINERvA / HEP Multi-File',
+        scientific_folder: 'Scientific Multi-File',
+        tabular_folder: 'Tabular Folder',
+        generic_folder: 'Dataset Folder',
+      };
+      const exts = Object.entries(data.by_extension || {})
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 6)
+        .map(([ext, cnt]) => '<span class="pill">' + esc(ext) + ': ' + Number(cnt).toLocaleString() + '</span>');
+      const subdirs = (data.subdirs || []).slice(0, 5)
+        .map((sd) => '<span class="pill">' + esc(sd) + '/</span>');
+      pillsEl.innerHTML =
+        '<span class="pill" style="border-color:var(--accent);color:var(--accent)">' +
+        esc(kindLabels[state.folderDatasetKind] || state.folderDatasetKind) + '</span>' +
+        exts.join('') + subdirs.join('');
+    }
+
+    const listEl = $('folderFileList');
+    if (listEl) {
+      const files = data.loadable_files || [];
+      if (!files.length) {
+        listEl.innerHTML = '<div class="hint" style="padding:8px;margin:0">Folder ready for folder-wide Physics/HEP analysis.</div>';
+      } else {
+        listEl.innerHTML =
+          '<div class="folder-file-row" style="background:rgba(91,157,255,.08)">' +
+            '<span><strong>Folder-wide Physics/HEP mode</strong> (' + esc(state.folderPath) + ')</span>' +
+            '<button type="button" class="sm use-folder-mode-btn">Use folder</button>' +
+          '</div>' +
+          files.slice(0, 40).map((f) =>
+            '<div class="folder-file-row">' +
+              '<span><code>' + esc(f.relative_path) + '</code> <span class="hint" style="margin:0">(' + fmtSize(f.size_bytes) + ')</span></span>' +
+              '<button type="button" class="sm load-local-file-btn" data-rel="' + esc(f.relative_path) + '">Load file</button>' +
+            '</div>'
+          ).join('');
+        const useFolderBtn = listEl.querySelector('.use-folder-mode-btn');
+        if (useFolderBtn) {
+          useFolderBtn.addEventListener('click', () => {
+            state.activeSource = 'folder';
+            state.uploadId = null;
+            if ($('f_dataset_dir')) $('f_dataset_dir').value = state.folderPath || '';
+            runAutoConfigure();
+          });
+        }
+        listEl.querySelectorAll('.load-local-file-btn').forEach((btn) => {
+          btn.addEventListener('click', () => loadLocalFileFromFolder(btn.dataset.rel));
+        });
+      }
+    }
+    if ($('folderInfo')) $('folderInfo').style.display = 'block';
+
+    if (data.auto_config) {
+      applyAutoConfig(data.auto_config);
+    } else {
+      runAutoConfigure({ silent: true });
+    }
+  }
+
+  async function loadLocalFolder(rawPath) {
+    const p = String(rawPath || '').trim();
+    if (!p) {
+      flash('Enter a folder path (e.g. C:\\dataset\\minerva) or click Browse…', 'err', 'uploadMsg');
+      return;
+    }
+    flash('Scanning folder ' + p + '…', 'ok', 'uploadMsg');
+    if ($('loadFolderBtn')) $('loadFolderBtn').disabled = true;
+    try {
+      const r = await safeFetchJson('/api/load-folder', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ path: p }),
+      });
+      if (!r.ok) {
+        flash(r.error || 'Could not load folder', 'err', 'uploadMsg');
+        return;
+      }
+      applyLoadedFolder(r.data);
+      flash('Loaded folder ' + r.data.name + ' (' + Number(r.data.total_files || 0).toLocaleString() + ' files) and auto-created CLI flags.', 'ok', 'uploadMsg');
+    } finally {
+      if ($('loadFolderBtn')) $('loadFolderBtn').disabled = false;
+    }
+  }
+
+  async function pickOsFolder() {
+    if ($('pickFolderBtn')) $('pickFolderBtn').disabled = true;
+    flash('Opening native OS folder browser…', 'ok', 'uploadMsg');
+    try {
+      const r = await safeFetchJson('/api/pick-folder', { method: 'POST' });
+      if (!r.ok) {
+        flash(r.error || 'Native OS folder picker unavailable; paste path or click Upload folder.', 'warn', 'uploadMsg');
+        return;
+      }
+      if (r.data && r.data.cancelled) {
+        flash('', 'ok', 'uploadMsg');
+        return;
+      }
+      if (r.data && r.data.path) {
+        if ($('folderPathInput')) $('folderPathInput').value = r.data.path;
+        await loadLocalFolder(r.data.path);
+      }
+    } finally {
+      if ($('pickFolderBtn')) $('pickFolderBtn').disabled = false;
+    }
+  }
+
+  async function uploadFolderFiles(fileList) {
+    if (!fileList || !fileList.length) return;
+    flash('Uploading folder (' + fileList.length + ' files)…', 'ok', 'uploadMsg');
+    if ($('uploadFolderBtn')) $('uploadFolderBtn').disabled = true;
+    try {
+      const body = new FormData();
+      for (const f of Array.from(fileList)) {
+        body.append('files', f);
+        body.append('paths', f.webkitRelativePath || f.name);
+      }
+      const r = await safeFetchJson('/api/upload-folder', { method: 'POST', body });
+      if (!r.ok) {
+        flash(r.error || 'Folder upload failed', 'err', 'uploadMsg');
+        return;
+      }
+      applyLoadedFolder(r.data);
+      flash('Uploaded folder ' + r.data.name + ' (' + Number(r.data.total_files || 0).toLocaleString() + ' files) and auto-created CLI flags.', 'ok', 'uploadMsg');
+    } finally {
+      if ($('uploadFolderBtn')) $('uploadFolderBtn').disabled = false;
+      if ($('folderInput')) $('folderInput').value = '';
+    }
+  }
+
+  async function loadLocalFileFromFolder(relPath) {
+    if (!state.folderId || !relPath) return;
+    flash('Inspecting ' + relPath + '…', 'ok', 'uploadMsg');
+    const r = await safeFetchJson('/api/load-local-file', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ folder_id: state.folderId, relative_path: relPath }),
+    });
+    if (!r.ok) {
+      flash(r.error || 'Could not inspect file', 'err', 'uploadMsg');
+      return;
+    }
+    applyLoadedUpload(r.data, { autoConfig: r.data.auto_config });
+    flash('Loaded ' + relPath + ' from folder and auto-created CLI flags.', 'ok', 'uploadMsg');
+  }
+
+  if ($('loadFolderBtn')) {
+    $('loadFolderBtn').addEventListener('click', () => loadLocalFolder($('folderPathInput') ? $('folderPathInput').value : ''));
+  }
+  if ($('folderPathInput')) {
+    $('folderPathInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        loadLocalFolder($('folderPathInput').value);
+      }
+    });
+  }
+  if ($('pickFolderBtn')) $('pickFolderBtn').addEventListener('click', pickOsFolder);
+  if ($('uploadFolderBtn') && $('folderInput')) {
+    $('uploadFolderBtn').addEventListener('click', () => $('folderInput').click());
+    $('folderInput').addEventListener('change', () => {
+      if ($('folderInput').files && $('folderInput').files.length) {
+        uploadFolderFiles($('folderInput').files);
+      }
+    });
+  }
+
+  /* ── automatic CLI flag generation from dataset / folder ──────────── */
+  function renderAutoConfigBanner(cfg) {
+    const box = $('autoConfigBanner');
+    if (!box) return;
+    if (!cfg || !cfg.ok) {
+      box.style.display = 'none';
+      box.innerHTML = '';
+      return;
+    }
+    const reasons = Array.isArray(cfg.reasons) ? cfg.reasons : [];
+    box.style.display = 'block';
+    box.innerHTML =
+      '<strong>Auto-created CLI flags</strong> <span class="badge badge-num">' + esc(cfg.dataset_kind || cfg.source_kind || 'auto') + '</span>' +
+      (reasons.length ? '<ul>' + reasons.map((r) => '<li>' + esc(r) + '</li>').join('') + '</ul>' : '');
+  }
+
+  function applyAutoConfig(cfg) {
+    if (!cfg || !cfg.ok || !cfg.flags) return;
+    state.autoConfig = cfg;
+    const f = cfg.flags;
+    const task = String(f.task || 'auto').toLowerCase();
+
+    if ($('f_task')) {
+      $('f_task').value = task;
+      syncTaskOptsVisibility();
+    }
+    if (cfg.goal_mode === 'physics' || task === 'physics') {
+      setGoalMode('physics', { skipCheck: true });
+    } else if (cfg.goal_mode === 'train') {
+      setGoalMode('train', { skipCheck: true });
+    } else {
+      setGoalMode('predict', { skipCheck: true });
+    }
+
+    if (f.predict && f.predict.length) setColumnSelect('f_predict', f.predict);
+    else if (task === 'clustering' || task === 'anomaly' || task === 'recommender' || (task === 'physics' && state.activeSource === 'folder')) {
+      setColumnSelect('f_predict', []);
+    }
+    if (f.datetime_col !== undefined) setColumnSelect('f_datetime_col', f.datetime_col ? [f.datetime_col] : []);
+    if (f.horizon != null && $('f_horizon')) $('f_horizon').value = String(f.horizon);
+    if (f.group_col !== undefined) setColumnSelect('f_group_col', f.group_col ? [f.group_col] : []);
+    if (f.cv_strategy && $('f_cv_strategy')) $('f_cv_strategy').value = f.cv_strategy;
+    if (f.text_cols !== undefined) setColumnSelect('f_text_cols', f.text_cols || []);
+    if (f.nlp_method && $('f_nlp_method')) $('f_nlp_method').value = f.nlp_method;
+    if (f.image_cols !== undefined) setColumnSelect('f_image_cols', f.image_cols || []);
+    if ($('f_transfer_learning')) $('f_transfer_learning').checked = Boolean(f.transfer_learning);
+    if (f.transfer_backend && $('f_transfer_backend')) $('f_transfer_backend').value = f.transfer_backend;
+    if (f.transfer_strategy && $('f_transfer_strategy')) $('f_transfer_strategy').value = f.transfer_strategy;
+    if (f.cluster_algo && $('f_cluster_algo')) $('f_cluster_algo').value = f.cluster_algo;
+    if (f.dim_reduce && $('f_dim_reduce')) $('f_dim_reduce').value = f.dim_reduce;
+    if (f.anomaly_algo && $('f_anomaly_algo')) $('f_anomaly_algo').value = f.anomaly_algo;
+    if (f.time_col !== undefined) setColumnSelect('f_time_col', f.time_col ? [f.time_col] : []);
+    if (f.event_col !== undefined) setColumnSelect('f_event_col', f.event_col ? [f.event_col] : []);
+    if (f.query_col !== undefined) setColumnSelect('f_query_col', f.query_col ? [f.query_col] : []);
+    if (f.user_col !== undefined) setColumnSelect('f_user_col', f.user_col ? [f.user_col] : []);
+    if (f.item_col !== undefined) setColumnSelect('f_item_col', f.item_col ? [f.item_col] : []);
+    if (f.rating_col !== undefined) setColumnSelect('f_rating_col', f.rating_col ? [f.rating_col] : []);
+    if (f.scale_mode && $('f_scale_mode')) $('f_scale_mode').value = f.scale_mode;
+    if ($('f_chunk_size')) $('f_chunk_size').value = f.chunk_size != null ? String(f.chunk_size) : '';
+
+    // Physics / HEP specific options
+    if ($('f_dataset_dir')) $('f_dataset_dir').value = f.dataset_dir || (state.activeSource === 'folder' ? (state.folderPath || '') : '');
+    if (f.physics_mode && $('f_physics_mode')) $('f_physics_mode').value = f.physics_mode;
+    if (f.unfolding && $('f_unfolding')) $('f_unfolding').value = f.unfolding;
+    if ($('f_plots')) $('f_plots').checked = Boolean(f.plots);
+    if ($('f_lean_audit')) $('f_lean_audit').checked = Boolean(f.lean_audit);
+    if ($('f_gate0_advisory')) $('f_gate0_advisory').checked = Boolean(f.gate0_advisory);
+
+    // Run mode sync
+    if ($('f_simple')) $('f_simple').checked = Boolean(f.simple);
+    if ($('f_skip_benchmark')) $('f_skip_benchmark').checked = f.skip_benchmark !== false;
+    if ($('runMode')) {
+      $('runMode').value = f.simple ? 'quick' : 'standard';
+      if ($('runModeHint')) $('runModeHint').textContent = MODE_HINTS[$('runMode').value] || '';
+    }
+
+    syncTaskOptsVisibility();
+    renderTargetPicker();
+    renderAutoConfigBanner(cfg);
+    refreshCommand();
+    clearTimeout(columnCheckTimer);
+    if (state.activeSource === 'file' && task !== 'physics') checkColumns();
+  }
+
+  async function runAutoConfigure(opts) {
+    const body = (state.activeSource === 'folder' && state.folderId)
+      ? { folder_id: state.folderId }
+      : (state.uploadId ? { upload_id: state.uploadId } : (state.folderId ? { folder_id: state.folderId } : null));
+    if (!body) {
+      if (!opts || !opts.silent) {
+        flash('Load a dataset file or folder first to auto-create CLI flags.', 'warn', 'runMsg');
+      }
+      return;
+    }
+    const btns = [$('autoConfigBtn'), $('autoConfigCmdBtn')].filter(Boolean);
+    btns.forEach((b) => { b.disabled = true; });
+    try {
+      const r = await safeFetchJson('/api/auto-configure', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      if (!r.ok) {
+        if (!opts || !opts.silent) flash(r.error || 'Auto-configure failed', 'err', 'runMsg');
+        return;
+      }
+      applyAutoConfig(r.data);
+    } finally {
+      btns.forEach((b) => { b.disabled = false; });
+    }
+  }
+
+  if ($('autoConfigBtn')) $('autoConfigBtn').addEventListener('click', () => runAutoConfigure());
+  if ($('autoConfigCmdBtn')) $('autoConfigCmdBtn').addEventListener('click', () => runAutoConfigure());
+
+  if ($('copyCmdBtn')) {
+    $('copyCmdBtn').addEventListener('click', async () => {
+      const text = $('cmd') ? $('cmd').textContent : '';
+      if (!text) return;
+      let copied = false;
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(text);
+          copied = true;
+        }
+      } catch (_) {}
+      if (!copied) {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          copied = document.execCommand('copy');
+          document.body.removeChild(ta);
+        } catch (_) {}
+      }
+      const btn = $('copyCmdBtn');
+      const prev = btn.textContent;
+      btn.textContent = copied ? 'Copied!' : 'Copy failed';
+      setTimeout(() => { btn.textContent = prev; }, 1500);
+    });
   }
 
   function renderDatasetSummaryPills(stats, rows) {
@@ -246,28 +607,45 @@
   function setGoalMode(mode, opts) {
     state.goalMode = mode;
     const isPredict = mode === 'predict';
-    $('goalPredictBtn').classList.toggle('active', isPredict);
-    $('goalTrainBtn').classList.toggle('active', !isPredict);
-    $('predictSelectWrap').style.display = isPredict ? 'block' : 'none';
-    $('trainSelectWrap').style.display = isPredict ? 'none' : 'block';
+    const isTrain = mode === 'train';
+    const isPhysics = mode === 'physics';
+    if ($('goalPredictBtn')) $('goalPredictBtn').classList.toggle('active', isPredict);
+    if ($('goalTrainBtn')) $('goalTrainBtn').classList.toggle('active', isTrain);
+    if ($('goalPhysicsBtn')) $('goalPhysicsBtn').classList.toggle('active', isPhysics);
+    if ($('predictSelectWrap')) $('predictSelectWrap').style.display = isTrain ? 'none' : 'block';
+    if ($('trainSelectWrap')) $('trainSelectWrap').style.display = isTrain ? 'block' : 'none';
     if (isPredict) {
-      Array.from($('f_target').options).forEach((o) => { o.selected = false; });
-    } else {
-      Array.from($('f_predict').options).forEach((o) => { o.selected = false; });
+      if ($('f_target')) Array.from($('f_target').options).forEach((o) => { o.selected = false; });
+      if ($('f_task') && $('f_task').value === 'physics') {
+        $('f_task').value = 'auto';
+        syncTaskOptsVisibility();
+      }
+    } else if (isTrain) {
+      if ($('f_predict')) Array.from($('f_predict').options).forEach((o) => { o.selected = false; });
+      if ($('f_task') && $('f_task').value === 'physics') {
+        $('f_task').value = 'auto';
+        syncTaskOptsVisibility();
+      }
+    } else if (isPhysics) {
+      if ($('f_task') && $('f_task').value !== 'physics') {
+        $('f_task').value = 'physics';
+        syncTaskOptsVisibility();
+      }
     }
     renderTargetPicker();
     refreshCommand();
     if (!opts || !opts.skipCheck) {
       clearTimeout(columnCheckTimer);
-      checkColumns();
+      if (!isPhysics) checkColumns();
     }
   }
 
   if ($('goalPredictBtn')) $('goalPredictBtn').addEventListener('click', () => setGoalMode('predict'));
   if ($('goalTrainBtn')) $('goalTrainBtn').addEventListener('click', () => setGoalMode('train'));
+  if ($('goalPhysicsBtn')) $('goalPhysicsBtn').addEventListener('click', () => setGoalMode('physics'));
 
   function activeTargetSelectId() {
-    return state.goalMode === 'predict' ? 'f_predict' : 'f_target';
+    return state.goalMode === 'train' ? 'f_target' : 'f_predict';
   }
 
   function renderTargetPicker() {
@@ -475,11 +853,14 @@
     ranking: 'Pick a relevance target column and a Query group column (--query-col).',
     survival: 'Pick Time column (--time-col) and Event column (--event-col), or 2 target columns.',
     recommender: 'Recommender is targetless -- pick User (--user-col) and Item (--item-col) columns.',
+    transfer: 'Pick a target column (and optional text/image columns) for transfer learning.',
+    physics: 'Physics / HEP mode runs on a dataset folder (--dataset-dir) or scientific/physics file (--file) and writes JSON, HTML, Markdown reports & optional figures.',
   };
 
   function syncTaskOptsVisibility() {
     const task = ($('f_task') && $('f_task').value) ? String($('f_task').value).trim().toLowerCase() : 'auto';
     const wraps = {
+      physicsOptsWrap: task === 'physics',
       clusterOptsWrap: task === 'clustering',
       anomalyOptsWrap: task === 'anomaly',
       survivalOptsWrap: task === 'survival',
@@ -488,6 +869,18 @@
     };
     for (const [id, show] of Object.entries(wraps)) {
       if ($(id)) $(id).style.display = show ? 'block' : 'none';
+    }
+    if ($('goalPhysicsBtn')) {
+      if (task === 'physics') {
+        state.goalMode = 'physics';
+        $('goalPhysicsBtn').classList.add('active');
+        if ($('goalPredictBtn')) $('goalPredictBtn').classList.remove('active');
+        if ($('goalTrainBtn')) $('goalTrainBtn').classList.remove('active');
+      } else if (state.goalMode === 'physics') {
+        state.goalMode = 'predict';
+        $('goalPhysicsBtn').classList.remove('active');
+        if ($('goalPredictBtn')) $('goalPredictBtn').classList.add('active');
+      }
     }
     if ($('taskTargetHint')) {
       $('taskTargetHint').textContent = TASK_TARGET_HINTS[task] || '';
@@ -640,9 +1033,14 @@
   const SURVIVAL_ONLY_FLAGS = new Set(['time_col', 'event_col']);
   const RANKING_ONLY_FLAGS = new Set(['query_col']);
   const RECOMMENDER_ONLY_FLAGS = new Set(['user_col', 'item_col', 'rating_col']);
+  const PHYSICS_ONLY_FLAGS = new Set(['physics_mode', 'unfolding', 'plots', 'lean_audit', 'gate0_advisory', 'dataset_dir']);
 
   function collectPayload() {
-    const payload = { upload_id: state.uploadId };
+    const useFolder = state.activeSource === 'folder' && Boolean(state.folderId);
+    const payload = {
+      upload_id: useFolder ? null : state.uploadId,
+      folder_id: useFolder ? state.folderId : null,
+    };
     const decisionActive = $('f_decision') ? $('f_decision').checked : false;
     const task = ($('f_task') && $('f_task').value) ? String($('f_task').value).trim().toLowerCase() : 'auto';
     const formEl = $('form');
@@ -654,7 +1052,8 @@
         if (SURVIVAL_ONLY_FLAGS.has(el.name) && task !== 'survival') return;
         if (RANKING_ONLY_FLAGS.has(el.name) && task !== 'ranking') return;
         if (RECOMMENDER_ONLY_FLAGS.has(el.name) && task !== 'recommender') return;
-        if ((el.name === 'predict' || el.name === 'target') && (task === 'clustering' || task === 'anomaly' || task === 'recommender')) {
+        if (PHYSICS_ONLY_FLAGS.has(el.name) && task !== 'physics') return;
+        if ((el.name === 'predict' || el.name === 'target') && (task === 'clustering' || task === 'anomaly' || task === 'recommender' || (task === 'physics' && useFolder))) {
           payload[el.name] = [];
           return;
         }
@@ -681,10 +1080,24 @@
     if (!cmdEl) return;
     const p = collectPayload();
     const task = String(p.task || 'auto').trim().toLowerCase();
+    const useFolder = Boolean(p.folder_id || (task === 'physics' && p.dataset_dir && !p.upload_id));
     const parts = ['python', 'run_acdso.py'];
-    if (state.uploadId) parts.push('--file', 'uploads/' + (state.uploadFileName || '<your file>'));
+    if (useFolder) {
+      const dd = p.dataset_dir || state.folderPath || '<folder>';
+      parts.push('--dataset-dir', quoteArg(dd));
+    } else if (state.uploadId) {
+      const disp = state.uploadIsLocal && state.uploadLocalPath
+        ? state.uploadLocalPath
+        : ('uploads/' + (state.uploadFileName || '<your file>'));
+      parts.push('--file', quoteArg(disp));
+    }
     for (const meta of FLAG_META) {
-      if ((meta.name === 'predict' || meta.name === 'target') && (task === 'clustering' || task === 'anomaly' || task === 'recommender')) {
+      if (meta.name === 'dataset_dir') continue;
+      if (PHYSICS_ONLY_FLAGS.has(meta.name) && task !== 'physics') continue;
+      if (task === 'physics' && (meta.name === 'autonomous' || meta.name === 'skip_benchmark' || meta.name === 'horizon' || meta.name === 'time_budget')) {
+        continue;
+      }
+      if ((meta.name === 'predict' || meta.name === 'target') && (task === 'clustering' || task === 'anomaly' || task === 'recommender' || (task === 'physics' && useFolder))) {
         continue;
       }
       const v = p[meta.name];
@@ -701,7 +1114,7 @@
         if (ct === '' || ct === 'auto') continue;
       }
       if (meta.kind === 'choice' && String(v) === String(meta.default)) continue;
-      parts.push(meta.cli, String(v));
+      parts.push(meta.cli, quoteArg(String(v)));
     }
     cmdEl.textContent = parts.join(' ');
   }
@@ -962,16 +1375,18 @@
   /* ── preflight, run, stop, SSE streaming + polling fallback & queue ── */
   function validateRunPreflight(payload) {
     if (state.columnsBlocked) return 'Resolve the column selection conflict above before running.';
+    const hasFolder = Boolean(payload.folder_id || (payload.dataset_dir && String(payload.dataset_dir).trim()));
+    const hasInput = Boolean(state.uploadId || hasFolder);
     const noFileMode = Boolean(
       payload.all || payload.v3 || payload.policy || payload.timeseries || payload.decision ||
-      (payload.benchmark && !state.uploadId)
+      (payload.benchmark && !hasInput)
     );
-    if (!state.uploadId && !noFileMode) return 'Upload or select a dataset first (or pick a built-in demo mode).';
+    if (!hasInput && !noFileMode) return 'Upload a dataset file, load a dataset folder, or pick a built-in demo mode.';
     const task = String(payload.task || 'auto').trim().toLowerCase();
     const predict = payload.predict || [];
     const target = payload.target || [];
-    if (state.uploadId && !noFileMode) {
-      if (task === 'clustering' || task === 'anomaly') {
+    if (hasInput && !noFileMode) {
+      if (task === 'clustering' || task === 'anomaly' || task === 'physics') {
         // Targetless tasks permitted without predict/target
       } else if (task === 'survival') {
         const hasTime = Array.isArray(payload.time_col) ? payload.time_col.length > 0 : Boolean(payload.time_col);
@@ -1503,6 +1918,90 @@
       return;
     }
 
+    if (d.kind === 'physics' && tab === 'overview') {
+      const phys = d.physics || {};
+      const inv = phys.inventory || {};
+      const p1a = (phys.root_opendata_audit && phys.root_opendata_audit.playlist1a_event_analysis) || {};
+      const cf = p1a.cutflow || {};
+      const wr = p1a.w_exp_regions || {};
+      const chans = phys.channels_analysis || {};
+      const w24 = (phys.wiener_svd_benchmark && phys.wiener_svd_benchmark.grid_24cell_wiener_svd_benchmark) || {};
+      const gates = (phys.gate_runner && phys.gate_runner.audit) || {};
+      const lean = phys.lean_formal_audit || null;
+      const sfr = phys.single_file_results || {};
+      const figs = phys.figures && typeof phys.figures === 'object' ? Object.entries(phys.figures) : [];
+      const htmlPath = phys.html_report_path || (d.meta && d.meta.html_report_path) || '';
+      const mdPath = phys.markdown_report_path || '';
+
+      const kpiCards = [
+        ['Physics Mode', phys.physics_mode || 'physics'],
+        ['Unfolding', phys.unfolding || 'wiener_svd'],
+        inv.total_files != null ? ['Files Analyzed', Number(inv.total_files).toLocaleString()] : null,
+        cf.after_muon_pz_1p5_to_60gev != null ? ['Inclusive Events', Number(cf.after_muon_pz_1p5_to_60gev).toLocaleString()] : null,
+        chans.published_covariance_audits ? ['Covariance Audits', String(chans.published_covariance_audits.length)] : null,
+        w24.wiener_effective_dof != null ? ['Wiener-SVD Eff. DOF', fmtNum(w24.wiener_effective_dof, 2) + ' / 24'] : null,
+        gates.blinded !== undefined ? ['Blinding Gate', gates.blinded ? 'BLINDED (Fail-Closed)' : 'UNBLINDED'] : null,
+        lean ? ['Lean 4 Audit', lean.passed ? 'PASS (' + (lean.physics_theorems ? lean.physics_theorems.length : 0) + ' thms)' : 'ADVISORY'] : null,
+        sfr.uncertainty && sfr.uncertainty.reduced_chi2 != null ? ['Reduced chi2', fmtNum(sfr.uncertainty.reduced_chi2, 3)] : null,
+        sfr.symbolic && sfr.symbolic.best_equation ? ['Equation', sfr.symbolic.best_equation] : null,
+      ].filter(Boolean).map(([lbl, val]) =>
+        '<div class="kpi-card"><div class="k-label">' + esc(lbl) + '</div><div class="k-val">' + esc(val) + '</div></div>'
+      ).join('');
+
+      const reportLinks =
+        '<div class="row" style="gap:8px; margin:10px 0">' +
+          (htmlPath ? '<a class="btn primary sm" href="/api/artifact?path=' + encodeURIComponent(htmlPath) + '&inline=1" target="_blank">Open Full HTML Report</a>' : '') +
+          (mdPath ? '<a class="btn sm" href="/api/artifact?path=' + encodeURIComponent(mdPath) + '&inline=1" target="_blank">View Markdown Report</a>' : '') +
+          '<a class="btn sm" href="/api/artifact?path=' + encodeURIComponent(d.path) + '">Download JSON</a>' +
+        '</div>';
+
+      const figHtml = figs.length
+        ? '<div class="physics-fig-grid">' + figs.map(([k, relP]) =>
+            '<figure class="physics-fig-card"><figcaption>' + esc(k) + '</figcaption>' +
+            '<a href="/api/artifact?path=' + encodeURIComponent(relP) + '&inline=1" target="_blank">' +
+            '<img src="/api/artifact?path=' + encodeURIComponent(relP) + '&inline=1" alt="' + esc(k) + '" loading="lazy"></a></figure>'
+          ).join('') + '</div>'
+        : '';
+
+      const cutRows = cf.total_events
+        ? '<div class="scroll-x" style="margin-top:10px"><table><thead><tr><th>MINERvA-101 Selection Cut</th><th>Passing Events</th><th>Retention</th></tr></thead><tbody>' +
+          [
+            ['Total AnaTuple events', cf.total_events],
+            ['Fiducial Z (5980..8422 mm)', cf.after_fiducial_z],
+            ['Hexagonal Apothem (<= 850 mm)', cf.after_hex_apothem],
+            ['MINOS Track Match', cf.after_minos_match],
+            ['Negative Muon Charge', cf.after_negative_charge_numu],
+            ['Dead Time (<= 1)', cf.after_deadtime_le_1],
+            ['Muon Angle (< 20 deg)', cf.after_muon_theta_lt_20deg],
+            ['Muon p_z (1.5..60 GeV/c)', cf.after_muon_pz_1p5_to_60gev],
+          ].map(([lbl, cnt]) => {
+            const pct = cf.total_events > 0 ? ((Number(cnt || 0) / cf.total_events) * 100).toFixed(2) + '%' : 'n/a';
+            return '<tr><td>' + esc(lbl) + '</td><td><strong>' + Number(cnt || 0).toLocaleString() + '</strong></td><td>' + pct + '</td></tr>';
+          }).join('') + '</tbody></table></div>'
+        : '';
+
+      const wHtml = wr.n_valid_w_events
+        ? '<div class="msg ok" style="display:block; margin-top:10px">' +
+          '<strong>Higher-Order Resonance Regime (1.4 &le; W &lt; 1.8 GeV):</strong> ' +
+          Number(wr.higher_res_region_1p4_to_1p8_gev || 0).toLocaleString() + ' events (' +
+          ((Number(wr.frac_higher_res_1p4_to_1p8 || 0)) * 100).toFixed(1) + '%) &middot; ' +
+          'Delta(1232) W &lt; 1.4 GeV: ' + Number(wr.delta_region_lt_1p4_gev || 0).toLocaleString() + ' &middot; ' +
+          'SIS/DIS W &ge; 1.8 GeV: ' + Number(wr.sis_dis_region_ge_1p8_gev || 0).toLocaleString() +
+          '</div>'
+        : '';
+
+      const gateMsg = phys.gate_runner && phys.gate_runner.blinding_enforcement_check
+        ? '<div class="hint" style="margin-top:8px"><strong>Gate Runner:</strong> ' + esc(phys.gate_runner.blinding_enforcement_check) + '</div>'
+        : '';
+
+      const singleHtml = Object.keys(sfr).length && Charts.renderTaskSummaryBlocksHtml
+        ? Charts.renderTaskSummaryBlocksHtml({ metrics: sfr.uncertainty || sfr.symbolic || sfr.unfolding || sfr.pinn || sfr.dimensional_contract })
+        : '';
+
+      body.innerHTML = '<div class="kpi-grid">' + kpiCards + '</div>' + reportLinks + figHtml + wHtml + cutRows + singleHtml + gateMsg;
+      return;
+    }
+
     if (tab === 'overview') {
       const sel = d.selected_model || {};
       const metrics = sel.metrics || {};
@@ -1976,6 +2475,9 @@
   // Expose testable functions for Node VM tests & inspection
   globalScope.state = state;
   globalScope.setDenseMode = setDenseMode;
+  globalScope.setGoalMode = setGoalMode;
+  globalScope.applyAutoConfig = applyAutoConfig;
+  globalScope.applyLoadedFolder = applyLoadedFolder;
   globalScope.renderInspector = renderInspector;
   globalScope.renderForecast = renderForecast;
   globalScope.collectPayload = collectPayload;

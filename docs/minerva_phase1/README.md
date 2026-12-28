@@ -6,7 +6,7 @@
 **Machine-readable run output:** [`minerva_phase1_results.json`](minerva_phase1_results.json)
 
 > [!IMPORTANT]
-> **Scope & Blinding Status (First Run):** Every event count, flux integral, cross-section point, and covariance audit below comes from real MINERvA files on disk (`612` files, `223.37 MB`), including Fermilab Medium-Energy (ME) Playlist 1A Data file `MasterAnaDev_data_AnaTuple_run00010066_Playlist.root` (`6,304` events, `3,687` branches). **No Playlist 1A Monte Carlo (MC) AnaTuple has been processed yet.** Accordingly, data multiplicity (`N_p`, `N_ch`) remains **blinded**, Gate 1 and Gate 2 are **not run**, and Section 4's unfolding numbers are a **code & methodology readiness benchmark** (using a parameterized migration matrix, not a GEANT4 MC response matrix).
+> **Scope & Blinding Status (Phase 1 Real-Data Run):** Every event count, flux integral, cross-section point, and covariance audit below comes from real MINERvA files on disk (`612` files, `223.37 MB`), including Fermilab Medium-Energy (ME) Playlist 1A Data file `MasterAnaDev_data_AnaTuple_run00010066_Playlist.root` (`6,304` events, `3,687` branches). **No Playlist 1A Monte Carlo (MC) AnaTuple has been processed in Phase 1.** Accordingly, data multiplicity (`N_p`, `N_ch`) remains **blinded**, Gate 1 and Gate 2 are **not run**, and Section 4's unfolding numbers are a **code & methodology readiness benchmark** using a **Phase 1 parameterized migration matrix placeholder**, which is **replaced in Phase 2 (`docs/minerva_phase2/`) by the real GEANT4 $24 \times 24$ response matrix from Playlist 1A MC**.
 
 ---
 
@@ -147,20 +147,23 @@ consistent with surface-dominated pion FSI absorption below $1.4\text{ GeV}$.
 
 ## 4. Wiener-SVD ($+ A_C$) Unfolding & Full-Covariance Engine Validation
 
-### 4.1 Unfolding Methodology Readiness Check (Not Yet Real MC Response)
+### 4.1 Unfolding Methodology Readiness Check (Phase 1 Parameterized Placeholder — Replaced by Real GEANT4 24x24 in Phase 2)
+
+> [!NOTE]
+> **Explicit Matrix Provenance Reminder:** The migration matrix used in this Phase 1 readiness benchmark (and in Figure 3 below) is a **parameterized placeholder** (`~65%` efficiency, `72%–78%` diagonal) constructed solely to verify the Wiener-SVD (`+ A_C`), D'Agostini, and Matrix Inversion numerical pipelines before Playlist 1A MC is streamed. In **Phase 2** (`docs/minerva_phase2/`), this parameterized placeholder is **replaced by the real GEANT4 $24 \times 24$ response matrix** accumulated from Playlist 1A MC (`Truth` TTree denominator + `MasterAnaDev` reco migration).
 
 We implemented **Wiener-SVD (`unfold_wiener_svd`)** in [`src/acdso/physics/unfolding.py`](../../src/acdso/physics/unfolding.py) as the primary unfolding method, returning the unfolded spectrum $\hat{S}_{\text{WSVD}}$, propagated covariance $V_S$, Wiener filter weights $W_i$, and the exact additional smearing matrix $A_C = U_{\text{WSVD}} R$ (plus cross-section bin-width scaling $A_C^{(\sigma)}$), with **Iterative D'Agostini** and **Unregularized Matrix Inversion** wired as cross-checks.
 
-To verify the numerics before Playlist 1A MC arrives, we ran two controlled benchmarks using a parameterized migration matrix (`~65%` efficiency, `72%–78%` diagonal) against real MINERvA spectra and covariances:
+To verify the numerics before Playlist 1A MC arrives, we ran two controlled benchmarks using the **Phase 1 parameterized migration matrix placeholder** (`~65%` efficiency, `72%–78%` diagonal; replaced in Phase 2 by the real GEANT4 $24 \times 24$ response matrix from Playlist 1A MC) against real MINERvA spectra and covariances:
 
-| Readiness Benchmark | $\kappa(R)$ | $\|U_{\text{WSVD}} R - A_C\|_\infty$ | Wiener Eff. DOF | Wiener-SVD vs. $A_C S_{\text{true}}$ | D'Agostini (4 iter) Max Rel. Bias | Matrix Inv. Max Rel. Bias |
+| Readiness Benchmark *(Phase 1 Parameterized Matrix Placeholder)* | $\kappa(R)$ | $\|U_{\text{WSVD}} R - A_C\|_\infty$ | Wiener Eff. DOF | Wiener-SVD vs. $A_C S_{\text{true}}$ | D'Agostini (4 iter) Max Rel. Bias | Matrix Inv. Max Rel. Bias |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
 | **Real `NukeCC1pip_CH_Wexp` + published $4 \times 4$ cov** *(Pb-warped prior)* | `1.39` | `1.69e-13` | `3.699 / 4` | **$\chi^2 = 9.49 \times 10^{-23}$** | `33.87%` ($\chi^2 = 12.43$) | `6.44e-16` |
-| **24-Cell ($4 \times 6$) Grid anchored to real Playlist 1A $p_T$ shape** | `2.82` | `3.14e-13` | `21.51 / 24` | **Max rel. err `3.86e-13`** | `0.046%` | `< 1e-13` |
+| **24-Cell ($4 \times 6$) Grid anchored to real Playlist 1A $p_T$ shape** *(Phase 1 parameterized matrix — replaced by real GEANT4 $24\times 24$ in Phase 2)* | `2.82` | `3.14e-13` | `21.51 / 24` | **Max rel. err `3.86e-13`** | `0.046%` | `< 1e-13` |
 
 Under prior mismatch (as occurs when testing alternate higher-resonance or non-resonant tunes against a GENIE 2.12 response), D'Agostini pulls the unfolded spectrum toward the MC prior (`33.87%` max bias, $\chi^2 = 12.43$), while Wiener-SVD absorbs regularization into $A_C$ so truth-level models folded via $A_C S_{\text{model}}$ have zero regularization bias.
 
-![24x24 Wiener-SVD Additional Smearing Matrix AC and Wiener Filter Spectrum](figures/fig3_wiener_svd_ac_and_covariance.png)
+![24x24 Wiener-SVD Additional Smearing Matrix AC and Wiener Filter Spectrum — Phase 1 Parameterized Migration Matrix Placeholder (Replaced by Real GEANT4 24x24 Response Matrix in Phase 2)](figures/fig3_wiener_svd_ac_and_covariance.png)
 
 ### 4.2 Full-Covariance & Shape-Only Matrix Audits (`20` Real Published Matrices)
 
