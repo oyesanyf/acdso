@@ -42,10 +42,15 @@ DEFAULT_PLAYLIST_1A_MC_1FILE = Path(
 DEFAULT_PLAYLIST_1A_MC_ALL = Path(
     r"C:\dataset\minerva\catalog\tutorial_ref\playlists\MAD_minervame1A_MC_xrd.txt"
 )
+DEFAULT_PLAYLIST_1A_DATA_ALL = Path(
+    r"C:\dataset\minerva\catalog\tutorial_ref\playlists\MAD_minervame1A_DATA_xrd.txt"
+)
 DEFAULT_OUTPUT_DIR = Path(r"C:\dataset\minerva\opendata_root")
 DEFAULT_CHANNELS_DIR = Path(r"C:\dataset\minerva\channels")
 DEFAULT_MANIFEST_NAME = "playlist1a_mc_manifest.json"
+DEFAULT_DATA_MANIFEST_NAME = "playlist1a_data_manifest.json"
 DEFAULT_TABLES_MANIFEST_NAME = "nuclear_tables_manifest.json"
+DEFAULT_DOCKER_XROOTD_IMAGE = "acdso-xrootd-worker:latest"
 
 INCOMMON_IGTF_CA_AIA_URL = "http://crt.sectigo.com/InCommonRSAIGTFServerCA3.crt"
 
@@ -57,6 +62,10 @@ MINERVA_CORE_RECO_BRANCHES: Tuple[str, ...] = (
     "MasterAnaDev_leptonE",
     "muon_theta",
     "muon_theta_allNodes",
+    "MasterAnaDev_muon_P",
+    "MasterAnaDev_muon_Px",
+    "MasterAnaDev_muon_Py",
+    "MasterAnaDev_muon_Pz",
     "MasterAnaDev_recoil_E",
     "MasterAnaDev_hadron_recoil",
     "MasterAnaDev_hadron_recoil_CCInc",
@@ -74,10 +83,75 @@ MINERVA_CORE_RECO_BRANCHES: Tuple[str, ...] = (
     "qsquared_recoil",
     "W_exp",
     "phys_n_dead_discr_pair_upstream_prim_track_proj",
+    # Primary proton & pion tracks + Birks / Bethe-Bloch / MEU / Mass systematic biases
+    "MasterAnaDev_proton_score",
     "MasterAnaDev_proton_score1",
-    "MasterAnaDev_pion_score1",
+    "MasterAnaDev_proton_score2",
+    "MasterAnaDev_proton_T_fromdEdx",
+    "MasterAnaDev_proton_E_fromdEdx",
+    "MasterAnaDev_proton_P_fromdEdx",
+    "MasterAnaDev_proton_Px_fromdEdx",
+    "MasterAnaDev_proton_Py_fromdEdx",
+    "MasterAnaDev_proton_Pz_fromdEdx",
+    "MasterAnaDev_proton_theta",
+    "MasterAnaDev_proton_theta_fromdEdx",
     "MasterAnaDev_proton_prongType",
+    "MasterAnaDev_proton_E_Birks_bias",
+    "MasterAnaDev_proton_score1_Birks_bias",
+    "MasterAnaDev_proton_E_BetheBloch_biasUp",
+    "MasterAnaDev_proton_E_BetheBloch_biasDown",
+    "MasterAnaDev_proton_score1_BetheBloch_biasUp",
+    "MasterAnaDev_proton_score1_BetheBloch_biasDown",
+    "MasterAnaDev_proton_E_MEU_biasUp",
+    "MasterAnaDev_proton_E_MEU_biasDown",
+    "MasterAnaDev_proton_score1_MEU_biasUp",
+    "MasterAnaDev_proton_score1_MEU_biasDown",
+    "MasterAnaDev_proton_E_Mass_biasUp",
+    "MasterAnaDev_proton_E_Mass_biasDown",
+    "MasterAnaDev_proton_score1_Mass_biasUp",
+    "MasterAnaDev_proton_score1_Mass_biasDown",
+    # Secondary proton/hadron tracks + systematic biases
     "MasterAnaDev_sec_protons_prongType",
+    "MasterAnaDev_sec_protons_T_fromdEdx",
+    "MasterAnaDev_sec_protons_T_fromCalo",
+    "MasterAnaDev_sec_protons_E_fromdEdx",
+    "MasterAnaDev_sec_protons_P_fromdEdx",
+    "MasterAnaDev_sec_protons_Px_fromdEdx",
+    "MasterAnaDev_sec_protons_Py_fromdEdx",
+    "MasterAnaDev_sec_protons_Pz_fromdEdx",
+    "MasterAnaDev_sec_protons_theta_fromdEdx",
+    "MasterAnaDev_sec_protons_proton_scores",
+    "MasterAnaDev_sec_protons_proton_scores1",
+    "MasterAnaDev_sec_protons_proton_scores2",
+    "MasterAnaDev_sec_protons_pion_scores",
+    "MasterAnaDev_sec_protons_pion_scores1",
+    "MasterAnaDev_sec_protons_E_Birks_bias",
+    "MasterAnaDev_sec_protons_score1_Birks_bias",
+    "MasterAnaDev_sec_protons_E_BetheBloch_biasUp",
+    "MasterAnaDev_sec_protons_E_BetheBloch_biasDown",
+    "MasterAnaDev_sec_protons_score1_BetheBloch_biasUp",
+    "MasterAnaDev_sec_protons_score1_BetheBloch_biasDown",
+    "MasterAnaDev_sec_protons_E_MEU_biasUp",
+    "MasterAnaDev_sec_protons_E_MEU_biasDown",
+    "MasterAnaDev_sec_protons_score1_MEU_biasUp",
+    "MasterAnaDev_sec_protons_score1_MEU_biasDown",
+    "MasterAnaDev_sec_protons_E_Mass_biasUp",
+    "MasterAnaDev_sec_protons_E_Mass_biasDown",
+    "MasterAnaDev_sec_protons_score1_Mass_biasUp",
+    "MasterAnaDev_sec_protons_score1_Mass_biasDown",
+    # Pion track branches
+    "MasterAnaDev_pion_score",
+    "MasterAnaDev_pion_score1",
+    "MasterAnaDev_pion_score2",
+    "MasterAnaDev_pion_T",
+    "MasterAnaDev_pion_E",
+    "MasterAnaDev_pion_P",
+    "MasterAnaDev_pion_Px",
+    "MasterAnaDev_pion_Py",
+    "MasterAnaDev_pion_Pz",
+    "MasterAnaDev_pion_theta",
+    "MasterAnaDev_pion_E_Birks",
+    # Detector / target / prong geometry
     "MasterAnaDev_targetID",
     "MasterAnaDev_targetZ",
     "MasterAnaDev_target_code",
@@ -85,6 +159,9 @@ MINERVA_CORE_RECO_BRANCHES: Tuple[str, ...] = (
     "MasterAnaDev_vtx_plane",
     "MasterAnaDev_in_fiducial_area",
     "n_prongs",
+    "n_anchored_long_trk_prongs",
+    "n_anchored_short_trk_prongs",
+    "n_iso_trk_prongs",
     "prong_part_E",
     "prong_part_pid",
     "prong_part_score",
@@ -97,6 +174,7 @@ MINERVA_CORE_RECO_BRANCHES: Tuple[str, ...] = (
     "HasNoBackExitingTracks",
     "VertexTrackMultiplicity",
     "improved_nmichel",
+    # MC truth & GENIE kinematics
     "mc_incomingE",
     "mc_intType",
     "mc_targetZ",
@@ -116,6 +194,7 @@ MINERVA_CORE_RECO_BRANCHES: Tuple[str, ...] = (
     "mc_FSPartPx",
     "mc_FSPartPy",
     "mc_FSPartPz",
+    # CV weights & real PPFX flux universe weights
     "wgt",
     "gen1_wgt",
     "mc_weight",
@@ -124,12 +203,26 @@ MINERVA_CORE_RECO_BRANCHES: Tuple[str, ...] = (
     "mc_cvweight_totalXsec",
     "mc_ppfx1_cvweight",
     "mc_hornCurrent_cvweight",
+    "mc_wgt_ppfx1_Total",
+    "mc_wgt_Flux_BeamFocus",
+    # Real GENIE cross-section & FSI reweight universes
     "truth_genie_wgt_MaCCQE",
     "truth_genie_wgt_NormCCQE",
     "truth_genie_wgt_NormCCRES",
     "truth_genie_wgt_NormDISCC",
     "truth_genie_wgt_MaRES",
     "truth_genie_wgt_MvRES",
+    "truth_genie_wgt_Rvn1pi",
+    "truth_genie_wgt_Rvp1pi",
+    "truth_genie_wgt_AGKYxF1pi",
+    "truth_genie_wgt_FrAbs_N",
+    "truth_genie_wgt_FrAbs_pi",
+    "truth_genie_wgt_FrCEx_N",
+    "truth_genie_wgt_FrCEx_pi",
+    "truth_genie_wgt_FrInel_N",
+    "truth_genie_wgt_FrInel_pi",
+    "truth_genie_wgt_MFP_N",
+    "truth_genie_wgt_MFP_pi",
 )
 
 MINERVA_CORE_TRUTH_BRANCHES: Tuple[str, ...] = (
@@ -160,6 +253,8 @@ MINERVA_CORE_TRUTH_BRANCHES: Tuple[str, ...] = (
     "mc_cvweight_totalFlux",
     "mc_cvweight_totalXsec",
     "mc_ppfx1_cvweight",
+    "mc_wgt_ppfx1_Total",
+    "mc_wgt_Flux_BeamFocus",
     "truth_has_physics_event",
     "truth_pass_MasterAnaDev",
     "truth_is_fiducial",
@@ -184,6 +279,19 @@ MINERVA_CORE_TRUTH_BRANCHES: Tuple[str, ...] = (
     "truth_genie_wgt_NormCCQE",
     "truth_genie_wgt_NormCCRES",
     "truth_genie_wgt_NormDISCC",
+    "truth_genie_wgt_MaRES",
+    "truth_genie_wgt_MvRES",
+    "truth_genie_wgt_Rvn1pi",
+    "truth_genie_wgt_Rvp1pi",
+    "truth_genie_wgt_AGKYxF1pi",
+    "truth_genie_wgt_FrAbs_N",
+    "truth_genie_wgt_FrAbs_pi",
+    "truth_genie_wgt_FrCEx_N",
+    "truth_genie_wgt_FrCEx_pi",
+    "truth_genie_wgt_FrInel_N",
+    "truth_genie_wgt_FrInel_pi",
+    "truth_genie_wgt_MFP_N",
+    "truth_genie_wgt_MFP_pi",
 )
 
 REQUIRED_CHANNEL_FAMILIES: Tuple[str, ...] = (
@@ -560,6 +668,293 @@ def _build_subset_worker_script(
     )
 
 
+def _docker_image_exists(image_name: str) -> bool:
+    """Return True if a local Docker image tag is already cached."""
+    if shutil.which("docker") is None:
+        return False
+    try:
+        proc = subprocess.run(
+            ["docker", "image", "inspect", image_name],
+            capture_output=True,
+            text=True,
+            timeout=15,
+            check=False,
+        )
+        return proc.returncode == 0
+    except Exception:
+        return False
+
+
+def _build_batch_worker_script(
+    jobs: Sequence[Mapping[str, Any]],
+    *,
+    entry_stop: Optional[int],
+    truth_entry_stop: Optional[int],
+    reco_branches: Sequence[str],
+    truth_branches: Sequence[str],
+    timeout_sec: int,
+    workers: int,
+    max_retries: int = 2,
+) -> str:
+    payload = {
+        "jobs": [dict(j) for j in jobs],
+        "entry_stop": entry_stop,
+        "truth_entry_stop": truth_entry_stop,
+        "reco_branches": list(reco_branches),
+        "truth_branches": list(truth_branches),
+        "timeout_sec": int(timeout_sec),
+        "workers": max(1, int(workers)),
+        "max_retries": max(1, int(max_retries)),
+    }
+    cfg_json = json.dumps(payload)
+    return (
+        "import concurrent.futures, json, os, time\n"
+        "import numpy as np\n"
+        "import uproot\n"
+        f"CFG = json.loads({cfg_json!r})\n"
+        "\n"
+        "def _run_one(job):\n"
+        "    uri = job['uri']\n"
+        "    out_final = job['out_final']\n"
+        "    out_part = out_final + '.part'\n"
+        "    entry_stop = CFG['entry_stop']\n"
+        "    truth_entry_stop = CFG['truth_entry_stop']\n"
+        "    reco_req = CFG['reco_branches']\n"
+        "    truth_req = CFG['truth_branches']\n"
+        "    last_err = None\n"
+        "    for attempt in range(1, CFG['max_retries'] + 1):\n"
+        "        t0 = time.time()\n"
+        "        try:\n"
+        "            if os.path.exists(out_part):\n"
+        "                os.remove(out_part)\n"
+        "            with uproot.open(uri, timeout=min(90, CFG['timeout_sec'])) as rf:\n"
+        "                mad_tree = rf['MasterAnaDev']\n"
+        "                remote_reco_total = int(mad_tree.num_entries)\n"
+        "                mad_avail = [b for b in reco_req if b in mad_tree]\n"
+        "                mad_missing = [b for b in reco_req if b not in mad_tree]\n"
+        "                n_reco = remote_reco_total if entry_stop is None else min(int(entry_stop), remote_reco_total)\n"
+        "                has_truth = 'Truth' in rf\n"
+        "                remote_truth_total = int(rf['Truth'].num_entries) if has_truth else 0\n"
+        "                tr_tree = rf['Truth'] if has_truth else None\n"
+        "                tr_avail = [b for b in truth_req if b in tr_tree] if tr_tree is not None else []\n"
+        "                if has_truth:\n"
+        "                    if truth_entry_stop is not None:\n"
+        "                        n_truth = min(int(truth_entry_stop), remote_truth_total)\n"
+        "                    elif entry_stop is not None and remote_reco_total > 0:\n"
+        "                        frac = float(n_reco) / float(remote_reco_total)\n"
+        "                        n_truth = max(1, min(remote_truth_total, int(round(remote_truth_total * frac))))\n"
+        "                    else:\n"
+        "                        n_truth = remote_truth_total\n"
+        "                else:\n"
+        "                    n_truth = 0\n"
+        "                meta_dict = {}\n"
+        "                pot_used_full = None\n"
+        "                pot_total_full = None\n"
+        "                if 'Meta' in rf:\n"
+        "                    raw_meta = rf['Meta'].arrays(library='np')\n"
+        "                    scale = (float(n_reco) / float(remote_reco_total)) if remote_reco_total > 0 else 1.0\n"
+        "                    pot_used_full = float(np.asarray(raw_meta['POT_Used']).ravel()[0]) if 'POT_Used' in raw_meta else None\n"
+        "                    pot_total_full = float(np.asarray(raw_meta['POT_Total']).ravel()[0]) if 'POT_Total' in raw_meta else None\n"
+        "                    for mk, mv in raw_meta.items():\n"
+        "                        arr_m = np.asarray(mv, dtype=np.float64).copy()\n"
+        "                        if mk in ('POT_Used', 'POT_Total'):\n"
+        "                            arr_m = arr_m * scale\n"
+        "                        elif mk == 'Total_Reco_Entries':\n"
+        "                            arr_m = np.asarray([float(n_reco)], dtype=np.float64)\n"
+        "                        elif mk == 'Total_Truth_Entries':\n"
+        "                            arr_m = np.asarray([float(n_truth)], dtype=np.float64)\n"
+        "                        meta_dict[mk] = arr_m\n"
+        "                with uproot.recreate(out_part) as out:\n"
+        "                    if meta_dict:\n"
+        "                        out['Meta'] = meta_dict\n"
+        "                    first_mad = True\n"
+        "                    for chunk in mad_tree.iterate(mad_avail, step_size=25000, entry_stop=n_reco, library='ak'):\n"
+        "                        d = {k: chunk[k] for k in chunk.fields}\n"
+        "                        if first_mad:\n"
+        "                            out['MasterAnaDev'] = d\n"
+        "                            first_mad = False\n"
+        "                        else:\n"
+        "                            out['MasterAnaDev'].extend(d)\n"
+        "                    if tr_tree is not None and n_truth > 0:\n"
+        "                        first_tr = True\n"
+        "                        for chunk in tr_tree.iterate(tr_avail, step_size=50000, entry_stop=n_truth, library='ak'):\n"
+        "                            d = {k: chunk[k] for k in chunk.fields}\n"
+        "                            if first_tr:\n"
+        "                                out['Truth'] = d\n"
+        "                                first_tr = False\n"
+        "                            else:\n"
+        "                                out['Truth'].extend(d)\n"
+        "            if not os.path.isfile(out_part) or os.path.getsize(out_part) == 0:\n"
+        "                raise RuntimeError(f'Empty output for {uri}')\n"
+        "            os.replace(out_part, out_final)\n"
+        "            elapsed = time.time() - t0\n"
+        "            size_mb = os.path.getsize(out_final) / (1024 * 1024)\n"
+        "            print(f'[PULL OK] {os.path.basename(out_final)} reco={n_reco} truth={n_truth} size={size_mb:.1f}MB time={elapsed:.1f}s', flush=True)\n"
+        "            return {\n"
+        "                'ok': True,\n"
+        "                'uri': uri,\n"
+        "                'filename': os.path.basename(out_final),\n"
+        "                'remote_reco_entries': remote_reco_total,\n"
+        "                'remote_truth_entries': remote_truth_total,\n"
+        "                'cached_reco_entries': int(n_reco),\n"
+        "                'cached_truth_entries': int(n_truth),\n"
+        "                'pot_used_full': pot_used_full,\n"
+        "                'pot_total_full': pot_total_full,\n"
+        "                'missing_reco_branches': mad_missing,\n"
+        "                'cached_reco_branches': len(mad_avail),\n"
+        "                'cached_truth_branches': len(tr_avail),\n"
+        "                'elapsed_sec': round(elapsed, 2),\n"
+        "            }\n"
+        "        except Exception as exc:\n"
+        "            last_err = str(exc)\n"
+        "            if os.path.exists(out_part):\n"
+        "                try:\n"
+        "                    os.remove(out_part)\n"
+        "                except OSError:\n"
+        "                    pass\n"
+        "            print(f'[PULL RETRY {attempt}] {os.path.basename(out_final)}: {last_err}', flush=True)\n"
+        "            time.sleep(2.0 * attempt)\n"
+        "    return {'ok': False, 'uri': uri, 'filename': os.path.basename(out_final), 'error': last_err}\n"
+        "\n"
+        "if __name__ == '__main__':\n"
+        "    jobs = CFG['jobs']\n"
+        "    n_w = min(CFG['workers'], max(1, len(jobs)))\n"
+        "    results = []\n"
+        "    if n_w == 1:\n"
+        "        results = [_run_one(j) for j in jobs]\n"
+        "    else:\n"
+        "        with concurrent.futures.ProcessPoolExecutor(max_workers=n_w) as ex:\n"
+        "            results = list(ex.map(_run_one, jobs))\n"
+        "    print('BATCH_META_JSON:' + json.dumps(results), flush=True)\n"
+    )
+
+
+def stream_multi_subrun_batch(
+    uri_dest_pairs: Sequence[Tuple[str, Path]],
+    *,
+    entry_stop: Optional[int] = None,
+    truth_entry_stop: Optional[int] = None,
+    reco_branches: Sequence[str] = MINERVA_CORE_RECO_BRANCHES,
+    truth_branches: Sequence[str] = MINERVA_CORE_TRUTH_BRANCHES,
+    workers: int = 4,
+    timeout_sec: int = 3600,
+    docker_image: str = DEFAULT_DOCKER_XROOTD_IMAGE,
+    min_free_bytes: int = 4 * 1024 * 1024 * 1024,
+) -> Dict[str, Dict[str, Any]]:
+    """Concurrently stream a batch of remote ROOT subruns in a single Docker container or native pool."""
+    if not uri_dest_pairs:
+        return {}
+    out_dir = uri_dest_pairs[0][1].parent
+    out_dir.mkdir(parents=True, exist_ok=True)
+    ensure_free_disk_space(out_dir, min_free_bytes)
+
+    backends = probe_available_backends()
+    all_remote = any(u.startswith("root://") for u, _ in uri_dest_pairs)
+    use_native = ((not all_remote) or backends["fsspec_xrootd"]) and backends["uproot"] and backends["awkward"]
+
+    batch_results: List[Dict[str, Any]] = []
+    transport_used = ""
+
+    if use_native:
+        jobs = [{"uri": u, "out_final": str(d)} for u, d in uri_dest_pairs]
+        with tempfile.TemporaryDirectory(prefix="acdso_xrootd_batch_") as tmp_dir:
+            worker_file = Path(tmp_dir) / "batch_stream.py"
+            worker_file.write_text(
+                _build_batch_worker_script(
+                    jobs,
+                    entry_stop=entry_stop,
+                    truth_entry_stop=truth_entry_stop,
+                    reco_branches=reco_branches,
+                    truth_branches=truth_branches,
+                    timeout_sec=timeout_sec,
+                    workers=workers,
+                ),
+                encoding="utf-8",
+            )
+            proc = subprocess.run(
+                [sys.executable, str(worker_file)],
+                check=True,
+                timeout=timeout_sec,
+                capture_output=True,
+                text=True,
+            )
+            for line in proc.stdout.splitlines():
+                if line.startswith("BATCH_META_JSON:"):
+                    batch_results = json.loads(line.split("BATCH_META_JSON:", 1)[1])
+        transport_used = "uproot_fsspec_xrootd_batch"
+    elif backends["docker"]:
+        use_cached = _docker_image_exists(docker_image)
+        img_to_use = docker_image if use_cached else "python:3.12-slim"
+        jobs = [{"uri": u, "out_final": f"/out/{d.name}"} for u, d in uri_dest_pairs]
+        with tempfile.TemporaryDirectory(prefix="acdso_xrootd_batch_") as tmp_dir:
+            tmp_path = Path(tmp_dir)
+            worker_file = tmp_path / "batch_stream.py"
+            worker_file.write_text(
+                _build_batch_worker_script(
+                    jobs,
+                    entry_stop=entry_stop,
+                    truth_entry_stop=truth_entry_stop,
+                    reco_branches=reco_branches,
+                    truth_branches=truth_branches,
+                    timeout_sec=timeout_sec,
+                    workers=workers,
+                ),
+                encoding="utf-8",
+            )
+            if use_cached:
+                cmd = [
+                    "docker",
+                    "run",
+                    "--rm",
+                    "-v",
+                    f"{tmp_path}:/work:ro",
+                    "-v",
+                    f"{out_dir}:/out",
+                    img_to_use,
+                    "python3",
+                    "/work/batch_stream.py",
+                ]
+            else:
+                cmd = [
+                    "docker",
+                    "run",
+                    "--rm",
+                    "-v",
+                    f"{tmp_path}:/work:ro",
+                    "-v",
+                    f"{out_dir}:/out",
+                    img_to_use,
+                    "bash",
+                    "-c",
+                    "pip install -q uproot awkward fsspec-xrootd numpy && python3 /work/batch_stream.py",
+                ]
+            proc = subprocess.run(
+                cmd,
+                check=False,
+                timeout=timeout_sec,
+                capture_output=True,
+                text=True,
+            )
+            for line in (proc.stdout or "").splitlines():
+                if line.startswith("BATCH_META_JSON:"):
+                    batch_results = json.loads(line.split("BATCH_META_JSON:", 1)[1])
+                elif line.startswith("[PULL"):
+                    print(line, flush=True)
+            if proc.returncode != 0 and not batch_results:
+                tail = ((proc.stderr or "") + "\n" + (proc.stdout or ""))[-1500:]
+                raise RuntimeError(f"Docker batch XRootD worker failed (exit {proc.returncode}): {tail}")
+        transport_used = "docker_uproot_fsspec_xrootd_batch"
+    else:
+        raise RuntimeError("No native fsspec-xrootd or Docker backend available for batch XRootD streaming.")
+
+    by_uri: Dict[str, Dict[str, Any]] = {}
+    for item in batch_results:
+        item_copy = dict(item)
+        item_copy["transport_backend"] = transport_used
+        by_uri[str(item_copy["uri"])] = item_copy
+    return by_uri
+
+
 def stream_branch_filtered_root_subset(
     uri: str,
     dest: Path,
@@ -612,6 +1007,7 @@ def stream_branch_filtered_root_subset(
                     meta_summary = json.loads(line.split("SUBSET_META_JSON:", 1)[1])
             transport_used = "uproot_fsspec_xrootd" if uri.startswith("root://") else "uproot_http"
         elif use_docker_fallback and backends["docker"]:
+            use_cached = _docker_image_exists(DEFAULT_DOCKER_XROOTD_IMAGE)
             with tempfile.TemporaryDirectory(prefix="acdso_xrootd_") as tmp_dir:
                 tmp_path = Path(tmp_dir)
                 worker_file = tmp_path / "stream_subset.py"
@@ -626,19 +1022,33 @@ def stream_branch_filtered_root_subset(
                     timeout_sec=timeout_sec,
                 )
                 worker_file.write_text(worker_code, encoding="utf-8")
-                cmd = [
-                    "docker",
-                    "run",
-                    "--rm",
-                    "-v",
-                    f"{tmp_path}:/work:ro",
-                    "-v",
-                    f"{dest.parent}:/out",
-                    "python:3.12-slim",
-                    "bash",
-                    "-c",
-                    "pip install -q uproot awkward fsspec-xrootd && python3 /work/stream_subset.py",
-                ]
+                if use_cached:
+                    cmd = [
+                        "docker",
+                        "run",
+                        "--rm",
+                        "-v",
+                        f"{tmp_path}:/work:ro",
+                        "-v",
+                        f"{dest.parent}:/out",
+                        DEFAULT_DOCKER_XROOTD_IMAGE,
+                        "python3",
+                        "/work/stream_subset.py",
+                    ]
+                else:
+                    cmd = [
+                        "docker",
+                        "run",
+                        "--rm",
+                        "-v",
+                        f"{tmp_path}:/work:ro",
+                        "-v",
+                        f"{dest.parent}:/out",
+                        "python:3.12-slim",
+                        "bash",
+                        "-c",
+                        "pip install -q uproot awkward fsspec-xrootd && python3 /work/stream_subset.py",
+                    ]
                 try:
                     proc = subprocess.run(
                         cmd,
@@ -874,6 +1284,189 @@ def audit_and_fetch_nuclear_tables(
     return manifest
 
 
+def _is_meta_only_empty_subrun(root_path: Path) -> bool:
+    """Return True if ``root_path`` is a valid 0-event ROOT cache containing only ``Meta``."""
+    try:
+        uproot = importlib.import_module("uproot")
+        with uproot.open(str(root_path)) as rf:
+            return "Meta" in rf and "MasterAnaDev" not in rf
+    except Exception:
+        return False
+
+
+def _read_empty_subrun_record(root_path: Path, source_uri: str) -> Dict[str, Any]:
+    uproot = importlib.import_module("uproot")
+    np = importlib.import_module("numpy")
+    pot_u: Optional[float] = None
+    pot_t: Optional[float] = None
+    with uproot.open(str(root_path)) as rf:
+        if "Meta" in rf:
+            m = rf["Meta"].arrays(library="np")
+            if "POT_Used" in m:
+                pot_u = float(np.asarray(m["POT_Used"]).ravel()[0])
+            if "POT_Total" in m:
+                pot_t = float(np.asarray(m["POT_Total"]).ravel()[0])
+    return {
+        "file_uri": source_uri,
+        "local_path": str(root_path),
+        "masteranadev_entries": 0,
+        "pot_used": pot_u,
+        "pot_total": pot_t,
+        "bytes": int(root_path.stat().st_size),
+        "reason": "zero_reco_entries_in_remote_subrun",
+    }
+
+
+def _cached_file_has_required_branches(root_path: Path, required_branches: Sequence[str]) -> bool:
+    if _is_meta_only_empty_subrun(root_path):
+        return True
+    if not required_branches:
+        return True
+    try:
+        uproot = importlib.import_module("uproot")
+        with uproot.open(str(root_path)) as rf:
+            if "MasterAnaDev" not in rf:
+                return False
+            avail = {str(b) for b in rf["MasterAnaDev"].keys()}
+            return all(b in avail for b in required_branches)
+    except Exception:
+        return False
+
+
+def pull_minerva_playlist_batch(
+    *,
+    playlist_path: Path,
+    output_dir: Path = DEFAULT_OUTPUT_DIR,
+    sample_type: str = "mc",
+    max_files: int = 10,
+    entry_stop: Optional[int] = None,
+    workers: int = 4,
+    force_refresh: bool = False,
+    required_branches: Sequence[str] = (),
+    manifest_name: Optional[str] = None,
+    docker_image: str = DEFAULT_DOCKER_XROOTD_IMAGE,
+    timeout_sec: int = 3600,
+) -> Dict[str, Any]:
+    """Pull a multi-subrun batch of real MINERvA Playlist 1A MC or DATA subruns concurrently."""
+    stype = str(sample_type).strip().lower()
+    if stype not in ("mc", "data"):
+        raise ValueError(f"sample_type must be 'mc' or 'data', got {sample_type!r}")
+    uris = parse_playlist_uris(playlist_path)[: max(1, int(max_files))]
+    output_dir.mkdir(parents=True, exist_ok=True)
+    backends = probe_available_backends()
+
+    to_pull: List[Tuple[str, Path]] = []
+    cached_uris: Dict[str, Path] = {}
+    for uri in uris:
+        filename = Path(urlparse(uri).path).name or f"MasterAnaDev_{stype}_Playlist1A.root"
+        dest = output_dir / filename
+        if (
+            dest.is_file()
+            and dest.stat().st_size > 0
+            and not force_refresh
+            and _cached_file_has_required_branches(dest, required_branches)
+        ):
+            cached_uris[uri] = dest
+        else:
+            to_pull.append((uri, dest))
+
+    batch_meta: Dict[str, Dict[str, Any]] = {}
+    if to_pull:
+        batch_meta = stream_multi_subrun_batch(
+            to_pull,
+            entry_stop=entry_stop,
+            workers=workers,
+            timeout_sec=timeout_sec,
+            docker_image=docker_image,
+        )
+
+    pulled_files: List[Dict[str, Any]] = []
+    empty_subruns: List[Dict[str, Any]] = []
+    failed_files: List[Dict[str, Any]] = []
+    for uri in uris:
+        filename = Path(urlparse(uri).path).name or f"MasterAnaDev_{stype}_Playlist1A.root"
+        dest = output_dir / filename
+        if uri in cached_uris:
+            if _is_meta_only_empty_subrun(dest):
+                empty_subruns.append(_read_empty_subrun_record(dest, uri))
+                continue
+            prov = inspect_mc_provenance(
+                dest,
+                source_uri=uri,
+                transport_backend="local_cache",
+                is_subset=entry_stop is not None,
+                is_branch_filtered=True,
+                requested_entry_stop=entry_stop,
+            )
+            prov["sample_type"] = stype
+            pulled_files.append(prov)
+            continue
+
+        meta = batch_meta.get(uri) or {}
+        if not meta.get("ok") or not dest.is_file() or dest.stat().st_size == 0:
+            failed_files.append({"file_uri": uri, "local_path": str(dest), "error": meta.get("error", "unknown")})
+            continue
+
+        remote_reco = int(meta.get("remote_reco_entries") or 0)
+        cached_reco = int(meta.get("cached_reco_entries") or 0)
+        if cached_reco == 0 or _is_meta_only_empty_subrun(dest):
+            empty_subruns.append(_read_empty_subrun_record(dest, uri))
+            continue
+
+        is_subset = bool(entry_stop is not None and remote_reco > 0 and cached_reco < remote_reco)
+        prov = inspect_mc_provenance(
+            dest,
+            source_uri=uri,
+            transport_backend=str(meta.get("transport_backend", "docker_uproot_fsspec_xrootd_batch")),
+            is_subset=is_subset,
+            is_branch_filtered=True,
+            requested_entry_stop=entry_stop,
+            remote_reco_entries=meta.get("remote_reco_entries"),
+            remote_truth_entries=meta.get("remote_truth_entries"),
+            pot_used_full=meta.get("pot_used_full"),
+            pot_total_full=meta.get("pot_total_full"),
+        )
+        prov["sample_type"] = stype
+        pulled_files.append(prov)
+
+    if not pulled_files:
+        raise RuntimeError(f"Failed to pull any real {stype.upper()} subruns from {playlist_path}. Failures: {failed_files}")
+
+    total_reco = sum(int(f["masteranadev_entries"]) for f in pulled_files)
+    total_truth = sum(int(f["truth_entries"]) for f in pulled_files)
+    total_pot_used = sum(float(f["pot_used"] or 0.0) for f in pulled_files)
+    total_pot_total = sum(float(f["pot_total"] or 0.0) for f in pulled_files)
+    total_bytes = sum(int(f["bytes"]) for f in pulled_files)
+
+    key_name = "mc_files" if stype == "mc" else "data_files"
+    m_name = manifest_name or (DEFAULT_MANIFEST_NAME if stype == "mc" else DEFAULT_DATA_MANIFEST_NAME)
+    manifest: Dict[str, Any] = {
+        "sample_type": stype,
+        "playlist_path": str(playlist_path),
+        "output_dir": str(output_dir),
+        "available_backends": backends,
+        "n_files_requested": len(uris),
+        "n_files_pulled": len(pulled_files),
+        "n_empty_subruns": len(empty_subruns),
+        "n_files_failed": len(failed_files),
+        "aggregate_masteranadev_entries": total_reco,
+        "aggregate_truth_entries": total_truth,
+        "aggregate_pot_used": total_pot_used,
+        "aggregate_pot_total": total_pot_total,
+        "aggregate_bytes": total_bytes,
+        key_name: pulled_files,
+        "empty_subruns": empty_subruns,
+        "failed_files": failed_files,
+        "timestamp_utc": datetime.now(timezone.utc).isoformat(),
+    }
+    if stype == "mc":
+        manifest["primary_mc_file"] = pulled_files[0]
+    manifest_path = output_dir / m_name
+    manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    manifest["manifest_path"] = str(manifest_path)
+    return manifest
+
+
 def pull_minerva_phase2_data(
     *,
     playlist_path: Path = DEFAULT_PLAYLIST_1A_MC_1FILE,
@@ -1090,12 +1683,41 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         "--max-files",
         type=int,
         default=1,
-        help="Maximum playlist entries to pull (default: 1).",
+        help="Maximum MC playlist entries to pull (default: 1).",
+    )
+    parser.add_argument(
+        "--data-playlist",
+        type=Path,
+        default=None,
+        help="Optional MINERvA DATA playlist file (e.g. MAD_minervame1A_DATA_xrd.txt) for multi-subrun DATA pull.",
+    )
+    parser.add_argument(
+        "--max-data-files",
+        type=int,
+        default=0,
+        help="Number of DATA subruns to pull from --data-playlist (default: 0).",
+    )
+    parser.add_argument(
+        "--workers",
+        type=int,
+        default=4,
+        help="Number of concurrent XRootD streaming workers for multi-subrun batch pulls (default: 4).",
+    )
+    parser.add_argument(
+        "--docker-image",
+        type=str,
+        default=DEFAULT_DOCKER_XROOTD_IMAGE,
+        help=f"Docker image with uproot/awkward/fsspec-xrootd pre-installed (default: {DEFAULT_DOCKER_XROOTD_IMAGE}).",
+    )
+    parser.add_argument(
+        "--upgrade-branches",
+        action="store_true",
+        help="Re-pull cached subruns if they lack dedicated MasterAnaDev proton/Birks/PPFX/FSI branches.",
     )
     parser.add_argument(
         "--timeout-sec",
         type=int,
-        default=900,
+        default=3600,
         help="Timeout in seconds for streaming/download operations.",
     )
     return parser
@@ -1104,6 +1726,61 @@ def _build_arg_parser() -> argparse.ArgumentParser:
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = _build_arg_parser()
     args = parser.parse_args(argv)
+    use_batch = int(args.max_files) > 1 or (args.data_playlist is not None and int(args.max_data_files) > 0)
+    if use_batch:
+        req_mc = (
+            ("MasterAnaDev_proton_T_fromdEdx", "MasterAnaDev_sec_protons_T_fromdEdx", "mc_wgt_ppfx1_Total", "truth_genie_wgt_FrAbs_N")
+            if bool(args.upgrade_branches)
+            else ()
+        )
+        req_data = (
+            ("MasterAnaDev_proton_T_fromdEdx", "MasterAnaDev_sec_protons_T_fromdEdx", "MasterAnaDev_proton_E_Birks_bias")
+            if bool(args.upgrade_branches)
+            else ()
+        )
+        if int(args.max_files) > 0:
+            mc_manifest = pull_minerva_playlist_batch(
+                playlist_path=args.playlist,
+                output_dir=args.output_dir,
+                sample_type="mc",
+                max_files=int(args.max_files),
+                entry_stop=args.entry_stop,
+                workers=int(args.workers),
+                force_refresh=bool(args.force_refresh),
+                required_branches=req_mc,
+                docker_image=str(args.docker_image),
+                timeout_sec=int(args.timeout_sec),
+            )
+            print(
+                f"[MC BATCH] pulled={mc_manifest['n_files_pulled']}/{mc_manifest['n_files_requested']} "
+                f"reco={mc_manifest['aggregate_masteranadev_entries']:,} "
+                f"truth={mc_manifest['aggregate_truth_entries']:,} "
+                f"POT_Used={mc_manifest['aggregate_pot_used']:.4e} "
+                f"manifest={mc_manifest['manifest_path']}"
+            )
+        if args.data_playlist is not None and int(args.max_data_files) > 0:
+            data_manifest = pull_minerva_playlist_batch(
+                playlist_path=args.data_playlist,
+                output_dir=args.output_dir,
+                sample_type="data",
+                max_files=int(args.max_data_files),
+                entry_stop=args.entry_stop,
+                workers=max(int(args.workers), 6),
+                force_refresh=bool(args.force_refresh),
+                required_branches=req_data,
+                docker_image=str(args.docker_image),
+                timeout_sec=int(args.timeout_sec),
+            )
+            print(
+                f"[DATA BATCH] pulled={data_manifest['n_files_pulled']}/{data_manifest['n_files_requested']} "
+                f"reco={data_manifest['aggregate_masteranadev_entries']:,} "
+                f"POT_Used={data_manifest['aggregate_pot_used']:.4e} "
+                f"manifest={data_manifest['manifest_path']}"
+            )
+        if not bool(args.no_fetch_tables):
+            audit_and_fetch_nuclear_tables(args.channels_dir, fetch_missing=True)
+        return 0
+
     manifest = pull_minerva_phase2_data(
         playlist_path=args.playlist,
         output_dir=args.output_dir,
