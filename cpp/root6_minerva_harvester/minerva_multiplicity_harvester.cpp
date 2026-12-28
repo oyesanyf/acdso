@@ -480,38 +480,46 @@ double median_of(std::vector<double>& vals) {
 }
 
 struct ChainUnitScales {
-    double lepton_e_scale = 1.0;
-    double recoil_e_scale = 1.0;
-    double q2_scale       = 1.0;
-    double w_scale        = 1.0;
-    double mc_enu_scale   = 1.0;
-    double mc_lep_scale   = 1.0;
-    double mc_fse_scale   = 1.0;
-    bool   theta_is_rad   = true;
+    double lepton_e_scale       = 1.0;
+    double recoil_e_scale       = 1.0;
+    double q2_scale             = 1.0;
+    double w_scale              = 1.0;
+    double mc_enu_scale         = 1.0;
+    double mc_lep_scale         = 1.0;
+    double mc_fse_scale         = 1.0;
+    double proton_ke_to_mev     = 1.0;
+    double sec_proton_ke_to_mev = 1.0;
+    bool   theta_is_rad         = true;
+    bool   proton_theta_is_rad  = true;
+    bool   sec_proton_theta_is_rad = true;
 };
 
-ChainUnitScales probe_chain_unit_scales(
-    TChain& chain,
-    TTree* first_tree,
+ChainUnitScales probe_tree_unit_scales(
+    TTree* tree,
     const std::string& b_recoil,
     const std::string& b_q2,
     const std::string& b_w,
     const std::string& b_theta
 ) {
     ChainUnitScales sc;
-    if (first_tree == nullptr) return sc;
-    TTreeReader probe_reader(&chain);
+    if (tree == nullptr) return sc;
+    TTreeReader probe_reader(tree);
 
-    FlexDoubleArrayReader p_lep(probe_reader, first_tree, "MasterAnaDev_leptonE");
-    FlexScalarReader p_rec(probe_reader, first_tree, b_recoil);
-    FlexScalarReader p_q2(probe_reader, first_tree, b_q2);
-    FlexScalarReader p_w(probe_reader, first_tree, b_w);
-    FlexScalarReader p_th(probe_reader, first_tree, b_theta);
-    FlexScalarReader p_mc_enu(probe_reader, first_tree, "mc_incomingE");
-    FlexDoubleArrayReader p_mc_lep(probe_reader, first_tree, "mc_primFSLepton");
-    FlexDoubleArrayReader p_mc_fse(probe_reader, first_tree, "mc_FSPartE");
+    FlexDoubleArrayReader p_lep(probe_reader, tree, "MasterAnaDev_leptonE");
+    FlexScalarReader p_rec(probe_reader, tree, b_recoil);
+    FlexScalarReader p_q2(probe_reader, tree, b_q2);
+    FlexScalarReader p_w(probe_reader, tree, b_w);
+    FlexScalarReader p_th(probe_reader, tree, b_theta);
+    FlexScalarReader p_mc_enu(probe_reader, tree, "mc_incomingE");
+    FlexDoubleArrayReader p_mc_lep(probe_reader, tree, "mc_primFSLepton");
+    FlexDoubleArrayReader p_mc_fse(probe_reader, tree, "mc_FSPartE");
+    FlexScalarReader p_pke(probe_reader, tree, "MasterAnaDev_proton_T_fromdEdx");
+    FlexScalarReader p_pth(probe_reader, tree, "MasterAnaDev_proton_theta_fromdEdx");
+    FlexDoubleArrayReader p_sec_pke(probe_reader, tree, "MasterAnaDev_sec_protons_T_fromdEdx");
+    FlexDoubleArrayReader p_sec_pth(probe_reader, tree, "MasterAnaDev_sec_protons_theta_fromdEdx");
 
     std::vector<double> v_lep, v_rec, v_q2, v_w, v_th, v_mc_enu, v_mc_lep, v_mc_fse;
+    std::vector<double> v_pke, v_pth, v_sec_pke, v_sec_pth;
     v_lep.reserve(512);
     v_rec.reserve(512);
     v_q2.reserve(512);
@@ -520,6 +528,10 @@ ChainUnitScales probe_chain_unit_scales(
     v_mc_enu.reserve(512);
     v_mc_lep.reserve(512);
     v_mc_fse.reserve(512);
+    v_pke.reserve(512);
+    v_pth.reserve(512);
+    v_sec_pke.reserve(512);
+    v_sec_pth.reserve(512);
 
     int sampled = 0;
     while (probe_reader.Next() && sampled < 512) {
@@ -556,18 +568,46 @@ ChainUnitScales probe_chain_unit_scales(
             const double v = std::abs(p_mc_fse.at(0));
             if (std::isfinite(v) && v > 0.0) v_mc_fse.push_back(v);
         }
+        if (p_pke.bound()) {
+            const double v = p_pke.get_double();
+            if (std::isfinite(v) && v > 0.0 && v < 1e6) v_pke.push_back(v);
+        }
+        if (p_pth.bound()) {
+            const double v = p_pth.get_double();
+            if (std::isfinite(v) && v >= 0.0 && v < 1000.0) v_pth.push_back(v);
+        }
+        if (p_sec_pke.bound() && p_sec_pke.size() > 0 && v_sec_pke.size() < 512) {
+            for (std::size_t k = 0; k < p_sec_pke.size() && v_sec_pke.size() < 512; ++k) {
+                const double v = p_sec_pke.at(k);
+                if (std::isfinite(v) && v > 0.0 && v < 1e6) v_sec_pke.push_back(v);
+            }
+        }
+        if (p_sec_pth.bound() && p_sec_pth.size() > 0 && v_sec_pth.size() < 512) {
+            for (std::size_t k = 0; k < p_sec_pth.size() && v_sec_pth.size() < 512; ++k) {
+                const double v = p_sec_pth.at(k);
+                if (std::isfinite(v) && v >= 0.0 && v < 1000.0) v_sec_pth.push_back(v);
+            }
+        }
     }
 
-    if (!v_lep.empty()    && median_of(v_lep)    > 50.0)  sc.lepton_e_scale = 1e-3;
-    if (!v_rec.empty()    && median_of(v_rec)    > 50.0)  sc.recoil_e_scale = 1e-3;
-    if (!v_q2.empty()     && median_of(v_q2)     > 500.0) sc.q2_scale       = 1e-6;
-    if (!v_w.empty()      && median_of(v_w)      > 50.0)  sc.w_scale        = 1e-3;
-    if (!v_mc_enu.empty() && median_of(v_mc_enu) > 50.0)  sc.mc_enu_scale   = 1e-3;
-    if (!v_mc_lep.empty() && median_of(v_mc_lep) > 50.0)  sc.mc_lep_scale   = 1e-3;
-    if (!v_mc_fse.empty() && median_of(v_mc_fse) > 50.0)  sc.mc_fse_scale   = 1e-3;
+    if (!v_lep.empty()     && median_of(v_lep)     > 50.0)  sc.lepton_e_scale       = 1e-3;
+    if (!v_rec.empty()     && median_of(v_rec)     > 50.0)  sc.recoil_e_scale       = 1e-3;
+    if (!v_q2.empty()      && median_of(v_q2)      > 500.0) sc.q2_scale             = 1e-6;
+    if (!v_w.empty()       && median_of(v_w)       > 50.0)  sc.w_scale              = 1e-3;
+    if (!v_mc_enu.empty()  && median_of(v_mc_enu)  > 50.0)  sc.mc_enu_scale         = 1e-3;
+    if (!v_mc_lep.empty()  && median_of(v_mc_lep)  > 50.0)  sc.mc_lep_scale         = 1e-3;
+    if (!v_mc_fse.empty()  && median_of(v_mc_fse)  > 50.0)  sc.mc_fse_scale         = 1e-3;
+    if (!v_pke.empty()     && median_of(v_pke)     < 15.0)  sc.proton_ke_to_mev     = 1000.0;
+    if (!v_sec_pke.empty() && median_of(v_sec_pke) < 15.0)  sc.sec_proton_ke_to_mev = 1000.0;
     if (!v_th.empty()) {
         sc.theta_is_rad = (b_theta == "muon_theta" || b_theta == "muon_theta_allNodes" ||
                            median_of(v_th) <= kPi + 0.1);
+    }
+    if (!v_pth.empty()) {
+        sc.proton_theta_is_rad = (median_of(v_pth) <= kPi + 0.1);
+    }
+    if (!v_sec_pth.empty()) {
+        sc.sec_proton_theta_is_rad = (median_of(v_sec_pth) <= kPi + 0.1);
     }
     return sc;
 }
@@ -705,13 +745,11 @@ int main(int argc, char** argv) {
         ROOT::EnableImplicitMT();
     }
 
-    // Build native ROOT6 TChain for AnaTuple and Meta POT trees
+    // Validate multi-file chain entry count up front via native ROOT6 TChain
     TChain ana_chain(cfg.tree_name.c_str());
     TChain truth_chain("Truth");
-    TChain meta_chain("Meta");
     for (const auto& f : cfg.input_files) {
         ana_chain.Add(f.c_str());
-        meta_chain.Add(f.c_str());
     }
 
     const int64_t total_entries = ana_chain.GetEntries();
@@ -720,80 +758,20 @@ int main(int argc, char** argv) {
         return 1;
     }
 
-    // Ensure first tree is loaded so branch metadata is available
-    ana_chain.LoadTree(0);
-    TTree* first_tree = ana_chain.GetTree();
-    const bool has_mc_incomingE = has_branch(first_tree, "mc_incomingE");
-    const bool has_mc_intType   = has_branch(first_tree, "mc_intType");
-    const bool has_mc_targetZ   = has_branch(first_tree, "mc_targetZ");
-    const bool is_mc = has_mc_incomingE ||
-                       has_branch(first_tree, "mc_primFSLepton") ||
-                       has_branch(first_tree, "mc_FSPartPDG");
-    const bool genie_base_mc_present = has_mc_incomingE && has_mc_intType && has_mc_targetZ;
-
-    // Only populate Truth TChain when MC sample has a Truth tree (avoids stderr noise on DATA)
+    // Track chain-wide provenance across heterogeneous multi-file playlists
+    bool is_mc = false;
+    bool any_data_file = false;
+    bool genie_base_mc_present = false;
     int64_t n_truth_entries_total = 0;
-    if (is_mc) {
-        std::unique_ptr<TFile> probe_f(TFile::Open(cfg.input_files.front().c_str(), "READ"));
-        if (probe_f && !probe_f->IsZombie() && probe_f->GetKey("Truth") != nullptr) {
-            for (const auto& f : cfg.input_files) {
-                truth_chain.Add(f.c_str());
-            }
-            n_truth_entries_total = truth_chain.GetEntries();
-        }
-    }
-
-    // Resolve branch aliases matching MASTERANADEV_BRANCH_ALIASES in minerva_phase2.py 1:1
-    const std::string b_minos = resolve_first_branch(first_tree, {
-        "isMinosMatchTrack", "minos_match_track"
-    });
-    const std::string b_qp = resolve_first_branch(first_tree, {
-        "MasterAnaDev_minos_trk_qp", "minos_trk_qp", "qp"
-    });
-    const std::string b_tdead = resolve_first_branch(first_tree, {
-        "phys_n_dead_discr_pair_upstream_prim_track_proj", "tdead"
-    });
-    const std::string b_theta = resolve_first_branch(first_tree, {
-        "muon_theta", "muon_theta_allNodes", "MasterAnaDev_muon_theta", "thetamu_deg"
-    });
-    const std::string b_recoil = resolve_first_branch(first_tree, {
-        "recoilE_SplineCorrected", "MasterAnaDev_recoil_E", "MasterAnaDev_hadron_recoil_CCInc",
-        "MasterAnaDev_hadron_recoil", "recoil_summed_energy", "recoil_E", "Erecoil"
-    });
-    const std::string b_q2 = resolve_first_branch(first_tree, {
-        "qsquared_recoil", "MasterAnaDev_Q2_Inclusive", "MasterAnaDev_Q2", "Q2_reco", "q2_reco"
-    });
-    const std::string b_w = resolve_first_branch(first_tree, {
-        "MasterAnaDev_W", "W_exp", "reco_W", "Wexp", "MasterAnaDev_Wexp"
-    });
-    const std::string b_cvwgt = resolve_first_branch(first_tree, {
-        "mc_cvweight_total", "mc_cvweight_totalFlux", "mc_ppfx1_cvweight"
-    });
-
-    const ChainUnitScales unit_scales = probe_chain_unit_scales(
-        ana_chain, first_tree, b_recoil, b_q2, b_w, b_theta
-    );
-
-    // Sum Meta POT_Used and POT_Total across all files in chain
+    int64_t files_processed = 0;
+    int64_t files_with_truth_tree = 0;
     double pot_used = 0.0;
     double pot_total = 0.0;
-    if (meta_chain.GetEntries() > 0) {
-        meta_chain.LoadTree(0);
-        TTree* mtree = meta_chain.GetTree();
-        TTreeReader meta_reader(&meta_chain);
-        FlexScalarReader r_pot_used(meta_reader, mtree, "POT_Used");
-        FlexScalarReader r_pot_total(meta_reader, mtree, "POT_Total");
-        while (meta_reader.Next()) {
-            if (r_pot_used.bound()) {
-                const double pu = r_pot_used.get_double();
-                if (std::isfinite(pu)) pot_used += pu;
-            }
-            if (r_pot_total.bound()) {
-                const double pt = r_pot_total.get_double();
-                if (std::isfinite(pt)) pot_total += pt;
-            }
-        }
-    }
+    std::string b_recoil_summary;
+    std::string b_q2_summary;
+    std::string b_w_summary;
+    std::string b_theta_summary;
+    std::string b_cvwgt_summary;
 
     // Native ROOT6 output file and standard TH1D/TH2D/TMatrixD containers
     TFile out_file(cfg.output_root.c_str(), "RECREATE");
@@ -865,122 +843,21 @@ int main(int argc, char** argv) {
         kNRegions, 0.5, kNRegions + 0.5,
         kNRegions, 0.5, kNRegions + 0.5
     );
+    for (int r = 0; r < kNRegions; ++r) {
+        mnv_target_bleedthrough.GetXaxis()->SetBinLabel(r + 1, kRegionNames[r]);
+        mnv_target_bleedthrough.GetYaxis()->SetBinLabel(r + 1, kRegionNames[r]);
+    }
 #endif
 
     // ------------------------------------------------------------------------
-    // Step 1: Read Truth tree efficiency denominator (if present on MC)
+    // Accumulators shared across all input files (heterogeneous multi-file safe)
     // ------------------------------------------------------------------------
-    const bool truth_tree_present = is_mc && (n_truth_entries_total > 0);
     int64_t n_truth_processed = 0;
     int64_t n_truth_signal = 0;
     std::array<int64_t, kNCells> truth_eff_denom_24{};
+    std::array<int64_t, kNCells> reco_24_counts{};
     truth_eff_denom_24.fill(0);
-
-    if (truth_tree_present) {
-        truth_chain.LoadTree(0);
-        TTree* ttree = truth_chain.GetTree();
-        TTreeReader t_reader(&truth_chain);
-        FlexDoubleArrayReader tr_vtx(t_reader, ttree, "mc_vtx");
-        FlexScalarReader tr_current(t_reader, ttree, "mc_current");
-        FlexScalarReader tr_incoming(t_reader, ttree, "mc_incoming");
-        FlexDoubleArrayReader tr_primlep(t_reader, ttree, "mc_primFSLepton");
-        FlexIntArrayReader tr_fspdg(t_reader, ttree, "mc_FSPartPDG");
-        FlexDoubleArrayReader tr_fse(t_reader, ttree, "mc_FSPartE");
-        FlexDoubleArrayReader tr_fspx(t_reader, ttree, "mc_FSPartPx");
-        FlexDoubleArrayReader tr_fspy(t_reader, ttree, "mc_FSPartPy");
-        FlexDoubleArrayReader tr_fspz(t_reader, ttree, "mc_FSPartPz");
-
-        while (t_reader.Next()) {
-            if (cfg.max_events >= 0 && n_truth_processed >= cfg.max_events) break;
-            ++n_truth_processed;
-
-            if (tr_current.bound() && tr_current.get_int() != 1) continue;
-            if (tr_incoming.bound() && tr_incoming.get_int() != 14) continue;
-            if (tr_vtx.bound() && tr_vtx.size() >= 3) {
-                const DetectorRegion t_reg = classify_detector_region(tr_vtx.at(0), tr_vtx.at(1), tr_vtx.at(2));
-                if (!region_passes_mode(t_reg, cfg.region_mode)) continue;
-            }
-            if (!tr_primlep.bound() || tr_primlep.size() < 4) continue;
-            const double sc = unit_scales.mc_lep_scale;
-            double px = 0.0, py = 0.0, pz = 0.0;
-            rotate_detector_to_beam(tr_primlep.at(0) * sc, tr_primlep.at(1) * sc, tr_primlep.at(2) * sc, px, py, pz);
-            const double pmag = std::sqrt(std::max(0.0, px * px + py * py + pz * pz));
-            const double pt = std::sqrt(std::max(0.0, px * px + py * py));
-            const double theta_deg = (pmag > 0.0) ? (std::acos(std::clamp(pz / pmag, -1.0, 1.0)) * kRadToDeg) : 999.0;
-            if (!std::isfinite(theta_deg) || theta_deg >= kMaxThetaDeg) continue;
-            if (!std::isfinite(pz) || pz <= kMinPzGeV || pz >= kMaxPzGeV) continue;
-            const int pt_bin = find_pt_bin(pt);
-            if (pt_bin < 0) continue;
-
-            int n_p_true = 0;
-            if (tr_fspdg.bound() && tr_fse.bound()) {
-                const std::size_t n_fs = std::min(tr_fspdg.size(), tr_fse.size());
-                for (std::size_t idx = 0; idx < n_fs; ++idx) {
-                    if (tr_fspdg.at(idx) != 2212) continue;
-                    const double e_gev = tr_fse.at(idx) * unit_scales.mc_fse_scale;
-                    const double ke_gev = e_gev - kMProtonGeV;
-                    if (!std::isfinite(ke_gev) || ke_gev <= kProtonMinKeGeV) continue;
-                    if (tr_fspx.bound() && tr_fspy.bound() && tr_fspz.bound() &&
-                        tr_fspx.size() > idx && tr_fspy.size() > idx && tr_fspz.size() > idx) {
-                        const double hpx = tr_fspx.at(idx);
-                        const double hpy = tr_fspy.at(idx);
-                        const double hpz = tr_fspz.at(idx);
-                        const double hmag = std::sqrt(std::max(0.0, hpx * hpx + hpy * hpy + hpz * hpz));
-                        if (hmag > 0.0) {
-                            const double hth = std::acos(std::clamp(hpz / hmag, -1.0, 1.0)) * kRadToDeg;
-                            if (hth >= kBlindMinDeg && hth <= kBlindMaxDeg) continue;
-                        }
-                    }
-                    ++n_p_true;
-                }
-            }
-            const int true_np_bin = std::min(n_p_true, kNMultBins - 1);
-            const int true_cell = true_np_bin * kNPtBins + pt_bin;
-            ++truth_eff_denom_24[true_cell];
-            h_truth_eff_denom_24.Fill(static_cast<double>(true_cell) + 0.5);
-            ++n_truth_signal;
-        }
-    }
-
-    // ------------------------------------------------------------------------
-    // Step 2: Stream MasterAnaDev reconstructed tree
-    // ------------------------------------------------------------------------
-    TTreeReader reader(&ana_chain);
-    FlexDoubleArrayReader r_vtx(reader, first_tree, "vtx");
-    FlexDoubleArrayReader r_leptonE(reader, first_tree, "MasterAnaDev_leptonE");
-    FlexScalarReader r_minos(reader, first_tree, b_minos);
-    FlexScalarReader r_qp(reader, first_tree, b_qp);
-    FlexScalarReader r_tdead(reader, first_tree, b_tdead);
-    FlexScalarReader r_theta(reader, first_tree, b_theta);
-    FlexScalarReader r_w(reader, first_tree, b_w);
-    FlexScalarReader r_recoilE(reader, first_tree, b_recoil);
-    FlexScalarReader r_q2_recoil(reader, first_tree, b_q2);
-    FlexScalarReader r_cvwgt(reader, first_tree, b_cvwgt);
-    FlexScalarReader r_pscore1(reader, first_tree, "MasterAnaDev_proton_score1");
-    FlexScalarReader r_pT_dedx(reader, first_tree, "MasterAnaDev_proton_T_fromdEdx");
-    FlexScalarReader r_pth_dedx(reader, first_tree, "MasterAnaDev_proton_theta_fromdEdx");
-    FlexScalarReader r_pE_birks(reader, first_tree, "MasterAnaDev_proton_E_Birks_bias");
-    FlexScalarReader r_ps1_birks(reader, first_tree, "MasterAnaDev_proton_score1_Birks_bias");
-    FlexDoubleArrayReader r_sec_pT(reader, first_tree, "MasterAnaDev_sec_protons_T_fromdEdx");
-    FlexDoubleArrayReader r_sec_pth(reader, first_tree, "MasterAnaDev_sec_protons_theta_fromdEdx");
-    FlexDoubleArrayReader r_sec_ps1(reader, first_tree, "MasterAnaDev_sec_protons_proton_scores1");
-    FlexScalarReader r_piscore1(reader, first_tree, "MasterAnaDev_pion_score1");
-    FlexScalarReader r_nmichel(reader, first_tree, "improved_nmichel");
-    FlexScalarReader r_n_short_p(reader, first_tree, "n_anchored_short_trk_prongs");
-
-    // GENIE 2.12 MC truth branches (strictly bound only when present in MC AnaTuples)
-    FlexScalarReader r_mc_enu(reader, first_tree, "mc_incomingE");
-    FlexScalarReader r_mc_intType(reader, first_tree, "mc_intType");
-    FlexScalarReader r_mc_targetZ(reader, first_tree, "mc_targetZ");
-    FlexScalarReader r_mc_current(reader, first_tree, "mc_current");
-    FlexScalarReader r_mc_incoming(reader, first_tree, "mc_incoming");
-    FlexDoubleArrayReader r_mc_vtx(reader, first_tree, "mc_vtx");
-    FlexDoubleArrayReader r_mc_primlep(reader, first_tree, "mc_primFSLepton");
-    FlexIntArrayReader r_mc_fspdg(reader, first_tree, "mc_FSPartPDG");
-    FlexDoubleArrayReader r_mc_fse(reader, first_tree, "mc_FSPartE");
-    FlexDoubleArrayReader r_mc_fspx(reader, first_tree, "mc_FSPartPx");
-    FlexDoubleArrayReader r_mc_fspy(reader, first_tree, "mc_FSPartPy");
-    FlexDoubleArrayReader r_mc_fspz(reader, first_tree, "mc_FSPartPz");
+    reco_24_counts.fill(0);
 
     int64_t n_total = 0, n_z = 0, n_ap = 0, n_minos = 0, n_qp = 0, n_tdead = 0, n_theta = 0, n_pz = 0;
     int64_t n_w_valid = 0, n_w_delta = 0, n_w_highres = 0, n_w_dis = 0;
@@ -1010,9 +887,222 @@ int main(int argc, char** argv) {
     for (auto& row : bleedthrough_matrix) row.fill(0);
     for (auto& row : response_24x24) row.fill(0);
 
-    while (reader.Next()) {
-        if (cfg.max_events >= 0 && n_total >= cfg.max_events) break;
-        ++n_total;
+    // ------------------------------------------------------------------------
+    // Per-file streaming loop: resolves branches & unit scales independently
+    // per file so heterogeneous playlists (differing optional proton branches
+    // or leaf types across subruns) never abort TTreeReader proxy notification.
+    // ------------------------------------------------------------------------
+    for (const auto& fpath : cfg.input_files) {
+        std::unique_ptr<TFile> in_f(TFile::Open(fpath.c_str(), "READ"));
+        if (!in_f || in_f->IsZombie()) {
+            std::cerr << "[ERROR] Cannot open input ROOT6 file: " << fpath << "\n";
+            return 1;
+        }
+        ++files_processed;
+
+        // Accumulate Meta POT_Used and POT_Total if Meta tree exists in this file
+        if (auto* mtree = dynamic_cast<TTree*>(in_f->Get("Meta"))) {
+            if (mtree->GetEntries() > 0) {
+                TTreeReader meta_reader(mtree);
+                FlexScalarReader r_pot_used(meta_reader, mtree, "POT_Used");
+                FlexScalarReader r_pot_total(meta_reader, mtree, "POT_Total");
+                while (meta_reader.Next()) {
+                    if (r_pot_used.bound()) {
+                        const double pu = r_pot_used.get_double();
+                        if (std::isfinite(pu)) pot_used += pu;
+                    }
+                    if (r_pot_total.bound()) {
+                        const double pt = r_pot_total.get_double();
+                        if (std::isfinite(pt)) pot_total += pt;
+                    }
+                }
+            }
+        }
+
+        auto* ana_tree = dynamic_cast<TTree*>(in_f->Get(cfg.tree_name.c_str()));
+        if (ana_tree == nullptr || ana_tree->GetEntries() <= 0) {
+            continue;
+        }
+
+        const bool has_mc_incomingE = has_branch(ana_tree, "mc_incomingE");
+        const bool has_mc_intType   = has_branch(ana_tree, "mc_intType");
+        const bool has_mc_targetZ   = has_branch(ana_tree, "mc_targetZ");
+        const bool file_is_mc = has_mc_incomingE ||
+                                has_branch(ana_tree, "mc_primFSLepton") ||
+                                has_branch(ana_tree, "mc_FSPartPDG");
+        const bool file_genie_base = has_mc_incomingE && has_mc_intType && has_mc_targetZ;
+        if (file_is_mc) {
+            is_mc = true;
+        } else {
+            any_data_file = true;
+        }
+        if (file_genie_base) {
+            genie_base_mc_present = true;
+        }
+
+        // Resolve branch aliases matching MASTERANADEV_BRANCH_ALIASES in minerva_phase2.py 1:1
+        const std::string b_minos = resolve_first_branch(ana_tree, {
+            "isMinosMatchTrack", "minos_match_track"
+        });
+        const std::string b_qp = resolve_first_branch(ana_tree, {
+            "MasterAnaDev_minos_trk_qp", "minos_trk_qp", "qp"
+        });
+        const std::string b_tdead = resolve_first_branch(ana_tree, {
+            "phys_n_dead_discr_pair_upstream_prim_track_proj", "tdead"
+        });
+        const std::string b_theta = resolve_first_branch(ana_tree, {
+            "muon_theta", "muon_theta_allNodes", "MasterAnaDev_muon_theta", "thetamu_deg"
+        });
+        const std::string b_recoil = resolve_first_branch(ana_tree, {
+            "recoilE_SplineCorrected", "MasterAnaDev_recoil_E", "MasterAnaDev_hadron_recoil_CCInc",
+            "MasterAnaDev_hadron_recoil", "recoil_summed_energy", "recoil_E", "Erecoil"
+        });
+        const std::string b_q2 = resolve_first_branch(ana_tree, {
+            "qsquared_recoil", "MasterAnaDev_Q2_Inclusive", "MasterAnaDev_Q2", "Q2_reco", "q2_reco"
+        });
+        const std::string b_w = resolve_first_branch(ana_tree, {
+            "MasterAnaDev_W", "W_exp", "reco_W", "Wexp", "MasterAnaDev_Wexp"
+        });
+        const std::string b_cvwgt = resolve_first_branch(ana_tree, {
+            "mc_cvweight_total", "mc_cvweight_totalFlux", "mc_ppfx1_cvweight"
+        });
+
+        if (b_recoil_summary.empty() && !b_recoil.empty()) b_recoil_summary = b_recoil;
+        if (b_q2_summary.empty()     && !b_q2.empty())     b_q2_summary     = b_q2;
+        if (b_w_summary.empty()      && !b_w.empty())      b_w_summary      = b_w;
+        if (b_theta_summary.empty()  && !b_theta.empty())  b_theta_summary  = b_theta;
+        if (b_cvwgt_summary.empty()  && !b_cvwgt.empty())  b_cvwgt_summary  = b_cvwgt;
+
+        const ChainUnitScales unit_scales = probe_tree_unit_scales(
+            ana_tree, b_recoil, b_q2, b_w, b_theta
+        );
+
+        // Step 1 (per-file): Read Truth tree efficiency denominator (if present on MC)
+        if (file_is_mc) {
+            if (auto* ttree = dynamic_cast<TTree*>(in_f->Get("Truth"))) {
+                const int64_t f_truth_entries = ttree->GetEntries();
+                if (f_truth_entries > 0) {
+                    truth_chain.Add(fpath.c_str());
+                    ++files_with_truth_tree;
+                    n_truth_entries_total += f_truth_entries;
+                    const ChainUnitScales truth_scales = probe_tree_unit_scales(
+                        ttree, "", "", "", ""
+                    );
+                    const double t_lep_scale = (truth_scales.mc_lep_scale != 1.0)
+                        ? truth_scales.mc_lep_scale
+                        : unit_scales.mc_lep_scale;
+                    const double t_fse_scale = (truth_scales.mc_fse_scale != 1.0)
+                        ? truth_scales.mc_fse_scale
+                        : unit_scales.mc_fse_scale;
+
+                    TTreeReader t_reader(ttree);
+                    FlexDoubleArrayReader tr_vtx(t_reader, ttree, "mc_vtx");
+                    FlexScalarReader tr_current(t_reader, ttree, "mc_current");
+                    FlexScalarReader tr_incoming(t_reader, ttree, "mc_incoming");
+                    FlexDoubleArrayReader tr_primlep(t_reader, ttree, "mc_primFSLepton");
+                    FlexIntArrayReader tr_fspdg(t_reader, ttree, "mc_FSPartPDG");
+                    FlexDoubleArrayReader tr_fse(t_reader, ttree, "mc_FSPartE");
+                    FlexDoubleArrayReader tr_fspx(t_reader, ttree, "mc_FSPartPx");
+                    FlexDoubleArrayReader tr_fspy(t_reader, ttree, "mc_FSPartPy");
+                    FlexDoubleArrayReader tr_fspz(t_reader, ttree, "mc_FSPartPz");
+
+                    while (t_reader.Next()) {
+                        if (cfg.max_events >= 0 && n_truth_processed >= cfg.max_events) break;
+                        ++n_truth_processed;
+
+                        if (tr_current.bound() && tr_current.get_int() != 1) continue;
+                        if (tr_incoming.bound() && tr_incoming.get_int() != 14) continue;
+                        if (tr_vtx.bound() && tr_vtx.size() >= 3) {
+                            const DetectorRegion t_reg = classify_detector_region(tr_vtx.at(0), tr_vtx.at(1), tr_vtx.at(2));
+                            if (!region_passes_mode(t_reg, cfg.region_mode)) continue;
+                        }
+                        if (!tr_primlep.bound() || tr_primlep.size() < 4) continue;
+                        double px = 0.0, py = 0.0, pz = 0.0;
+                        rotate_detector_to_beam(tr_primlep.at(0) * t_lep_scale, tr_primlep.at(1) * t_lep_scale, tr_primlep.at(2) * t_lep_scale, px, py, pz);
+                        const double pmag = std::sqrt(std::max(0.0, px * px + py * py + pz * pz));
+                        const double pt = std::sqrt(std::max(0.0, px * px + py * py));
+                        const double theta_deg = (pmag > 0.0) ? (std::acos(std::clamp(pz / pmag, -1.0, 1.0)) * kRadToDeg) : 999.0;
+                        if (!std::isfinite(theta_deg) || theta_deg >= kMaxThetaDeg) continue;
+                        if (!std::isfinite(pz) || pz <= kMinPzGeV || pz >= kMaxPzGeV) continue;
+                        const int pt_bin = find_pt_bin(pt);
+                        if (pt_bin < 0) continue;
+
+                        int n_p_true = 0;
+                        if (tr_fspdg.bound() && tr_fse.bound()) {
+                            const std::size_t n_fs = std::min(tr_fspdg.size(), tr_fse.size());
+                            for (std::size_t idx = 0; idx < n_fs; ++idx) {
+                                if (tr_fspdg.at(idx) != 2212) continue;
+                                const double e_gev = tr_fse.at(idx) * t_fse_scale;
+                                const double ke_gev = e_gev - kMProtonGeV;
+                                if (!std::isfinite(ke_gev) || ke_gev <= kProtonMinKeGeV) continue;
+                                if (tr_fspx.bound() && tr_fspy.bound() && tr_fspz.bound() &&
+                                    tr_fspx.size() > idx && tr_fspy.size() > idx && tr_fspz.size() > idx) {
+                                    const double hpx = tr_fspx.at(idx);
+                                    const double hpy = tr_fspy.at(idx);
+                                    const double hpz = tr_fspz.at(idx);
+                                    const double hmag = std::sqrt(std::max(0.0, hpx * hpx + hpy * hpy + hpz * hpz));
+                                    if (hmag > 0.0) {
+                                        const double hth = std::acos(std::clamp(hpz / hmag, -1.0, 1.0)) * kRadToDeg;
+                                        if (hth >= kBlindMinDeg && hth <= kBlindMaxDeg) continue;
+                                    }
+                                }
+                                ++n_p_true;
+                            }
+                        }
+                        const int true_np_bin = std::min(n_p_true, kNMultBins - 1);
+                        const int true_cell = true_np_bin * kNPtBins + pt_bin;
+                        ++truth_eff_denom_24[true_cell];
+                        h_truth_eff_denom_24.Fill(static_cast<double>(true_cell) + 0.5);
+                        ++n_truth_signal;
+                    }
+                }
+            }
+        }
+
+        // Step 2 (per-file): Stream MasterAnaDev reconstructed tree
+        if (cfg.max_events >= 0 && n_total >= cfg.max_events) {
+            continue;
+        }
+        TTreeReader reader(ana_tree);
+        FlexDoubleArrayReader r_vtx(reader, ana_tree, "vtx");
+        FlexDoubleArrayReader r_leptonE(reader, ana_tree, "MasterAnaDev_leptonE");
+        FlexScalarReader r_minos(reader, ana_tree, b_minos);
+        FlexScalarReader r_qp(reader, ana_tree, b_qp);
+        FlexScalarReader r_tdead(reader, ana_tree, b_tdead);
+        FlexScalarReader r_theta(reader, ana_tree, b_theta);
+        FlexScalarReader r_w(reader, ana_tree, b_w);
+        FlexScalarReader r_recoilE(reader, ana_tree, b_recoil);
+        FlexScalarReader r_q2_recoil(reader, ana_tree, b_q2);
+        FlexScalarReader r_cvwgt(reader, ana_tree, b_cvwgt);
+        FlexScalarReader r_pscore1(reader, ana_tree, "MasterAnaDev_proton_score1");
+        FlexScalarReader r_pT_dedx(reader, ana_tree, "MasterAnaDev_proton_T_fromdEdx");
+        FlexScalarReader r_pth_dedx(reader, ana_tree, "MasterAnaDev_proton_theta_fromdEdx");
+        FlexScalarReader r_pE_birks(reader, ana_tree, "MasterAnaDev_proton_E_Birks_bias");
+        FlexScalarReader r_ps1_birks(reader, ana_tree, "MasterAnaDev_proton_score1_Birks_bias");
+        FlexDoubleArrayReader r_sec_pT(reader, ana_tree, "MasterAnaDev_sec_protons_T_fromdEdx");
+        FlexDoubleArrayReader r_sec_pth(reader, ana_tree, "MasterAnaDev_sec_protons_theta_fromdEdx");
+        FlexDoubleArrayReader r_sec_ps1(reader, ana_tree, "MasterAnaDev_sec_protons_proton_scores1");
+        FlexScalarReader r_piscore1(reader, ana_tree, "MasterAnaDev_pion_score1");
+        FlexScalarReader r_nmichel(reader, ana_tree, "improved_nmichel");
+        FlexScalarReader r_n_short_p(reader, ana_tree, "n_anchored_short_trk_prongs");
+
+        // GENIE 2.12 MC truth branches (strictly bound only when present in MC AnaTuples)
+        FlexScalarReader r_mc_enu(reader, ana_tree, "mc_incomingE");
+        FlexScalarReader r_mc_intType(reader, ana_tree, "mc_intType");
+        FlexScalarReader r_mc_targetZ(reader, ana_tree, "mc_targetZ");
+        FlexScalarReader r_mc_current(reader, ana_tree, "mc_current");
+        FlexScalarReader r_mc_incoming(reader, ana_tree, "mc_incoming");
+        FlexDoubleArrayReader r_mc_vtx(reader, ana_tree, "mc_vtx");
+        FlexDoubleArrayReader r_mc_primlep(reader, ana_tree, "mc_primFSLepton");
+        FlexIntArrayReader r_mc_fspdg(reader, ana_tree, "mc_FSPartPDG");
+        FlexDoubleArrayReader r_mc_fse(reader, ana_tree, "mc_FSPartE");
+        FlexDoubleArrayReader r_mc_fspx(reader, ana_tree, "mc_FSPartPx");
+        FlexDoubleArrayReader r_mc_fspy(reader, ana_tree, "mc_FSPartPy");
+        FlexDoubleArrayReader r_mc_fspz(reader, ana_tree, "mc_FSPartPz");
+
+        while (reader.Next()) {
+            if (cfg.max_events >= 0 && n_total >= cfg.max_events) break;
+            ++n_total;
 
         // Classify full MINERvA detector region BEFORE applying the fiducial region filter
         double vx = 0.0, vy = 0.0, vz = 0.0;
@@ -1101,7 +1191,7 @@ int main(int argc, char** argv) {
         ++selected_region_counts[static_cast<int>(reg)];
 
         double ev_cv_w = 1.0;
-        if (is_mc && r_cvwgt.bound()) {
+        if (file_is_mc && r_cvwgt.bound()) {
             const double w_cand = r_cvwgt.get_double();
             if (std::isfinite(w_cand) && w_cand >= 0.0) ev_cv_w = w_cand;
         }
@@ -1142,9 +1232,6 @@ int main(int argc, char** argv) {
                     }
                 }
             }
-        } else {
-            e_had_gev = 0.0;
-            has_valid_recoil = true;
         }
 
         const double enu_reco_gev = (std::isfinite(emu_gev) && has_valid_recoil)
@@ -1186,15 +1273,17 @@ int main(int argc, char** argv) {
         if (std::isfinite(q3_gev) && q3_gev >= 0.0)   h_q3_reco.Fill(q3_gev);
 
         // Reconstructed proton multiplicity from dedicated MasterAnaDev primary + secondary proton tracks
+        // Uses tree-level median unit detection (proton_ke_to_mev, proton_theta_is_rad) to prevent
+        // forward degree angles (<= 3.2 deg) from being misclassified into the 70-110 deg blind zone.
         int n_p_reco = 0;
         if (r_pT_dedx.bound()) {
-            const double p_ke_mev = r_pT_dedx.get_double();
+            const double p_ke_mev = r_pT_dedx.get_double() * unit_scales.proton_ke_to_mev;
             const double p_sc = r_pscore1.bound() ? r_pscore1.get_double() : -1.0;
             double p_th_deg = 0.0;
             if (r_pth_dedx.bound()) {
                 const double raw_pth = r_pth_dedx.get_double();
-                if (std::isfinite(raw_pth) && raw_pth >= 0.0) {
-                    p_th_deg = (raw_pth <= 3.2) ? (raw_pth * kRadToDeg) : raw_pth;
+                if (std::isfinite(raw_pth) && raw_pth >= 0.0 && raw_pth < 1000.0) {
+                    p_th_deg = unit_scales.proton_theta_is_rad ? (raw_pth * kRadToDeg) : raw_pth;
                 }
             }
             const bool p_in_blind = (p_th_deg >= kBlindMinDeg && p_th_deg <= kBlindMaxDeg);
@@ -1205,13 +1294,13 @@ int main(int argc, char** argv) {
             if (r_sec_pT.bound() && r_sec_ps1.bound()) {
                 const std::size_t n_sec = std::min(r_sec_pT.size(), r_sec_ps1.size());
                 for (std::size_t s_i = 0; s_i < n_sec; ++s_i) {
-                    const double s_ke = r_sec_pT.at(s_i);
+                    const double s_ke = r_sec_pT.at(s_i) * unit_scales.sec_proton_ke_to_mev;
                     const double s_sc = r_sec_ps1.at(s_i);
                     double s_th_deg = 0.0;
                     if (r_sec_pth.bound() && s_i < r_sec_pth.size()) {
                         const double raw_sth = r_sec_pth.at(s_i);
-                        if (std::isfinite(raw_sth) && raw_sth >= 0.0) {
-                            s_th_deg = (raw_sth <= 3.2) ? (raw_sth * kRadToDeg) : raw_sth;
+                        if (std::isfinite(raw_sth) && raw_sth >= 0.0 && raw_sth < 1000.0) {
+                            s_th_deg = unit_scales.sec_proton_theta_is_rad ? (raw_sth * kRadToDeg) : raw_sth;
                         }
                     }
                     const bool s_in_blind = (s_th_deg >= kBlindMinDeg && s_th_deg <= kBlindMaxDeg);
@@ -1238,12 +1327,13 @@ int main(int argc, char** argv) {
 
         const int reco_np_bin = std::min(n_p_reco, kNMultBins - 1);
         const int reco_cell = (reco_pt_bin >= 0) ? (reco_np_bin * kNPtBins + reco_pt_bin) : -1;
-        if (reco_cell >= 0 && (is_mc || (cfg.unblind_req && cfg.gates_ok))) {
+        if (reco_cell >= 0 && (file_is_mc || (cfg.unblind_req && cfg.gates_ok))) {
+            ++reco_24_counts[reco_cell];
             h_reco_24.Fill(static_cast<double>(reco_cell) + 0.5);
         }
 
         // GENIE 2.12 base-model truth histograms, target bleed-through, & 24x24 response (STRICTLY MC-ONLY)
-        if (is_mc) {
+        if (file_is_mc) {
             double enu_true_gev = -1.0;
             if (r_mc_enu.bound()) {
                 const double raw_te = r_mc_enu.get_double();
@@ -1386,7 +1476,10 @@ int main(int argc, char** argv) {
                 if (nm >= 1) ++n_michel_ge1;
             }
         }
-    }
+        }  // end while (reader.Next())
+    }  // end per-file loop
+
+    const bool truth_tree_present = is_mc && (n_truth_entries_total > 0) && (truth_chain.GetNtrees() > 0);
 
     // Record cutflow bins & statistical diagonal covariance matrix in native ROOT6 format
     const std::array<int64_t, 8> cf_vals = {
@@ -1449,7 +1542,7 @@ int main(int argc, char** argv) {
         std::cerr << "[ERROR] Cannot write JSON summary: " << cfg.output_json << "\n";
         return 1;
     }
-    const bool blinded = (!is_mc) && !(cfg.unblind_req && cfg.gates_ok);
+    const bool blinded = any_data_file && !(cfg.unblind_req && cfg.gates_ok);
     const int64_t sb_us_all = region_census[static_cast<int>(DetectorRegion::PlasticSideband_US)];
     const int64_t sb_ds_all = region_census[static_cast<int>(DetectorRegion::PlasticSideband_DS)];
     const int64_t sb_us_sel = selected_region_counts[static_cast<int>(DetectorRegion::PlasticSideband_US)];
@@ -1474,21 +1567,33 @@ int main(int argc, char** argv) {
          << "  \"mat_minerva_physics_variables\": false,\n"
 #endif
          << "  \"resolved_branches\": {\n"
-         << "    \"recoil_e\": \"" << json_escape(b_recoil) << "\",\n"
-         << "    \"q2_reco\": \"" << json_escape(b_q2) << "\",\n"
-         << "    \"w_exp\": \"" << json_escape(b_w) << "\",\n"
-         << "    \"muon_theta\": \"" << json_escape(b_theta) << "\",\n"
-         << "    \"cv_weight\": \"" << json_escape(b_cvwgt) << "\"\n"
+         << "    \"recoil_e\": \"" << json_escape(b_recoil_summary) << "\",\n"
+         << "    \"q2_reco\": \"" << json_escape(b_q2_summary) << "\",\n"
+         << "    \"w_exp\": \"" << json_escape(b_w_summary) << "\",\n"
+         << "    \"muon_theta\": \"" << json_escape(b_theta_summary) << "\",\n"
+         << "    \"cv_weight\": \"" << json_escape(b_cvwgt_summary) << "\"\n"
          << "  },\n"
-         << "  \"sample_kind\": \"" << (is_mc ? "MC" : "DATA") << "\",\n"
+         << "  \"sample_kind\": \"" << (any_data_file ? (is_mc ? "MIXED_DATA_MC" : "DATA") : "MC") << "\",\n"
          << "  \"genie_base_mc_present\": " << (genie_base_mc_present ? "true" : "false") << ",\n"
          << "  \"detector_region_mode\": \"" << json_escape(cfg.region_mode) << "\",\n"
          << "  \"blinded\": " << (blinded ? "true" : "false") << ",\n"
          << "  \"tree\": \"" << json_escape(cfg.tree_name) << "\",\n"
          << "  \"n_input_files\": " << cfg.input_files.size() << ",\n"
+         << "  \"files_processed\": " << files_processed << ",\n"
+         << "  \"files_with_truth_tree\": " << files_with_truth_tree << ",\n"
          << "  \"output_root\": \"" << json_escape(cfg.output_root) << "\",\n"
          << "  \"cv_weight_sum_selected\": " << cv_weight_sum_selected << ",\n"
-         << "  \"meta_pot\": {\n"
+         << "  \"reco_24_counts\": ";
+    if (blinded) {
+        jout << "null,\n";
+    } else {
+        jout << "[";
+        for (int c = 0; c < kNCells; ++c) {
+            jout << reco_24_counts[c] << (c + 1 < kNCells ? ", " : "");
+        }
+        jout << "],\n";
+    }
+    jout << "  \"meta_pot\": {\n"
          << "    \"POT_Used\": " << pot_used << ",\n"
          << "    \"POT_Total\": " << pot_total << "\n"
          << "  },\n"

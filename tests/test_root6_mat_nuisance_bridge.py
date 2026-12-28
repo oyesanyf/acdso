@@ -40,6 +40,7 @@ from acdso.physics import (
     fold_truth_predictions_with_response,
     normalize_docker_host_path,
     parse_nuiscomp_root_output,
+    rebin_flux_to_uniform_grid,
     run_root6_cpp_harvester,
     run_root6_docker_harvester,
     stage_rntuple_to_ttree_if_needed,
@@ -50,6 +51,8 @@ from acdso.physics import (
 REPO_ROOT = Path(__file__).resolve().parents[1]
 HAS_UPROOT = importlib.util.find_spec("uproot") is not None
 REAL_DATA_RUN10066 = Path(r"C:\dataset\minerva\opendata_root\MasterAnaDev_data_AnaTuple_run00010066_Playlist.root")
+REAL_MC_RUN110000 = Path(r"C:\dataset\minerva\opendata_root\MasterAnaDev_mc_AnaTuple_run00110000_Playlist.root")
+REAL_MC_RUN110040 = Path(r"C:\dataset\minerva\opendata_root\MasterAnaDev_mc_AnaTuple_run00110040_Playlist.root")
 
 
 class TestDockerfilesAndZeroSubprocessHygiene:
@@ -268,6 +271,47 @@ class TestRoot6DockerCommandAndParity:
         assert staged is False
         assert eff == ttree_path
 
+    @pytest.mark.skipif(not HAS_UPROOT, reason="uproot not installed")
+    def test_stage_rntuple_unique_filenames_for_duplicate_basenames(self, tmp_path: Path):
+        import uproot
+
+        dir_a = tmp_path / "dir_a"
+        dir_b = tmp_path / "dir_b"
+        dir_a.mkdir()
+        dir_b.mkdir()
+        f_a = dir_a / "subrun.root"
+        f_b = dir_b / "subrun.root"
+        with uproot.recreate(str(f_a)) as rf:
+            rf.mkrntuple("MasterAnaDev", {"muon_theta": np.full(7, 0.1, dtype=np.float64)})
+        with uproot.recreate(str(f_b)) as rf:
+            rf.mkrntuple("MasterAnaDev", {"muon_theta": np.full(19, 0.2, dtype=np.float64)})
+
+        stage_dir = tmp_path / "stage"
+        s_a, was_a = stage_rntuple_to_ttree_if_needed(f_a, stage_dir)
+        s_b, was_b = stage_rntuple_to_ttree_if_needed(f_b, stage_dir)
+        assert was_a is True and was_b is True
+        assert s_a != s_b, "Duplicate-basename RNTuple files collided in staging_dir"
+        with uproot.open(str(s_a)) as rf_a, uproot.open(str(s_b)) as rf_b:
+            t_a: Any = rf_a["MasterAnaDev"]
+            t_b: Any = rf_b["MasterAnaDev"]
+            assert int(t_a.num_entries) == 7
+            assert int(t_b.num_entries) == 19
+
+    def test_parse_playlist_txt_for_docker_backend(self, tmp_path: Path):
+        from acdso.physics.root6_bridge import _parse_playlist_txt
+
+        pl = tmp_path / "playlist.txt"
+        f1 = tmp_path / "run1.root"
+        f2 = tmp_path / "sub" / "run2.root"
+        pl.write_text(f"# Comment line\n\n{f1}\nsub/run2.root\n", encoding="utf-8")
+        parsed = _parse_playlist_txt(pl)
+        assert parsed == [f1, f2.resolve()]
+
+        empty_pl = tmp_path / "empty.txt"
+        empty_pl.write_text("# only comments\n\n", encoding="utf-8")
+        with pytest.raises(ValueError, match="no input ROOT"):
+            _parse_playlist_txt(empty_pl)
+
 
 class TestNuisanceBridgeContractsAndPhysics:
     """Verify NUISANCE XML card generation, FlatTree truth extraction, GEANT4 folding, and Wiener-SVD A_C chi2."""
@@ -396,6 +440,8 @@ class TestNuisanceBridgeContractsAndPhysics:
         wsvd = unfold_wiener_svd(reco_a, R, measured_cov=cov_reco, signal_prior=prior_yields)
 
         # Compare models in A_C-smeared cross-section space
+        assert wsvd.covariance is not None
+        assert wsvd.smearing_matrix is not None
         exposure = float(folded_a["exposure_nucleon_pot_cm2"])
         scale_vec = 1.0 / (grid.cell_widths * exposure)
         meas_xsec = wsvd.unfolded * scale_vec
@@ -475,9 +521,120 @@ class TestNuisanceBridgeContractsAndPhysics:
         parsed = parse_nuiscomp_root_output(out_root)
         assert parsed["n_channels"] == 1
         ch = parsed["channels"]["MINERvA_TEST"]
+        assert ch["ndim"] == 1
         assert ch["covariance_source"] == "nuiscomp_full_covariance"
-        assert math.isclose(ch["covariance_unit_scale_applied"], 1e-76, rel_tol=1e-6)
-        assert math.isclose(ch["chi2_summary"]["absolute"]["chi2"], 4.0, rel_tol=1e-6)
+        assert math.isclose(ch["covariance_unit_scale_applied"], 1e-76, rel_tol=1e-12)
+        assert math.isclose(ch["chi2_summary"]["absolute"]["chi2"], 4.0, rel_tol=1e-9)
+
+        # Even if *_COV diagonal differs by 0.5% from d_err^2 (as in MINERvA_CC0pi_XSec_1Dpt_nu),
+        # unit alignment must snap to exact 1e-76 rather than rescaling by the noisy ratio!
+        out_root_rounded = tmp_path / "nuiscomp_rounded_err.root"
+        cov_1e38_perturbed = np.diag(((d_errs * 1.005) * 1e38) ** 2)
+        expected_chi2 = float(np.sum((d_errs / (d_errs * 1.005)) ** 2))
+        with uproot.recreate(str(out_root_rounded)) as rf:
+            rf["MINERvA_ROUNDED_data"] = (d_vals, edges)
+            rf["MINERvA_ROUNDED_MC"] = (m_vals, edges)
+            rf["MINERvA_ROUNDED_COV"] = (cov_1e38_perturbed, np.arange(5, dtype=np.float64), np.arange(5, dtype=np.float64))
+        parsed_r = parse_nuiscomp_root_output(out_root_rounded)
+        ch_r = parsed_r["channels"]["MINERvA_ROUNDED"]
+        assert ch_r["covariance_unit_scale_applied"] == 1e-76
+        assert math.isclose(ch_r["chi2_summary"]["absolute"]["chi2"], expected_chi2, rel_tol=1e-9)
+
+    @pytest.mark.skipif(not HAS_UPROOT, reason="uproot not installed")
+    def test_parse_nuiscomp_supports_2d_th2d_and_1d_projection_channels(self, tmp_path: Path):
+        import uproot
+
+        out_2d = tmp_path / "nuiscomp_2d_test.root"
+        x_edges = np.array([0.0, 0.5, 1.0], dtype=np.float64)
+        y_edges = np.array([1.5, 3.0, 5.0, 8.0], dtype=np.float64)
+        d_2d = np.array([[1.0e-39, 2.0e-39, 1.5e-39], [0.8e-39, 1.2e-39, 0.5e-39]], dtype=np.float64)
+        d_err_2d = np.sqrt(d_2d)
+        m_2d = d_2d + d_err_2d  # Exact +1 sigma shift in all 6 cells -> exact chi2 == 6.0
+        cov_2d_1e38 = np.diag((d_err_2d.ravel(order="C") * 1e38) ** 2)
+
+        with uproot.recreate(str(out_2d)) as rf:
+            rf["MINERvA_2D_PURE_data"] = (d_2d, x_edges, y_edges)
+            rf["MINERvA_2D_PURE_MC"] = (m_2d, x_edges, y_edges)
+            rf["MINERvA_2D_PURE_COV"] = (
+                cov_2d_1e38,
+                np.arange(7, dtype=np.float64),
+                np.arange(7, dtype=np.float64),
+            )
+            # Also test 2D channel paired with NUISANCE active-bin *_data_1D / *_MC_1D projections
+            rf["MINERvA_2D_PROJ_data"] = (d_2d, x_edges, y_edges)
+            rf["MINERvA_2D_PROJ_MC"] = (m_2d, x_edges, y_edges)
+            d1 = np.array([1.0e-39, 2.0e-39, 1.5e-39, 0.8e-39], dtype=np.float64)
+            m1 = d1 + np.sqrt(d1)
+            rf["MINERvA_2D_PROJ_data_1D"] = (d1, np.arange(5, dtype=np.float64))
+            rf["MINERvA_2D_PROJ_MC_1D"] = (m1, np.arange(5, dtype=np.float64))
+            rf["MINERvA_2D_PROJ_COV"] = (
+                np.diag((np.sqrt(d1) * 1e38) ** 2),
+                np.arange(5, dtype=np.float64),
+                np.arange(5, dtype=np.float64),
+            )
+
+        parsed = parse_nuiscomp_root_output(out_2d)
+        assert parsed["n_channels"] == 2
+        ch_pure = parsed["channels"]["MINERvA_2D_PURE"]
+        assert ch_pure["ndim"] == 2
+        assert ch_pure["n_bins"] == 6
+        assert ch_pure["shape_2d"] == [2, 3]
+        assert ch_pure["x_edges"] == [0.0, 0.5, 1.0]
+        assert ch_pure["y_edges"] == [1.5, 3.0, 5.0, 8.0]
+        assert ch_pure["covariance_unit_scale_applied"] == 1e-76
+        assert math.isclose(ch_pure["chi2_summary"]["absolute"]["chi2"], 6.0, rel_tol=1e-9)
+
+        ch_proj = parsed["channels"]["MINERvA_2D_PROJ"]
+        assert ch_proj["ndim"] == 2
+        assert ch_proj["n_bins"] == 4
+        assert ch_proj["covariance_unit_scale_applied"] == 1e-76
+        assert math.isclose(ch_proj["chi2_summary"]["absolute"]["chi2"], 4.0, rel_tol=1e-9)
+
+    @pytest.mark.skipif(not HAS_UPROOT, reason="uproot not installed")
+    def test_rebin_flux_to_uniform_grid_conserves_integral_and_mean_energy(self, tmp_path: Path):
+        import uproot
+
+        # Variable bin widths mimicking MINERvA flux_ch (0.5, 0.1, 0.5, 1.0 GeV)
+        var_edges = np.array([0.0, 0.5, 1.0, 1.1, 1.2, 1.3, 1.8, 2.8], dtype=np.float64)
+        var_density = np.array([1.0e-5, 2.0e-5, 5.0e-5, 6.0e-5, 4.0e-5, 3.0e-5, 1.5e-5], dtype=np.float64)
+        in_flux = tmp_path / "var_flux.root"
+        out_flux = tmp_path / "uniform_flux.root"
+        with uproot.recreate(str(in_flux)) as rf:
+            rf["flux_ch"] = (var_density, var_edges)
+
+        meta = rebin_flux_to_uniform_grid(in_flux, out_flux, flux_hist="flux_ch", step_gev=0.1)
+        assert meta["rebinned"] is True
+        assert meta["n_bins_uniform"] == 28
+        assert math.isclose(meta["integral_uniform"], meta["integral_orig"], rel_tol=1e-12)
+        assert math.isclose(meta["mean_e_uniform_density_gev"], meta["mean_e_orig_gev"], rel_tol=1e-12)
+        assert math.isclose(meta["mean_e_uniform_rate_gev"], meta["mean_e_orig_gev"], rel_tol=1e-12)
+
+    def test_prl131_nukecc1pip_retains_boundary_pmu_with_pz_below_1p5(self):
+        # Muon with p_mu = 1.52 GeV/c and theta = 12.5 deg -> pz = 1.484 < 1.5 GeV/c!
+        # Must fail inclusive pz > 1.5 cut YET pass PRL 131, 011801 (1.5 < p_mu < 20, theta < 13, W < 1.4, 1 pi+)
+        pmu = 1.52
+        th_rad = math.radians(12.5)
+        e_mu = math.sqrt(pmu * pmu + 0.1056583755 ** 2)
+        e_pi = 0.13957039 + 0.120  # 120 MeV KE in (35, 350) MeV
+        pred = extract_flattree_truth_predictions_from_arrays(
+            enu_true=np.array([3.5]),
+            cc=np.array([1]),
+            pdg_nu=np.array([14]),
+            mode=np.array([11]),
+            e_lep=np.array([e_mu]),
+            cos_lep=np.array([math.cos(th_rad)]),
+            q2=np.array([0.25]),
+            w_true=np.array([1.23]),
+            f_scale_factor=np.array([1.0e-39]),
+            fs_pdg=[[211]],
+            fs_e=[[e_pi]],
+            fs_px=[[0.05]],
+            fs_py=[[0.0]],
+            fs_pz=[[0.20]],
+        )
+        assert pred["n_events_selected_cc_minerva"] == 0
+        assert pred["n_events_me_cc1pip_w14"] == 1
+        assert float(np.sum(pred["dsigma_dpt_me_cc1pip_w14"])) > 0.0
 
 
 class TestOptionalLiveDockerIntegration:
@@ -510,4 +667,59 @@ class TestOptionalLiveDockerIntegration:
         assert res["cutflow"]["total_events"] == 6304
         assert res["cutflow"]["after_muon_pz_1p5_to_60gev"] == 843
         assert res["blinded"] is True
+        assert res["reco_24_counts"] is None
         assert len(res["harvested_histograms"].get("_mnvh_objects", [])) >= 7
+
+    def test_live_docker_heterogeneous_multifile_playlist_and_proton_theta_deg(self, tmp_path: Path):
+        d_info = detect_root6_docker_image(DEFAULT_ROOT6_DOCKER_IMAGE, timeout_s=3.0)
+        if not d_info["available"] or not REAL_MC_RUN110000.is_file() or not REAL_MC_RUN110040.is_file():
+            pytest.skip("Local Docker image acdso-minerva-mat:latest or real Playlist 1A MC files not present")
+        import uproot
+
+        # 1. Heterogeneous multi-file run via playlist_txt on backend="docker"
+        # run00110000 (186,434 events, has MasterAnaDev_proton_T_fromdEdx) + run00110040 (100,000 events, no proton_T)
+        pl = tmp_path / "hetero_playlist.txt"
+        pl.write_text(f"# heterogeneous test\n{REAL_MC_RUN110000}\n{REAL_MC_RUN110040}\n", encoding="utf-8")
+        res_multi = run_root6_cpp_harvester(
+            playlist_txt=pl,
+            output_dir=tmp_path / "multi_mc",
+            backend="docker",
+            max_events=210000,
+        )
+        assert res_multi["files_processed"] == 2
+        assert res_multi["cutflow"]["total_events"] == 210000
+        assert res_multi["blinded"] is False
+        assert isinstance(res_multi["reco_24_counts"], list) and len(res_multi["reco_24_counts"]) == 24
+
+        # 2. Synthetic unblinded DATA verifying degree proton theta (1.5 deg NOT dropped!),
+        # missing recoil parity (enu_reco not filled), and h_reco_24 JSON + histogram parsing
+        syn_data = tmp_path / "syn_deg_unblind.root"
+        n_syn = 10
+        with uproot.recreate(str(syn_data)) as rf:
+            rf.mktree("Meta", {"POT_Used": np.array([1.0e17]), "POT_Total": np.array([1.0e17])})
+            rf.mktree(
+                "MasterAnaDev",
+                {
+                    "vtx": np.tile(np.array([[100.0, 50.0, 7000.0]]), (n_syn, 1)),
+                    "isMinosMatchTrack": np.ones(n_syn, dtype=np.int32),
+                    "MasterAnaDev_minos_trk_qp": np.full(n_syn, -0.2, dtype=np.float64),
+                    "phys_n_dead_discr_pair_upstream_prim_track_proj": np.zeros(n_syn, dtype=np.int32),
+                    "MasterAnaDev_leptonE": np.tile(np.array([[300.0, 0.0, 4000.0, 4012.6]]), (n_syn, 1)),
+                    "muon_theta": np.full(n_syn, 0.075, dtype=np.float64),
+                    "MasterAnaDev_proton_T_fromdEdx": np.full(n_syn, 300.0, dtype=np.float64),
+                    "MasterAnaDev_proton_score1": np.full(n_syn, 0.85, dtype=np.float64),
+                    "MasterAnaDev_proton_theta_fromdEdx": np.array([1.5] + [25.0] * 9, dtype=np.float64),
+                },
+            )
+        res_syn = run_root6_docker_harvester(
+            input_files=[syn_data],
+            output_dir=tmp_path / "syn_out",
+            unblind_multiplicity=True,
+            gates_verified=True,
+        )
+        assert res_syn["blinded"] is False
+        assert sum(res_syn["reco_24_counts"][0:6]) == 0
+        assert sum(res_syn["reco_24_counts"][6:12]) == 10
+        assert "h_reco_24" in res_syn["harvested_histograms"]
+        assert math.isclose(res_syn["harvested_histograms"]["h_reco_24"]["integral"], 10.0)
+        assert sum(res_syn["enu_spectrum_gev"]["reco_counts"]) == 0

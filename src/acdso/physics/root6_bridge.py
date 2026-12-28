@@ -22,6 +22,7 @@ Design principle (incorporating Fermilab / MINERvA physicist guidance):
 
 from __future__ import annotations
 
+import hashlib
 import importlib
 import json
 import math
@@ -60,6 +61,9 @@ _RNTUPLE_STAGING_RECO_BRANCHES: Tuple[str, ...] = (
     "W_exp",
     "MasterAnaDev_proton_score1",
     "MasterAnaDev_proton_T_fromdEdx",
+    "MasterAnaDev_proton_Px_fromdEdx",
+    "MasterAnaDev_proton_Py_fromdEdx",
+    "MasterAnaDev_proton_Pz_fromdEdx",
     "MasterAnaDev_proton_theta_fromdEdx",
     "MasterAnaDev_proton_E_Birks_bias",
     "MasterAnaDev_proton_score1_Birks_bias",
@@ -639,7 +643,9 @@ def stage_rntuple_to_ttree_if_needed(
     ak: Any = importlib.import_module("awkward")
 
     staging_dir.mkdir(parents=True, exist_ok=True)
-    staged_path = staging_dir / f"{input_path.stem}__ttree_staged.root"
+    resolved_src = input_path.expanduser().resolve()
+    path_hash = hashlib.sha256(str(resolved_src).encode("utf-8")).hexdigest()[:12]
+    staged_path = staging_dir / f"{input_path.stem}_{path_hash}__ttree_staged.root"
 
     with uproot.open(str(input_path)) as src, uproot.recreate(str(staged_path)) as dst:
         # 1. Meta POT tree (explicit TTree via mktree)
@@ -721,7 +727,15 @@ def parse_harvested_root_histograms(root_path: Path) -> Dict[str, Any]:
                     {"key": str(full_k).split(";", 1)[0], "classname": str(cls_name)}
                 )
 
-        for hname in ("h_recoil_e", "h_truth_eff_denom_24", "h_detector_region", "h_pt_inclusive", "h_enu_reco"):
+        for hname in (
+            "h_recoil_e",
+            "h_truth_eff_denom_24",
+            "h_reco_24",
+            "h_detector_region",
+            "h_pt_inclusive",
+            "h_enu_reco",
+            "h_w_exp",
+        ):
             if hname in avail_keys:
                 h_obj = rf[avail_keys[hname]]
                 vals, edges = h_obj.to_numpy(flow=False)
@@ -824,6 +838,13 @@ def _extract_structured_tables_from_summary(summary: Dict[str, Any]) -> Dict[str
         tables["h_response_24x24"] = {
             "n_migration_entries": int(resp.get("n_migration_entries", 0)),
             "matrix_24x24": list(resp.get("matrix_24x24", [])),
+        }
+
+    reco24 = summary.get("reco_24_counts")
+    if isinstance(reco24, list):
+        tables["h_reco_24"] = {
+            "counts": [int(v) for v in reco24],
+            "total": int(sum(int(v) for v in reco24)),
         }
 
     return tables
@@ -972,6 +993,10 @@ def verify_docker_cpp_blinding_enforcement(
         raise FileNotFoundError(f"Docker ROOT6/MAT image {image!r} is not available locally.")
     docker_exe = str(docker_info["docker_cli_path"] or "docker")
     output_dir.mkdir(parents=True, exist_ok=True)
+    for stale_name in ("blinding_probe.root", "blinding_probe.json"):
+        stale_p = output_dir / stale_name
+        if stale_p.exists():
+            stale_p.unlink()
     argv, _ = build_docker_root6_harvester_command(
         input_files=[input_file],
         output_dir=output_dir,
@@ -1005,6 +1030,24 @@ def verify_docker_cpp_blinding_enforcement(
     }
 
 
+def _parse_playlist_txt(playlist_txt: Path) -> List[Path]:
+    """Read host ROOT file paths from a playlist text file (ignoring blanks and ``#`` comments)."""
+    if not playlist_txt.is_file():
+        raise FileNotFoundError(f"Playlist file not found: {playlist_txt}")
+    paths: List[Path] = []
+    for raw_line in playlist_txt.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#"):
+            continue
+        p = Path(line)
+        if not p.is_absolute():
+            p = (playlist_txt.parent / p).resolve()
+        paths.append(p)
+    if not paths:
+        raise ValueError(f"Playlist file {playlist_txt} contains no input ROOT file entries.")
+    return paths
+
+
 def run_root6_cpp_harvester(
     *,
     input_files: Sequence[Path] = (),
@@ -1025,16 +1068,20 @@ def run_root6_cpp_harvester(
     """Execute the compiled C++17 ROOT6/MAT harvester natively or inside Docker.
 
     ``backend`` accepts ``"auto"`` (native binary if present, else Docker container),
-    ``"native"``, or ``"docker"``.
+    ``"native"``, or ``"docker"``. Both ``input_files`` and ``playlist_txt`` are
+    supported on native and Docker backends.
     """
     if backend not in ("auto", "native", "docker"):
         raise ValueError("backend must be 'auto', 'native', or 'docker'.")
 
     if backend == "docker":
-        if playlist_txt is not None and not input_files:
-            raise ValueError("Docker backend requires explicit host input_files paths.")
+        docker_inputs = list(input_files)
+        if playlist_txt is not None:
+            docker_inputs.extend(_parse_playlist_txt(playlist_txt))
+        if not docker_inputs:
+            raise ValueError("Provide at least one input_files path or playlist_txt for Docker backend.")
         return run_root6_docker_harvester(
-            input_files=input_files,
+            input_files=docker_inputs,
             output_dir=output_dir,
             image=docker_image,
             tree_name=tree_name,
@@ -1055,20 +1102,24 @@ def run_root6_cpp_harvester(
             bin_path = Path(str(raw_bin))
 
     if bin_path is None:
-        if backend == "auto" and bool(env_info.get("root6_docker_available", False)) and input_files:
-            return run_root6_docker_harvester(
-                input_files=input_files,
-                output_dir=output_dir,
-                image=docker_image,
-                tree_name=tree_name,
-                region=region,
-                max_events=max_events,
-                enable_mt=enable_mt,
-                unblind_multiplicity=unblind_multiplicity,
-                gates_verified=gates_verified,
-                stage_rntuple=stage_rntuple,
-                timeout_s=timeout_s,
-            )
+        if backend == "auto" and bool(env_info.get("root6_docker_available", False)):
+            docker_inputs = list(input_files)
+            if playlist_txt is not None:
+                docker_inputs.extend(_parse_playlist_txt(playlist_txt))
+            if docker_inputs:
+                return run_root6_docker_harvester(
+                    input_files=docker_inputs,
+                    output_dir=output_dir,
+                    image=docker_image,
+                    tree_name=tree_name,
+                    region=region,
+                    max_events=max_events,
+                    enable_mt=enable_mt,
+                    unblind_multiplicity=unblind_multiplicity,
+                    gates_verified=gates_verified,
+                    stage_rntuple=stage_rntuple,
+                    timeout_s=timeout_s,
+                )
         raise FileNotFoundError(
             "Compiled native ROOT6 harvester binary not found and Docker image not available. "
             "Build locally with `cd cpp/root6_minerva_harvester && make` or via Docker:\n"

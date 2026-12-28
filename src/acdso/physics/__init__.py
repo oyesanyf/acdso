@@ -242,6 +242,7 @@ from acdso.physics.nuisance_bridge import (
     fold_truth_predictions_with_response,
     inspect_nuisance_docker_provenance,
     parse_nuiscomp_root_output,
+    rebin_flux_to_uniform_grid,
     run_nuisance_generator_pipeline,
 )
 
@@ -354,6 +355,7 @@ __all__ = [
     "build_docker_nuisance_command",
     "extract_flattree_truth_predictions_from_arrays",
     "extract_flattree_truth_predictions",
+    "rebin_flux_to_uniform_grid",
     "parse_nuiscomp_root_output",
     "run_nuisance_generator_pipeline",
     "fold_truth_predictions_with_response",

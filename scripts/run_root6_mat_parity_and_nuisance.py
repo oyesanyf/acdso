@@ -430,7 +430,7 @@ def generate_figures(results: Mapping[str, Any], figures_dir: Path) -> Dict[str,
     ax.grid(axis="y", alpha=0.3)
 
     fig.suptitle("ACDSO Compiled C++17 CERN ROOT6 + MAT/MAT-MINERvA vs. Python Exact Parity", fontsize=13, fontweight="bold")
-    fig.tight_layout(rect=[0, 0, 1, 0.96])
+    fig.tight_layout(rect=(0.0, 0.0, 1.0, 0.96))
     p1 = figures_dir / "fig1_cpp_vs_python_parity.png"
     fig.savefig(p1)
     plt.close(fig)
@@ -494,7 +494,7 @@ def generate_figures(results: Mapping[str, Any], figures_dir: Path) -> Dict[str,
     ax.grid(axis="y", alpha=0.3)
 
     fig.suptitle("Live NUISANCE Multi-Generator Predictions Folded Against Constrained ME NuMI Flux (flux_ch;1)", fontsize=12.5, fontweight="bold")
-    fig.tight_layout(rect=[0, 0, 1, 0.95])
+    fig.tight_layout(rect=(0.0, 0.0, 1.0, 0.95))
     p2 = figures_dir / "fig2_multi_generator_inclusive_pt_and_modes.png"
     fig.savefig(p2)
     plt.close(fig)
@@ -543,7 +543,7 @@ def generate_figures(results: Mapping[str, Any], figures_dir: Path) -> Dict[str,
             ax.legend(fontsize=7.2, loc="upper right")
 
     fig.suptitle("24-Cell $(N_p, p_T)$ Multi-Generator Comparison Folded Through Real GEANT4 Wiener-SVD $A_C$", fontsize=12.5, fontweight="bold")
-    fig.tight_layout(rect=[0, 0, 1, 0.96])
+    fig.tight_layout(rect=(0.0, 0.0, 1.0, 0.96))
     p3 = figures_dir / "fig3_multi_generator_24cell_wiener_ac.png"
     fig.savefig(p3)
     plt.close(fig)
@@ -611,7 +611,7 @@ def generate_figures(results: Mapping[str, Any], figures_dir: Path) -> Dict[str,
             ax.legend(fontsize=7.6)
             ax.grid(alpha=0.3)
         fig.suptitle("Published MINERvA Channels vs. Live NUISANCE Multi-Generator Predictions", fontsize=12.5, fontweight="bold")
-        fig.tight_layout(rect=[0, 0, 1, 0.95])
+        fig.tight_layout(rect=(0.0, 0.0, 1.0, 0.95))
         p4 = figures_dir / "fig4_nuiscomp_published_minerva_channels.png"
         fig.savefig(p4)
         plt.close(fig)
@@ -703,6 +703,7 @@ def render_markdown_report(results: Mapping[str, Any]) -> str:
         "",
         f"- **Flux file:** `{flux_info['filepath']}` (`{flux_info['key']}`)",
         f"- **Integrated flux:** `{flux_info['integrated_flux_cm2_per_pot']:.6e} nu / cm^2 / POT`, mean energy `{flux_info['mean_energy_gev']:.3f} GeV`, peak `{flux_info['peak_energy_gev']:.3f} GeV`",
+        "- **Uniform-bin flux parity for rate-sampling generators:** `NuWro_21_09` and `NEUT_5` receive a lossless `0.1 GeV` uniform-bin projection of `flux_ch;1` (preserving exact integrated flux and `<E_nu>` to machine precision) so `TH1::GetRandom()` energy sampling and `Integral(\"width\")` cross-section normalization agree identically across all 5 generators.",
         "",
         "| Generator Model | Tune / Physics | Events Generated | Inclusive $\\sigma$ ($10^{-38}$ cm$^2$/nuc) | Selected CC $\\sigma$ ($10^{-38}$ cm$^2$/nuc) | QE (%) | 2p2h (%) | RES (%) | DIS (%) | $N_p=0$ (%) | $N_p=1$ (%) | $N_p\\ge 2$ (%) |",
         "| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",

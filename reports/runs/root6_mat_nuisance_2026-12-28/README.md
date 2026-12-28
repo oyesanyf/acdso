@@ -1,15 +1,15 @@
 # CERN ROOT6 + MAT/MAT-MINERvA + NUISANCE/GENIE/NuWro/NEUT Docker Bridge Verification Report
 
 - **Repository:** [https://github.com/oyesanyf/acdso](https://github.com/oyesanyf/acdso)
-- **Timestamp (UTC):** `2026-12-28T20:08:52.289212+00:00`
+- **Timestamp (UTC):** `2026-12-28T22:43:23.918119+00:00`
 - **Zero-Mock Invariant:** Every number below comes from live compiled C++17 CERN ROOT6 + official `MinervaExpt/MAT` + `MinervaExpt/MAT-MINERvA` execution on real Fermilab Playlist 1A Data/MC AnaTuples and live NUISANCE (`nuiscomp`, `nuisflat`) + GENIE 3.04.00 / NuWro 21.09.2 / NEUT event generation folded against `MINERvA_ME_NuMu_Flux_Nuclear_Targets_Constrained.root` (`flux_ch;1`). **ZERO PyROOT, ZERO mocks.**
 
 ## 1. Containerized HEP Toolchain & Provenance
 
 | Image | Image ID | Base Image | Core Framework / Git SHA | Key Linked Libraries / Generators |
 | :--- | :--- | :--- | :--- | :--- |
-| `acdso-minerva-mat:latest` | `sha256:9d8b56061697` | `rootproject/root:6.32.04-ubuntu24.04` | ROOT `6.32.04`, `MAT` `5d066e7a87`, `MAT-MINERvA` `5bf46c535a` | `HAVE_PLOTUTILS=1`, `libMAT.so` (`linked=True`), `libMAT-MINERvA.so` (`linked=True`), `pyroot_used=False` |
-| `acdso-nuisance-gen:latest` | `sha256:c8483275844b` | `nuisancemc/nuisance:Q2-2024` | NUISANCE `Fitter Version Tag: v2r8` (`f218ea40ce`), ROOT `6.30.04` | GENIE `3_04_00` (`AR23_20i_00_000, G1802a00000, G18_10a_02_11b, G21_11a_00_000`), NuWro `21.09.2`, NEUT |
+| `acdso-minerva-mat:latest` | `sha256:e02af67adcf8` | `rootproject/root:6.32.04-ubuntu24.04` | ROOT `6.32.04`, `MAT` `5d066e7a87`, `MAT-MINERvA` `5bf46c535a` | `HAVE_PLOTUTILS=1`, `libMAT.so` (`linked=True`), `libMAT-MINERvA.so` (`linked=True`), `pyroot_used=False` |
+| `acdso-nuisance-gen:latest` | `sha256:813b04fbf8f4` | `nuisancemc/nuisance:Q2-2024` | NUISANCE `Fitter Version Tag: v2r8` (`f218ea40ce`), ROOT `6.30.04` | GENIE `3_04_00` (`AR23_20i_00_000, G1802a00000, G18_10a_02_11b, G21_11a_00_000`), NuWro `21.09.2`, NEUT |
 
 ### Fail-Closed Blinding Verification (Compiled C++17 Binary Inside Docker)
 
@@ -31,6 +31,7 @@ Native `PlotUtils::MnvH1D` & `PlotUtils::MnvH2D` objects written by the compiled
 
 - **Flux file:** `C:\dataset\minerva\flux\MINERvA_ME_NuMu_Flux_Nuclear_Targets_Constrained.root` (`flux_ch;1`)
 - **Integrated flux:** `6.256194e-08 nu / cm^2 / POT`, mean energy `5.957 GeV`, peak `5.850 GeV`
+- **Uniform-bin flux parity for rate-sampling generators:** `NuWro_21_09` and `NEUT_5` receive a lossless `0.1 GeV` uniform-bin projection of `flux_ch;1` (preserving exact integrated flux and `<E_nu>` to machine precision) so `TH1::GetRandom()` energy sampling and `Integral("width")` cross-section normalization agree identically across all 5 generators.
 
 | Generator Model | Tune / Physics | Events Generated | Inclusive $\sigma$ ($10^{-38}$ cm$^2$/nuc) | Selected CC $\sigma$ ($10^{-38}$ cm$^2$/nuc) | QE (%) | 2p2h (%) | RES (%) | DIS (%) | $N_p=0$ (%) | $N_p=1$ (%) | $N_p\ge 2$ (%) |
 | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -38,8 +39,8 @@ Native `PlotUtils::MnvH1D` & `PlotUtils::MnvH2D` objects written by the compiled
 | `GENIE_3_AR23` | `AR23_20i_00_000` | 15,000 | 5.0776 | 2.4098 | 12.0 | 5.2 | 27.5 | 54.2 | 44.4 | 49.0 | 6.6 |
 | `GENIE_3_G18_10a` | `G18_10a_02_11b` | 15,000 | 5.0506 | 2.4216 | 12.6 | 4.1 | 27.1 | 55.3 | 43.8 | 49.4 | 6.8 |
 | `GENIE_3_G21_11a` | `G21_11a_00_000` | 15,000 | 5.2923 | 2.5957 | 13.6 | 5.0 | 34.2 | 46.4 | 44.4 | 49.5 | 6.1 |
-| `NuWro_21_09` | `NuWro_21.09.2_LFG_MEC_CH` | 15,000 | 4.9835 | 2.3067 | 16.1 | 4.8 | 35.7 | 42.2 | 44.6 | 52.1 | 3.3 |
-| `NEUT_5` | `NEUT_5_LFG_Nieves2p2h_CH` | 15,000 | 5.8239 | 2.7205 | 16.8 | 4.2 | 30.6 | 47.4 | 41.8 | 52.5 | 5.7 |
+| `NuWro_21_09` | `NuWro_21.09.2_LFG_MEC_CH` | 15,000 | 5.3624 | 2.5800 | 14.1 | 4.2 | 32.0 | 48.7 | 43.0 | 53.0 | 4.0 |
+| `NEUT_5` | `NEUT_5_LFG_Nieves2p2h_CH` | 15,000 | 5.8042 | 2.8096 | 14.4 | 3.6 | 26.5 | 54.8 | 39.3 | 54.5 | 6.2 |
 
 ![Multi-Generator Inclusive pT and Interaction Channels](figures/fig2_multi_generator_inclusive_pt_and_modes.png)
 
@@ -50,11 +51,11 @@ All 5 live NUISANCE generators + Playlist 1A GENIE 2.12.6 truth predictions are 
 | Rank | Generator | Folded Reco Events (at `run00010066` POT) | Absolute $\chi^2 / \mathrm{ndf}$ (Wiener-SVD $A_C$) | Abs Reduced $\chi^2$ | Shape-Only $\chi^2 / \mathrm{ndf}$ | Shape Reduced $\chi^2$ | Max $|\mathrm{Pull}|$ |
 | ---: | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1 | `GENIE_2_12_6_Playlist1A` | 863.5 | 0.00 / 24 | 0.000 | 0.00 / 23 | 0.000 | 0.00 |
-| 2 | `GENIE_3_G21_11a` | 683.2 | 109.87 / 24 | 4.578 | 143.47 / 23 | 6.238 | 5.19 |
-| 3 | `GENIE_3_AR23` | 631.8 | 120.43 / 24 | 5.018 | 167.57 / 23 | 7.286 | 5.53 |
-| 4 | `GENIE_3_G18_10a` | 635.1 | 143.88 / 24 | 5.995 | 207.72 / 23 | 9.031 | 6.11 |
-| 5 | `NEUT_5` | 731.2 | 228.18 / 24 | 9.507 | 303.04 / 23 | 13.176 | 3.15 |
-| 6 | `NuWro_21_09` | 626.3 | 444.32 / 24 | 18.514 | 812.65 / 23 | 35.333 | 4.93 |
+| 2 | `NuWro_21_09` | 679.2 | 97.98 / 24 | 4.083 | 134.47 / 23 | 5.846 | 5.52 |
+| 3 | `GENIE_3_G21_11a` | 683.2 | 109.87 / 24 | 4.578 | 143.47 / 23 | 6.238 | 5.19 |
+| 4 | `GENIE_3_AR23` | 631.8 | 120.43 / 24 | 5.018 | 167.57 / 23 | 7.286 | 5.53 |
+| 5 | `GENIE_3_G18_10a` | 635.1 | 143.88 / 24 | 5.995 | 207.72 / 23 | 9.031 | 6.11 |
+| 6 | `NEUT_5` | 726.6 | 350.95 / 24 | 14.623 | 492.50 / 23 | 21.413 | 5.16 |
 
 ![24-Cell Multi-Generator Wiener-SVD A_C Comparison](figures/fig3_multi_generator_24cell_wiener_ac.png)
 
@@ -64,11 +65,11 @@ All 5 live NUISANCE generators + Playlist 1A GENIE 2.12.6 truth predictions are 
 
 | Rank | Generator (ME `flux_ch;1`) | Abs $\chi^2 / \mathrm{ndf}$ | Abs Reduced $\chi^2$ | Shape $\chi^2 / \mathrm{ndf}$ | Shape Reduced $\chi^2$ | Max $|\mathrm{Pull}|$ |
 | ---: | :--- | ---: | ---: | ---: | ---: | ---: |
-| 1 | `NuWro_21_09` | 43.57 / 8 | 5.447 | 60.93 / 7 | 8.704 | 2.90 |
-| 2 | `NEUT_5` | 82.93 / 8 | 10.366 | 81.79 / 7 | 11.684 | 5.28 |
-| 3 | `GENIE_3_G21_11a` | 84.81 / 8 | 10.601 | 105.54 / 7 | 15.077 | 4.98 |
-| 4 | `GENIE_3_AR23` | 105.07 / 8 | 13.134 | 146.75 / 7 | 20.964 | 7.47 |
-| 5 | `GENIE_3_G18_10a` | 113.22 / 8 | 14.152 | 207.12 / 7 | 29.588 | 7.52 |
+| 1 | `NuWro_21_09` | 60.20 / 8 | 7.524 | 89.65 / 7 | 12.808 | 3.23 |
+| 2 | `GENIE_3_G21_11a` | 84.81 / 8 | 10.601 | 105.54 / 7 | 15.077 | 4.98 |
+| 3 | `GENIE_3_AR23` | 105.07 / 8 | 13.134 | 146.75 / 7 | 20.964 | 7.47 |
+| 4 | `GENIE_3_G18_10a` | 113.22 / 8 | 14.152 | 207.12 / 7 | 29.588 | 7.52 |
+| 5 | `NEUT_5` | 163.51 / 8 | 20.438 | 222.83 / 7 | 31.832 | 5.00 |
 
 ### 5b. Live NUISANCE `nuiscomp` Published Channels (Unit-Aligned Full Covariance vs. Official `likelihood_hist`)
 
@@ -76,16 +77,16 @@ All 5 live NUISANCE generators + Playlist 1A GENIE 2.12.6 truth predictions are 
 
 | Published MINERvA Channel | Generator | Bins | ACDSO Abs $\chi^2 / \mathrm{ndf}$ | NUISANCE `likelihood_hist` $\chi^2$ | Shape $\chi^2 / \mathrm{ndf}$ | Covariance Source |
 | :--- | :--- | ---: | ---: | ---: | ---: | :--- |
-| `MINERvA_CC0pi_XSec_1Dpt_nu` | `GENIE_3_AR23` | 13 | 396.74 / 13 | 396.53 | 357.12 / 12 | `nuiscomp_full_covariance` |
-| `MINERvA_CC0pi_XSec_1Dpt_nu` | `GENIE_3_G18_10a` | 13 | 269.92 / 13 | 269.77 | 249.91 / 12 | `nuiscomp_full_covariance` |
-| `MINERvA_CC0pi_XSec_1Dpt_nu` | `GENIE_3_G21_11a` | 13 | 688.21 / 13 | 687.85 | 435.43 / 12 | `nuiscomp_full_covariance` |
-| `MINERvA_CC0pi_XSec_1Dpt_nu` | `NuWro_21_09` | 13 | 435.72 / 13 | 435.49 | 328.89 / 12 | `nuiscomp_full_covariance` |
-| `MINERvA_CC0pi_XSec_1Dpt_nu` | `NEUT_5` | 13 | 517.12 / 13 | 516.84 | 223.12 / 12 | `nuiscomp_full_covariance` |
+| `MINERvA_CC0pi_XSec_1Dpt_nu` | `GENIE_3_AR23` | 13 | 396.53 / 13 | 396.53 | 356.93 / 12 | `nuiscomp_full_covariance` |
+| `MINERvA_CC0pi_XSec_1Dpt_nu` | `GENIE_3_G18_10a` | 13 | 269.77 / 13 | 269.77 | 249.77 / 12 | `nuiscomp_full_covariance` |
+| `MINERvA_CC0pi_XSec_1Dpt_nu` | `GENIE_3_G21_11a` | 13 | 687.85 / 13 | 687.85 | 435.20 / 12 | `nuiscomp_full_covariance` |
+| `MINERvA_CC0pi_XSec_1Dpt_nu` | `NuWro_21_09` | 13 | 351.96 / 13 | 351.96 | 261.58 / 12 | `nuiscomp_full_covariance` |
+| `MINERvA_CC0pi_XSec_1Dpt_nu` | `NEUT_5` | 13 | 519.96 / 13 | 519.96 | 295.68 / 12 | `nuiscomp_full_covariance` |
 | `MINERvA_CC1pip_XSec_1Dpmu_nu_2017` | `GENIE_3_AR23` | 8 | 2126.71 / 8 | 2126.71 | 2356.74 / 7 | `nuiscomp_full_covariance` |
 | `MINERvA_CC1pip_XSec_1Dpmu_nu_2017` | `GENIE_3_G18_10a` | 8 | 2079.54 / 8 | 2079.54 | 2044.18 / 7 | `nuiscomp_full_covariance` |
 | `MINERvA_CC1pip_XSec_1Dpmu_nu_2017` | `GENIE_3_G21_11a` | 8 | 3048.36 / 8 | 3048.36 | 1918.08 / 7 | `nuiscomp_full_covariance` |
-| `MINERvA_CC1pip_XSec_1Dpmu_nu_2017` | `NuWro_21_09` | 8 | 3397.57 / 8 | 3397.57 | 1971.17 / 7 | `nuiscomp_full_covariance` |
-| `MINERvA_CC1pip_XSec_1Dpmu_nu_2017` | `NEUT_5` | 8 | 4620.41 / 8 | 4620.41 | 1893.42 / 7 | `nuiscomp_full_covariance` |
+| `MINERvA_CC1pip_XSec_1Dpmu_nu_2017` | `NuWro_21_09` | 8 | 2804.01 / 8 | 2804.01 | 1875.11 / 7 | `nuiscomp_full_covariance` |
+| `MINERvA_CC1pip_XSec_1Dpmu_nu_2017` | `NEUT_5` | 8 | 4217.19 / 8 | 4217.19 | 2451.21 / 7 | `nuiscomp_full_covariance` |
 
 ![NUISANCE nuiscomp Published MINERvA Channels](figures/fig4_nuiscomp_published_minerva_channels.png)
 

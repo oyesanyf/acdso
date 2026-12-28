@@ -134,6 +134,7 @@ class GeneratorRunProvenance:
     flat_tree_path: Optional[str] = None
     nuiscomp_root_path: Optional[str] = None
     timestamp_utc: str = ""
+    flux_rebinned_uniform: bool = False
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -154,6 +155,7 @@ class GeneratorRunProvenance:
             "flat_tree_path": self.flat_tree_path,
             "nuiscomp_root_path": self.nuiscomp_root_path,
             "timestamp_utc": self.timestamp_utc or datetime.now(timezone.utc).isoformat(),
+            "flux_rebinned_uniform": bool(self.flux_rebinned_uniform),
             "synthetic_or_mock": False,
         }
 
@@ -396,14 +398,27 @@ def extract_flattree_truth_predictions_from_arrays(
     selected_cc_xsec = float(np.sum(ev_xsec[in_kin]))
 
     # Final-state proton (N_p), charged-hadron (N_ch), and PRL 131, 011801 ME CC1pi+ (W < 1.4 GeV)
+    # Note: PRL 131, 011801 selects 1.5 < p_mu < 20 GeV/c, theta_mu < 13 deg, W < 1.4 GeV
+    # independently of the inclusive pz > 1.5 GeV/c cut (so 1.5 < p_mu < 1.54 at theta ~ 13 deg is kept).
     p_ke_min_gev = float(proton_ke_min_mev) * 1e-3
     pi_ke_min_gev = float(pion_ke_min_mev) * 1e-3
     n_p_arr = np.zeros(n_ev, dtype=np.int64)
     n_ch_arr = np.zeros(n_ev, dtype=np.int64)
     is_me_cc1pip_w14 = np.zeros(n_ev, dtype=bool)
 
-    sel_indices = np.flatnonzero(in_kin)
-    for idx in sel_indices.tolist():
+    in_prl131_mu = (
+        is_cc_numu
+        & np.isfinite(pmu)
+        & (pmu > 1.5)
+        & (pmu < 20.0)
+        & np.isfinite(theta_deg)
+        & (theta_deg < 13.0)
+        & np.isfinite(w_arr)
+        & (w_arr > 0.0)
+        & (w_arr < 1.4)
+    )
+    eval_indices = np.flatnonzero(in_kin | in_prl131_mu)
+    for idx in eval_indices.tolist():
         pdgs = fs_pdg[idx]
         es = fs_e[idx]
         pxs = fs_px[idx]
@@ -443,17 +458,11 @@ def extract_flattree_truth_predictions_from_arrays(
                 ke_pi = e_v - M_PION_CHARGED_GEV
                 if math.isfinite(ke_pi) and ke_pi > pi_ke_min_gev:
                     npi_ev += 1
-        n_p_arr[idx] = np_ev
-        n_ch_arr[idx] = np_ev + npi_ev
+        if bool(in_kin[idx]):
+            n_p_arr[idx] = np_ev
+            n_ch_arr[idx] = np_ev + npi_ev
         # PRL 131, 011801 (NukeCC1pip): 1.5 < p_mu < 20 GeV/c, theta_mu < 13 deg, W < 1.4 GeV, 1 pi+ (35..350 MeV)
-        if (
-            1.5 < float(pmu[idx]) < 20.0
-            and float(theta_deg[idx]) < 13.0
-            and math.isfinite(float(w_arr[idx]))
-            and 0.0 < float(w_arr[idx]) < 1.4
-            and n_pip_35_350 == 1
-            and n_other_meson == 0
-        ):
+        if bool(in_prl131_mu[idx]) and n_pip_35_350 == 1 and n_other_meson == 0:
             is_me_cc1pip_w14[idx] = True
 
     pt_edges = np.asarray(spec.kinematic_edges, dtype=np.float64)
@@ -678,8 +687,109 @@ def extract_flattree_truth_predictions(
     return res
 
 
+def rebin_flux_to_uniform_grid(
+    flux_file: Path,
+    output_path: Path,
+    *,
+    flux_hist: str = "flux_ch",
+    step_gev: float = 0.1,
+) -> Dict[str, Any]:
+    """Losslessly project a variable-bin-width density flux ``TH1`` onto a uniform-width grid.
+
+    Variable-bin-width ``dPhi/dE`` histograms (such as MINERvA's ``flux_ch;1``, whose
+    bin widths jump from ``0.1 GeV`` to ``0.5 / 1.0 / 5.0 / 10.0 GeV`` above 10 GeV)
+    cause ``TH1::GetRandom()``-based generators (NuWro and NEUT) to severely under-sample
+    wide high-energy bins while ``Prepare*`` integrates with ``Integral("width")``.
+    Subdividing onto a uniform grid (exact overlap-weighted density average) preserves
+    both ``int Phi(E) dE`` and ``<E_nu>`` identically under rate AND density conventions.
+    """
+    if not flux_file.is_file():
+        raise FileNotFoundError(f"Flux ROOT file not found: {flux_file}")
+    if float(step_gev) <= 0.0:
+        raise ValueError("step_gev must be strictly positive.")
+
+    uproot: Any = importlib.import_module("uproot")
+    with uproot.open(str(flux_file)) as rf:
+        if flux_hist not in rf:
+            raise KeyError(f"Flux histogram {flux_hist!r} not found in {flux_file}; keys={list(rf.keys())}")
+        vals_raw, edges_raw = rf[flux_hist].to_numpy(flow=False)
+
+    vals = np.asarray(vals_raw, dtype=np.float64).ravel()
+    edges = np.asarray(edges_raw, dtype=np.float64).ravel()
+    widths = np.diff(edges)
+    if vals.size == 0 or edges.size != vals.size + 1:
+        raise ValueError(f"Invalid flux histogram {flux_hist!r} in {flux_file}.")
+
+    integral_orig = float(np.sum(vals * widths))
+    centers_orig = 0.5 * (edges[:-1] + edges[1:])
+    mean_e_orig = float(np.sum(centers_orig * vals * widths) / integral_orig) if integral_orig > 0.0 else 0.0
+
+    already_uniform = bool(np.allclose(widths, widths[0], rtol=1e-6, atol=1e-12))
+    e_lo = float(edges[0])
+    e_hi = float(edges[-1])
+    n_u = max(1, int(round((e_hi - e_lo) / float(step_gev))))
+    u_edges = np.linspace(e_lo, e_hi, n_u + 1, dtype=np.float64)
+    u_widths = np.diff(u_edges)
+    u_vals = np.zeros(n_u, dtype=np.float64)
+
+    # Exact piecewise-constant overlap integral: preserves total flux integral to machine precision
+    for j in range(vals.size):
+        s_lo = float(edges[j])
+        s_hi = float(edges[j + 1])
+        v_j = float(vals[j])
+        if v_j == 0.0 or s_hi <= s_lo:
+            continue
+        i_start = max(0, int(np.searchsorted(u_edges, s_lo, side="right")) - 1)
+        i_end = min(n_u, int(np.searchsorted(u_edges, s_hi, side="left")) + 1)
+        for i in range(i_start, i_end):
+            ov = min(s_hi, float(u_edges[i + 1])) - max(s_lo, float(u_edges[i]))
+            if ov > 0.0:
+                u_vals[i] += v_j * (ov / float(u_widths[i]))
+
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    with uproot.recreate(str(output_path)) as out_rf:
+        out_rf[flux_hist] = (u_vals, u_edges)
+
+    integral_u = float(np.sum(u_vals * u_widths))
+    u_centers = 0.5 * (u_edges[:-1] + u_edges[1:])
+    mean_e_u = float(np.sum(u_centers * u_vals * u_widths) / integral_u) if integral_u > 0.0 else 0.0
+    mean_e_u_rate = float(np.sum(u_centers * u_vals) / np.sum(u_vals)) if float(np.sum(u_vals)) > 0.0 else 0.0
+
+    return {
+        "rebinned": not already_uniform,
+        "output_path": str(output_path),
+        "flux_hist": str(flux_hist),
+        "n_bins_orig": int(vals.size),
+        "n_bins_uniform": int(n_u),
+        "step_gev": float(u_widths[0]),
+        "integral_orig": integral_orig,
+        "integral_uniform": integral_u,
+        "mean_e_orig_gev": mean_e_orig,
+        "mean_e_uniform_density_gev": mean_e_u,
+        "mean_e_uniform_rate_gev": mean_e_u_rate,
+    }
+
+
+def _snap_covariance_unit_scale(med_ratio: float) -> float:
+    """Snap a NUISANCE ``*_COV`` unit-scale mismatch to an exact power of 10 (e.g. ``1e-76``).
+
+    Prevents slight rounding differences between ``*_data`` bin errors and
+    ``sqrt(diag(*_COV))`` (or stat-only errors vs. total covariance) from corrupting
+    the full covariance matrix with an arbitrary non-decade multiplier.
+    """
+    if not math.isfinite(med_ratio) or med_ratio <= 0.0:
+        return 1.0
+    log_r = math.log10(med_ratio)
+    nearest_pow = int(round(log_r))
+    if abs(nearest_pow) >= 2 and abs(log_r - float(nearest_pow)) <= 0.35:
+        return float(10.0 ** nearest_pow)
+    if abs(log_r) > 1.0:
+        return float(med_ratio)
+    return 1.0
+
+
 def parse_nuiscomp_root_output(nuiscomp_root: Path) -> Dict[str, Any]:
-    """Parse ``nuiscomp`` output ROOT file (``*_data``, ``*_MC``, ``*_COV``) into ACDSO chi2 summaries."""
+    """Parse ``nuiscomp`` output ROOT file (1D ``TH1D`` and 2D ``TH2D`` ``*_data``, ``*_MC``, ``*_COV``)."""
     if not nuiscomp_root.is_file():
         raise FileNotFoundError(f"NUISANCE nuiscomp output ROOT file not found: {nuiscomp_root}")
     uproot: Any = importlib.import_module("uproot")
@@ -710,7 +820,7 @@ def parse_nuiscomp_root_output(nuiscomp_root: Path) -> Dict[str, Any]:
             except Exception:  # noqa: BLE001
                 pass
 
-        data_keys = sorted(k for k in raw_keys if k.endswith("_data"))
+        data_keys = sorted(set(k for k in raw_keys if k.endswith("_data")))
         for dk in data_keys:
             stem = dk[: -len("_data")]
             mk = f"{stem}_MC"
@@ -719,45 +829,127 @@ def parse_nuiscomp_root_output(nuiscomp_root: Path) -> Dict[str, Any]:
             d_obj = rf[dk]
             m_obj = rf[mk]
             try:
-                d_vals, d_edges = d_obj.to_numpy(flow=False)
-                m_vals, _ = m_obj.to_numpy(flow=False)
+                d_tup = d_obj.to_numpy(flow=False)
+                m_tup = m_obj.to_numpy(flow=False)
             except Exception:  # noqa: BLE001
                 continue
-            d_arr = np.asarray(d_vals, dtype=np.float64).ravel()
-            m_arr = np.asarray(m_vals, dtype=np.float64).ravel()
-            if d_arr.size != m_arr.size or d_arr.size == 0:
-                continue
-            d_err = (
-                np.asarray(d_obj.errors(flow=False), dtype=np.float64).ravel()
-                if hasattr(d_obj, "errors")
-                else np.maximum(0.1 * np.abs(d_arr), 1e-45)
-            )
 
-            # Check for full covariance TH2D (*_COV); align NUISANCE (1e-38)^2 = 1e-76 units to *_data
-            cov_mat: Optional[np.ndarray[Any, Any]] = None
-            cov_unit_scale: float = 1.0
+            ndim = len(d_tup) - 1
+            if ndim not in (1, 2) or len(m_tup) != len(d_tup):
+                continue
+
+            x_edges_list: List[float] = []
+            y_edges_list: List[float] = []
+            edges_list: List[float] = []
+            shape_2d: Optional[List[int]] = None
+            widths: Optional[np.ndarray[Any, Any]] = None
+            cov_candidate_np: Optional[np.ndarray[Any, Any]] = None
+            d_arr: np.ndarray[Any, Any] = np.zeros(0, dtype=np.float64)
+            m_arr: np.ndarray[Any, Any] = np.zeros(0, dtype=np.float64)
+            d_err: np.ndarray[Any, Any] = np.zeros(0, dtype=np.float64)
+
             for cov_cand in (f"{stem}_COV", f"{stem}_cov"):
                 if cov_cand in raw_keys:
                     try:
                         c_raw, _, _ = rf[cov_cand].to_numpy(flow=False)
                         c_np = np.asarray(c_raw, dtype=np.float64)
-                        if c_np.shape == (d_arr.size, d_arr.size) and bool(np.isfinite(c_np).all()):
+                        if c_np.ndim == 2 and c_np.shape[0] == c_np.shape[1] and bool(np.isfinite(c_np).all()):
                             if float(np.max(np.abs(c_np))) > 0.0:
-                                sym = 0.5 * (c_np + c_np.T)
-                                diag_c = np.diag(sym)
-                                pos_both = (diag_c > 0.0) & np.isfinite(d_err) & (d_err > 0.0)
-                                if bool(np.any(pos_both)):
-                                    ratios = (d_err[pos_both] ** 2) / diag_c[pos_both]
-                                    med_ratio = float(np.median(ratios))
-                                    if math.isfinite(med_ratio) and med_ratio > 0.0:
-                                        # Align unit scaling (NUISANCE stores *_COV in (1e-38)^2 = 1e-76 units)
-                                        if abs(math.log10(med_ratio)) > 1.0:
-                                            cov_unit_scale = med_ratio
-                                            sym = sym * med_ratio
-                                cov_mat = sym
+                                cov_candidate_np = 0.5 * (c_np + c_np.T)
                                 break
                     except Exception:  # noqa: BLE001
                         pass
+
+            if ndim == 1:
+                d_vals_1d, d_edges = d_tup
+                m_vals_1d, _ = m_tup
+                d_arr = np.asarray(d_vals_1d, dtype=np.float64).ravel()
+                m_arr = np.asarray(m_vals_1d, dtype=np.float64).ravel()
+                if d_arr.size != m_arr.size or d_arr.size == 0:
+                    continue
+                d_err = (
+                    np.asarray(d_obj.errors(flow=False), dtype=np.float64).ravel()
+                    if hasattr(d_obj, "errors")
+                    else np.maximum(0.1 * np.abs(d_arr), 1e-45)
+                )
+                if isinstance(d_edges, np.ndarray) and d_edges.ndim == 1 and d_edges.size == d_arr.size + 1:
+                    widths = np.diff(np.asarray(d_edges, dtype=np.float64))
+                    edges_list = [float(v) for v in d_edges.tolist()]
+            else:
+                # 2D TH2D channel (e.g. MINERvA_CC0pi_XSec_2Dptpz_nu, MINERvA_CCinc_XSec_2DEavq3_nu)
+                d_2d_raw, x_edges_raw, y_edges_raw = d_tup
+                m_2d_raw, _, _ = m_tup
+                d_2d = np.asarray(d_2d_raw, dtype=np.float64)
+                m_2d = np.asarray(m_2d_raw, dtype=np.float64)
+                if d_2d.shape != m_2d.shape or d_2d.size == 0:
+                    continue
+                x_e = np.asarray(x_edges_raw, dtype=np.float64).ravel()
+                y_e = np.asarray(y_edges_raw, dtype=np.float64).ravel()
+                x_edges_list = [float(v) for v in x_e.tolist()]
+                y_edges_list = [float(v) for v in y_e.tolist()]
+                shape_2d = [int(d_2d.shape[0]), int(d_2d.shape[1])]
+
+                # Prefer NUISANCE's active unmasked *_data_1D / *_MC_1D projection when present
+                used_1d_proj = False
+                if f"{stem}_data_1D" in raw_keys and f"{stem}_MC_1D" in raw_keys:
+                    try:
+                        d1_obj = rf[f"{stem}_data_1D"]
+                        m1_obj = rf[f"{stem}_MC_1D"]
+                        d1_v = np.asarray(d1_obj.to_numpy(flow=False)[0], dtype=np.float64).ravel()
+                        m1_v = np.asarray(m1_obj.to_numpy(flow=False)[0], dtype=np.float64).ravel()
+                        if d1_v.size == m1_v.size and d1_v.size > 0:
+                            d_arr = d1_v
+                            m_arr = m1_v
+                            d_err = (
+                                np.asarray(d1_obj.errors(flow=False), dtype=np.float64).ravel()
+                                if hasattr(d1_obj, "errors")
+                                else np.maximum(0.1 * np.abs(d_arr), 1e-45)
+                            )
+                            used_1d_proj = True
+                    except Exception:  # noqa: BLE001
+                        used_1d_proj = False
+
+                if not used_1d_proj:
+                    d_err_2d = (
+                        np.asarray(d_obj.errors(flow=False), dtype=np.float64)
+                        if hasattr(d_obj, "errors")
+                        else np.maximum(0.1 * np.abs(d_2d), 1e-45)
+                    )
+                    # Determine whether *_COV uses C-order (x-major) or F-order (y-major) flattening
+                    flat_order = "C"
+                    if cov_candidate_np is not None and cov_candidate_np.shape == (d_2d.size, d_2d.size):
+                        diag_c = np.diag(cov_candidate_np)
+                        e_c = d_err_2d.ravel(order="C") ** 2
+                        e_f = d_err_2d.ravel(order="F") ** 2
+                        if np.all(diag_c > 0.0) and np.all(e_c > 0.0) and np.all(e_f > 0.0):
+                            r_c = e_c / diag_c
+                            r_f = e_f / diag_c
+                            rel_spread_c = float(np.std(r_c) / max(float(np.mean(r_c)), 1e-300))
+                            rel_spread_f = float(np.std(r_f) / max(float(np.mean(r_f)), 1e-300))
+                            if rel_spread_f < rel_spread_c:
+                                flat_order = "F"
+                    d_arr = d_2d.ravel(order=flat_order)
+                    m_arr = m_2d.ravel(order=flat_order)
+                    d_err = d_err_2d.ravel(order=flat_order)
+                    if x_e.size == d_2d.shape[0] + 1 and y_e.size == d_2d.shape[1] + 1:
+                        areas_2d = np.outer(np.diff(x_e), np.diff(y_e))
+                        widths = areas_2d.ravel(order=flat_order)
+
+            # Align full covariance TH2D (*_COV) using exact power-of-10 unit snapping (e.g. 1e-76)
+            cov_mat: Optional[np.ndarray[Any, Any]] = None
+            cov_unit_scale: float = 1.0
+            if cov_candidate_np is not None and cov_candidate_np.shape == (d_arr.size, d_arr.size):
+                sym = cov_candidate_np.copy()
+                diag_c = np.diag(sym)
+                pos_both = (diag_c > 0.0) & np.isfinite(d_err) & (d_err > 0.0)
+                if bool(np.any(pos_both)):
+                    ratios = (d_err[pos_both] ** 2) / diag_c[pos_both]
+                    med_ratio = float(np.median(ratios))
+                    snapped = _snap_covariance_unit_scale(med_ratio)
+                    if snapped != 1.0:
+                        cov_unit_scale = snapped
+                        sym = sym * snapped
+                cov_mat = sym
 
             cov_source = "nuiscomp_full_covariance"
             if cov_mat is None:
@@ -765,14 +957,9 @@ def parse_nuiscomp_root_output(nuiscomp_root: Path) -> Dict[str, Any]:
                 safe_err = np.where(np.isfinite(d_err) & (d_err > 0.0), d_err, np.maximum(0.1 * np.abs(d_arr), 1e-45))
                 cov_mat = np.diag(safe_err ** 2)
 
-            widths: Optional[np.ndarray[Any, Any]] = None
-            edges_list: List[float] = []
-            if isinstance(d_edges, np.ndarray) and d_edges.ndim == 1 and d_edges.size == d_arr.size + 1:
-                widths = np.diff(np.asarray(d_edges, dtype=np.float64))
-                edges_list = [float(v) for v in d_edges.tolist()]
-
             chi2_info = correlated_chi2_summary(d_arr, m_arr, cov_mat, bin_widths=widths)
-            channels[stem] = {
+            ch_entry: Dict[str, Any] = {
+                "ndim": int(ndim),
                 "n_bins": int(d_arr.size),
                 "edges": edges_list,
                 "data": [float(v) for v in d_arr.tolist()],
@@ -784,6 +971,11 @@ def parse_nuiscomp_root_output(nuiscomp_root: Path) -> Dict[str, Any]:
                 "nuiscomp_official_ndof": official_ndof_by_sample.get(stem),
                 "chi2_summary": chi2_info,
             }
+            if ndim == 2:
+                ch_entry["shape_2d"] = shape_2d
+                ch_entry["x_edges"] = x_edges_list
+                ch_entry["y_edges"] = y_edges_list
+            channels[stem] = ch_entry
 
     return {
         "nuiscomp_root": str(nuiscomp_root),
@@ -835,6 +1027,7 @@ def run_nuisance_generator_pipeline(
     prep_root_c = f"/out/{model_id}_prepared.root"
     flat_root_c = f"/out/{model_id}_flat.root"
     nuiscomp_root_c = f"/out/{model_id}_nuiscomp.root"
+    flux_rebinned_uniform = False
 
     if model_id in GENIE_TUNE_BY_MODEL_ID:
         tune = GENIE_TUNE_BY_MODEL_ID[model_id]
@@ -854,17 +1047,29 @@ def run_nuisance_generator_pipeline(
         tune = "NuWro_21.09.2_LFG_MEC_CH"
         gen_name = "NuWro 21.09.2"
         nuis_prefix = "NuWro"
+        # NuWro samples TH1 via GetRandom() (bin-content-as-rate) while PrepareNuWroEvents integrates
+        # via Integral("width"); lossless uniform rebinning makes both conventions exact simultaneously.
+        uniform_flux_host = output_dir / f"{model_id}_uniform_flux.root"
+        rebin_meta = rebin_flux_to_uniform_grid(flux_file, uniform_flux_host, flux_hist=flux_hist, step_gev=0.1)
+        flux_rebinned_uniform = bool(rebin_meta["rebinned"])
+        flux_gen_c = f"/out/{uniform_flux_host.name}"
         gen_cmd_lines = [
             f"nuis gen NuWro -n {int(n_events)} -P numu -t CH "
-            f"-f '{flux_in_c},{flux_hist}' -o '{prep_root_c}'",
+            f"-p 'random_seed={int(seed)}' "
+            f"-f '{flux_gen_c},{flux_hist}' -o '{prep_root_c}'",
         ]
     else:
         tune = "NEUT_5_LFG_Nieves2p2h_CH"
         gen_name = "NEUT"
         nuis_prefix = "NEUT"
+        # NEUT samples TH1 via GetRandom() while PrepareNEUT integrates via Integral("width").
+        uniform_flux_host = output_dir / f"{model_id}_uniform_flux.root"
+        rebin_meta = rebin_flux_to_uniform_grid(flux_file, uniform_flux_host, flux_hist=flux_hist, step_gev=0.1)
+        flux_rebinned_uniform = bool(rebin_meta["rebinned"])
+        flux_gen_c = f"/out/{uniform_flux_host.name}"
         gen_cmd_lines = [
             f"nuis gen NEUT -n {int(n_events)} -P numu -t CH "
-            f"-f '{flux_in_c},{flux_hist}' -o '{prep_root_c}'",
+            f"-f '{flux_gen_c},{flux_hist}' -o '{prep_root_c}'",
         ]
 
     # Write NUISANCE comparison card (if samples requested)
@@ -936,6 +1141,7 @@ def run_nuisance_generator_pipeline(
         flat_tree_path=str(flat_host),
         nuiscomp_root_path=str(nuiscomp_host) if nuiscomp_host.is_file() else None,
         timestamp_utc=datetime.now(timezone.utc).isoformat(),
+        flux_rebinned_uniform=flux_rebinned_uniform,
     )
 
     return {
@@ -1131,6 +1337,7 @@ __all__ = [
     "build_docker_nuisance_command",
     "extract_flattree_truth_predictions_from_arrays",
     "extract_flattree_truth_predictions",
+    "rebin_flux_to_uniform_grid",
     "parse_nuiscomp_root_output",
     "run_nuisance_generator_pipeline",
     "fold_truth_predictions_with_response",

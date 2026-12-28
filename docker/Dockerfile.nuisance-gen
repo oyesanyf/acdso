@@ -29,10 +29,10 @@ RUN bash -lc 'set -e; \
     NUIS_SHA="$(git -C /opt/nuisance-src rev-parse HEAD 2>/dev/null || echo unknown)"; \
     NUIS_VER="$(tr -d "\r\n" < /opt/nuisance-src/VERSION 2>/dev/null || echo unknown)"; \
     TUNES="$(ls -1 /opt/genie_xsec/3_04_00 2>/dev/null | sort | awk "BEGIN{printf \"[\"} NR>1{printf \", \"} {printf \"\\\"%s\\\"\", \$0} END{printf \"]\"}")"; \
-    printf "{\n  \"image_role\": \"acdso-nuisance-gen\",\n  \"base_image\": \"nuisancemc/nuisance:Q2-2024\",\n  \"extra_spline_image\": \"nuisancemc/genie:3.04.00-G1802a00000\",\n  \"root_version\": \"%s\",\n  \"nuisance_git_sha\": \"%s\",\n  \"nuisance_version\": \"%s\",\n  \"genie_version\": \"%s\",\n  \"genie_available_tunes\": %s,\n  \"nuwro_dir\": \"%s\",\n  \"neut_root\": \"%s\",\n  \"binaries\": {\n    \"nuiscomp\": \"%s\",\n    \"nuisflat\": \"%s\",\n    \"nuismin\": \"%s\",\n    \"PrepareGENIE\": \"%s\",\n    \"PrepareNuwro\": \"%s\",\n    \"gevgen\": \"%s\",\n    \"nuwro\": \"%s\",\n    \"neutroot2\": \"%s\"\n  }\n}\n" \
+    printf "{\n  \"image_role\": \"acdso-nuisance-gen\",\n  \"base_image\": \"nuisancemc/nuisance:Q2-2024\",\n  \"extra_spline_image\": \"nuisancemc/genie:3.04.00-G1802a00000\",\n  \"root_version\": \"%s\",\n  \"nuisance_git_sha\": \"%s\",\n  \"nuisance_version\": \"%s\",\n  \"genie_version\": \"%s\",\n  \"genie_available_tunes\": %s,\n  \"nuwro_dir\": \"%s\",\n  \"neut_root\": \"%s\",\n  \"binaries\": {\n    \"nuiscomp\": \"%s\",\n    \"nuisflat\": \"%s\",\n    \"nuismin\": \"%s\",\n    \"PrepareGENIE\": \"%s\",\n    \"PrepareNuWroEvents\": \"%s\",\n    \"PrepareNEUT\": \"%s\",\n    \"gevgen\": \"%s\",\n    \"nuwro\": \"%s\",\n    \"neutroot2\": \"%s\"\n  }\n}\n" \
       "${ROOT_VER}" "${NUIS_SHA}" "${NUIS_VER}" "${GENIE_VERSION}" "${TUNES}" "${NUWRO}" "${NEUT_ROOT}" \
       "$(command -v nuiscomp || true)" "$(command -v nuisflat || true)" "$(command -v nuismin || true)" \
-      "$(command -v PrepareGENIE || true)" "$(command -v PrepareNuwro || true)" \
+      "$(command -v PrepareGENIE || true)" "$(command -v PrepareNuWroEvents || true)" "$(command -v PrepareNEUT || true)" \
       "$(command -v gevgen || true)" "$(command -v nuwro || true)" "$(command -v neutroot2 || true)" \
       > /opt/nuisance/acdso_nuisance_build_info.json; \
     cat /opt/nuisance/acdso_nuisance_build_info.json'
