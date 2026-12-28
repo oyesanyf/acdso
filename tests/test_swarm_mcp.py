@@ -974,6 +974,95 @@ def test_cli_entrypoints_smoke(tmp_path: Path, capsys: pytest.CaptureFixture[str
     assert out_rem["dry_run"] is True
 
 
+def test_cli_entrypoints_bootstrap_without_installed_acdso(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Verify CLI entrypoints cleanly bootstrap repo src/ when acdso is not installed in site-packages."""
+    import importlib.machinery
+    import importlib.util
+    import os
+    import sys
+
+    repo_root = Path(__file__).resolve().parents[1]
+    mcp_script = repo_root / "scripts" / "acdso_mcp_server.py"
+    daemon_script = repo_root / "scripts" / "acdso_swarm_daemon.py"
+
+    clean_env = {k: v for k, v in os.environ.items() if k.upper() != "PYTHONPATH"}
+    local_root = tmp_path / "subproc_local"
+
+    mcp_proc = subprocess.run(
+        [
+            sys.executable,
+            str(mcp_script),
+            "--check",
+            "--local-root",
+            str(local_root),
+            "--repo-root",
+            str(repo_root),
+        ],
+        cwd=str(tmp_path),
+        env=clean_env,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=False,
+    )
+    assert mcp_proc.returncode == 0, mcp_proc.stderr
+    mcp_payload = json.loads(mcp_proc.stdout)
+    assert mcp_payload["server"] == MCP_SERVER_NAME
+    assert mcp_payload["tool_count"] == 22
+
+    daemon_proc = subprocess.run(
+        [
+            sys.executable,
+            str(daemon_script),
+            "--status",
+            "--local-root",
+            str(local_root),
+            "--repo-root",
+            str(repo_root),
+        ],
+        cwd=str(tmp_path),
+        env=clean_env,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=False,
+    )
+    assert daemon_proc.returncode == 0, daemon_proc.stderr
+    daemon_payload = json.loads(daemon_proc.stdout)
+    assert daemon_payload["daemon"]["running"] is False
+
+    stale_pkg = tmp_path / "stale_acdso"
+    stale_pkg.mkdir()
+    stale_spec = importlib.machinery.ModuleSpec("acdso", loader=None, is_package=True)
+    stale_spec.submodule_search_locations = [str(stale_pkg)]
+
+    valid_spec = importlib.machinery.ModuleSpec("acdso", loader=None, is_package=True)
+    valid_spec.submodule_search_locations = [str(repo_root / "src" / "acdso")]
+
+    for mod_name, script_path in (
+        ("acdso_mcp_bootstrap_test", mcp_script),
+        ("acdso_daemon_bootstrap_test", daemon_script),
+    ):
+        spec = importlib.util.spec_from_file_location(mod_name, script_path)
+        assert spec is not None and spec.loader is not None
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+
+        # Uninstalled acdso: find_spec("acdso") returns None (no ModuleNotFoundError crash)
+        monkeypatch.setattr(importlib.util, "find_spec", lambda name: None)
+        assert mod._has_installed_swarm_pkg() is False
+
+        # Older installed wheel lacking swarm/ and mcp/
+        monkeypatch.setattr(importlib.util, "find_spec", lambda name: stale_spec)
+        assert mod._has_installed_swarm_pkg() is False
+
+        # Installed package containing swarm/ and mcp/
+        monkeypatch.setattr(importlib.util, "find_spec", lambda name: valid_spec)
+        assert mod._has_installed_swarm_pkg() is True
+
+
 # ---------------------------------------------------------------------------
 # 8. Native Multi-Model Local Open-Weight LLM Fusion Cognitive Layer & 6 New MCP Tools
 # ---------------------------------------------------------------------------

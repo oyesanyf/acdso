@@ -11,7 +11,23 @@ from typing import Optional, Sequence
 
 _REPO_ROOT = Path(__file__).resolve().parents[1]
 _SRC_DIR = _REPO_ROOT / "src"
-if importlib.util.find_spec("acdso.swarm") is None and str(_SRC_DIR) not in sys.path:
+
+
+def _has_installed_swarm_pkg() -> bool:
+    """Return True iff an installed ``acdso`` package already provides ``swarm`` and ``mcp``."""
+    try:
+        spec = importlib.util.find_spec("acdso")
+    except (ModuleNotFoundError, ValueError):
+        return False
+    if spec is None or not spec.submodule_search_locations:
+        return False
+    return any(
+        (Path(loc) / "swarm").is_dir() and (Path(loc) / "mcp").is_dir()
+        for loc in spec.submodule_search_locations
+    )
+
+
+if not _has_installed_swarm_pkg() and _SRC_DIR.is_dir() and str(_SRC_DIR) not in sys.path:
     sys.path.insert(0, str(_SRC_DIR))
 
 from acdso.mcp.server import (  # noqa: E402
