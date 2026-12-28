@@ -104,7 +104,11 @@ class TestDockerfilesAndZeroSubprocessHygiene:
 
     def test_import_nuisance_bridge_is_subprocess_free(self):
         code = (
-            "import subprocess, sys\n"
+            "import platform, subprocess, sys\n"
+            "# Warm stdlib platform & third-party scientific imports first (on Windows Python 3.11,\n"
+            "# platform._syscmd_ver invokes 'ver' once during numpy/scipy/sklearn initialization).\n"
+            "platform.platform()\n"
+            "import numpy, pandas, scipy, sklearn  # noqa: F401\n"
             "calls = []\n"
             "orig_run = subprocess.run\n"
             "def _tr(*a, **kw):\n"
@@ -112,7 +116,9 @@ class TestDockerfilesAndZeroSubprocessHygiene:
             "    return orig_run(*a, **kw)\n"
             "subprocess.run = _tr\n"
             "import acdso.physics.root6_bridge, acdso.physics.nuisance_bridge\n"
-            "assert not calls, f'Subprocess spawned on import: {calls}'\n"
+            "acdso.physics.root6_bridge.detect_root6_environment(probe_external=False)\n"
+            "acdso.physics.nuisance_bridge.detect_nuisance_environment(probe_external=False)\n"
+            "assert not calls, f'Subprocess spawned on import/default detect: {calls}'\n"
         )
         env = os.environ.copy()
         env["PYTHONDONTWRITEBYTECODE"] = "1"
