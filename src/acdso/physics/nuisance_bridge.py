@@ -35,7 +35,7 @@ import subprocess
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple, Union
+from typing import Any, Dict, List, Literal, Mapping, Optional, Sequence, Tuple, Union
 from xml.sax.saxutils import escape as xml_escape
 
 import numpy as np
@@ -916,7 +916,7 @@ def parse_nuiscomp_root_output(nuiscomp_root: Path) -> Dict[str, Any]:
                         else np.maximum(0.1 * np.abs(d_2d), 1e-45)
                     )
                     # Determine whether *_COV uses C-order (x-major) or F-order (y-major) flattening
-                    flat_order = "C"
+                    flat_order: Literal["C", "F"] = "C"
                     if cov_candidate_np is not None and cov_candidate_np.shape == (d_2d.size, d_2d.size):
                         diag_c = np.diag(cov_candidate_np)
                         e_c = d_err_2d.ravel(order="C") ** 2
