@@ -38,6 +38,13 @@ from flask import Flask, Response, jsonify, render_template, request, send_file,
 from werkzeug.exceptions import HTTPException
 from werkzeug.utils import secure_filename
 
+from .auto_config import (
+    FolderDataset,
+    auto_configure_folder,
+    auto_configure_upload,
+    scan_folder_dataset,
+)
+
 # src/acdso/webui/app.py -> src/acdso/webui -> src/acdso -> src -> <repo root>
 REPO_ROOT = Path(__file__).resolve().parents[3]
 RUNNER = REPO_ROOT / "run_acdso.py"
@@ -133,8 +140,52 @@ FLAGS: tuple[Flag, ...] = (
             "survival",
             "recommender",
             "transfer",
+            "physics",
         ),
         group="Target", tier="core",
+    ),
+    # --- Physics / HEP ---------------------------------------------------
+    Flag(
+        "dataset_dir", "--dataset-dir", "text", "Dataset folder",
+        "Local folder path for multi-file Physics/HEP or scientific workflows.",
+        default=None, group="Physics / HEP", tier="core",
+    ),
+    Flag(
+        "physics_mode", "--physics-mode", "choice", "Physics workflow",
+        "Scientific/HEP physics workflow mode (auto, minerva_hep, unfolding_wiener_svd, symbolic, uncertainty, pinn, dimensional_audit).",
+        default="auto",
+        choices=(
+            "auto",
+            "minerva_hep",
+            "unfolding_wiener_svd",
+            "symbolic",
+            "uncertainty",
+            "pinn",
+            "dimensional_audit",
+        ),
+        group="Physics / HEP", tier="core",
+    ),
+    Flag(
+        "unfolding", "--unfolding", "choice", "Primary unfolding",
+        "Primary HEP cross-section unfolding algorithm (Wiener-SVD + A_C default).",
+        default="wiener_svd",
+        choices=("wiener_svd", "dagostini", "matrix_inversion"),
+        group="Physics / HEP", tier="core",
+    ),
+    Flag(
+        "plots", "--plots", "bool", "Generate plots",
+        "Generate publication-quality PNG figures alongside Physics/HEP reports.",
+        default=False, group="Physics / HEP", tier="core",
+    ),
+    Flag(
+        "lean_audit", "--lean-audit", "bool", "Lean 4 proof audit",
+        "Run scoped Lean 4 formal proof verification (lean/AcdsoFormal/Physics.lean).",
+        default=False, group="Physics / HEP", tier="advanced",
+    ),
+    Flag(
+        "gate0_advisory", "--gate0-advisory", "bool", "Gate 0 advisory",
+        "Treat Gate 0 topic clearance as advisory while keeping Gates 1 & 2 fail-closed blinded.",
+        default=False, group="Physics / HEP", tier="advanced",
     ),
     # --- Columns & Grouping ----------------------------------------------
     Flag(
@@ -432,6 +483,7 @@ class Upload:
     predictable_columns: list[str] = field(default_factory=list)
     excluded_columns: dict[str, dict[str, str]] = field(default_factory=dict)
     needs_inspect: bool = False
+    is_local: bool = False
     suggest_target_cache: dict[str, Any] | None = None
     horizon_cache: dict[tuple[str, str], dict[str, Any]] = field(default_factory=dict)
 
@@ -440,6 +492,8 @@ class Upload:
             "upload_id": self.id,
             "filename": self.original_name,
             "stored_as": self.path.name,
+            "is_local": self.is_local,
+            "local_path": str(self.path) if self.is_local else None,
             "size_bytes": self.size_bytes,
             "uploaded_at": self.uploaded_at,
             "columns": self.columns,
@@ -736,6 +790,65 @@ def _save_upload_index(upload_dir: Path, uploads: dict[str, Upload] | list[Uploa
         values = list(uploads.values()) if isinstance(uploads, dict) else list(uploads)
         ordered = sorted(values, key=lambda u: u.uploaded_at, reverse=True)[:MAX_PERSISTED_UPLOADS]
         payload = [u.to_summary_dict(include_preview=True) for u in ordered]
+        try:
+            tmp_path.write_text(json.dumps(payload, default=str), encoding="utf-8")
+            os.replace(tmp_path, index_path)
+        finally:
+            tmp_path.unlink(missing_ok=True)
+
+
+_FOLDER_INDEX_LOCK = threading.Lock()
+
+
+def _load_folder_index(upload_dir: Path) -> dict[str, FolderDataset]:
+    """Load persisted folder dataset registrations from ``.folders_index.json``."""
+    records: dict[str, FolderDataset] = {}
+    if not upload_dir.is_dir():
+        return records
+    index_path = upload_dir / ".folders_index.json"
+    if not index_path.is_file():
+        return records
+    try:
+        raw = json.loads(index_path.read_text(encoding="utf-8"))
+        items = raw if isinstance(raw, list) else raw.get("folders", [])
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            fid = str(item.get("folder_id") or "").strip()
+            raw_p = str(item.get("path") or "").strip()
+            if not fid or not raw_p:
+                continue
+            p = Path(raw_p)
+            if not p.is_dir():
+                continue
+            records[fid] = FolderDataset(
+                id=fid,
+                path=p,
+                name=str(item.get("name") or p.name or raw_p),
+                source=str(item.get("source") or "local"),
+                loaded_at=float(item.get("loaded_at") or time.time()),
+                total_files=int(item.get("total_files") or 0),
+                total_bytes=int(item.get("total_bytes") or 0),
+                by_extension=dict(item.get("by_extension") or {}),
+                subdirs=list(item.get("subdirs") or []),
+                dataset_kind=str(item.get("dataset_kind") or "generic_folder"),
+                loadable_files=list(item.get("loadable_files") or []),
+                truncated=bool(item.get("truncated", False)),
+            )
+    except Exception:
+        pass
+    return records
+
+
+def _save_folder_index(upload_dir: Path, folders: dict[str, FolderDataset] | list[FolderDataset]) -> None:
+    """Persist up to ``MAX_PERSISTED_UPLOADS`` folder records atomically."""
+    upload_dir.mkdir(parents=True, exist_ok=True)
+    index_path = upload_dir / ".folders_index.json"
+    tmp_path = upload_dir / f".folders_index.{uuid.uuid4().hex[:8]}.tmp"
+    with _FOLDER_INDEX_LOCK:
+        values = list(folders.values()) if isinstance(folders, dict) else list(folders)
+        ordered = sorted(values, key=lambda f: f.loaded_at, reverse=True)[:MAX_PERSISTED_UPLOADS]
+        payload = [f.to_dict() for f in ordered]
         try:
             tmp_path.write_text(json.dumps(payload, default=str), encoding="utf-8")
             os.replace(tmp_path, index_path)
@@ -1213,11 +1326,17 @@ def _json_dict_payload() -> tuple[dict[str, Any] | None, tuple[Any, int] | None]
     return data, None
 
 
-def build_argv(payload: dict[str, Any], data_file: Path | None) -> list[str]:
+def build_argv(
+    payload: dict[str, Any],
+    data_file: Path | None,
+    dataset_dir: Path | None = None,
+) -> list[str]:
     """Translate a form payload into a ``run_acdso.py`` command line."""
     argv = [sys.executable, "-u", str(RUNNER)]
 
-    if data_file is not None:
+    if dataset_dir is not None:
+        argv += ["--dataset-dir", str(dataset_dir)]
+    elif data_file is not None:
         argv += ["--file", str(data_file)]
 
     raw_task = payload.get("task")
@@ -1227,12 +1346,30 @@ def build_argv(payload: dict[str, Any], data_file: Path | None) -> list[str]:
         task_norm = raw_task.strip().lower()
     else:
         task_norm = "auto"
+    if dataset_dir is not None and task_norm == "auto":
+        task_norm = "physics"
+
+    _physics_only_flags = {"physics_mode", "unfolding", "plots", "lean_audit", "gate0_advisory"}
+    _non_physics_defaults = {"autonomous", "skip_benchmark", "horizon", "time_budget"}
 
     for flag in FLAGS:
         value = payload.get(flag.name)
 
+        if flag.name == "dataset_dir":
+            if dataset_dir is not None:
+                continue
+            if task_norm != "physics":
+                continue
+        if flag.name in _physics_only_flags and task_norm != "physics":
+            continue
+        if task_norm == "physics" and flag.name in _non_physics_defaults:
+            continue
         if flag.name in ("predict", "target") and task_norm in ("clustering", "anomaly", "recommender"):
             continue
+        if flag.name in ("predict", "target") and task_norm == "physics" and dataset_dir is not None:
+            continue
+        if flag.name == "task" and task_norm == "physics" and value in (None, "", "auto"):
+            value = "physics"
 
         if flag.kind == "bool":
             if bool(value):
@@ -1553,7 +1690,14 @@ def _strip_heavy_report_blobs(obj: Any) -> Any:
 
 def _summarize_json_report(rel: str, data: dict[str, Any]) -> dict[str, Any]:
     cleaned = _sanitize_json_value(_strip_heavy_report_blobs(data))
-    if "target_reports" in cleaned or (
+    if (
+        cleaned.get("kind") == "physics"
+        or cleaned.get("task") == "physics"
+        or "wiener_svd_benchmark" in cleaned
+        or "gate_runner" in cleaned
+    ):
+        kind = "physics"
+    elif "target_reports" in cleaned or (
         "models" in cleaned and isinstance(cleaned.get("models"), dict) and "phase_results" not in cleaned
     ):
         kind = "multi_target"
@@ -1724,6 +1868,27 @@ def _summarize_json_report(rel: str, data: dict[str, Any]) -> dict[str, Any]:
         "nlp": cleaned.get("nlp"),
         "specialized": cleaned.get("specialized"),
         "scale": cleaned.get("scale"),
+        "physics": (
+            {
+                "physics_mode": cleaned.get("physics_mode"),
+                "unfolding": cleaned.get("unfolding"),
+                "dataset_dir": cleaned.get("dataset_dir"),
+                "inventory": cleaned.get("inventory"),
+                "flux_analysis": cleaned.get("flux_analysis"),
+                "channels_analysis": cleaned.get("channels_analysis"),
+                "higher_resonance_analysis": cleaned.get("higher_resonance_analysis"),
+                "root_opendata_audit": cleaned.get("root_opendata_audit"),
+                "wiener_svd_benchmark": cleaned.get("wiener_svd_benchmark"),
+                "single_file_results": cleaned.get("single_file_results"),
+                "lean_formal_audit": cleaned.get("lean_formal_audit"),
+                "gate_runner": cleaned.get("gate_runner"),
+                "figures": cleaned.get("figures"),
+                "markdown_report_path": cleaned.get("markdown_report_path"),
+                "html_report_path": cleaned.get("html_report_path"),
+            }
+            if kind == "physics"
+            else None
+        ),
     })
 
 
@@ -1806,6 +1971,8 @@ def create_app() -> Flask:
     manager = JobManager()
     uploads_lock = threading.Lock()
     uploads: dict[str, Upload] = _load_upload_index(UPLOAD_DIR)
+    folders_lock = threading.Lock()
+    folders: dict[str, FolderDataset] = _load_folder_index(UPLOAD_DIR)
 
     def _get_upload(raw_id: Any) -> Upload | None:
         if not isinstance(raw_id, str) or not raw_id:
@@ -1816,6 +1983,19 @@ def create_app() -> Flask:
     def _snapshot_uploads() -> list[Upload]:
         with uploads_lock:
             return list(uploads.values())
+
+    def _get_folder(raw_id: Any) -> FolderDataset | None:
+        if not isinstance(raw_id, str) or not raw_id:
+            return None
+        with folders_lock:
+            return folders.get(raw_id)
+
+    def _snapshot_folders() -> list[FolderDataset]:
+        with folders_lock:
+            return list(folders.values())
+
+    def _lean_dir_available() -> bool:
+        return (REPO_ROOT / "lean" / "AcdsoFormal").is_dir()
 
     def _ensure_inspected(record: Upload) -> Upload:
         if record.needs_inspect or not record.columns:
@@ -1945,6 +2125,270 @@ def create_app() -> Flask:
             return jsonify(error=f"Could not update upload index: {exc}"), 500
 
         return jsonify(record.to_summary_dict(include_preview=True))
+
+    @app.get("/api/folders")
+    def list_folders():
+        ordered = sorted(_snapshot_folders(), key=lambda f: f.loaded_at, reverse=True)
+        existing = [f for f in ordered if f.path.is_dir()]
+        return jsonify(folders=[f.to_dict() for f in existing[:MAX_PERSISTED_UPLOADS]])
+
+    @app.get("/api/folders/<folder_id>")
+    def get_folder(folder_id: str):
+        rec = _get_folder(folder_id)
+        if rec is None or not rec.path.is_dir():
+            return jsonify(error="Folder not found"), 404
+        cfg = auto_configure_folder(rec, lean_available=_lean_dir_available())
+        return jsonify({**rec.to_dict(), "auto_config": cfg})
+
+    @app.post("/api/pick-folder")
+    def pick_folder():
+        """Open a native OS folder selection dialog via isolated tkinter subprocess."""
+        helper = (
+            "import tkinter as tk\n"
+            "from tkinter import filedialog\n"
+            "root = tk.Tk()\n"
+            "root.withdraw()\n"
+            "try:\n"
+            "    root.attributes('-topmost', True)\n"
+            "except Exception:\n"
+            "    pass\n"
+            "sel = filedialog.askdirectory(title='Select ACDSO Dataset Folder')\n"
+            "root.destroy()\n"
+            "print(sel or '')\n"
+        )
+        try:
+            proc = subprocess.run(
+                [sys.executable, "-c", helper],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=120,
+                check=False,
+            )
+        except subprocess.TimeoutExpired:
+            return jsonify(error="Folder picker timed out; paste the folder path directly instead."), 408
+        except Exception as exc:  # noqa: BLE001
+            return jsonify(error=f"Native folder picker unavailable: {exc}"), 501
+
+        if proc.returncode != 0:
+            err_txt = (proc.stderr or proc.stdout or "").strip()
+            return jsonify(
+                error=f"Native OS folder picker unavailable in this session ({err_txt[:160]}). Paste a folder path or use Upload Folder."
+            ), 501
+
+        chosen = (proc.stdout or "").strip().splitlines()
+        selected_path = chosen[-1].strip() if chosen else ""
+        if not selected_path:
+            return jsonify(path="", cancelled=True)
+        return jsonify(path=selected_path, cancelled=False)
+
+    @app.post("/api/load-folder")
+    def load_folder():
+        """Inspect a local directory in-place (zero-copy) for Physics/HEP or multi-file datasets."""
+        payload, err_resp = _json_dict_payload()
+        if err_resp is not None:
+            return err_resp
+        assert payload is not None
+
+        raw_path = payload.get("path")
+        if not isinstance(raw_path, str) or not raw_path.strip():
+            return jsonify(error="Enter a local folder path (e.g. C:\\dataset\\minerva)."), 400
+        cleaned_raw = raw_path.strip().strip('"').strip("'")
+        if "\x00" in cleaned_raw:
+            return jsonify(error="Folder path contains invalid NUL byte."), 400
+        try:
+            target_dir = Path(cleaned_raw).expanduser().resolve()
+        except OSError as exc:
+            return jsonify(error=f"Invalid folder path: {exc}"), 400
+        if not target_dir.is_dir():
+            return jsonify(error=f"Folder not found: {cleaned_raw}"), 400
+
+        try:
+            folder_rec = scan_folder_dataset(
+                target_dir,
+                source="local",
+                allowed_suffixes=ALLOWED_SUFFIXES,
+            )
+        except Exception as exc:  # noqa: BLE001
+            return jsonify(error=f"Could not inspect folder: {exc}"), 400
+
+        with folders_lock:
+            folders[folder_rec.id] = folder_rec
+            snap = list(folders.values())
+        try:
+            _save_folder_index(UPLOAD_DIR, snap)
+        except OSError:
+            pass
+
+        cfg = auto_configure_folder(folder_rec, lean_available=_lean_dir_available())
+        return jsonify({**folder_rec.to_dict(), "auto_config": cfg})
+
+    @app.post("/api/upload-folder")
+    def upload_folder():
+        """Accept browser directory upload (<input type='file' webkitdirectory multiple>)."""
+        files = request.files.getlist("files") or request.files.getlist("file")
+        if not files:
+            return jsonify(error="No files provided in folder upload."), 400
+        rel_paths = request.form.getlist("paths")
+        folder_id = uuid.uuid4().hex[:12]
+
+        # Derive clean root folder name from first relative path
+        first_rel = (rel_paths[0] if rel_paths else (files[0].filename or "folder")).replace("\\", "/")
+        top_seg = first_rel.split("/")[0] if "/" in first_rel else Path(first_rel).stem
+        safe_top = re.sub(r"[^A-Za-z0-9_-]+", "_", top_seg).strip("_-")[:32] or "folder"
+        dest_root = (UPLOAD_DIR / f"folder_{safe_top}_{folder_id}").resolve()
+        dest_root.mkdir(parents=True, exist_ok=True)
+
+        saved_count = 0
+        try:
+            for idx, fobj in enumerate(files):
+                if not fobj or not fobj.filename:
+                    continue
+                raw_rel = (rel_paths[idx] if idx < len(rel_paths) else fobj.filename) or fobj.filename
+                norm_rel = raw_rel.replace("\\", "/").lstrip("/")
+                if "\x00" in norm_rel or re.match(r"^[A-Za-z]:", norm_rel):
+                    continue
+                parts = [
+                    secure_filename(seg)
+                    for seg in norm_rel.split("/")
+                    if seg and seg not in (".", "..")
+                ]
+                parts = [p for p in parts if p]
+                if not parts:
+                    continue
+                # Strip redundant top-level folder prefix so subdir hierarchy stays clean
+                if len(parts) > 1 and parts[0].lower() == secure_filename(top_seg).lower():
+                    rel_parts = parts[1:]
+                else:
+                    rel_parts = parts
+                target_file = (dest_root / Path(*rel_parts)).resolve()
+                if dest_root not in target_file.parents:
+                    continue
+                if len(str(target_file)) >= 248:
+                    # Shorten nested path safely under Windows MAX_PATH
+                    target_file = (dest_root / f"f{idx}_{secure_filename(rel_parts[-1])}").resolve()
+                target_file.parent.mkdir(parents=True, exist_ok=True)
+                fobj.save(target_file)
+                saved_count += 1
+        except OSError as exc:
+            return jsonify(error=f"Could not save uploaded folder: {exc}"), 500
+
+        if saved_count == 0:
+            return jsonify(error="No valid files found in uploaded folder."), 400
+
+        folder_rec = scan_folder_dataset(
+            dest_root,
+            source="uploaded",
+            folder_id=folder_id,
+            display_name=top_seg or safe_top,
+            allowed_suffixes=ALLOWED_SUFFIXES,
+        )
+        with folders_lock:
+            folders[folder_rec.id] = folder_rec
+            snap = list(folders.values())
+        try:
+            _save_folder_index(UPLOAD_DIR, snap)
+        except OSError:
+            pass
+
+        cfg = auto_configure_folder(folder_rec, lean_available=_lean_dir_available())
+        return jsonify({**folder_rec.to_dict(), "auto_config": cfg})
+
+    @app.post("/api/load-local-file")
+    def load_local_file():
+        """Load a single file from an already-registered folder (zero-copy, traversal-confined)."""
+        payload, err_resp = _json_dict_payload()
+        if err_resp is not None:
+            return err_resp
+        assert payload is not None
+
+        fid = payload.get("folder_id")
+        rel_raw = payload.get("relative_path")
+        folder_rec = _get_folder(fid)
+        if folder_rec is None or not folder_rec.path.is_dir():
+            return jsonify(error="Unknown folder -- load the folder first."), 400
+        if not isinstance(rel_raw, str) or not rel_raw.strip():
+            return jsonify(error="Missing relative_path."), 400
+        if "\x00" in rel_raw:
+            return jsonify(error="Invalid relative_path."), 400
+        norm_rel = rel_raw.replace("\\", "/").strip()
+        if (
+            rel_raw.startswith(("\\\\", "//"))
+            or norm_rel.startswith("/")
+            or re.match(r"^[A-Za-z]:", norm_rel)
+            or ".." in [p for p in norm_rel.split("/") if p]
+        ):
+            return jsonify(error="File path escapes the loaded folder."), 403
+
+        base = folder_rec.path.resolve()
+        target = (base / norm_rel).resolve()
+        if target == base or base not in target.parents:
+            return jsonify(error="File path escapes the loaded folder."), 403
+        if not target.is_file():
+            return jsonify(error="File not found inside loaded folder."), 404
+        if target.suffix.lower() not in ALLOWED_SUFFIXES:
+            return jsonify(error=f"Unsupported file type {target.suffix.lower() or '(none)'}."), 400
+
+        upload_id = uuid.uuid4().hex[:12]
+        record = Upload(
+            id=upload_id,
+            path=target,
+            original_name=norm_rel,
+            columns=[],
+            rows=None,
+            preview=[],
+            size_bytes=int(target.stat().st_size),
+            uploaded_at=time.time(),
+            needs_inspect=True,
+            is_local=True,
+        )
+        try:
+            _inspect_upload_record(record)
+        except Exception as exc:  # noqa: BLE001
+            return jsonify(error=f"Could not read the file: {exc}"), 400
+
+        with uploads_lock:
+            uploads[upload_id] = record
+
+        try:
+            sample = _read_frame(record.path, nrows=1000)
+        except Exception:
+            sample = None
+        cfg = auto_configure_upload(record, sample_frame=sample, lean_available=_lean_dir_available())
+        return jsonify({**record.to_summary_dict(include_preview=True), "auto_config": cfg})
+
+    @app.post("/api/auto-configure")
+    def auto_configure_route():
+        """Auto-generate optimal ACDSO CLI flags based on the loaded file or folder."""
+        payload, err_resp = _json_dict_payload()
+        if err_resp is not None:
+            return err_resp
+        assert payload is not None
+
+        folder_id = payload.get("folder_id")
+        upload_id = payload.get("upload_id")
+
+        if isinstance(folder_id, str) and folder_id.strip():
+            folder_rec = _get_folder(folder_id.strip())
+            if folder_rec is None or not folder_rec.path.is_dir():
+                return jsonify(error="Loaded folder not found."), 404
+            return jsonify(auto_configure_folder(folder_rec, lean_available=_lean_dir_available()))
+
+        if isinstance(upload_id, str) and upload_id.strip():
+            record = _get_upload(upload_id.strip())
+            if record is None or not record.path.is_file():
+                return jsonify(error="Upload not found."), 404
+            try:
+                _ensure_inspected(record)
+                sample = _read_frame(record.path, nrows=1000)
+            except Exception:
+                sample = None
+            return jsonify(
+                auto_configure_upload(record, sample_frame=sample, lean_available=_lean_dir_available())
+            )
+
+        return jsonify(error="Load a dataset file or folder first to auto-create CLI flags."), 400
 
     @app.post("/api/forecast")
     def forecast():
@@ -2224,13 +2668,18 @@ def create_app() -> Flask:
             return jsonify(error="upload_id must be a string"), 400
         upload_id = raw_upload_id
 
+        raw_folder_id = payload.get("folder_id")
+        if raw_folder_id is not None and not isinstance(raw_folder_id, str):
+            return jsonify(error="folder_id must be a string"), 400
+        folder_id = raw_folder_id
+
         run_all_demos = bool(payload.get("all"))
         standalone_no_file = bool(
             payload.get("v3")
             or payload.get("policy")
             or payload.get("timeseries")
             or payload.get("decision")
-            or (payload.get("benchmark") and not upload_id)
+            or (payload.get("benchmark") and not upload_id and not folder_id)
         )
 
         raw_task = payload.get("task")
@@ -2299,8 +2748,26 @@ def create_app() -> Flask:
             return jsonify(error=str(exc)), 400
 
         data_file: Path | None = None
+        dataset_dir: Path | None = None
         record = None
-        if upload_id:
+        if folder_id:
+            frec = _get_folder(folder_id)
+            if frec is None or not frec.path.is_dir():
+                return jsonify(error="Unknown folder -- re-load the folder first."), 400
+            dataset_dir = frec.path
+            if task_norm == "auto":
+                task_norm = "physics"
+        elif isinstance(payload.get("dataset_dir"), str) and payload.get("dataset_dir", "").strip() and not upload_id:
+            raw_dd = payload["dataset_dir"].strip()
+            if "\x00" in raw_dd:
+                return jsonify(error="Dataset folder path contains invalid NUL byte."), 400
+            dd_path = Path(raw_dd).expanduser().resolve()
+            if not dd_path.is_dir():
+                return jsonify(error=f"Dataset folder not found: {raw_dd}"), 400
+            dataset_dir = dd_path
+            if task_norm == "auto":
+                task_norm = "physics"
+        elif upload_id:
             record = _get_upload(upload_id)
             if record is None or not record.path.is_file():
                 return jsonify(error="Unknown upload -- re-upload the file"), 400
@@ -2308,14 +2775,14 @@ def create_app() -> Flask:
         elif not run_all_demos and not standalone_no_file:
             return (
                 jsonify(
-                    error="Upload a data file, or select a built-in demo mode to run without one."
+                    error="Upload a data file, load a dataset folder, or select a built-in demo mode to run without one."
                 ),
                 400,
             )
 
         has_target = bool(roles["predict"] or roles["target"])
-        if data_file is not None and not run_all_demos and not standalone_no_file:
-            if task_norm in ("clustering", "anomaly"):
+        if (data_file is not None or dataset_dir is not None) and not run_all_demos and not standalone_no_file:
+            if task_norm in ("clustering", "anomaly", "physics"):
                 pass
             elif task_norm == "survival":
                 target_cols_comb = roles["predict"] or roles["target"]
@@ -2336,7 +2803,7 @@ def create_app() -> Flask:
             except Exception as exc:  # noqa: BLE001
                 return jsonify(error=f"Could not read the uploaded file: {exc}"), 400
 
-            if any(roles.values()):
+            if any(roles.values()) and task_norm != "physics":
                 try:
                     frame = _read_frame(record.path, nrows=2000)
                 except Exception as exc:  # noqa: BLE001
@@ -2354,7 +2821,7 @@ def create_app() -> Flask:
                     )
 
         try:
-            argv = build_argv(payload, data_file)
+            argv = build_argv(payload, data_file, dataset_dir=dataset_dir)
         except (ValueError, TypeError) as exc:
             return jsonify(error=f"Invalid option: {exc}"), 400
 

@@ -555,21 +555,34 @@ def _select_scalar_root_branches(tree_obj: Any) -> Optional[List[str]]:
     return None
 
 
-def list_root_keys(filepath: Union[str, Path]) -> List[Dict[str, Any]]:
-    """Inspect all top-level keys (TTrees, TH1/TH2 histograms, matrices) in a CERN ROOT file."""
+def _is_remote_root_uri(path_str: str) -> bool:
+    return path_str.startswith(("root://", "http://", "https://", "s3://", "gs://"))
+
+
+def _resolve_open_root_target(filepath: Union[str, Path]) -> str:
+    """Resolve a local ROOT path or remote URI (root://, https://, etc.) for uproot.open."""
+    raw = str(filepath)
+    if _is_remote_root_uri(raw):
+        return raw
     path = Path(filepath)
     if not path.is_file():
         raise FileNotFoundError(f"ROOT file not found: {path}")
+    return str(path)
+
+
+def list_root_keys(filepath: Union[str, Path]) -> List[Dict[str, Any]]:
+    """Inspect all top-level keys (TTrees, TH1/TH2 histograms, matrices) in a CERN ROOT file."""
+    target = _resolve_open_root_target(filepath)
     try:
         uproot: Any = importlib.import_module("uproot")
     except ImportError as exc:
         raise ImportError(
-            f"Cannot inspect CERN ROOT file '{path}': 'uproot' is not installed. "
+            f"Cannot inspect CERN ROOT file '{target}': 'uproot' is not installed. "
             "Install optional physics extras: pip install acdso[physics] (uproot)."
         ) from exc
 
     summary: List[Dict[str, Any]] = []
-    with uproot.open(str(path)) as rf:
+    with uproot.open(target) as rf:
         for key in rf.keys():
             obj = rf[key]
             classname = str(getattr(obj, "classname", type(obj).__name__))
@@ -614,22 +627,21 @@ def load_root_table(
     or falls back to the first ``TH1``/``TH2`` histogram (converting bin edges, contents,
     and uncertainties into tabular columns). For ``TTree`` files containing jagged vector
     branches, scalar 1D branches are auto-selected unless explicit ``branches`` are passed.
+    Supports both local file paths and remote ``root://`` / ``https://`` URIs.
     """
-    path = Path(filepath)
-    if not path.is_file():
-        raise FileNotFoundError(f"ROOT file not found: {path}")
+    target = _resolve_open_root_target(filepath)
     try:
         uproot: Any = importlib.import_module("uproot")
     except ImportError as exc:
         raise ImportError(
-            f"Cannot read CERN ROOT file '{path}': 'uproot' is not installed. "
+            f"Cannot read CERN ROOT file '{target}': 'uproot' is not installed. "
             "Install optional physics extras: pip install acdso[physics] (uproot)."
         ) from exc
 
-    with uproot.open(str(path)) as rf:
+    with uproot.open(target) as rf:
         keys = list(rf.keys())
         if not keys:
-            raise ValueError(f"ROOT file '{path}' contains no keys/TTrees.")
+            raise ValueError(f"ROOT file '{target}' contains no keys/TTrees.")
 
         if tree is not None:
             target_key = tree
@@ -650,8 +662,20 @@ def load_root_table(
 
         obj = rf[target_key]
         if _is_root_ttree(obj):
-            exprs = list(branches) if branches is not None else _select_scalar_root_branches(obj)
-            df_root = obj.arrays(expressions=exprs, entry_stop=entry_stop, library="pd")
+            if branches is not None:
+                branch_set = {str(b) for b in branches}
+
+                def _branch_filter(bn: str, _s: Set[str] = branch_set) -> bool:
+                    return str(bn) in _s
+
+                df_root = obj.arrays(
+                    filter_name=_branch_filter,
+                    entry_stop=entry_stop,
+                    library="pd",
+                )
+            else:
+                exprs = _select_scalar_root_branches(obj)
+                df_root = obj.arrays(expressions=exprs, entry_stop=entry_stop, library="pd")
             if isinstance(df_root, pd.DataFrame):
                 return _normalize_df_endianness(df_root)
             return _normalize_df_endianness(pd.DataFrame(df_root))
@@ -660,13 +684,9 @@ def load_root_table(
             return _root_hist_to_dataframe(obj)
 
         raise ValueError(
-            f"ROOT object '{target_key}' in '{path}' ({getattr(obj, 'classname', type(obj).__name__)}) "
+            f"ROOT object '{target_key}' in '{target}' ({getattr(obj, 'classname', type(obj).__name__)}) "
             "is neither a TTree nor a 1D/2D histogram (TH1/TH2)."
         )
-
-
-def _is_remote_root_uri(path_str: str) -> bool:
-    return path_str.startswith(("root://", "http://", "https://", "s3://", "gs://"))
 
 
 def _branch_jagged_metadata(branch: Any) -> Tuple[bool, str, str]:
@@ -762,24 +782,22 @@ def inspect_root_branches(
     pattern: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Inspect branch names, C++ typenames, jaggedness, and sizes in a ROOT TTree without loading data."""
-    path = Path(filepath)
-    if not path.is_file():
-        raise FileNotFoundError(f"ROOT file not found: {path}")
+    target = _resolve_open_root_target(filepath)
     try:
         uproot: Any = importlib.import_module("uproot")
     except ImportError as exc:
         raise ImportError(
-            f"Cannot inspect CERN ROOT file '{path}': 'uproot' is not installed. "
+            f"Cannot inspect CERN ROOT file '{target}': 'uproot' is not installed. "
             "Install optional physics extras: pip install acdso[physics] (uproot, awkward)."
         ) from exc
 
     regex = re.compile(pattern, re.IGNORECASE) if pattern is not None else None
 
-    with uproot.open(str(path)) as rf:
-        target_tree = str(tree) if tree is not None else _pick_default_root_tree(rf, str(path))
+    with uproot.open(target) as rf:
+        target_tree = str(tree) if tree is not None else _pick_default_root_tree(rf, target)
         obj = rf[target_tree]
         if not _is_root_ttree(obj):
-            raise ValueError(f"ROOT object '{target_tree}' in '{path}' is not a TTree.")
+            raise ValueError(f"ROOT object '{target_tree}' in '{target}' is not a TTree.")
         num_entries = int(getattr(obj, "num_entries", 0))
         branches_info: List[Dict[str, Any]] = []
         n_scalar = 0
@@ -817,7 +835,7 @@ def inspect_root_branches(
             )
 
     return {
-        "filepath": str(path),
+        "filepath": target,
         "tree": target_tree,
         "num_entries": num_entries,
         "num_branches": len(branches_info),
@@ -840,7 +858,7 @@ def audit_root_tree_branches(
     Parameters
     ----------
     filepath:
-        Path to a CERN ROOT file containing a ``TTree``.
+        Path or remote URI to a CERN ROOT file containing a ``TTree``.
     required_branches:
         Either a list of exact required branch names, or a mapping
         ``{logical_name: [candidate_branch_1, candidate_branch_2, ...]}`` allowing
@@ -853,9 +871,7 @@ def audit_root_tree_branches(
         Numeric placeholder values (e.g. ``-9999.0``) excluded when checking whether
         a branch carries populated physics values.
     """
-    path = Path(filepath)
-    if not path.is_file():
-        raise FileNotFoundError(f"ROOT file not found: {path}")
+    target = _resolve_open_root_target(filepath)
     if isinstance(sample_entries, bool) or int(sample_entries) < 0:
         raise ValueError(f"sample_entries must be a non-negative integer, got {sample_entries!r}.")
 
@@ -863,7 +879,7 @@ def audit_root_tree_branches(
         uproot: Any = importlib.import_module("uproot")
     except ImportError as exc:
         raise ImportError(
-            f"Cannot audit CERN ROOT file '{path}': 'uproot' is not installed. "
+            f"Cannot audit CERN ROOT file '{target}': 'uproot' is not installed. "
             "Install optional physics extras: pip install acdso[physics] (uproot, awkward)."
         ) from exc
 
@@ -881,11 +897,11 @@ def audit_root_tree_branches(
             b_str = str(b)
             spec_map[b_str] = [b_str]
 
-    with uproot.open(str(path)) as rf:
-        target_tree = str(tree) if tree is not None else _pick_default_root_tree(rf, str(path))
+    with uproot.open(target) as rf:
+        target_tree = str(tree) if tree is not None else _pick_default_root_tree(rf, target)
         obj = rf[target_tree]
         if not _is_root_ttree(obj):
-            raise ValueError(f"ROOT object '{target_tree}' in '{path}' is not a TTree.")
+            raise ValueError(f"ROOT object '{target_tree}' in '{target}' is not a TTree.")
         num_entries = int(getattr(obj, "num_entries", 0))
         available_names = {str(k) for k in obj.keys()}
 
@@ -1080,7 +1096,7 @@ def audit_root_tree_branches(
 
     return {
         "passed": len(missing) == 0 and len(unpopulated) == 0,
-        "filepath": str(path),
+        "filepath": target,
         "tree": target_tree,
         "num_entries": num_entries,
         "sample_entries": min(int(sample_entries), num_entries),
@@ -1578,6 +1594,267 @@ def flatten_jagged_chunk(
     return _normalize_df_endianness(pd.DataFrame(out_cols))
 
 
+def read_root_meta_pot(
+    filepaths: Union[str, Path, Sequence[Union[str, Path]]],
+    *,
+    meta_tree: str = "Meta",
+) -> Dict[str, Any]:
+    """Aggregate ``POT_Used``, ``POT_Total``, and finite Meta scalars across local or remote ROOT files."""
+    try:
+        uproot: Any = importlib.import_module("uproot")
+    except ImportError as exc:
+        raise ImportError(
+            "Reading MINERvA Meta POT tree requires 'uproot'. "
+            "Install optional physics extras: pip install acdso[physics] (uproot)."
+        ) from exc
+
+    file_tree_map, _ = _resolve_root_file_tree_map(filepaths, meta_tree, uproot)
+    totals: Dict[str, float] = {"POT_Used": 0.0, "POT_Total": 0.0}
+    n_files_with_meta = 0
+    for f_path in file_tree_map:
+        with uproot.open(f_path) as rf:
+            matched_key = next(
+                (str(k) for k in rf.keys() if str(k).split(";", 1)[0] == meta_tree),
+                None,
+            )
+            if matched_key is None:
+                continue
+            obj = rf[matched_key]
+            if not _is_root_ttree(obj):
+                continue
+            n_files_with_meta += 1
+            arrs = obj.arrays(library="np")
+            for k_name, arr_val in arrs.items():
+                flat = np.asarray(arr_val, dtype=np.float64).ravel()
+                if flat.size > 0 and bool(np.isfinite(flat).all()):
+                    totals[str(k_name)] = totals.get(str(k_name), 0.0) + float(np.sum(flat))
+
+    return {
+        "meta_tree": meta_tree,
+        "n_files": len(file_tree_map),
+        "n_files_with_meta": n_files_with_meta,
+        **totals,
+    }
+
+
+def _classify_mc_tune_branches(reco_branches: Sequence[str]) -> Dict[str, Any]:
+    """Classify GENIE 2.12 base, systematic weights, flux CV weights, and MnvTune v1 branches."""
+    bset = {str(b) for b in reco_branches}
+    genie_base_present = {"mc_incomingE", "mc_intType", "mc_targetZ"}.issubset(bset)
+    genie_sys_weight_branches = sorted(
+        b
+        for b in bset
+        if b.lower().startswith("truth_genie_wgt") or "genie_wgt" in b.lower()
+    )
+    cv_flux_weight_branches = sorted(
+        b
+        for b in bset
+        if any(
+            tok in b.lower()
+            for tok in ("totalflux", "ppfx1_cvweight", "horncurrent_cvweight", "mc_cvweight_total")
+        )
+        and "totalxsec" not in b.lower()
+    )
+    cv_xsec_weight_branches = sorted(
+        b
+        for b in bset
+        if "totalxsec" in b.lower() or "xsec_cvweight" in b.lower()
+    )
+    mnvtune_weight_branches = sorted(
+        b
+        for b in bset
+        if any(
+            tok in b.lower()
+            for tok in ("wgt_flux_and_cv", "mnvtune", "rpa_wgt", "2p2h_wgt", "genie_cv_wgt")
+        )
+    )
+    return {
+        "genie_base_mc_present": bool(genie_base_present),
+        "mnvtune_v1_weights_present": len(mnvtune_weight_branches) > 0,
+        "mnvtune_v1_weight_branches": mnvtune_weight_branches,
+        "cv_flux_weight_branches": cv_flux_weight_branches,
+        "cv_xsec_weight_branches": cv_xsec_weight_branches,
+        "genie_sys_weight_branches": genie_sys_weight_branches,
+    }
+
+
+def inspect_minerva_anatuple(
+    filepath: Union[str, Path],
+    *,
+    reco_tree: str = "MasterAnaDev",
+    truth_tree: str = "Truth",
+    meta_tree: str = "Meta",
+) -> Dict[str, Any]:
+    """Inspect a MINERvA AnaTuple (local or remote) across ``MasterAnaDev``, ``Truth``, and ``Meta`` trees."""
+    target = _resolve_open_root_target(filepath)
+    try:
+        uproot: Any = importlib.import_module("uproot")
+    except ImportError as exc:
+        raise ImportError(
+            f"Cannot inspect MINERvA AnaTuple '{target}': 'uproot' is not installed. "
+            "Install optional physics extras: pip install acdso[physics] (uproot)."
+        ) from exc
+
+    with uproot.open(target) as rf:
+        keys_map = {str(k).split(";", 1)[0]: str(k) for k in rf.keys()}
+        resolved_reco = reco_tree if reco_tree in keys_map else _pick_default_root_tree(rf, target)
+
+        reco_obj = rf[keys_map.get(resolved_reco, resolved_reco)]
+        reco_entries = int(getattr(reco_obj, "num_entries", 0)) if _is_root_ttree(reco_obj) else 0
+        reco_branches = [str(b) for b in reco_obj.keys()] if _is_root_ttree(reco_obj) else []
+        reco_bset = set(reco_branches)
+
+        truth_present = truth_tree in keys_map and _is_root_ttree(rf[keys_map[truth_tree]])
+        truth_entries = int(getattr(rf[keys_map[truth_tree]], "num_entries", 0)) if truth_present else 0
+        truth_branches = (
+            [str(b) for b in rf[keys_map[truth_tree]].keys()] if truth_present else []
+        )
+
+        meta_present = meta_tree in keys_map and _is_root_ttree(rf[keys_map[meta_tree]])
+        meta_entries = int(getattr(rf[keys_map[meta_tree]], "num_entries", 0)) if meta_present else 0
+
+    meta_pot: Dict[str, Any] = (
+        read_root_meta_pot(target, meta_tree=meta_tree)
+        if meta_present
+        else {
+            "meta_tree": meta_tree,
+            "n_files": 1,
+            "n_files_with_meta": 0,
+            "POT_Used": 0.0,
+            "POT_Total": 0.0,
+        }
+    )
+
+    tune_info = _classify_mc_tune_branches(reco_branches)
+    is_mc = bool(tune_info["genie_base_mc_present"]) or truth_present or any(
+        b in reco_bset for b in ("mc_primFSLepton", "mc_FSPartPDG", "mc_vtx")
+    )
+
+    return {
+        "filepath": target,
+        "is_remote": _is_remote_root_uri(target),
+        "is_mc": bool(is_mc),
+        "genie_base_mc_present": bool(tune_info["genie_base_mc_present"]),
+        "mnvtune_v1_weights_present": bool(tune_info["mnvtune_v1_weights_present"]),
+        "mnvtune_v1_weight_branches": tune_info["mnvtune_v1_weight_branches"],
+        "cv_flux_weight_branches": tune_info["cv_flux_weight_branches"],
+        "cv_xsec_weight_branches": tune_info["cv_xsec_weight_branches"],
+        "genie_sys_weight_branches": tune_info["genie_sys_weight_branches"],
+        "reco_tree": {
+            "name": resolved_reco,
+            "present": True,
+            "num_entries": reco_entries,
+            "num_branches": len(reco_branches),
+        },
+        "truth_tree": {
+            "name": truth_tree,
+            "present": bool(truth_present),
+            "num_entries": truth_entries,
+            "num_branches": len(truth_branches),
+        },
+        "meta_tree": {
+            "name": meta_tree,
+            "present": bool(meta_present),
+            "num_entries": meta_entries,
+            "POT_Used": float(meta_pot.get("POT_Used", 0.0)),
+            "POT_Total": float(meta_pot.get("POT_Total", 0.0)),
+        },
+    }
+
+
+def iter_minerva_two_tree(
+    filepaths: Union[str, Path, Sequence[Union[str, Path]]],
+    *,
+    reco_tree: str = "MasterAnaDev",
+    truth_tree: str = "Truth",
+    meta_tree: str = "Meta",
+    reco_branches: Optional[Sequence[str]] = None,
+    truth_branches: Optional[Sequence[str]] = None,
+    step_size: Union[int, str] = "100 MB",
+    library: str = "ak",
+    entry_stop_reco: Optional[int] = None,
+    entry_stop_truth: Optional[int] = None,
+    max_chunks: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Open bounded-RAM branch-filtered streams for ``MasterAnaDev``, ``Truth``, and ``Meta`` trees.
+
+    Works uniformly for local files, glob patterns, file lists, and remote ``root://`` /
+    ``https://`` XRootD/WebDAV URIs. Returns a dictionary containing ``meta_pot``,
+    ``reco_tree``, ``truth_tree``, ``reco_stream``, and ``truth_stream`` (``None`` when
+    no ``Truth`` tree exists, such as DATA-only AnaTuples).
+    """
+    try:
+        uproot: Any = importlib.import_module("uproot")
+    except ImportError as exc:
+        raise ImportError(
+            "Two-tree MINERvA AnaTuple streaming requires 'uproot'. "
+            "Install optional physics extras: pip install acdso[physics] (uproot, awkward)."
+        ) from exc
+
+    file_map, resolved_reco = _resolve_root_file_tree_map(filepaths, reco_tree, uproot)
+    file_list = list(file_map.keys())
+    first_file = file_list[0]
+
+    has_truth = False
+    with uproot.open(first_file) as rf:
+        keys_map = {str(k).split(";", 1)[0]: str(k) for k in rf.keys()}
+        if resolved_reco not in keys_map:
+            resolved_reco = _pick_default_root_tree(rf, first_file)
+        if truth_tree in keys_map and _is_root_ttree(rf[keys_map[truth_tree]]):
+            has_truth = int(getattr(rf[keys_map[truth_tree]], "num_entries", 0)) > 0
+
+    meta_pot = read_root_meta_pot(file_list, meta_tree=meta_tree)
+
+    reco_filter: Optional[Any] = None
+    if reco_branches is not None:
+        r_set = {str(b) for b in reco_branches}
+
+        def _reco_fn(bname: str, _s: Set[str] = r_set) -> bool:
+            return str(bname) in _s
+
+        reco_filter = _reco_fn
+
+    reco_stream = iter_root_jagged(
+        file_list,
+        tree=resolved_reco,
+        filter_name=reco_filter,
+        step_size=step_size,
+        library=library,
+        entry_stop=entry_stop_reco,
+        max_chunks=max_chunks,
+    )
+
+    truth_stream: Optional[Iterator[Any]] = None
+    if has_truth:
+        truth_filter: Optional[Any] = None
+        if truth_branches is not None:
+            t_set = {str(b) for b in truth_branches}
+
+            def _truth_fn(bname: str, _s: Set[str] = t_set) -> bool:
+                return str(bname) in _s
+
+            truth_filter = _truth_fn
+
+        truth_stream = iter_root_jagged(
+            file_list,
+            tree=truth_tree,
+            filter_name=truth_filter,
+            step_size=step_size,
+            library=library,
+            entry_stop=entry_stop_truth,
+            max_chunks=max_chunks,
+        )
+
+    return {
+        "files": file_list,
+        "reco_tree": resolved_reco,
+        "truth_tree": truth_tree if has_truth else None,
+        "meta_pot": meta_pot,
+        "reco_stream": reco_stream,
+        "truth_stream": truth_stream,
+    }
+
+
 def load_scientific_file(
     filepath: Union[str, Path],
     *,
@@ -1588,6 +1865,9 @@ def load_scientific_file(
     entry_stop: Optional[int] = None,
 ) -> pd.DataFrame:
     """Unified dispatcher for scientific file formats (`.fits`, `.fit`, `.fts`, `.nc`, `.nc4`, `.h5`, `.hdf5`, `.root`)."""
+    raw = str(filepath)
+    if _is_remote_root_uri(raw):
+        return load_root_table(raw, tree=tree, branches=branches, entry_stop=entry_stop)
     path = Path(filepath)
     ext = path.suffix.lower()
     if ext in (".fits", ".fit", ".fts"):

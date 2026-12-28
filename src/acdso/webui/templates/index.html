@@ -26,7 +26,7 @@
   <!-- ─────────────────────────── left: guided workflow ─────────────────────────── -->
   <section>
     <div class="card">
-      <h2>1 &middot; Data file</h2>
+      <h2>1 &middot; Data file or folder</h2>
       <div id="uploadMsg" class="msg" role="status"></div>
       <div id="msg" class="msg" role="status"></div>
 
@@ -43,6 +43,28 @@
         <span class="hint" style="margin:6px 0 0">{{ allowed | join(' &middot; ') | safe }}</span>
       </div>
       <input id="file" type="file" accept="{{ allowed | join(',') }}" hidden>
+
+      <div class="folder-source-box">
+        <div class="row" style="justify-content:space-between; margin-bottom:6px">
+          <label for="folderPathInput" style="margin:0">Dataset folder <span class="hint" style="display:inline">(MINERvA / HEP / multi-file)</span></label>
+          <button type="button" id="uploadFolderBtn" class="sm" title="Select a folder via browser upload">Upload folder</button>
+        </div>
+        <div class="row">
+          <input type="text" id="folderPathInput" placeholder="Local folder path, e.g. C:\dataset\minerva" style="flex:1 1 200px">
+          <button type="button" id="pickFolderBtn" class="sm" title="Browse using native OS folder picker">Browse&hellip;</button>
+          <button type="button" id="loadFolderBtn" class="sm primary">Load folder</button>
+        </div>
+        <input id="folderInput" type="file" webkitdirectory directory multiple hidden>
+      </div>
+
+      <div id="folderInfo" style="display:none; margin-top:12px">
+        <div class="row" style="justify-content:space-between">
+          <strong id="folderName"></strong>
+          <span class="hint" id="folderMeta" style="margin:0"></span>
+        </div>
+        <div id="folderSummaryPills" class="pill-row"></div>
+        <div id="folderFileList" class="picker-list" style="margin-top:8px; max-height:175px"></div>
+      </div>
 
       <div id="fileinfo" style="display:none; margin-top:12px">
         <div class="row" style="justify-content:space-between">
@@ -63,8 +85,12 @@
           <div class="segmented" role="group" aria-label="Target goal mode">
             <button type="button" id="goalPredictBtn" class="active">Predict &amp; Train (--predict)</button>
             <button type="button" id="goalTrainBtn">Train Only (--target)</button>
+            <button type="button" id="goalPhysicsBtn">Physics / HEP (--task physics)</button>
           </div>
-          <button type="button" id="suggestTargetBtn" class="sm">Suggest target</button>
+          <div class="row" style="gap:6px">
+            <button type="button" id="autoConfigBtn" class="sm primary" title="Auto-create CLI flags from the loaded dataset or folder">Auto-create flags</button>
+            <button type="button" id="suggestTargetBtn" class="sm">Suggest target</button>
+          </div>
         </div>
 
         <div class="field">
@@ -104,6 +130,7 @@
               <option value="survival">survival</option>
               <option value="recommender">recommender</option>
               <option value="transfer">transfer</option>
+              <option value="physics">physics (HEP / Scientific ML)</option>
             </select>
           </div>
           <div class="field">
@@ -114,6 +141,47 @@
           </div>
         </div>
         <div id="taskTargetHint" class="hint" style="margin:0 0 10px"></div>
+
+        <div id="physicsOptsWrap" class="task-opts-box" style="display:none">
+          <div class="hint" style="margin-top:0"><strong>Physics / HEP Workbench</strong> (Wiener-SVD + A<sub>C</sub>, out-of-core ROOT, covariance, symbolic/uncertainty, blinded gates &amp; reports)</div>
+          <div class="grid-2">
+            <div class="field">
+              <label for="f_physics_mode">Physics workflow <code class="inline">--physics-mode</code></label>
+              <select id="f_physics_mode" name="physics_mode" data-kind="choice">
+                <option value="auto" selected>auto (detect HEP / scientific workflow)</option>
+                <option value="minerva_hep">minerva_hep (MINERvA ROOT + Flux + Covariance + W_exp)</option>
+                <option value="unfolding_wiener_svd">unfolding_wiener_svd (Wiener-SVD + A_C / D'Agostini)</option>
+                <option value="uncertainty">uncertainty (Weighted chi2 Bayesian regression)</option>
+                <option value="symbolic">symbolic (Closed-form symbolic equation discovery)</option>
+                <option value="pinn">pinn (Physics-informed surrogate)</option>
+                <option value="dimensional_audit">dimensional_audit (SI Units + Buckingham-Pi)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="f_unfolding">Primary unfolding <code class="inline">--unfolding</code></label>
+              <select id="f_unfolding" name="unfolding" data-kind="choice">
+                <option value="wiener_svd" selected>wiener_svd (Primary + A_C)</option>
+                <option value="dagostini">dagostini (Iterative Bayesian)</option>
+                <option value="matrix_inversion">matrix_inversion (Unregularized)</option>
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <label for="f_dataset_dir">Dataset folder <code class="inline">--dataset-dir</code></label>
+            <input id="f_dataset_dir" name="dataset_dir" data-kind="text" type="text" value="" placeholder="Auto-filled when you load a folder (e.g. C:\dataset\minerva)">
+          </div>
+          <div class="row" style="gap:14px">
+            <label class="row" style="font-weight:400; gap:6px; margin:0; font-size:12.5px">
+              <input type="checkbox" id="f_plots" name="plots" data-kind="bool"> Generate plots (<code class="inline">--plots</code>)
+            </label>
+            <label class="row" style="font-weight:400; gap:6px; margin:0; font-size:12.5px">
+              <input type="checkbox" id="f_lean_audit" name="lean_audit" data-kind="bool"> Lean 4 proof audit (<code class="inline">--lean-audit</code>)
+            </label>
+            <label class="row" style="font-weight:400; gap:6px; margin:0; font-size:12.5px">
+              <input type="checkbox" id="f_gate0_advisory" name="gate0_advisory" data-kind="bool"> Gate 0 advisory (<code class="inline">--gate0-advisory</code>)
+            </label>
+          </div>
+        </div>
 
         <div id="clusterOptsWrap" class="task-opts-box" style="display:none">
           <div class="hint" style="margin-top:0"><strong>Clustering Options</strong> (targetless segmentation)</div>
@@ -492,8 +560,15 @@
   <!-- ─────────────────────────── right: run & inspector ─────────────────────────── -->
   <section>
     <div class="card">
-      <h2>Command &amp; Run</h2>
+      <div class="row" style="justify-content:space-between; margin-bottom:8px">
+        <h2 style="margin:0">Command &amp; Run</h2>
+        <div class="row" style="gap:6px">
+          <button type="button" id="autoConfigCmdBtn" class="sm" title="Re-synthesize optimal CLI flags from current dataset or folder">Auto-create flags</button>
+          <button type="button" id="copyCmdBtn" class="sm" title="Copy generated CLI command to clipboard">Copy CLI</button>
+        </div>
+      </div>
       <pre class="cmd" id="cmd">python run_acdso.py</pre>
+      <div id="autoConfigBanner" class="auto-config-banner" style="display:none"></div>
       <div id="colCheck" style="margin-top:10px"></div>
       <div id="runMsg" class="msg" role="status" style="margin-top:10px"></div>
       <div class="row" style="margin-top:12px">
@@ -512,12 +587,12 @@
     <div class="card">
       <h2>Live Output &amp; Progress</h2>
       <div id="pipelineStepper" class="stepper">
-        <span class="step" data-step="0" data-match="data loading" data-match-r7="schema inspection">1. Data Loading</span>
-        <span class="step" data-step="1" data-match="auto eda">2. Auto EDA</span>
-        <span class="step" data-step="2" data-match="risk analysis">3. Risk Analysis</span>
-        <span class="step" data-step="3" data-match="automl,train,feature preparation,multi-output" data-match-r7="clustering,anomaly,multi-label,ranking,survival,recommender,out-of-core">4. AutoML / Task</span>
-        <span class="step" data-step="4" data-match="time series">5. Time Series</span>
-        <span class="step" data-step="5" data-match="decision,benchmark,policy,v3">6. Decision / Bench</span>
+        <span class="step" data-step="0" data-match="data loading" data-match-r7="schema inspection,inventory">1. Data Loading</span>
+        <span class="step" data-step="1" data-match="auto eda" data-match-r7="flux,covariance">2. Auto EDA</span>
+        <span class="step" data-step="2" data-match="risk analysis" data-match-r7="root,dimensional">3. Risk Analysis</span>
+        <span class="step" data-step="3" data-match="automl,train,feature preparation,multi-output" data-match-r7="clustering,anomaly,multi-label,ranking,survival,recommender,out-of-core,unfolding,physics">4. AutoML / Task</span>
+        <span class="step" data-step="4" data-match="time series" data-match-r7="lean,gates">5. Time Series</span>
+        <span class="step" data-step="5" data-match="decision,benchmark,policy,v3" data-match-r7="figures">6. Decision / Bench</span>
         <span class="step" data-step="6" data-match="report,export,predictions" data-match-r7="streaming predictions,risk predictions">7. Report</span>
       </div>
       <div id="progressWrap" class="progress-wrap">

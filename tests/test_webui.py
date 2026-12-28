@@ -1149,3 +1149,242 @@ console.log('CHARTS_OK');
         )
         assert proc.returncode == 0, proc.stdout + "\n" + proc.stderr
         assert "CHARTS_OK" in proc.stdout
+
+
+class TestWebUIFolderPhysicsAndAutoConfigure:
+    """Verify folder selection, Physics/HEP workbench, auto-created CLI flags, and report export."""
+
+    def _make_hep_folder(self, base: Path) -> Path:
+        hep = base / "minerva_sample"
+        (hep / "flux").mkdir(parents=True, exist_ok=True)
+        (hep / "channels" / "NukeCC1pip").mkdir(parents=True, exist_ok=True)
+        (hep / "opendata_root").mkdir(parents=True, exist_ok=True)
+        # Real numeric flux table
+        (hep / "flux" / "minerva_me_numu_flux.txt").write_text(
+            "0.0 1.0 0.0020\n"
+            "1.0 2.0 0.0085\n"
+            "2.0 4.0 0.0140\n"
+            "4.0 6.0 0.0110\n"
+            "6.0 10.0 0.0030\n",
+            encoding="utf-8",
+        )
+        # Real NukeCC1pip W_exp + 4x4 covariance matrix
+        (hep / "channels" / "NukeCC1pip" / "NukeCC1pip_CH_Wexp.txt").write_text(
+            "1.0 1.20e-40 1.2e-41\n"
+            "1.1 3.40e-40 2.8e-41\n"
+            "1.2 4.10e-40 3.1e-41\n"
+            "1.3 2.50e-40 2.2e-41\n"
+            "1.4 0.0 0.0\n",
+            encoding="utf-8",
+        )
+        (hep / "channels" / "NukeCC1pip" / "NukeCC1pip_CH_Wexp_cov_total.txt").write_text(
+            "1.44e-82 0.30e-82 0.20e-82 0.10e-82\n"
+            "0.30e-82 7.84e-82 0.90e-82 0.40e-82\n"
+            "0.20e-82 0.90e-82 9.61e-82 0.70e-82\n"
+            "0.10e-82 0.40e-82 0.70e-82 4.84e-82\n",
+            encoding="utf-8",
+        )
+        # Also include a real tabular CSV inside the folder
+        (hep / "minerva_ptmu_summary.csv").write_text(
+            "ptmu_gev,dsigma_dpt,err_tot\n"
+            "0.15,2.45e-39,2.1e-40\n"
+            "0.32,4.10e-39,3.2e-40\n"
+            "0.48,3.60e-39,2.9e-40\n"
+            "0.70,2.15e-39,1.9e-40\n"
+            "1.05,0.95e-39,1.1e-40\n"
+            "1.75,0.22e-39,0.4e-40\n",
+            encoding="utf-8",
+        )
+        return hep
+
+    def test_load_folder_and_auto_configure_hep_and_local_file_traversal_guard(self, client, tmp_path):
+        hep = self._make_hep_folder(tmp_path)
+
+        # Reject missing folder & NUL byte cleanly
+        assert client.post("/api/load-folder", json={"path": str(tmp_path / "does_not_exist")}).status_code == 400
+        assert client.post("/api/load-folder", json={"path": "C:\\bad\x00path"}).status_code == 400
+
+        # Load real HEP folder in-place (zero-copy)
+        r = client.post("/api/load-folder", json={"path": str(hep)})
+        assert r.status_code == 200, r.get_data(as_text=True)
+        body = r.get_json()
+        assert body["dataset_kind"] == "minerva_hep"
+        assert body["total_files"] == 4
+        assert "flux" in body["subdirs"] and "channels" in body["subdirs"]
+        auto_cfg = body["auto_config"]
+        assert auto_cfg["ok"] is True
+        assert auto_cfg["flags"]["task"] == "physics"
+        assert auto_cfg["flags"]["physics_mode"] == "minerva_hep"
+        assert auto_cfg["flags"]["unfolding"] == "wiener_svd"
+        assert auto_cfg["flags"]["plots"] is True
+        assert auto_cfg["flags"]["gate0_advisory"] is True
+        assert "--task physics" in auto_cfg["command"]
+        assert "--dataset-dir" in auto_cfg["command"]
+        assert "--plots" in auto_cfg["command"]
+
+        fid = body["folder_id"]
+        # Listed via GET /api/folders and GET /api/folders/<id>
+        assert any(f["folder_id"] == fid for f in client.get("/api/folders").get_json()["folders"])
+        assert client.get(f"/api/folders/{fid}").status_code == 200
+
+        # Traversal outside loaded folder MUST return 403
+        bad_trav = client.post("/api/load-local-file", json={"folder_id": fid, "relative_path": "../secret.csv"})
+        assert bad_trav.status_code == 403
+
+        # Valid CSV inside loaded folder loads zero-copy and auto-configures physics uncertainty mode
+        ok_local = client.post(
+            "/api/load-local-file",
+            json={"folder_id": fid, "relative_path": "minerva_ptmu_summary.csv"},
+        )
+        assert ok_local.status_code == 200, ok_local.get_data(as_text=True)
+        lj = ok_local.get_json()
+        assert lj["is_local"] is True
+        assert lj["auto_config"]["flags"]["task"] == "physics"
+        assert lj["auto_config"]["flags"]["physics_mode"] == "uncertainty"
+        assert lj["auto_config"]["flags"]["plots"] is True
+
+    def test_upload_folder_multipart_and_auto_configure_tabular_datasets(self, client):
+        # Browser folder upload (multipart webkitdirectory simulation)
+        data = {
+            "files": [
+                (io.BytesIO(b"ptmu_gev,dsigma_dpt,err_tot\n0.2,1.2,0.1\n0.5,2.4,0.2\n0.9,1.1,0.1\n1.4,0.4,0.05\n"), "sample.csv"),
+                (io.BytesIO(b"0.0 1.0 0.005\n1.0 2.0 0.012\n2.0 4.0 0.008\n"), "numi_flux.txt"),
+            ],
+            "paths": [
+                "my_exp/channels/sample.csv",
+                "my_exp/flux/numi_flux.txt",
+            ],
+        }
+        ru = client.post("/api/upload-folder", data=data, content_type="multipart/form-data")
+        assert ru.status_code == 200, ru.get_data(as_text=True)
+        uj = ru.get_json()
+        assert uj["source"] == "uploaded"
+        assert uj["total_files"] == 2
+        assert uj["auto_config"]["flags"]["task"] == "physics"
+
+        # Auto-configure on standard regression CSV (tips)
+        up_tips = _upload_sample(client, "tips_0cccb3b1499e.csv")
+        ac_tips = client.post("/api/auto-configure", json={"upload_id": up_tips["upload_id"]})
+        assert ac_tips.status_code == 200
+        tj = ac_tips.get_json()
+        assert tj["ok"] is True
+        assert tj["flags"]["task"] in ("regression", "classification", "auto")
+        assert len(tj["flags"]["predict"]) == 1
+        assert "--predict" in tj["command"]
+
+        # Auto-configure on survival dataset
+        surv_csv = (
+            b"age,biomarker,duration,event\n"
+            b"45,1.2,12.5,1\n"
+            b"52,2.1,24.0,0\n"
+            b"61,0.8,8.2,1\n"
+            b"39,1.9,30.1,0\n"
+            b"57,2.4,15.3,1\n"
+        )
+        up_surv = _upload_bytes(client, "clinical_survival.csv", surv_csv)
+        assert up_surv["status"] == 200
+        ac_surv = client.post("/api/auto-configure", json={"upload_id": up_surv["json"]["upload_id"]})
+        assert ac_surv.status_code == 200
+        sj = ac_surv.get_json()
+        assert sj["flags"]["task"] == "survival"
+        assert sj["flags"]["time_col"] == "duration"
+        assert sj["flags"]["event_col"] == "event"
+        assert "--task survival" in sj["command"]
+
+    def test_physics_cli_folder_run_generates_json_html_markdown_and_inspector_summary(
+        self, client, isolated_webui_dirs, tmp_path
+    ):
+        from acdso.physics.cli_runner import run_physics_cli
+        import acdso.webui.app as webui_app
+
+        hep = self._make_hep_folder(tmp_path)
+        rep_dir = isolated_webui_dirs["reports"]
+
+        # Verify build_argv produces exact Physics CLI flags
+        argv = webui_app.build_argv(
+            {
+                "task": "physics",
+                "physics_mode": "minerva_hep",
+                "unfolding": "wiener_svd",
+                "plots": True,
+                "gate0_advisory": True,
+            },
+            data_file=None,
+            dataset_dir=hep,
+        )
+        assert "--dataset-dir" in argv and str(hep) in argv
+        assert "--task" in argv and "physics" in argv
+        assert "--physics-mode" in argv and "minerva_hep" in argv
+        assert "--plots" in argv
+        assert "--gate0-advisory" in argv
+
+        # Execute real Physics/HEP CLI runner and confirm JSON + HTML + Markdown reports + plots exist
+        payload = run_physics_cli(
+            dataset_dir=hep,
+            physics_mode="minerva_hep",
+            unfolding="wiener_svd",
+            plots=True,
+            lean_audit=False,
+            gate0_advisory=True,
+            reports_dir=rep_dir,
+        )
+        assert payload["kind"] == "physics"
+        assert payload["task"] == "physics"
+        assert payload["run_folder"].startswith("runs/physics_")
+        assert (rep_dir / payload["html_report_path"]).is_file()
+        assert (rep_dir / payload["markdown_report_path"]).is_file()
+        combined_jsons = list((rep_dir / "runs").rglob("physics_*_combined.json"))
+        assert len(combined_jsons) == 1
+        rel_json = combined_jsons[0].relative_to(rep_dir).as_posix()
+
+        # Verify /api/report-summary returns kind="physics" with full structured physics payload
+        r_sum = client.get(f"/api/report-summary?path={rel_json}")
+        assert r_sum.status_code == 200, r_sum.get_data(as_text=True)
+        sj = r_sum.get_json()
+        assert sj["kind"] == "physics"
+        assert sj["task"] == "physics"
+        assert sj["physics"]["physics_mode"] == "minerva_hep"
+        assert sj["physics"]["html_report_path"] == payload["html_report_path"]
+        assert sj["physics"]["gate_runner"]["audit"]["blinded"] is True
+
+        # Verify standalone HTML report is viewable inline via /api/artifact
+        r_html = client.get(f"/api/artifact?path={payload['html_report_path']}&inline=1")
+        assert r_html.status_code == 200
+        assert "ACDSO Physics / HEP Report" in r_html.get_data(as_text=True)
+
+    def test_workbench_ui_contains_folder_physics_and_auto_config_controls(self, client):
+        html = client.get("/").get_data(as_text=True)
+        wb_js = client.get("/static/workbench.js").get_data(as_text=True)
+        for token in (
+            "folderPathInput",
+            "pickFolderBtn",
+            "loadFolderBtn",
+            "uploadFolderBtn",
+            "folderInput",
+            "webkitdirectory",
+            "goalPhysicsBtn",
+            "physicsOptsWrap",
+            "f_physics_mode",
+            "f_unfolding",
+            "f_dataset_dir",
+            "f_plots",
+            "f_lean_audit",
+            "f_gate0_advisory",
+            "autoConfigBtn",
+            "autoConfigCmdBtn",
+            "copyCmdBtn",
+            "autoConfigBanner",
+        ):
+            assert token in html, f"Missing HTML token {token!r}"
+        for token in (
+            "applyLoadedFolder",
+            "applyAutoConfig",
+            "runAutoConfigure",
+            "/api/load-folder",
+            "/api/upload-folder",
+            "/api/pick-folder",
+            "/api/auto-configure",
+            "d.kind === 'physics'",
+        ):
+            assert token in wb_js, f"Missing JS token {token!r}"
+

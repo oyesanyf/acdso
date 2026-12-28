@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>MINERvA Multiplicity, GENIE 2.12 Plan &amp; Nuclear-Target Review — Slides for Bryan</title>
+<style>
+  :root {
+    --bg: #0b1120;
+    --slide-bg: #111827;
+    --card-bg: #1a2234;
+    --border: #2a3750;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --accent-2: #f97316;
+    --ok: #34d399;
+    --warn: #fbbf24;
+    --danger: #f87171;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 15.5px/1.52 "Segoe UI", system-ui, -apple-system, sans-serif;
+  }
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 20px;
+    background: rgba(11, 17, 32, 0.94);
+    border-bottom: 1px solid var(--border);
+    backdrop-filter: blur(8px);
+  }
+  .topbar-title { font-weight: 700; font-size: 14px; color: var(--accent); }
+  .controls { display: flex; align-items: center; gap: 8px; }
+  .controls button {
+    background: var(--card-bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 6px 12px;
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .controls button:hover { border-color: var(--accent); color: #fff; }
+  .controls button.primary { background: var(--accent); color: #081220; border-color: var(--accent); font-weight: 700; }
+  .counter { font-size: 13px; color: var(--muted); min-width: 72px; text-align: center; }
+
+  main.deck {
+    max-width: 1140px;
+    margin: 24px auto 48px;
+    padding: 0 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+  }
+  section.slide {
+    background: var(--slide-bg);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 34px 42px;
+    min-height: 600px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+    position: relative;
+  }
+  body.present-mode main.deck { margin: 14px auto; }
+  body.present-mode section.slide { display: none; min-height: calc(100vh - 96px); }
+  body.present-mode section.slide.active { display: flex; }
+
+  .kicker {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 6px;
+  }
+  h1 { font-size: 36px; line-height: 1.18; margin: 8px 0 14px; color: #ffffff; }
+  h2 { font-size: 25px; line-height: 1.24; margin: 0 0 12px; color: #ffffff; }
+  h3 { font-size: 16px; margin: 0 0 8px; color: #bae6fd; }
+  p.lead { font-size: 18px; color: #cbd5e1; max-width: 880px; margin: 0 0 16px; }
+  ul.clean { margin: 6px 0 0; padding-left: 20px; }
+  ul.clean li { margin: 7px 0; font-size: 15px; color: #e2e8f0; }
+  .muted { color: var(--muted); font-size: 13.5px; }
+
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+  @media (max-width: 840px) {
+    .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
+    section.slide { padding: 24px 20px; min-height: auto; }
+  }
+
+  .card, .kpi {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 15px 17px;
+  }
+  .kpi .k { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+  .kpi .v { font-size: 22px; font-weight: 800; color: #ffffff; margin-top: 4px; }
+  .kpi .s { font-size: 12px; color: #93c5fd; margin-top: 3px; }
+
+  .callout {
+    background: rgba(56, 189, 248, 0.10);
+    border-left: 4px solid var(--accent);
+    border-radius: 8px;
+    padding: 11px 15px;
+    margin-top: 12px;
+    font-size: 14.5px;
+  }
+  .callout.warn {
+    background: rgba(249, 115, 22, 0.13);
+    border-left-color: var(--accent-2);
+  }
+  .callout.ok {
+    background: rgba(52, 211, 153, 0.12);
+    border-left-color: var(--ok);
+  }
+
+  .table-wrap { width: 100%; overflow-x: auto; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13.5px;
+    background: var(--card-bg);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  th, td {
+    padding: 8px 11px;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+    vertical-align: top;
+  }
+  th { color: #93c5fd; background: #0f172a; font-weight: 700; }
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .badge.pass { background: rgba(52, 211, 153, 0.18); color: var(--ok); border: 1px solid var(--ok); }
+  .badge.wait { background: rgba(251, 191, 36, 0.16); color: var(--warn); border: 1px solid var(--warn); }
+  .badge.miss { background: rgba(248, 113, 113, 0.18); color: var(--danger); border: 1px solid var(--danger); }
+  .badge.lock { background: rgba(249, 115, 22, 0.18); color: #fdba74; border: 1px solid var(--accent-2); }
+
+  figure.slide-fig {
+    margin: 10px 0 0;
+    background: #0b1120;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px;
+  }
+  figure.slide-fig img {
+    width: 100%;
+    max-height: 285px;
+    object-fit: contain;
+    display: block;
+    border-radius: 6px;
+  }
+  figure.slide-fig figcaption {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 6px;
+    text-align: center;
+  }
+
+  .slide-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 16px;
+    padding-top: 9px;
+    border-top: 1px solid var(--border);
+    font-size: 12px;
+    color: var(--muted);
+  }
+  code {
+    background: #0b1120;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 1px 5px;
+    font-size: 12.5px;
+    color: #bae6fd;
+  }
+
+  @media print {
+    @page { size: 13.33in 7.5in landscape; margin: 0.35in; }
+    body { background: #ffffff; color: #0f172a; }
+    .topbar { display: none !important; }
+    main.deck { max-width: none; margin: 0; padding: 0; gap: 0; }
+    section.slide {
+      display: flex !important;
+      page-break-after: always;
+      break-after: page;
+      min-height: 6.7in;
+      border-radius: 0;
+      box-shadow: none;
+      background: #ffffff;
+      color: #0f172a;
+      border: 1px solid #cbd5e1;
+      padding: 26px 34px;
+    }
+    h1, h2, .kpi .v { color: #0f172a; }
+    h3, th { color: #0369a1; }
+    p.lead, ul.clean li, td { color: #1e293b; }
+    .card, .kpi, table, figure.slide-fig { background: #f8fafc; border-color: #cbd5e1; }
+    th { background: #e2e8f0; }
+    code { background: #e2e8f0; color: #0f172a; border-color: #cbd5e1; }
+  }
+</style>
+</head>
+<body class="present-mode">
+
+<header class="topbar">
+  <div class="topbar-title">MINERvA Multiplicity, GENIE 2.12 Plan &amp; Nuclear-Target Review (Updated for Bryan)</div>
+  <div class="controls">
+    <button type="button" id="prevBtn" aria-label="Previous slide">&larr; Prev</button>
+    <span class="counter" id="slideCounter" aria-live="polite">1 / 12</span>
+    <button type="button" id="nextBtn" aria-label="Next slide">Next &rarr;</button>
+    <button type="button" id="modeBtn" title="Switch between single-slide presentation and scrollable overview">All Slides</button>
+    <button type="button" id="printBtn" class="primary" title="Export clean 16:9 PDF slides">Print / Save PDF</button>
+  </div>
+</header>
+
+<main class="deck" id="deck">
+
+  <!-- SLIDE 1 -->
+  <section class="slide active" role="region" aria-roledescription="slide" aria-label="Slide 1: Title">
+    <div>
+      <div class="kicker">Updated Progress Summary for Bryan Ramson &middot; December 2026</div>
+      <h1>Proton &amp; Charged-Hadron Multiplicity in MINERvA Open Data</h1>
+      <p class="lead">
+        Clarifying data provenance, our <strong>GENIE 2.12 base-model &amp; E<sub>&nu;</sub> cross-check plan</strong>,
+        <strong>how nuclear targets are separated from the CH tracker</strong>, and comparisons across
+        <strong>published MINERvA nuclear-target data</strong>.
+      </p>
+      <div class="grid-4" style="margin-top:22px">
+        <div class="kpi">
+          <div class="k">On-Disk Sources</div>
+          <div class="v">612 Files</div>
+          <div class="s">NUISANCE releases + 1 Playlist 1A DATA run</div>
+        </div>
+        <div class="kpi">
+          <div class="k">GENIE 2.12 Base MC</div>
+          <div class="v" style="color:#fbbf24">Not Pulled Yet</div>
+          <div class="s">Zero fabricated Data/MC; ready to ingest</div>
+        </div>
+        <div class="kpi">
+          <div class="k">Multiplicity Target</div>
+          <div class="v">CH Tracker</div>
+          <div class="s">5980 &le; z &le; 8422 mm (downstream of T1&ndash;T5)</div>
+        </div>
+        <div class="kpi">
+          <div class="k">Blinding &amp; Unfolding</div>
+          <div class="v">Wiener-SVD</div>
+          <div class="s">+ A<sub>C</sub> (Phase 1 parameterized matrix &rarr; Phase 2 GEANT4); locked</div>
+        </div>
+      </div>
+    </div>
+    <div class="slide-footer">
+      <span>ACDSO + Native C++17 ROOT6 / MAT-MINERvA Workflow</span>
+      <span>Slide 1 of 12</span>
+    </div>
+  </section>
+
+  <!-- SLIDE 2 -->
+  <section class="slide" role="region" aria-roledescription="slide" aria-label="Slide 2: Goal in Plain Language">
+    <div>
+      <div class="kicker">1 &middot; The Physics Question</div>
+      <h2>What Are We Measuring &mdash; and Why Does It Matter?</h2>
+      <p class="lead">
+        For ~6 GeV &nu;<sub>&mu;</sub> CC interactions in <strong>MINERvA&rsquo;s active hydrocarbon (CH) tracker</strong>,
+        we count escaping protons (<strong>N<sub>p</sub></strong>) and total charged hadrons (<strong>N<sub>ch</sub></strong>)
+        in bins of muon transverse momentum (<strong>p<sub>T</sub></strong>) with no W cut.
+      </p>
+      <div class="grid-3">
+        <div class="card">
+          <h3>1. Nuclear Rescattering (FSI)</h3>
+          <p class="muted" style="color:#e2e8f0">
+            Hadrons created inside carbon bounce, lose energy, or get absorbed on their way out, directly reshaping the N<sub>p</sub> and N<sub>ch</sub> distributions.
+          </p>
+        </div>
+        <div class="card">
+          <h3>2. Two-Nucleon Knockouts (2p2h)</h3>
+          <p class="muted" style="color:#e2e8f0">
+            Correlated nucleon-pair knockouts populate <strong>N<sub>p</sub> = 2</strong> at low-to-moderate p<sub>T</sub> alongside pion absorption.
+          </p>
+        </div>
+        <div class="card">
+          <h3>3. Higher Resonances &amp; Hadronization</h3>
+          <p class="muted" style="color:#e2e8f0">
+            Keeping no W cut probes the post-&Delta;(1232) region (<strong>1.4 &lt; W &lt; 1.8 GeV</strong>) and multi-hadron showers (<strong>N<sub>ch</sub> &ge; 3</strong>).
+          </p>
+        </div>
+      </div>
+      <div class="callout ok">
+        <strong>Built-in conservation check:</strong> Summing over N = 0, 1, 2, &ge;3 must exactly recover MINERvA&rsquo;s published inclusive muon p<sub>T</sub> cross section before unblinding.
+      </div>
+    </div>
+    <div class="slide-footer">
+      <span>Plain-language physics motivation (CH tracker)</span>
+      <span>Slide 2 of 12</span>
+    </div>
+  </section>
+
+  <!-- SLIDE 3: PROVENANCE (DIRECTLY ANSWERS BRYAN #1 & #2) -->
+  <section class="slide" role="region" aria-roledescription="slide" aria-label="Slide 3: Data Provenance">
+    <div>
+      <div class="kicker">2 &middot; Transparent Data Provenance (Addressing Your Question Directly)</div>
+      <h2>What We Pulled from MINERvA vs. What We Have NOT Pulled Yet</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Piece</th><th>Exact Source</th><th>Status</th><th>What Is Inside</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Published Cross Sections &amp; Covariances</strong> (<code>channels/</code>)</td>
+              <td><strong>NUISANCE / HEPData</strong> public MINERvA releases</td>
+              <td><span class="badge pass">ON DISK</span></td>
+              <td>561 files across 17 channel families (<code>CCinc</code>, <code>CCDIS</code>, <code>CC0pi</code>, <code>NukeCC0pi_2D</code>, <code>NukeCC1pip</code>, etc.) &mdash; published unfolded results, not raw AnaTuples.</td>
+            </tr>
+            <tr>
+              <td><strong>NuMI Beam Fluxes</strong> (<code>flux/</code>)</td>
+              <td><strong>NUISANCE / MINERvA</strong> public release</td>
+              <td><span class="badge pass">ON DISK</span></td>
+              <td>6 ROOT <code>TH1</code> spectra: ME constrained &nu;<sub>&mu;</sub> mean E<sub>&nu;</sub> = <strong>5.96 GeV</strong> (peak 5.85 GeV) + LE flux.</td>
+            </tr>
+            <tr>
+              <td><strong>1 Real Playlist 1A DATA AnaTuple</strong> (<code>opendata_root/</code>)</td>
+              <td><strong>Fermilab Open Data</strong> (<code>fndcadoor.fnal.gov</code>)</td>
+              <td><span class="badge pass">ON DISK (DATA ONLY)</span></td>
+              <td><code>MasterAnaDev_data_AnaTuple_run00010066_Playlist.root</code> (196 MB, <strong>6,304 real data events</strong>, 3,687 branches, <code>POT_Used = 2.05&times;10<sup>17</sup></code>). <strong>Zero MC truth branches.</strong></td>
+            </tr>
+            <tr>
+              <td><strong>GENIE 2.12.6 / MnvTune v1 Playlist 1A MC</strong></td>
+              <td><strong>Fermilab Open Data OSDF</strong> (<code>MC/Playlist1A/</code>)</td>
+              <td><span class="badge miss">NOT PULLED YET</span></td>
+              <td>Official base simulation + MnvTune v1 weights + MAT systematic universes (~21 GB/file). Required before Data/MC E<sub>&nu;</sub> overlays and Gates 1 &amp; 2 can run.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout warn">
+        <strong>Direct answer on GENIE 2.12 evidence:</strong> You caught an important gap in our first draft &mdash; we have <strong>not yet pulled</strong> the Playlist 1A GENIE 2.12 base MC AnaTuple. We refuse to mock or fake MC overlays, which is why no Data-vs-GENIE 2.12 E<sub>&nu;</sub> plot was shown yet and why Gates 1 &amp; 2 remain locked.
+      </div>
+    </div>
+    <div class="slide-footer">
+      <span>100% honest data provenance &mdash; zero fabricated simulation</span>
+      <span>Slide 3 of 12</span>
+    </div>
+  </section>
+
+  <!-- SLIDE 4: GENIE 2.12 BASE MODEL & E_NU CROSS-CHECKS (DIRECTLY ANSWERS BRYAN #2) -->
+  <section class="slide" role="region" aria-roledescription="slide" aria-label="Slide 4: GENIE 2.12 and Enu Cross-Checks">
+    <div>
+      <div class="kicker">3 &middot; GENIE 2.12 Base-Model Extraction &amp; E<sub>&nu;</sub> Validation</div>
+      <h2>How Data Extractions Will Be Checked Against GENIE 2.12 &amp; E<sub>&nu;</sub></h2>
+      <div class="grid-2">
+        <div class="card">
+          <h3>Wired Into Native C++17 ROOT6 Harvester</h3>
+          <ul class="clean">
+            <li><strong>E<sub>&nu;</sub> spectrum (Data &amp; MC):</strong> Books <code>h_enu_reco</code> from <code>E<sub>&mu;</sub> + E<sub>recoil</sub></code> (<code>MasterAnaDev_leptonE[3] + recoilE_SplineCorrected</code>, matching official <code>CVUniverse.h</code>) across 12 ME bins (0&ndash;50 GeV).</li>
+            <li><strong>GENIE 2.12 truth breakdown (MC only):</strong> Binds <code>mc_incomingE</code>, <code>mc_intType</code>, and <code>mc_targetZ</code> to book <code>h_enu_true</code>, <code>h_enu_migration</code>, and separate GENIE 2.12 channel templates (<strong>QE=1, RES=2, DIS=3, COH=4, 2p2h=8</strong>).</li>
+            <li><strong>Base vs. Tuned Discipline:</strong> Always compare Data against <strong>GENIE 2.12 base</strong> <em>and</em> <strong>MnvTune v1</strong> separately (since MnvTune v1 was fitted to MINERvA data).</li>
+            <li><strong>Explicit Provenance Flag:</strong> Writes <code>"genie_base_mc_present": true/false</code> automatically from real MC branch detection.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>Standard MINERvA Paper &amp; TechNote Cross-Checks</h3>
+          <ul class="clean">
+            <li><strong>POT &amp; Flux Normalization:</strong> Verify <code>Meta/POT_Used</code> scaling and ME constrained flux mean (5.96 GeV) vs. <code>PRD 104, 092007</code> &amp; <code>MINERvA-101-Cross-Section</code>.</li>
+            <li><strong>Detector &amp; Geometry Checks:</strong> Data/MC ratios in vertex (<code>vtx_x, vtx_y, vtx_z</code>), upstream dead time (<code>tdead &le; 1</code>), and MINOS curvature matching.</li>
+            <li><strong>Inclusive Kinematics vs. Published Work:</strong> Replicate inclusive <code>p<sub>T,&mu;</sub></code>, <code>p<sub>||,&mu;</sub></code>, <code>&theta;<sub>&mu;</sub></code>, <code>Q<sup>2</sup></code>, <code>q<sub>3</sub></code>, and <code>E<sub>&nu;,reco</sub></code> against published ME CH results (<code>PRD 101, 112007</code>, <code>PRL 116, 071802</code>, <code>PRD 100, 072005</code>).</li>
+            <li><strong>Gate 1 Stop Condition:</strong> Multiplicity stays sealed until inclusive Data/GENIE 2.12 extraction matches published inclusive p<sub>T</sub> within full covariance.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <div class="slide-footer">
+      <span>GENIE 2.12 base-model &amp; E<sub>&nu;</sub> cross-check suite</span>
+      <span>Slide 4 of 12</span>
+    </div>
+  </section>
+
+  <!-- SLIDE 5: PLAYLIST 1A DATA FIRST LOOK -->
+  <section class="slide" role="region" aria-roledescription="slide" aria-label="Slide 5: Playlist 1A First Look">
+    <div>
+      <div class="kicker">4 &middot; First Real Data Check (CH Tracker Only, Blinded)</div>
+      <h2>Playlist 1A Data Cutflow &amp; Inclusive Muon Spectrum</h2>
+      <div class="grid-2">
+        <div>
+          <p class="muted" style="color:#e2e8f0; margin-top:0">
+            Applying the official 6 inclusive CH-tracker cuts to real Playlist 1A DATA (<code>run00010066</code>) selects
+            <strong>843 / 6,304 events (13.37%)</strong>, peaking in muon p<sub>T</sub> at <strong>0.40 &ndash; 0.55 GeV/c</strong>.
+          </p>
+          <ul class="clean">
+            <li><strong>CH tracker fiducial cuts:</strong> 6,304 &rarr; 2,658 (Z) &rarr; 1,656 (hexagon apothem &le; 850 mm).</li>
+            <li><strong>MINOS match + &nu;<sub>&mu;</sub> charge + dead time:</strong> &rarr; 860 events.</li>
+            <li><strong>Muon angle (&lt;20&deg;) &amp; momentum (1.5&ndash;60 GeV/c):</strong> &rarr; <strong>843 events</strong>.</li>
+            <li><strong>Michel electrons populated:</strong> <strong>26.3%</strong> carry &ge;1 Michel tag for pion mis-ID calibration.</li>
+          </ul>
+          <div class="callout warn">
+            <strong>Next plot once MC arrives:</strong> Overlay POT-normalized GENIE 2.12 base &amp; MnvTune v1 directly onto both <code>h_enu_reco</code> and <code>h_pt_inclusive</code>.
+          </div>
+        </div>
+        <figure class="slide-fig" style="margin-top:0">
+          <img src="./figures/fig1_numi_flux_and_playlist1a_cutflow.png" alt="Real NuMI flux spectra and Playlist 1A inclusive muon pT yield">
+          <figcaption>Figure 1: Published NuMI flux (left) and real Playlist 1A CH-tracker DATA inclusive p<sub>T,&mu;</sub> (right; MC overlay pending).</figcaption>
+        </figure>
+      </div>
+    </div>
+    <div class="slide-footer">
+      <span>Official 6-cut inclusive check on real DATA (run00010066)</span>
+      <span>Slide 5 of 12</span>
+    </div>
+  </section>
+
+  <!-- SLIDE 6: NUCLEAR TARGET SEPARATION (DIRECTLY ANSWERS BRYAN #3) -->
+  <section class="slide" role="region" aria-roledescription="slide" aria-label="Slide 6: Separating Nuclear Targets">
+    <div>
+      <div class="kicker">5 &middot; Detector Geometry &amp; Background Subtraction (Addressing Your Question)</div>
+      <h2>How Are We Separating Out Nuclear Targets?</h2>
+      <div class="callout" style="margin-top:0; margin-bottom:14px">
+        <strong>Key Clarification:</strong> Our <strong>multiplicity measurement is strictly downstream CH Tracker ONLY</strong> (<code>5980 &le; z &le; 8422 mm</code>). The multi-nucleus (C, H<sub>2</sub>O, Fe, Pb) curves shown earlier were <strong>published MINERvA <code>NukeCC1pip</code> tables</strong> &mdash; not extracted from our single CH tracker run.
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <h3>1. Downstream CH Tracker vs. Upstream Passive Targets</h3>
+          <ul class="clean">
+            <li><strong>CH Tracker (Multiplicity Default <code>--region tracker_ch</code>):</strong> Modules 27&ndash;79 (<code>5980 &le; vtx_z &le; 8422 mm</code>, hex apothem &le; 850 mm) &mdash; <strong>&gt;160 mm downstream</strong> of Target 5 (pure active plastic scintillator).</li>
+            <li><strong>Upstream Passive Targets (<code>--region nuclear_targets</code>):</strong>
+              <ul>
+                <li><strong>Target 1</strong> (z &approx; 4481 mm): Fe / Pb &nbsp;|&nbsp; <strong>Target 2</strong> (4702 mm): Fe / Pb</li>
+                <li><strong>Target 3</strong> (4923 mm): 3-sector C / Fe / Pb &nbsp;|&nbsp; <strong>Water</strong> (5170&ndash;5420 mm)</li>
+                <li><strong>Target 4</strong> (5645 mm): pure Pb &nbsp;|&nbsp; <strong>Target 5</strong> (5778 mm): Fe / Pb</li>
+              </ul>
+            </li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>2. Composite Target Cuts, Sidebands &amp; Flux Matching</h3>
+          <ul class="clean">
+            <li><strong>Transverse (x, y) Sector &amp; Seam Buffer:</strong> Composite Fe/Pb/C targets are split in (x, y) with a <strong>25 mm fiducial dead-zone</strong> around internal material seams in <code>classify_detector_region()</code>.</li>
+            <li><strong>CH Plastic Sideband Subtraction:</strong> Active scintillator planes immediately upstream/downstream of each passive foil (<code>PlasticSideband_US_DS</code>) measure mis-reconstructed plastic spillover for data-driven subtraction.</li>
+            <li><strong>Target-Specific Flux Reweighting (<code>PRL 130, 161801</code>):</strong> Because passive targets see up to <strong>&plusmn;10% flux shifts</strong> along the falling edge vs. tracker CH, CH must be reweighted to each target&rsquo;s flux before taking A/CH ratios, cross-checked via <code>mc_targetZ</code> (Z=1, 6, 8, 26, 82).</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <div class="slide-footer">
+      <span>Explicit MINERvA nuclear-target separation geometry &amp; sideband method</span>
+      <span>Slide 6 of 12</span>
+    </div>
+  </section>
+
+  <!-- SLIDE 7: PUBLISHED NUCLEAR DATA COMPARISONS (DIRECTLY ANSWERS BRYAN #4) -->
+  <section class="slide" role="region" aria-roledescription="slide" aria-label="Slide 7: Published Nuclear Data Comparisons">
+    <div>
+      <div class="kicker">6 &middot; Cross-Channel Nuclear Context (Addressing Your Question)</div>
+      <h2>Review of Comparisons to Published MINERvA Nuclear-Target Data</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Published MINERvA Paper</th><th>Targets &amp; Observable</th><th>Audited Real On-Disk Numbers (A / CH)</th><th>Nuclear Physics Takeaway</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>CCinc</strong><br><code>PRL 112, 231801</code></td>
+              <td>C, Fe, Pb / CH<br>vs. E<sub>&nu;</sub> (2&ndash;20 GeV) &amp; x (0&ndash;1.5)</td>
+              <td>Low-x [0,0.1): <strong>Pb/CH = 0.936 &plusmn; 0.041</strong><br>High-x [1.1,1.5): <strong>Fe/CH = 1.449</strong>, <strong>Pb/CH = 1.758 &plusmn; 0.103</strong></td>
+              <td>Low-x shadowing flips to steep Fermi-motion + SRC/2p2h enhancement above x &gt; 1; vs. E<sub>&nu;</sub> Pb/CH &approx; 1.11 reflects N/A neutron excess.</td>
+            </tr>
+            <tr>
+              <td><strong>CCDIS</strong><br><code>PRD 93, 071101</code></td>
+              <td>C, Fe, Pb / CH<br>vs. E<sub>&nu;</sub> (5&ndash;50 GeV) &amp; x (0&ndash;0.75)</td>
+              <td>Low-x [0,0.1): <strong>Pb/CH = 0.875 &plusmn; 0.084</strong><br>High-x [0.4,0.75): <strong>Pb/CH = 1.154 &plusmn; 0.076</strong><br>E<sub>&nu;</sub> &gt; 10 GeV: Pb/CH &approx; 1.01&ndash;1.04</td>
+              <td>Pure DIS isolates shadowing &amp; EMC/antishadowing trends where standard GENIE 2.12 nuclear PDFs underestimate low-x suppression.</td>
+            </tr>
+            <tr>
+              <td><strong>CC0&pi; Q<sup>2</sup><sub>QE</sub></strong><br><code>PRL 119, 082001</code></td>
+              <td>C, Fe, Pb / CH<br>vs. Q<sup>2</sup><sub>QE</sub> (0.15&ndash;1.5 GeV<sup>2</sup>)</td>
+              <td>Q<sup>2</sup>=0.15: <strong>Fe/CH = 1.559 &plusmn; 0.190</strong>, <strong>Pb/CH = 1.454 &plusmn; 0.243</strong><br>Q<sup>2</sup>=1.10: <strong>Fe/CH = 0.645</strong>, <strong>Pb/CH = 0.626 &plusmn; 0.175</strong></td>
+              <td>Sharp low-Q<sup>2</sup> nuclear/2p2h enhancement vs. high-Q<sup>2</sup> FSI suppression relative to GENIE 2.12 base.</td>
+            </tr>
+            <tr>
+              <td><strong>ME NukeCC1&pi;<sup>+</sup></strong><br><code>PRL 131, 011801</code></td>
+              <td>CH, C, H<sub>2</sub>O, Fe, Pb<br>W<sub>exp</sub> &lt; 1.4 GeV, p<sub>T,&mu;</sub></td>
+              <td>Integrated &sigma;: <strong>CH 2.42 &rarr; Pb 1.05 &times; 10<sup>&minus;39</sup></strong><br>Fit: <strong>&sigma;/A &prop; A<sup>&minus;0.238 &plusmn; 0.111</sup></strong> (&sigma; &prop; A<sup>0.76</sup>)</td>
+              <td>Opposite sign to low-Q<sup>2</sup> CC0&pi;: strong surface pion FSI absorption cuts Pb single-&pi;<sup>+</sup> rate by 56%.</td>
+            </tr>
+            <tr>
+              <td><strong>ME NukeCC0&pi; 2D &amp; Recent (2023&ndash;26)</strong></td>
+              <td><code>PRL 130, 161801</code>, <code>PRL 131, 051801</code>, <code>PRD 112, 052005</code>, <code>PRL 137, 251801</code></td>
+              <td>Flux-matched 2D (p<sub>T</sub>, p<sub>||</sub>) on 5 nuclei; Coherent &pi;<sup>+</sup> &prop; A<sup>1/3</sup>; ME proton &amp; &nu;&#772;<sub>&mu;</sub> A-scaling</td>
+              <td>Establishes target-flux reweighting and shows models fail to predict pion absorption + proton knockout simultaneously.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout ok">
+        <strong>Why these nuclear comparisons sharpen our multiplicity goal:</strong> Heavy nuclei <em>absorb</em> pions (NukeCC1&pi;<sup>+</sup> drops as A<sup>&minus;0.24</sup>) while <em>boosting</em> low-Q<sup>2</sup> CC0&pi; &amp; secondary nucleons &mdash; directly migrating events from N<sub>&pi;</sub> &ge; 1 into N<sub>p</sub> &ge; 2!
+      </div>
+    </div>
+    <div class="slide-footer">
+      <span>Published MINERvA nuclear-target benchmark review</span>
+      <span>Slide 7 of 12</span>
+    </div>
+  </section>
+
+  <!-- SLIDE 8: HIGHER RESONANCES -->
+  <section class="slide" role="region" aria-roledescription="slide" aria-label="Slide 8: Higher-Order Resonances">
+    <div>
+      <div class="kicker">7 &middot; High-Impact Physics Focus</div>
+      <h2>Higher Resonances &amp; Non-Resonant Pions (1.4 &lt; W &lt; 1.8 GeV)</h2>
+      <div class="grid-2">
+        <div>
+          <p class="muted" style="color:#e2e8f0; margin-top:0">
+            Following your recommendation, we examined the region right above the &Delta;(1232) resonance where existing
+            6 GeV MINERvA single-pion measurements stop (W &lt; 1.4 GeV).
+          </p>
+          <ul class="clean">
+            <li><strong>Rich real-data statistics:</strong> <strong>158 / 815 selected CH-tracker events (19.4%)</strong> sit directly in <strong>1.4 &le; W &lt; 1.8 GeV</strong> (~800,000 events across full exposure).</li>
+            <li><strong>Anchor baseline verified:</strong> Published <code>NukeCC1pip</code> (W &lt; 1.4 GeV) across C, Fe, Pb scales as <strong>&sigma;<sub>nucleus</sub> &prop; A<sup>0.76 &plusmn; 0.11</sup></strong> (classic A<sup>2/3</sup> surface pion absorption).</li>
+            <li><strong>What models disagree on:</strong> Higher resonances (P<sub>11</sub>(1440), D<sub>13</sub>(1520), S<sub>11</sub>(1535)) plus ~50% non-resonant pion suppression and interference (<code>arXiv:1606.07127</code>, <code>1910.03791</code>, <code>2203.15594</code>).</li>
+          </ul>
+          <div class="callout warn">
+            <strong>Phase 1 &rarr; Phase 2 Unfolding Note:</strong> The 24&times;24 migration matrix benchmark on the next slide uses a <strong>Phase 1 parameterized placeholder</strong>, replaced in Phase 2 by the <strong>real GEANT4 24&times;24 response matrix</strong> from Playlist 1A MC.
+          </div>
+        </div>
+        <figure class="slide-fig" style="margin-top:0">
+          <img src="./figures/fig2_higher_resonances_w_region.png" alt="Published MINERvA NukeCC1pip Wexp across nuclei and real Playlist 1A Wexp regimes">
+          <figcaption>Figure 2: Published NUISANCE <code>NukeCC1pip</code> W &lt; 1.4 GeV baseline (left) vs. real Playlist 1A CH-tracker DATA (right).</figcaption>
+        </figure>
+      </div>
+    </div>
+    <div class="slide-footer">
+      <span>Physics reach above the Delta(1232) cutoff</span>
+      <span>Slide 8 of 12</span>
+    </div>
+  </section>
+
+  <!-- SLIDE 9: WIENER-SVD UNFOLDING -->
+  <section class="slide" role="region" aria-roledescription="slide" aria-label="Slide 9: Wiener-SVD Unfolding">
+    <div>
+      <div class="kicker">8 &middot; Detector Unfolding (Phase 1 Parameterized Placeholder &rarr; Phase 2 Real GEANT4 24&times;24)</div>
+      <h2>Primary Unfolding: Wiener-SVD (+ A<sub>C</sub>) with D&rsquo;Agostini Cross-Check</h2>
+      <div class="grid-2">
+        <div>
+          <div class="callout warn" style="margin-top:0; margin-bottom:10px">
+            <strong>Matrix Provenance Disclaimer:</strong> Figure 3 shows a <strong>Phase 1 parameterized migration matrix placeholder</strong> (~65% eff., 72% diagonal) for numerical verification only; Phase 2 replaces it with the <strong>real GEANT4 24&times;24 response matrix from Playlist 1A MC</strong>.
+          </div>
+          <ul class="clean">
+            <li><strong>Why not D&rsquo;Agostini primary:</strong> Under prior mismatch on real <code>NukeCC1pip</code>, 4-iter D&rsquo;Agostini pulled the spectrum by up to <strong>33.9%</strong> (&chi;<sup>2</sup> = 12.4).</li>
+            <li><strong>Why Wiener-SVD wins:</strong> All regularization is published explicitly inside <strong>A<sub>C</sub></strong>. Generators (GENIE 2.12 base, MnvTune v1, GENIE 3, NuWro, GiBUU, NEUT) multiply their truth by A<sub>C</sub> &rarr; <strong>zero unfolding bias</strong> (&chi;<sup>2</sup> = 9.5 &times; 10<sup>&minus;23</sup>).</li>
+            <li><strong>Phase 1 parameterized 24-cell (4 &times; 6) check:</strong> &kappa;(R) = <strong>2.82</strong>, preserving <strong>21.5 / 24</strong> effective independent bins.</li>
+          </ul>
+        </div>
+        <figure class="slide-fig" style="margin-top:0">
+          <img src="./figures/fig3_wiener_svd_ac_and_covariance.png" alt="24x24 Wiener-SVD additional smearing matrix AC (Phase 1 parameterized placeholder, replaced by real GEANT4 24x24 in Phase 2)">
+          <figcaption>Figure 3: <em>Phase 1 Parameterized Migration Matrix Placeholder</em> &mdash; 24&times;24 A<sub>C</sub> (left) and W<sub>i</sub> (right); replaced in Phase 2 by the real GEANT4 24&times;24 response matrix from Playlist 1A MC.</figcaption>
+        </figure>
+      </div>
+    </div>
+    <div class="slide-footer">
+      <span>Transparent, bias-free model testing (arXiv:1705.03568) &mdash; Phase 1 parameterized vs. Phase 2 GEANT4</span>
+      <span>Slide 9 of 12</span>
+    </div>
+  </section>
+
+  <!-- SLIDE 10: UNCERTAINTIES & PID -->
+  <section class="slide" role="region" aria-roledescription="slide" aria-label="Slide 10: Uncertainties and PID">
+    <div>
+      <div class="kicker">9 &middot; Full Error Budget &amp; Diagnostics</div>
+      <h2>Full 24&times;24 Uncertainties &amp; Shape-Only Model Exclusion</h2>
+      <div class="grid-2">
+        <div>
+          <p class="muted" style="color:#e2e8f0; margin-top:0">
+            Exclusionary model tests require full bin-to-bin systematic correlations (and Peelle-free shape-only covariance), not diagonal error bars.
+          </p>
+          <ul class="clean">
+            <li><strong>All 10 error families wired:</strong> Flux (3.3%), muon scale (1%), target mass (1.4%), detector reinteraction, Birks/dE/dx/proton score, prong merging, FSI, 2p2h, RES/DIS/hadronization, and unfolding spread.</li>
+            <li><strong>Shape-only invariance verified:</strong> Across 20 real MINERvA matrices, a pure +10% overall normalization shift produces ~0 shape &chi;<sup>2</sup> (10<sup>&minus;30</sup>) while cleanly registering in absolute &chi;<sup>2</sup>.</li>
+            <li><strong>Detector inputs verified:</strong> Real Playlist 1A proton/pion scores and Michel tags are cleanly populated for efficiency &amp; mis-ID calibration.</li>
+          </ul>
+        </div>
+        <figure class="slide-fig" style="margin-top:0">
+          <img src="./figures/fig4_playlist1a_pid_birks_diagnostics.png" alt="Real Playlist 1A proton and pion PID scores and Michel electron counts">
+          <figcaption>Figure 4: Real Playlist 1A proton vs. pion PID scores (left) and Michel electron counts (right).</figcaption>
+        </figure>
+      </div>
+    </div>
+    <div class="slide-footer">
+      <span>Correlated 24&times;24 covariance &amp; detector diagnostics</span>
+      <span>Slide 10 of 12</span>
+    </div>
+  </section>
+
+  <!-- SLIDE 11: NATIVE C++17 ROOT6 ARCHITECTURE -->
+  <section class="slide" role="region" aria-roledescription="slide" aria-label="Slide 11: Native C++ ROOT6 Architecture">
+    <div>
+      <div class="kicker">10 &middot; Engineering Architecture</div>
+      <h2>Native Compiled C++17 ROOT6 / MAT Harvester (Zero PyROOT)</h2>
+      <p class="lead">
+        Per your guidance, heavy ROOT6 event-loop harvesting runs in <strong>compiled C++17 against native ROOT6 &amp; MAT libraries</strong> &mdash; with zero PyROOT dependency.
+      </p>
+      <div class="grid-2">
+        <div class="card">
+          <h3>Upgraded C++17 ROOT6 Harvester</h3>
+          <ul class="clean">
+            <li>Location: <code>cpp/root6_minerva_harvester/</code> (CMake + <code>root-config</code> Makefile, <code>ROOT::EnableImplicitMT()</code>).</li>
+            <li><strong>GENIE 2.12 &amp; E<sub>&nu;</sub> suite:</strong> Books <code>h_enu_reco</code>, <code>h_enu_true</code>, <code>h_enu_migration</code>, GENIE 2.12 channels (QE/RES/DIS/COH/2p2h), <code>vtx x/y/z</code>, <code>p<sub>||</sub></code>, <code>&theta;<sub>&mu;</sub></code>, <code>Q<sup>2</sup></code>, <code>q<sub>3</sub></code>, and <code>tdead</code>.</li>
+            <li><strong>Target region switch:</strong> <code>--region tracker_ch | nuclear_targets | all</code> with <code>classify_detector_region()</code>, 25 mm seam buffers, US/DS CH sidebands, and <code>mc_targetZ</code> tagging.</li>
+            <li><strong>MAT / PlotUtils ready:</strong> <code>-DHAVE_PLOTUTILS=1</code> books native <code>MnvH1D/2D</code> systematic bands + enforces fail-closed blinding in C++.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>Downstream Handoff &amp; Scoped Math Verification</h3>
+          <ul class="clean">
+            <li>Exports standard ROOT6 <code>.root</code> histograms + a compact JSON summary (including <code>genie_base_mc_present</code>) to ACDSO&rsquo;s Wiener-SVD, covariance, and report generator.</li>
+            <li>Portable <code>uproot</code> fallback stays available only for lightweight local inspection &mdash; never PyROOT.</li>
+            <li><strong>Scoped Lean 4 role (per your feedback):</strong> Never claims physics completeness &mdash; strictly verifies our code&rsquo;s math invariants (covariance symmetry/PSD, sum-rule conservation, Wiener filter [0,1] bounds).</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <div class="slide-footer">
+      <span>Fermilab / ROOT6-native production architecture</span>
+      <span>Slide 11 of 12</span>
+    </div>
+  </section>
+
+  <!-- SLIDE 12: GATES & IMMEDIATE NEXT STEPS -->
+  <section class="slide" role="region" aria-roledescription="slide" aria-label="Slide 12: Gates and Next Steps">
+    <div>
+      <div class="kicker">11 &middot; Current Gates &amp; Immediate Next Steps</div>
+      <h2>Pulling GENIE 2.12 Playlist 1A MC &rarr; Gates 1 &amp; 2 &rarr; Unblinding</h2>
+      <div class="table-wrap" style="margin-bottom:14px">
+        <table>
+          <thead>
+            <tr><th>Stage / Gate</th><th>Exact Requirement</th><th>Status</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Gate 0</strong> <em>(Advisory)</em></td>
+              <td>Required ROOT6 branches populated (8/8 reco groups), units checked, provenance documented.</td>
+              <td><span class="badge pass">PASSED (DATA)</span></td>
+            </tr>
+            <tr>
+              <td><strong>GENIE 2.12 E<sub>&nu;</sub> Cross-Checks</strong></td>
+              <td>Pull Playlist 1A MC (GENIE 2.12 base + MnvTune v1), overlay Data/MC in E<sub>&nu;</sub>, vtx, p<sub>||</sub>, &theta;<sub>&mu;</sub>, Q<sup>2</sup>, q<sub>3</sub> vs. published MINERvA checks.</td>
+              <td><span class="badge miss">NEXT STEP #1</span></td>
+            </tr>
+            <tr>
+              <td><strong>Gate 1 &amp; Gate 2</strong> <em>(Required)</em></td>
+              <td>Reproduce published inclusive p<sub>T</sub> within covariance; freeze (T, &theta;) thresholds on MC; pass split-half &amp; alternate-model Wiener-SVD closure.</td>
+              <td><span class="badge wait">WAITING FOR MC</span></td>
+            </tr>
+            <tr>
+              <td><strong>Unblinding &amp; Publication</strong></td>
+              <td>Open CH-tracker N<sub>p</sub> &amp; N<sub>ch</sub> spectra on Playlist 1A &rarr; full 4.1M exposure + publish A<sub>C</sub>, 24&times;24 covariance, and 1.4 &lt; W &lt; 1.8 GeV tests.</td>
+              <td><span class="badge lock">BLINDED (LOCKED)</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout ok">
+        <strong>All code, native C++17 ROOT6 harvester, nuclear-target comparison audit, and run folders live at:</strong>
+        <code>https://github.com/oyesanyf/acdso</code> (<code>cpp/root6_minerva_harvester/</code>, <code>src/acdso/physics/</code>, and <code>reports/runs/minerva_multiplicity_2026-12-27/</code>).
+      </div>
+    </div>
+    <div class="slide-footer">
+      <span>Ready for Playlist 1A GENIE 2.12 MC pull &amp; Fermilab ROOT6 execution</span>
+      <span>Slide 12 of 12</span>
+    </div>
+  </section>
+
+</main>
+
+<script>
+(function () {
+  'use strict';
+  const slides = Array.from(document.querySelectorAll('section.slide'));
+  const counter = document.getElementById('slideCounter');
+  const prevBtn = document.getElementById('prevBtn');
+  const nextBtn = document.getElementById('nextBtn');
+  const modeBtn = document.getElementById('modeBtn');
+  const printBtn = document.getElementById('printBtn');
+  let idx = 0;
+
+  function show(n) {
+    idx = Math.max(0, Math.min(slides.length - 1, n));
+    slides.forEach((el, i) => el.classList.toggle('active', i === idx));
+    counter.textContent = (idx + 1) + ' / ' + slides.length;
+    prevBtn.disabled = idx === 0;
+    nextBtn.disabled = idx === slides.length - 1;
+  }
+
+  prevBtn.addEventListener('click', () => show(idx - 1));
+  nextBtn.addEventListener('click', () => show(idx + 1));
+  modeBtn.addEventListener('click', () => {
+    const present = document.body.classList.toggle('present-mode');
+    modeBtn.textContent = present ? 'All Slides' : 'Present Mode';
+    if (present) show(idx);
+  });
+  printBtn.addEventListener('click', () => window.print());
+
+  document.addEventListener('keydown', (e) => {
+    if (!document.body.classList.contains('present-mode')) return;
+    if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); show(idx + 1); }
+    else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); show(idx - 1); }
+    else if (e.key === 'Home') { e.preventDefault(); show(0); }
+    else if (e.key === 'End') { e.preventDefault(); show(slides.length - 1); }
+  });
+
+  show(0);
+})();
+</script>
+</body>
+</html>

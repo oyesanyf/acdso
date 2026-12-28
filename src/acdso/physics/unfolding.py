@@ -204,6 +204,8 @@ class ResponseMatrixAccumulator:
         self.data_counts: np.ndarray[Any, Any] = np.zeros(n, dtype=np.float64)
         self.data_sumw2: np.ndarray[Any, Any] = np.zeros(n, dtype=np.float64)
         self.n_mc_events_processed: int = 0
+        self.n_truth_events_processed: int = 0
+        self.n_reco_mc_events_processed: int = 0
         self.n_data_events_processed: int = 0
 
     def add_mc_chunk(
@@ -216,8 +218,15 @@ class ResponseMatrixAccumulator:
         is_signal: Optional[Union[Sequence[bool], np.ndarray[Any, Any]]] = None,
         is_selected: Optional[Union[Sequence[bool], np.ndarray[Any, Any]]] = None,
         weights: Optional[Union[Sequence[float], np.ndarray[Any, Any]]] = None,
+        populate_truth: bool = True,
     ) -> None:
-        """Accumulate a bounded chunk of simulated MC events into migration, truth, and background."""
+        """Accumulate a bounded chunk of simulated MC events into migration, truth, and background.
+
+        When streaming two-tree MINERvA AnaTuples (``Truth`` + ``MasterAnaDev``),
+        pass ``populate_truth=True`` with ``reco_mult=None`` for ``Truth`` chunks
+        and ``populate_truth=False`` for ``MasterAnaDev`` reco chunks so the
+        efficiency denominator is never double-counted.
+        """
         tm = np.asarray(true_mult, dtype=np.float64).ravel()
         tk = np.asarray(true_kin, dtype=np.float64).ravel()
         n_ev = int(tm.size)
@@ -245,7 +254,7 @@ class ResponseMatrixAccumulator:
 
         t_cell = self.grid.cell_index(tm, tk)
         in_truth = sig_mask & (t_cell >= 0)
-        if bool(np.any(in_truth)):
+        if populate_truth and bool(np.any(in_truth)):
             np.add.at(self.truth_counts, t_cell[in_truth], w[in_truth])
             np.add.at(self.truth_sumw2, t_cell[in_truth], w2[in_truth])
 
@@ -281,8 +290,85 @@ class ResponseMatrixAccumulator:
             if bool(np.any(in_bkg)):
                 np.add.at(self.background_counts, r_cell[in_bkg], w[in_bkg])
                 np.add.at(self.background_sumw2, r_cell[in_bkg], w2[in_bkg])
+            self.n_reco_mc_events_processed += n_ev
 
+        if populate_truth:
+            self.n_truth_events_processed += n_ev
         self.n_mc_events_processed += n_ev
+
+    def add_truth_chunk(
+        self,
+        true_mult: Union[Sequence[Union[int, float]], np.ndarray[Any, Any]],
+        true_kin: Union[Sequence[float], np.ndarray[Any, Any]],
+        *,
+        is_signal: Optional[Union[Sequence[bool], np.ndarray[Any, Any]]] = None,
+        weights: Optional[Union[Sequence[float], np.ndarray[Any, Any]]] = None,
+    ) -> None:
+        """Accumulate MC ``Truth`` TTree events solely into the efficiency denominator."""
+        self.add_mc_chunk(
+            true_mult,
+            true_kin,
+            reco_mult=None,
+            reco_kin=None,
+            is_signal=is_signal,
+            weights=weights,
+            populate_truth=True,
+        )
+
+    def add_reco_migration_chunk(
+        self,
+        true_mult: Union[Sequence[Union[int, float]], np.ndarray[Any, Any]],
+        true_kin: Union[Sequence[float], np.ndarray[Any, Any]],
+        reco_mult: Union[Sequence[Union[int, float]], np.ndarray[Any, Any]],
+        reco_kin: Union[Sequence[float], np.ndarray[Any, Any]],
+        *,
+        is_signal: Optional[Union[Sequence[bool], np.ndarray[Any, Any]]] = None,
+        is_selected: Optional[Union[Sequence[bool], np.ndarray[Any, Any]]] = None,
+        weights: Optional[Union[Sequence[float], np.ndarray[Any, Any]]] = None,
+    ) -> None:
+        """Accumulate MC ``MasterAnaDev`` reco events into migration & background without incrementing ``truth_counts``."""
+        self.add_mc_chunk(
+            true_mult,
+            true_kin,
+            reco_mult=reco_mult,
+            reco_kin=reco_kin,
+            is_signal=is_signal,
+            is_selected=is_selected,
+            weights=weights,
+            populate_truth=False,
+        )
+
+    def verify_efficiency_contract(
+        self,
+        *,
+        rtol: float = 1e-9,
+        raise_on_violation: bool = False,
+    ) -> Dict[str, Any]:
+        """Verify two-tree contract: ``0 <= efficiency <= 1`` and ``sum_m migration[m, t] <= truth[t]``."""
+        _response, efficiency = build_response_matrix(self.migration_counts, self.truth_counts)
+        mig_col_sums = np.sum(self.migration_counts, axis=0)
+        tol = np.maximum(1.0, np.abs(self.truth_counts)) * float(rtol)
+        mig_exceeds = mig_col_sums > (self.truth_counts + tol)
+        eff_bad = (efficiency < -float(rtol)) | (efficiency > 1.0 + float(rtol))
+        bad_mask = mig_exceeds | eff_bad
+        violating_cells = [int(i) for i in np.flatnonzero(bad_mask).tolist()]
+        valid = len(violating_cells) == 0
+        result: Dict[str, Any] = {
+            "valid": valid,
+            "efficiency_in_unit_interval": bool(not np.any(eff_bad)),
+            "migration_le_truth": bool(not np.any(mig_exceeds)),
+            "min_efficiency": float(np.min(efficiency)) if efficiency.size > 0 else 0.0,
+            "max_efficiency": float(np.max(efficiency)) if efficiency.size > 0 else 0.0,
+            "violating_cells": violating_cells,
+        }
+        if raise_on_violation and not valid:
+            raise ValueError(
+                "Two-tree efficiency contract violated: "
+                f"violating_cells={violating_cells}, "
+                f"max_eff={result['max_efficiency']:.6f}, "
+                f"migration_le_truth={result['migration_le_truth']}."
+            )
+        return result
 
     def add_data_chunk(
         self,
@@ -323,13 +409,15 @@ class ResponseMatrixAccumulator:
             np.add.at(self.data_sumw2, r_cell[valid], wv * wv)
         self.n_data_events_processed += n_ev
 
-    def build(self) -> Dict[str, Any]:
+    def build(self, *, strict_two_tree: bool = False) -> Dict[str, Any]:
         """Finalize accumulated counts into normalized response matrix, efficiency, and covariances."""
         response, efficiency = build_response_matrix(self.migration_counts, self.truth_counts)
+        eff_contract = self.verify_efficiency_contract(raise_on_violation=strict_two_tree)
         return {
             "grid": self.grid,
             "response_matrix": response,
             "efficiency": efficiency,
+            "efficiency_contract": eff_contract,
             "diagonal_fraction": _response_diagonal_fraction(response),
             "migration_counts": self.migration_counts.copy(),
             "migration_sumw2": self.migration_sumw2.copy(),
@@ -341,6 +429,8 @@ class ResponseMatrixAccumulator:
             "data_counts": self.data_counts.copy(),
             "data_cov": np.diag(self.data_sumw2),
             "n_mc_events_processed": self.n_mc_events_processed,
+            "n_truth_events_processed": self.n_truth_events_processed,
+            "n_reco_mc_events_processed": self.n_reco_mc_events_processed,
             "n_data_events_processed": self.n_data_events_processed,
         }
 

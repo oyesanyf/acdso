@@ -11806,7 +11806,14 @@ Supported file formats:
         "--file", "-f",
         type=str,
         default=None,
-        help="Path to data file (CSV, Excel, Parquet, JSON)"
+        help="Path to data file (CSV, Excel, Parquet, JSON, FITS, NetCDF, HDF5, ROOT)"
+    )
+
+    parser.add_argument(
+        "--dataset-dir",
+        type=str,
+        default=None,
+        help="Path to a local dataset folder for multi-file Physics/HEP or scientific analysis (e.g., C:\\dataset\\minerva).",
     )
     
     parser.add_argument(
@@ -11849,9 +11856,47 @@ Supported file formats:
             "survival",
             "recommender",
             "transfer",
+            "physics",
         ],
         default="auto",
-        help="Task type: auto, classification, regression, clustering, anomaly, multilabel, ranking, survival, recommender, transfer",
+        help="Task type: auto, classification, regression, clustering, anomaly, multilabel, ranking, survival, recommender, transfer, physics",
+    )
+    parser.add_argument(
+        "--physics-mode",
+        type=str,
+        choices=[
+            "auto",
+            "minerva_hep",
+            "unfolding_wiener_svd",
+            "symbolic",
+            "uncertainty",
+            "pinn",
+            "dimensional_audit",
+        ],
+        default="auto",
+        help="Physics/HEP workflow mode when --task physics (or --dataset-dir) is used.",
+    )
+    parser.add_argument(
+        "--unfolding",
+        type=str,
+        choices=["wiener_svd", "dagostini", "matrix_inversion"],
+        default="wiener_svd",
+        help="Primary HEP cross-section unfolding method (default: wiener_svd with A_C; cross-checks: dagostini, matrix_inversion).",
+    )
+    parser.add_argument(
+        "--plots",
+        action="store_true",
+        help="Generate publication-quality PNG figures alongside Physics/HEP reports.",
+    )
+    parser.add_argument(
+        "--lean-audit",
+        action="store_true",
+        help="Run scoped Lean 4 formal proof audit (lean/AcdsoFormal/Physics.lean) during Physics/HEP runs.",
+    )
+    parser.add_argument(
+        "--gate0-advisory",
+        action="store_true",
+        help="Treat Gate 0 topic clearance as advisory while keeping Gates 1 & 2 fail-closed blinded.",
     )
     parser.add_argument(
         "--group-col",
@@ -12201,6 +12246,14 @@ Supported file formats:
     if args.file and not args.all and not os.path.isfile(args.file):
         print(f"\n  [X] ERROR: File not found: {args.file}")
         sys.exit(1)
+    if args.dataset_dir and not args.all and not os.path.isdir(args.dataset_dir):
+        print(f"\n  [X] ERROR: Dataset directory not found: {args.dataset_dir}")
+        sys.exit(1)
+    if args.task == "physics" and not args.all and not args.dataset_dir and not args.file:
+        print("\n  [X] ERROR: --task physics requires --dataset-dir or --file.")
+        sys.exit(1)
+    if args.dataset_dir and args.task == "auto" and not (args.all or args.v3 or args.policy or args.decision or args.timeseries):
+        args.task = "physics"
     if not args.all and not (args.v3 or args.policy or args.decision or args.timeseries):
         if args.task == "survival":
             _tcols = _parse_csv_cols(args.predict or args.target) or []
@@ -12223,6 +12276,26 @@ Supported file formats:
             if not (args.predict or args.target):
                 print("\n  [X] ERROR: --task transfer requires --target or --predict.")
                 sys.exit(1)
+
+    if args.task == "physics" and not (args.all or args.v3 or args.policy or args.decision or args.timeseries):
+        from pathlib import Path as _PhysPath
+        from acdso.physics.cli_runner import run_physics_cli
+
+        try:
+            run_physics_cli(
+                dataset_dir=_PhysPath(args.dataset_dir) if args.dataset_dir else None,
+                file_path=_PhysPath(args.file) if args.file else None,
+                physics_mode=str(args.physics_mode or "auto"),
+                unfolding=str(args.unfolding or "wiener_svd"),
+                target=(args.predict or args.target),
+                plots=bool(getattr(args, "plots", False)),
+                lean_audit=bool(getattr(args, "lean_audit", False)),
+                gate0_advisory=bool(getattr(args, "gate0_advisory", False)),
+            )
+        except Exception as exc:  # noqa: BLE001
+            print(f"\n  [X] ERROR: Physics/HEP pipeline failed: {exc}")
+            sys.exit(1)
+        return
     
     # Import heavy scientific/ML dependencies only after CLI flags & paths pass preflight
     _ensure_ml_deps()
