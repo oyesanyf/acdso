@@ -223,6 +223,19 @@ physics = [
     "awkward>=2.0.0",
 ]
 
+# Astronomy & Exoplanet Transit Detection / Vetting extras (NASA TESS / Kepler MAST)
+astro = [
+    "astropy>=5.3.0",
+    "lightkurve>=2.4.0",
+    "matplotlib>=3.5.0",
+]
+astro-full = [
+    "astropy>=5.3.0",
+    "lightkurve>=2.4.0",
+    "transitleastsquares>=1.0.31",
+    "matplotlib>=3.5.0",
+]
+
 # All extras
 all = [
     "xgboost>=1.5.0",
@@ -282,6 +295,7 @@ module = [
     "acdso.contracts.*",
     "acdso.formal.*",
     "acdso.physics.*",
+    "acdso.astro.*",
     "acdso._rust_accel",
 ]
 strict = true
