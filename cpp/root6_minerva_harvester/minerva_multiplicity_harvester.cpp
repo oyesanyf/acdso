@@ -77,7 +77,8 @@ namespace {
 constexpr double kMNucleonGeV     = 0.9389187;
 constexpr double kMProtonGeV      = 0.938272013;
 constexpr double kMMuonGeV        = 0.1056583755;
-constexpr double kProtonMinKeGeV  = 0.125;  // 125 MeV provisional proton KE threshold
+constexpr double kProtonMinKeGeV  = 0.150;  // 150 MeV frozen Pass-1 proton KE threshold (synced with minerva_final.py)
+constexpr double kProtonScoreCut  = 0.23;   // Frozen Pass-1 MasterAnaDev_proton_score1 cut (synced with minerva_final.py)
 constexpr double kMinZmm          = 5980.0;
 constexpr double kMaxZmm          = 8422.0;
 constexpr double kApothemMm       = 850.0;
@@ -615,14 +616,16 @@ ChainUnitScales probe_tree_unit_scales(
 struct Config {
     std::vector<std::string> input_files;
     std::string playlist_txt;
-    std::string tree_name    = "MasterAnaDev";
-    std::string region_mode  = "tracker_ch";  // tracker_ch | nuclear_targets | all
-    std::string output_root  = "harvested_minerva.root";
-    std::string output_json  = "harvest_summary.json";
-    int64_t     max_events   = -1;
-    bool        unblind_req  = false;
-    bool        gates_ok     = false;
-    bool        enable_mt    = true;
+    std::string tree_name         = "MasterAnaDev";
+    std::string region_mode       = "tracker_ch";  // tracker_ch | nuclear_targets | all
+    std::string output_root       = "harvested_minerva.root";
+    std::string output_json       = "harvest_summary.json";
+    int64_t     max_events        = -1;
+    double      proton_ke_min_mev = kProtonMinKeGeV * 1000.0;
+    double      proton_score_cut  = kProtonScoreCut;
+    bool        unblind_req       = false;
+    bool        gates_ok          = false;
+    bool        enable_mt         = true;
 };
 
 void print_usage(const char* prog) {
@@ -635,6 +638,8 @@ void print_usage(const char* prog) {
         << "  --output-root <file.root>  Output ROOT6 file with TH1D/TH2D/TMatrixD (+ PlotUtils MnvH1D/MnvH2D)\n"
         << "  --output-json <file.json>  Output JSON summary for ACDSO bridge\n"
         << "  --max-events <N>           Cap events processed (-1 = all)\n"
+        << "  --proton-ke-min-mev <MeV>  Proton KE threshold in MeV (default: 150.0)\n"
+        << "  --proton-score-cut <val>   MasterAnaDev_proton_score1 cut (default: 0.23)\n"
         << "  --no-mt                    Disable ROOT::EnableImplicitMT()\n"
         << "  --unblind-multiplicity     Request unblinded data multiplicity\n"
         << "  --gates-verified           Confirm Gates 0, 1, 2 passed (required with --unblind-multiplicity)\n"
@@ -676,6 +681,10 @@ bool parse_args(int argc, char** argv, Config& cfg) {
             cfg.output_json = need(a);
         } else if (a == "--max-events") {
             cfg.max_events = std::stoll(need(a));
+        } else if (a == "--proton-ke-min-mev") {
+            cfg.proton_ke_min_mev = std::stod(need(a));
+        } else if (a == "--proton-score-cut") {
+            cfg.proton_score_cut = std::stod(need(a));
         } else if (a == "--no-mt") {
             cfg.enable_mt = false;
         } else if (a == "--unblind-multiplicity") {
@@ -1034,12 +1043,11 @@ int main(int argc, char** argv) {
                                 if (tr_fspdg.at(idx) != 2212) continue;
                                 const double e_gev = tr_fse.at(idx) * t_fse_scale;
                                 const double ke_gev = e_gev - kMProtonGeV;
-                                if (!std::isfinite(ke_gev) || ke_gev <= kProtonMinKeGeV) continue;
+                                if (!std::isfinite(ke_gev) || ke_gev <= cfg.proton_ke_min_mev * 1e-3) continue;
                                 if (tr_fspx.bound() && tr_fspy.bound() && tr_fspz.bound() &&
                                     tr_fspx.size() > idx && tr_fspy.size() > idx && tr_fspz.size() > idx) {
-                                    const double hpx = tr_fspx.at(idx);
-                                    const double hpy = tr_fspy.at(idx);
-                                    const double hpz = tr_fspz.at(idx);
+                                    double hpx = 0.0, hpy = 0.0, hpz = 0.0;
+                                    rotate_detector_to_beam(tr_fspx.at(idx), tr_fspy.at(idx), tr_fspz.at(idx), hpx, hpy, hpz);
                                     const double hmag = std::sqrt(std::max(0.0, hpx * hpx + hpy * hpy + hpz * hpz));
                                     if (hmag > 0.0) {
                                         const double hth = std::acos(std::clamp(hpz / hmag, -1.0, 1.0)) * kRadToDeg;
@@ -1287,8 +1295,8 @@ int main(int argc, char** argv) {
                 }
             }
             const bool p_in_blind = (p_th_deg >= kBlindMinDeg && p_th_deg <= kBlindMaxDeg);
-            if (std::isfinite(p_ke_mev) && p_ke_mev > kProtonMinKeGeV * 1000.0 && !p_in_blind &&
-                std::isfinite(p_sc) && p_sc >= 0.20) {
+            if (std::isfinite(p_ke_mev) && p_ke_mev > cfg.proton_ke_min_mev && !p_in_blind &&
+                std::isfinite(p_sc) && p_sc >= cfg.proton_score_cut) {
                 ++n_p_reco;
             }
             if (r_sec_pT.bound() && r_sec_ps1.bound()) {
@@ -1304,8 +1312,8 @@ int main(int argc, char** argv) {
                         }
                     }
                     const bool s_in_blind = (s_th_deg >= kBlindMinDeg && s_th_deg <= kBlindMaxDeg);
-                    if (std::isfinite(s_ke) && s_ke > kProtonMinKeGeV * 1000.0 && !s_in_blind &&
-                        std::isfinite(s_sc) && s_sc >= 0.20) {
+                    if (std::isfinite(s_ke) && s_ke > cfg.proton_ke_min_mev && !s_in_blind &&
+                        std::isfinite(s_sc) && s_sc >= cfg.proton_score_cut) {
                         ++n_p_reco;
                     }
                 }
@@ -1406,12 +1414,11 @@ int main(int argc, char** argv) {
                             if (r_mc_fspdg.at(idx) != 2212) continue;
                             const double e_gev = r_mc_fse.at(idx) * unit_scales.mc_fse_scale;
                             const double ke_gev = e_gev - kMProtonGeV;
-                            if (!std::isfinite(ke_gev) || ke_gev <= kProtonMinKeGeV) continue;
+                            if (!std::isfinite(ke_gev) || ke_gev <= cfg.proton_ke_min_mev * 1e-3) continue;
                             if (r_mc_fspx.bound() && r_mc_fspy.bound() && r_mc_fspz.bound() &&
                                 r_mc_fspx.size() > idx && r_mc_fspy.size() > idx && r_mc_fspz.size() > idx) {
-                                const double hpx = r_mc_fspx.at(idx);
-                                const double hpy = r_mc_fspy.at(idx);
-                                const double hpz = r_mc_fspz.at(idx);
+                                double hpx = 0.0, hpy = 0.0, hpz = 0.0;
+                                rotate_detector_to_beam(r_mc_fspx.at(idx), r_mc_fspy.at(idx), r_mc_fspz.at(idx), hpx, hpy, hpz);
                                 const double hmag = std::sqrt(std::max(0.0, hpx * hpx + hpy * hpy + hpz * hpz));
                                 if (hmag > 0.0) {
                                     const double hth = std::acos(std::clamp(hpz / hmag, -1.0, 1.0)) * kRadToDeg;
@@ -1578,6 +1585,8 @@ int main(int argc, char** argv) {
          << "  \"detector_region_mode\": \"" << json_escape(cfg.region_mode) << "\",\n"
          << "  \"blinded\": " << (blinded ? "true" : "false") << ",\n"
          << "  \"tree\": \"" << json_escape(cfg.tree_name) << "\",\n"
+         << "  \"proton_ke_min_mev\": " << cfg.proton_ke_min_mev << ",\n"
+         << "  \"proton_score_cut\": " << cfg.proton_score_cut << ",\n"
          << "  \"n_input_files\": " << cfg.input_files.size() << ",\n"
          << "  \"files_processed\": " << files_processed << ",\n"
          << "  \"files_with_truth_tree\": " << files_with_truth_tree << ",\n"

@@ -521,3 +521,148 @@ def test_final_slides_deck_has_exactly_12_declarative_slides(tmp_path: Path) -> 
     assert "channels_dir" not in readme_text and "mc_predictions" not in readme_text
     assert "## 8. Pilot Scope & Publication Roadmap" in readme_text
 
+
+def test_truth_hadrons_rotate_detector_to_beam_frame() -> None:
+    """Verify mc_FSPartPx/Py/Pz are rotated by +0.05887 rad into the NuMI beam frame."""
+    import math
+    from acdso.physics.minerva_phase2 import NUMI_BEAM_TILT_RAD, extract_truth_hadrons
+
+    # Construct a proton at theta_beam = 69.0 deg along +Y_beam -> outside [70, 110] deg blind zone,
+    # whereas in detector coordinates theta_det ~ 72.37 deg -> would wrongly be rejected if unrotated!
+    th_beam = math.radians(69.0)
+    pmag = 800.0
+    px_b = 0.0
+    py_b = pmag * math.sin(th_beam)
+    pz_b = pmag * math.cos(th_beam)
+    c, s = math.cos(NUMI_BEAM_TILT_RAD), math.sin(NUMI_BEAM_TILT_RAD)
+    # Inverse rotation (beam -> detector)
+    py_d = c * py_b - s * pz_b
+    pz_d = s * py_b + c * pz_b
+    e_p = math.sqrt(pmag * pmag + 938.272013 ** 2)
+
+    # Test Python list fallback path
+    py_chunk = {
+        "mc_FSPartPDG": [[2212]],
+        "mc_FSPartE": [[e_p]],
+        "mc_FSPartPx": [[px_b]],
+        "mc_FSPartPy": [[py_d]],
+        "mc_FSPartPz": [[pz_d]],
+    }
+    res_py = extract_truth_hadrons(py_chunk, proton_ke_min_mev=150.0)
+    assert res_py["part_theta_deg"][0] == pytest.approx(69.0, abs=1e-4)
+    assert res_py["n_true_protons"].tolist() == [1]
+
+    # Test vectorized Awkward path
+    ak = pytest.importorskip("awkward")
+    ak_chunk = {k: ak.Array(v) for k, v in py_chunk.items()}
+    res_ak = extract_truth_hadrons(ak_chunk, proton_ke_min_mev=150.0)
+    assert res_ak["part_theta_deg"][0] == pytest.approx(69.0, abs=1e-4)
+    assert res_ak["n_true_protons"].tolist() == [1]
+
+
+def test_secondary_proton_primary_referenced_bias_decoding() -> None:
+    """Verify Fermilab MasterAnaDev primary-referenced sec_protons_*_bias encoding decodes cleanly."""
+    ak = pytest.importorskip("awkward")
+    # Primary: T=500, s=0.10 (below 0.23 score cut -> not counted as proton)
+    # Secondary: ev0 (T=220, s=0.28), ev1 (T=152, s=0.80) — both above 0.23 score cut!
+    # Fermilab encoding stores (T_sec_shifted - T_prim_nom) and (s_sec_shifted - s_prim_nom):
+    #   Birks:      ev1 T_sec=145 -> eb = 145 - 500 = -355 (< 150 MeV); s_sec=0.29 / 0.81 -> sb = +0.19 / +0.71
+    #   BetheBloch: ev0 s_sec=0.26 / ev1 0.77 -> sb = +0.16 / +0.67
+    #   BetheDown:  ev0 s_sec=0.18 (drops -0.10 below 0.23 cut!) -> sb = 0.18 - 0.10 = +0.08
+    chunk = ak.Array(
+        {
+            "MasterAnaDev_proton_T_fromdEdx": [500.0, 500.0],
+            "MasterAnaDev_proton_score1": [0.10, 0.10],
+            "MasterAnaDev_proton_theta_fromdEdx": [np.radians(20.0), np.radians(20.0)],
+            "MasterAnaDev_proton_E_Birks_bias": [0.0, 0.0],
+            "MasterAnaDev_proton_score1_Birks_bias": [0.0, 0.0],
+            "MasterAnaDev_proton_E_BetheBloch_biasUp": [0.0, 0.0],
+            "MasterAnaDev_proton_score1_BetheBloch_biasUp": [0.0, 0.0],
+            "MasterAnaDev_proton_E_BetheBloch_biasDown": [0.0, 0.0],
+            "MasterAnaDev_proton_score1_BetheBloch_biasDown": [0.0, 0.0],
+            "MasterAnaDev_sec_protons_T_fromdEdx": [[220.0], [152.0]],
+            "MasterAnaDev_sec_protons_proton_scores1": [[0.28], [0.80]],
+            "MasterAnaDev_sec_protons_theta_fromdEdx": [[np.radians(25.0)], [np.radians(25.0)]],
+            "MasterAnaDev_sec_protons_E_Birks_bias": [[-282.0], [-355.0]],  # ev1: 500-355=145 < 150 MeV!
+            "MasterAnaDev_sec_protons_score1_Birks_bias": [[0.19], [0.71]],
+            "MasterAnaDev_sec_protons_E_BetheBloch_biasUp": [[-278.0], [-346.0]],
+            "MasterAnaDev_sec_protons_score1_BetheBloch_biasUp": [[0.16], [0.67]],
+            "MasterAnaDev_sec_protons_E_BetheBloch_biasDown": [[-280.0], [-348.0]],
+            "MasterAnaDev_sec_protons_score1_BetheBloch_biasDown": [[0.08], [0.67]],  # ev0: 0.10+0.08=0.18 < 0.23!
+        }
+    )
+    nom = extract_reco_tracks_masteranadev(chunk, proton_ke_min_mev=150.0, proton_score_cut=0.23, shift_mode="nominal")
+    birks = extract_reco_tracks_masteranadev(chunk, proton_ke_min_mev=150.0, proton_score_cut=0.23, shift_mode="birks")
+    bb_up = extract_reco_tracks_masteranadev(chunk, proton_ke_min_mev=150.0, proton_score_cut=0.23, shift_mode="bethe_up")
+    bb_dn = extract_reco_tracks_masteranadev(chunk, proton_ke_min_mev=150.0, proton_score_cut=0.23, shift_mode="bethe_down")
+
+    assert nom["n_reco_protons"].tolist() == [1, 1]
+    assert birks["n_reco_protons"].tolist() == [1, 0]  # ev1 Birks drops 152 -> 145 MeV (< 150)
+    assert bb_up["n_reco_protons"].tolist() == [1, 1]  # NO bogus score collapse!
+    assert bb_dn["n_reco_protons"].tolist() == [0, 1]  # ev0 score drops 0.80 -> 0.18 (< 0.23)
+
+
+def test_folded_covariance_signal_plus_background_same_sign_and_unity_genie_skipped() -> None:
+    """Verify folded covariance adds dM + dB with the same sign and excludes unity GENIE knobs from Gate 2."""
+    from acdso.physics.minerva_final import _build_channel_systematics_and_results
+
+    grid = MultiplicityGridSpec.minerva_default(max_multiplicity=3, multiplicity_name="N_p")
+    ch = StreamingMultiUniverseChannel(grid, max_ppfx_universes=2)
+
+    # Populate minimal 24-cell response with heavy off-diagonal migration (diag_frac = 0.20 < 0.40 even after
+    # 18-cell merge) so it stays strictly fail-closed in folded fallback mode, with uniform row sum M_nom=20
+    # and background B_nom=50 in every cell. A +10% muon shift raises BOTH M -> 22 (+2) and B -> 55 (+5).
+    # Correct residual shift in (D-B)-M is -(2+5) = -7 (frac=7/20=0.35), whereas buggy (dM-dB) gives |2-5|/20=0.15!
+    t_ones = np.full(24, 100.0)
+    mig = np.zeros((24, 24), dtype=np.float64)
+    for c in range(24):
+        mig[c, c] = 4.0  # 20% diagonal retention -> fails Gate 2 at both 24-cell and 18-cell!
+        mig[(c + 6) % 24, c] = 16.0  # 80% off-diagonal across multiplicity slices, uniform row sum = 20.0!
+    ch.acc.truth_counts[:] = t_ones
+    ch.acc.migration_counts[:] = mig
+    ch.acc.background_counts[:] = 50.0
+    ch.acc.background_sumw2[:] = 50.0
+    ch.truth_a[:] = t_ones * 0.5
+    ch.truth_b[:] = t_ones * 0.5
+    ch.mig_a[:] = mig * 0.5
+    ch.mig_b[:] = mig * 0.5
+
+    # Muon scale up: +10% on both signal (20 -> 22) and background (50 -> 55); dn: -10% (20 -> 18, 50 -> 45)
+    ch.mu_mig_up[:] = mig * 1.10
+    ch.mu_bkg_up[:] = 55.0
+    ch.mu_mig_dn[:] = mig * 0.90
+    ch.mu_bkg_dn[:] = 45.0
+
+    # Unity NormDISCC knob must be skipped from Gate 2 alternate models & model comparisons
+    ch.genie_present["NormDISCC"] = True
+    ch.genie_truth_up["NormDISCC"][:] = t_ones
+    ch.genie_truth_dn["NormDISCC"][:] = t_ones
+    ch.genie_mig_up["NormDISCC"][:] = mig
+    ch.genie_mig_dn["NormDISCC"][:] = mig
+    ch.genie_bkg_up["NormDISCC"][:] = 50.0
+    ch.genie_bkg_dn["NormDISCC"][:] = 50.0
+
+    data_24 = np.full(24, 70.0)  # D - B = 70 - 50 = 20 = M_nom
+    res = _build_channel_systematics_and_results(
+        ch,
+        data_counts_24=data_24,
+        data_cov_24=np.diag(data_24),
+        pot_scale=1.0,
+        data_pot=1.0e19,
+        flux_info={"integrated_flux_cm2_per_pot": 1.0e-10},
+        ppfx_flux_scale_per_u=None,
+        n_targets=1.0e30,
+        gate1_verdict_passed=True,
+        gate1_published_xsec_6=None,
+        gate1_published_cov_6=None,
+        gate0_verdict_dict={"passed": True, "details": {"branch_audit": {"passed": True}}},
+        gate_dir=None,
+    )
+    assert res["is_unblinded"] is False
+    # Muon shift on M_nom=20 (+2) + B_nom=50 (+5) => delta = 7.0 => frac err on folded=20 is 7/20 = 0.35 (NOT |2-5|/20 = 0.15!)
+    mu_rms = res["folded_spectrum"]["covariance_summary"]["source_summary"]["muon_energy_scale"]["rms_frac_err"]
+    assert mu_rms == pytest.approx(0.35, rel=1e-6)
+    # Unity NormDISCC must NOT appear as a fake duplicate comparison model
+    assert "GENIE_NormDISCC_plus1sig" not in res["folded_spectrum"]["forward_folded_model_comparisons"]
+
+

@@ -594,7 +594,7 @@ def _final_slides_spec(run_dir: Path, fin: dict) -> List[Tuple[str, List[str], O
             "Gate 1: Data vs. GENIE 2.12 E_nu & Constrained ME NuMI Flux",
             [
                 f"Selected CH Tracker sample: {prov.get('data_tracker_ch_selected'):,} Data events vs. {sum(float(v) for v in (enu_obs.get('mc_base_pot_scaled') or [])):,.0f} POT-scaled GENIE 2.12 MC events",
-                f"Reconstructed neutrino energy E_nu_reco = E_mu + recoilE_SplineCorrected tracks the constrained ME NuMI flux peak (~5.85 GeV); stat-only chi2/dof = {_fmt_num(enu_obs.get('reduced_chi2'), '.2f')}",
+                f"Reconstructed neutrino energy E_nu_reco = E_mu + E_recoil (MasterAnaDev_recoil_E) tracks the constrained ME NuMI flux peak (~5.85 GeV); stat-only chi2/dof = {_fmt_num(enu_obs.get('reduced_chi2'), '.2f')}",
                 "GENIE 2.12 base interaction channels (QE, 2p2h, RES, DIS, COH) are explicitly separated across all 12 ME neutrino energy bins with zero fabricated MC overlays",
             ],
             _pick("fig1", "fig1_data_vs_genie_enu_and_flux.png"),
@@ -645,7 +645,7 @@ def _final_slides_spec(run_dir: Path, fin: dict) -> List[Tuple[str, List[str], O
             [
                 _ch_status(c_np, "N_p"),
                 _ch_status(c_nch, "N_ch"),
-                "Every model comparison evaluates correlated absolute AND Peelle-free shape-only chi^2 across GENIE 2.12 base plus real single-knob (MaRES, FrAbs_N, MFP_N, NormDISCC), 2p2h-enhanced, softened-FSI, and combined reweighted variants",
+                "Every model comparison evaluates correlated absolute AND Peelle-free shape-only chi^2 across GENIE 2.12 base plus real active single-knob (MaRES, FrAbs_N, MFP_N, Rvn1pi, MaCCQE), 2p2h-enhanced, softened-FSI, and combined reweighted variants",
                 "Fail-closed governance enforced mechanically: channels passing Gate 2 publish unblinded differential cross sections + public A_C; channels failing even 18-cell Gate 2 stay strictly blinded on unfolding and publish background-subtracted folded (D - B) + public GEANT4 response + full covariance",
             ],
             _pick("fig6", "fig6_multiplicity_results_and_systematics.png"),
@@ -666,7 +666,7 @@ def _final_slides_spec(run_dir: Path, fin: dict) -> List[Tuple[str, List[str], O
             [
                 f"High-statistics sample above published NukeCC1pip (W < 1.4 GeV): {hr_reg.get('data_events', 0.0):,.0f} Data events ({100.0 * float(hr_reg.get('data_share') or 0.0):.1f}% of selected CH tracker events) vs. {hr_reg.get('mc_pot_scaled_events', 0.0):,.0f} POT-scaled GENIE 2.12 MC (Data/MC = {_fmt_num(hr_reg.get('data_over_mc'), '.3f')})",
                 f"GENIE 2.12 channel composition in 1.4 <= W_exp < 1.8 GeV: RES={100.0 * float((hr_comp.get('RES') or {}).get('fraction') or 0.0):.1f}%, DIS={100.0 * float((hr_comp.get('DIS') or {}).get('fraction') or 0.0):.1f}%, QE={100.0 * float((hr_comp.get('QE') or {}).get('fraction') or 0.0):.1f}%, 2p2h={100.0 * float((hr_comp.get('2p2h') or {}).get('fraction') or 0.0):.1f}%",
-                "Real +/-1 sigma GENIE sensitivities (MaRES, MvRES, NormCCRES, Rvn1pi, Rvp1pi, NormDISCC, FrAbs_pi, MFP_pi) and folded N_p / N_ch multiplicity cross-checks quantified inside the 1.4-1.8 GeV window",
+                "Real +/-1 sigma GENIE sensitivities (MaRES, MvRES, NormCCRES, Rvn1pi, Rvp1pi, FrAbs_pi, MFP_pi; with NormDISCC noted identically 1.0 in GENIE 2.12.6 Open Data) and reco-space folded N_p / N_ch multiplicity cross-checks quantified inside the 1.4-1.8 GeV window",
             ],
             _pick("fig7", "fig7_higher_resonance_w14_18_analysis.png"),
         ),

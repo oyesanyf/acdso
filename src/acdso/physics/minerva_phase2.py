@@ -1094,9 +1094,16 @@ def extract_truth_hadrons(
             is_p_f = is_p_k[valid_ke]
             is_pi_f = is_pi_k[valid_ke]
             ke_f = ke_k[valid_ke]
-            px_f = px_k[valid_ke]
-            py_f = py_k[valid_ke]
-            pz_f = pz_k[valid_ke]
+            px_f_d = px_k[valid_ke]
+            py_f_d = py_k[valid_ke]
+            pz_f_d = pz_k[valid_ke]
+
+            # mc_FSPartPx/Py/Pz are stored in the detector frame (verified identical to mc_primFSLepton);
+            # rotate into the NuMI beam frame (+0.05887 rad) to match MasterAnaDev_proton_theta_fromdEdx.
+            if has_mom:
+                px_f, py_f, pz_f = _rotate_detector_to_beam_frame(px_f_d, py_f_d, pz_f_d)
+            else:
+                px_f, py_f, pz_f = px_f_d, py_f_d, pz_f_d
 
             pmag_f = np.sqrt(px_f * px_f + py_f * py_f + pz_f * pz_f)
             valid_p = np.isfinite(pmag_f) & (pmag_f > 0.0)
@@ -1200,9 +1207,14 @@ def extract_truth_hadrons(
             theta_deg = 0.0
             if px_rows is not None and py_rows is not None and pz_rows is not None:
                 if j < len(px_rows[sub_i]) and j < len(py_rows[sub_i]) and j < len(pz_rows[sub_i]):
-                    px = float(px_rows[sub_i][j])
-                    py = float(py_rows[sub_i][j])
-                    pz = float(pz_rows[sub_i][j])
+                    px_d = float(px_rows[sub_i][j])
+                    py_d = float(py_rows[sub_i][j])
+                    pz_d = float(pz_rows[sub_i][j])
+                    c_t = math.cos(NUMI_BEAM_TILT_RAD)
+                    s_t = math.sin(NUMI_BEAM_TILT_RAD)
+                    px = px_d
+                    py = c_t * py_d + s_t * pz_d
+                    pz = -s_t * py_d + c_t * pz_d
                     pmag = math.sqrt(px * px + py * py + pz * pz)
                     if pmag > 0.0 and math.isfinite(pmag):
                         ux, uy, uz = px / pmag, py / pmag, pz / pmag

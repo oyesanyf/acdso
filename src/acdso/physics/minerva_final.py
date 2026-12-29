@@ -274,6 +274,7 @@ FINAL_RECO_STREAM_BRANCHES: Tuple[str, ...] = (
     "mc_current",
     "mc_incoming",
     "mc_vtx",
+    "mc_w",
     "mc_primFSLepton",
     "mc_FSPartPDG",
     "mc_FSPartE",
@@ -296,6 +297,7 @@ FINAL_TRUTH_STREAM_BRANCHES: Tuple[str, ...] = (
     "mc_current",
     "mc_incoming",
     "mc_vtx",
+    "mc_w",
     "mc_primFSLepton",
     "mc_FSPartPDG",
     "mc_FSPartE",
@@ -578,8 +580,10 @@ def extract_reco_tracks_masteranadev(
         }
 
     # --- 1. Primary hadronic/proton track ---
-    p_ke = _to_numpy_safe(chunk["MasterAnaDev_proton_T_fromdEdx"], dtype=np.float64).ravel()[mask_arr]
-    p_sc = _to_numpy_safe(chunk["MasterAnaDev_proton_score1"], dtype=np.float64).ravel()[mask_arr]
+    p_ke_nom_active = _to_numpy_safe(chunk["MasterAnaDev_proton_T_fromdEdx"], dtype=np.float64).ravel()[mask_arr]
+    p_sc_nom_active = _to_numpy_safe(chunk["MasterAnaDev_proton_score1"], dtype=np.float64).ravel()[mask_arr]
+    p_ke = p_ke_nom_active.copy()
+    p_sc = p_sc_nom_active.copy()
     if "MasterAnaDev_proton_theta_fromdEdx" in fields:
         p_th_raw = _to_numpy_safe(chunk["MasterAnaDev_proton_theta_fromdEdx"], dtype=np.float64).ravel()[mask_arr]
     elif "MasterAnaDev_proton_theta" in fields:
@@ -671,42 +675,56 @@ def extract_reco_tracks_masteranadev(
             }
             if shift_mode in shift_map_sec:
                 sb_e, sb_s = shift_map_sec[shift_mode]
+                p_ke_rep = np.repeat(p_ke_nom_active, cnts)
+                p_sc_rep = np.repeat(p_sc_nom_active, cnts)
                 if sb_e in fields:
                     c_be = chunk[sb_e][mask_arr]
                     if bool(np.array_equal(cnts, np.asarray(ak_mod.to_numpy(ak_mod.num(c_be, axis=1)), dtype=np.int64))):
                         s_be = np.asarray(ak_mod.to_numpy(ak_mod.flatten(c_be, axis=1)), dtype=np.float64).ravel()
-                        # Secondary proton E_*_bias branches share a constant baseline offset present in E_Birks_bias;
-                        # take differential shift relative to E_Birks_bias for BetheBloch/MEU/Mass, and only apply
-                        # Birks directly when median |s_be| is a genuine small delta (< 40 MeV).
-                        if shift_mode != "birks" and "MasterAnaDev_sec_protons_E_Birks_bias" in fields:
-                            c_base = chunk["MasterAnaDev_sec_protons_E_Birks_bias"][mask_arr]
-                            if bool(np.array_equal(cnts, np.asarray(ak_mod.to_numpy(ak_mod.num(c_base, axis=1)), dtype=np.int64))):
-                                s_base = np.asarray(ak_mod.to_numpy(ak_mod.flatten(c_base, axis=1)), dtype=np.float64).ravel()
-                                ok_d = np.isfinite(s_be) & np.isfinite(s_base) & (s_be > -900.0) & (s_base > -900.0)
-                                delta_e = np.where(ok_d, s_be - s_base, 0.0)
-                                s_ke = _apply_bias_shift(s_ke, delta_e, is_score=False)
+                        # In Fermilab MasterAnaDev AnaTuples, sec_protons_E_<Shift>_bias stores
+                        # (T_sec_shifted - T_prim_nominal) rather than (T_sec_shifted - T_sec_nominal).
+                        # Auto-detect primary-referenced encoding vs direct additive delta cleanly.
+                        ok_b = np.isfinite(s_be) & (s_be > -900.0) & (s_be < 900.0)
+                        ok_ref = ok_b & np.isfinite(p_ke_rep) & (p_ke_rep > 0.0) & np.isfinite(s_ke) & (s_ke > 0.0)
+                        use_prim_ref_e = False
+                        if bool(np.any(ok_ref)):
+                            raw_mag = float(np.median(np.abs(s_be[ok_ref])))
+                            ref_mag = float(np.median(np.abs((p_ke_rep[ok_ref] + s_be[ok_ref]) - s_ke[ok_ref])))
+                            if raw_mag > 15.0 and ref_mag < 0.5 * raw_mag:
+                                use_prim_ref_e = True
+                        if use_prim_ref_e:
+                            delta_e = np.where(ok_ref, (p_ke_rep + s_be) - s_ke, 0.0)
+                            s_ke = _apply_bias_shift(s_ke, delta_e, is_score=False)
                         else:
-                            ok_b = np.isfinite(s_be) & (s_be > -900.0)
-                            if bool(np.any(ok_b)) and float(np.median(np.abs(s_be[ok_b]))) < 40.0:
-                                s_ke = _apply_bias_shift(s_ke, s_be, is_score=False)
+                            s_ke = _apply_bias_shift(s_ke, s_be, is_score=False)
                 if sb_s in fields:
                     c_bs = chunk[sb_s][mask_arr]
                     if bool(np.array_equal(cnts, np.asarray(ak_mod.to_numpy(ak_mod.num(c_bs, axis=1)), dtype=np.int64))):
                         s_bs = np.asarray(ak_mod.to_numpy(ak_mod.flatten(c_bs, axis=1)), dtype=np.float64).ravel()
-                        # Secondary proton score1_*_bias branches share a constant baseline offset present in
-                        # score1_Birks_bias; take differential shift (s_bs - s_birks_base) for BetheBloch/MEU/Mass,
-                        # and only apply Birks directly when its spread is a true small delta (p95 |s_bs| < 0.25).
-                        if shift_mode != "birks" and "MasterAnaDev_sec_protons_score1_Birks_bias" in fields:
-                            c_sb_base = chunk["MasterAnaDev_sec_protons_score1_Birks_bias"][mask_arr]
-                            if bool(np.array_equal(cnts, np.asarray(ak_mod.to_numpy(ak_mod.num(c_sb_base, axis=1)), dtype=np.int64))):
-                                s_sb_base = np.asarray(ak_mod.to_numpy(ak_mod.flatten(c_sb_base, axis=1)), dtype=np.float64).ravel()
-                                ok_ds = np.isfinite(s_bs) & np.isfinite(s_sb_base) & (s_bs > -900.0) & (s_sb_base > -900.0)
-                                delta_s = np.where(ok_ds, s_bs - s_sb_base, 0.0)
-                                s_sc = _apply_bias_shift(s_sc, delta_s, is_score=True)
+                        # Similarly, MasterAnaDev sec_protons_score1_<Shift>_bias stores
+                        # (score_sec_shifted - score_prim_nominal). Auto-detect primary-referenced encoding
+                        # vs direct additive delta so ALL 7 detector shifts (including Birks) decode accurately.
+                        ok_sb = np.isfinite(s_bs) & (s_bs > -900.0) & (s_bs < 900.0)
+                        ok_sref = (
+                            ok_sb
+                            & np.isfinite(p_sc_rep)
+                            & (p_sc_rep >= 0.0)
+                            & (p_sc_rep <= 1.0)
+                            & np.isfinite(s_sc)
+                            & (s_sc >= 0.0)
+                            & (s_sc <= 1.0)
+                        )
+                        use_prim_ref_s = False
+                        if bool(np.any(ok_sref)):
+                            raw_p90 = float(np.percentile(np.abs(s_bs[ok_sref]), 90))
+                            ref_med = float(np.median(np.abs((p_sc_rep[ok_sref] + s_bs[ok_sref]) - s_sc[ok_sref])))
+                            if raw_p90 > 0.15 and ref_med < 0.5 * raw_p90:
+                                use_prim_ref_s = True
+                        if use_prim_ref_s:
+                            delta_s = np.where(ok_sref, (p_sc_rep + s_bs) - s_sc, 0.0)
+                            s_sc = _apply_bias_shift(s_sc, delta_s, is_score=True)
                         else:
-                            ok_sb = np.isfinite(s_bs) & (s_bs > -900.0)
-                            if bool(np.any(ok_sb)) and float(np.percentile(np.abs(s_bs[ok_sb]), 95)) < 0.25:
-                                s_sc = _apply_bias_shift(s_sc, s_bs, is_score=True)
+                            s_sc = _apply_bias_shift(s_sc, s_bs, is_score=True)
 
             s_th_deg = np.zeros(s_ke.size, dtype=np.float64)
             s_ux = np.zeros(s_ke.size, dtype=np.float64)
@@ -1388,16 +1406,33 @@ class StreamingNuclearTargetAccumulator:
                 ds_scale_err=ds_err,
                 region_name=spec.canonical_cpp_name or r_key,
             )
-            sb_mc[r_key] = subtract_plastic_sideband(
-                self.mc_counts[r_key] * ps,
-                self.mc_us_sb[r_key] * ps,
-                self.mc_ds_sb[r_key] * ps,
+            sb_mc_unscaled = subtract_plastic_sideband(
+                self.mc_counts[r_key],
+                self.mc_us_sb[r_key],
+                self.mc_ds_sb[r_key],
                 us_scale=us_sc,
                 ds_scale=ds_sc,
-                us_scale_err=us_err,
-                ds_scale_err=ds_err,
+                us_scale_err=0.0,
+                ds_scale_err=0.0,
                 region_name=spec.canonical_cpp_name or r_key,
             )
+            sb_mc[r_key] = {
+                **sb_mc_unscaled,
+                "raw_target_counts": [float(v) * ps for v in sb_mc_unscaled["raw_target_counts"]],
+                "us_background_contribution": [float(v) * ps for v in sb_mc_unscaled["us_background_contribution"]],
+                "ds_background_contribution": [float(v) * ps for v in sb_mc_unscaled["ds_background_contribution"]],
+                "background_counts": [float(v) * ps for v in sb_mc_unscaled["background_counts"]],
+                "net_counts": [float(v) * ps for v in sb_mc_unscaled["net_counts"]],
+                "stat_uncertainty": [float(v) * ps for v in sb_mc_unscaled["stat_uncertainty"]],
+                "scale_uncertainty": [float(v) * ps for v in sb_mc_unscaled["scale_uncertainty"]],
+                "total_uncertainty": [float(v) * ps for v in sb_mc_unscaled["total_uncertainty"]],
+                "total_raw": float(sb_mc_unscaled["total_raw"]) * ps,
+                "total_background": float(sb_mc_unscaled["total_background"]) * ps,
+                "total_net": float(sb_mc_unscaled["total_net"]) * ps,
+                "total_stat_uncertainty": float(sb_mc_unscaled["total_stat_uncertainty"]) * ps,
+                "total_scale_uncertainty": float(sb_mc_unscaled["total_scale_uncertainty"]) * ps,
+                "total_uncertainty_sum": float(sb_mc_unscaled["total_uncertainty_sum"]) * ps,
+            }
 
         # Material aggregates (C, Fe, Pb) and (A/CH)_Data / (A/CH)_MC double ratios
         ch_d = float(self.data_counts["tracker_ch"])
@@ -1425,10 +1460,11 @@ class StreamingNuclearTargetAccumulator:
             else:
                 dr_err = None
 
-            # Binned p_T double ratio
+            # Binned p_T double ratio (propagating both Data and MC stat + sideband uncertainties)
             d_pt_net = np.zeros(int(self.pt_edges.size) - 1, dtype=np.float64)
             d_pt_var = np.zeros_like(d_pt_net)
             m_pt_net = np.zeros_like(d_pt_net)
+            m_pt_var = np.zeros_like(d_pt_net)
             for k in sub_keys:
                 sc_k = mc_scales[k]
                 sub_d_k = subtract_plastic_sideband(
@@ -1437,20 +1473,28 @@ class StreamingNuclearTargetAccumulator:
                     us_scale_err=sc_k["us_scale_err"], ds_scale_err=sc_k["ds_scale_err"],
                 )
                 sub_m_k = subtract_plastic_sideband(
-                    self.mc_pt_by_reg[k] * ps, self.mc_us_pt[k] * ps, self.mc_ds_pt[k] * ps,
+                    self.mc_pt_by_reg[k], self.mc_us_pt[k], self.mc_ds_pt[k],
                     us_scale=sc_k["us_scale"], ds_scale=sc_k["ds_scale"],
                 )
                 d_pt_net += np.asarray(sub_d_k["net_counts"], dtype=np.float64)
                 d_pt_var += np.asarray(sub_d_k["total_uncertainty"], dtype=np.float64) ** 2
-                m_pt_net += np.asarray(sub_m_k["net_counts"], dtype=np.float64)
+                m_pt_net += np.asarray(sub_m_k["net_counts"], dtype=np.float64) * ps
+                m_pt_var += (np.asarray(sub_m_k["total_uncertainty"], dtype=np.float64) * ps) ** 2
             ch_pt_d = np.maximum(self.data_pt_by_reg["tracker_ch"], 1.0)
+            ch_pt_m_raw = np.maximum(self.mc_pt_by_reg["tracker_ch"], 1.0)
             ch_pt_m = np.maximum(self.mc_pt_by_reg["tracker_ch"] * ps, 1e-12)
             ach_pt_d = d_pt_net / ch_pt_d
             ach_pt_m = m_pt_net / ch_pt_m
             dr_pt = np.where(ach_pt_m > 0.0, ach_pt_d / np.where(ach_pt_m > 0.0, ach_pt_m, 1.0), np.nan)
             dr_pt_err = np.where(
-                np.isfinite(dr_pt) & (d_pt_net > 0.0),
-                np.abs(dr_pt) * np.sqrt(d_pt_var / np.maximum(d_pt_net ** 2, 1e-12) + 1.0 / ch_pt_d),
+                np.isfinite(dr_pt) & (d_pt_net > 0.0) & (m_pt_net > 0.0),
+                np.abs(dr_pt)
+                * np.sqrt(
+                    d_pt_var / np.maximum(d_pt_net ** 2, 1e-12)
+                    + 1.0 / ch_pt_d
+                    + m_pt_var / np.maximum(m_pt_net ** 2, 1e-12)
+                    + 1.0 / ch_pt_m_raw
+                ),
                 np.nan,
             )
 
@@ -1458,6 +1502,7 @@ class StreamingNuclearTargetAccumulator:
             d_w_net = np.zeros(3, dtype=np.float64)
             d_w_var = np.zeros(3, dtype=np.float64)
             m_w_net = np.zeros(3, dtype=np.float64)
+            m_w_var = np.zeros(3, dtype=np.float64)
             for k in sub_keys:
                 sc_k = mc_scales[k]
                 sub_dw = subtract_plastic_sideband(
@@ -1466,18 +1511,26 @@ class StreamingNuclearTargetAccumulator:
                     us_scale_err=sc_k["us_scale_err"], ds_scale_err=sc_k["ds_scale_err"],
                 )
                 sub_mw = subtract_plastic_sideband(
-                    self.mc_w_by_reg[k] * ps, self.mc_us_w[k] * ps, self.mc_ds_w[k] * ps,
+                    self.mc_w_by_reg[k], self.mc_us_w[k], self.mc_ds_w[k],
                     us_scale=sc_k["us_scale"], ds_scale=sc_k["ds_scale"],
                 )
                 d_w_net += np.asarray(sub_dw["net_counts"], dtype=np.float64)
                 d_w_var += np.asarray(sub_dw["total_uncertainty"], dtype=np.float64) ** 2
-                m_w_net += np.asarray(sub_mw["net_counts"], dtype=np.float64)
+                m_w_net += np.asarray(sub_mw["net_counts"], dtype=np.float64) * ps
+                m_w_var += (np.asarray(sub_mw["total_uncertainty"], dtype=np.float64) * ps) ** 2
             ch_w_d = np.maximum(self.data_w_by_reg["tracker_ch"], 1.0)
+            ch_w_m_raw = np.maximum(self.mc_w_by_reg["tracker_ch"], 1.0)
             ch_w_m = np.maximum(self.mc_w_by_reg["tracker_ch"] * ps, 1e-12)
             dr_w = np.where(m_w_net > 0.0, (d_w_net / ch_w_d) / np.where(m_w_net > 0.0, m_w_net / ch_w_m, 1.0), np.nan)
             dr_w_err = np.where(
-                np.isfinite(dr_w) & (d_w_net > 0.0),
-                np.abs(dr_w) * np.sqrt(d_w_var / np.maximum(d_w_net ** 2, 1e-12) + 1.0 / ch_w_d),
+                np.isfinite(dr_w) & (d_w_net > 0.0) & (m_w_net > 0.0),
+                np.abs(dr_w)
+                * np.sqrt(
+                    d_w_var / np.maximum(d_w_net ** 2, 1e-12)
+                    + 1.0 / ch_w_d
+                    + m_w_var / np.maximum(m_w_net ** 2, 1e-12)
+                    + 1.0 / ch_w_m_raw
+                ),
                 np.nan,
             )
 
@@ -2001,20 +2054,22 @@ def _build_channel_systematics_and_results(
     bkg_cov_24_pot = built_24["background_cov"] * (float(pot_scale) ** 2)
     phi_total_cm2 = float(flux_info["integrated_flux_cm2_per_pot"]) * float(data_pot)
 
-    # Real single-knob GENIE + combined alternate models for Gate 2 closure
+    # Real single-knob GENIE + combined alternate models for Gate 2 closure (skip unity/no-op knobs like NormDISCC in GENIE 2.12.6!)
     alt_models_24: Dict[str, Tuple[np.ndarray[Any, Any], np.ndarray[Any, Any]]] = {}
+    t_scale_tol = 1e-6 * max(float(np.max(truth_24)), 1.0) if truth_24.size > 0 else 1e-6
     if float(np.sum(truth_24)) > 0.0:
         for kname, label in (
             ("MaRES", "genie_MaRES_plus1sig"),
             ("FrAbs_N", "genie_FrAbsN_minus1sig"),
             ("MFP_N", "genie_MFPN_plus1sig"),
-            ("NormDISCC", "genie_NormDISCC_plus1sig"),
+            ("Rvn1pi", "genie_Rvn1pi_plus1sig"),
+            ("MaCCQE", "genie_MaCCQE_plus1sig"),
         ):
             if channel_acc.genie_present.get(kname, False):
                 t_alt = channel_acc.genie_truth_dn[kname] if "minus" in label else channel_acc.genie_truth_up[kname]
-                if float(np.sum(t_alt)) > 0.0:
+                if float(np.sum(t_alt)) > 0.0 and float(np.max(np.abs(t_alt - truth_24))) > t_scale_tol:
                     alt_models_24[label] = (t_alt, resp_24 @ t_alt)
-        if float(np.sum(channel_acc.alt_combined_truth)) > 0.0:
+        if float(np.sum(channel_acc.alt_combined_truth)) > 0.0 and float(np.max(np.abs(channel_acc.alt_combined_truth - truth_24))) > t_scale_tol:
             t_c = channel_acc.alt_combined_truth
             alt_models_24["combined_MaRES_FrAbsN_2p2h"] = (t_c, resp_24 @ t_c)
         if not alt_models_24:
@@ -2111,11 +2166,13 @@ def _build_channel_systematics_and_results(
         ("MaRES", "GENIE_MaRES_plus1sig"),
         ("FrAbs_N", "GENIE_FrAbsN_minus1sig"),
         ("MFP_N", "GENIE_MFPN_plus1sig"),
-        ("NormDISCC", "GENIE_NormDISCC_plus1sig"),
+        ("Rvn1pi", "GENIE_Rvn1pi_plus1sig"),
+        ("MaCCQE", "GENIE_MaCCQE_plus1sig"),
     ):
         if channel_acc.genie_present.get(kname, False):
             t_k = channel_acc.genie_truth_dn[kname] if "minus" in mlabel else channel_acc.genie_truth_up[kname]
-            _reg_model(mlabel, t_k)
+            if float(np.max(np.abs(t_k - truth_24))) > t_scale_tol:
+                _reg_model(mlabel, t_k)
     if float(np.sum(channel_acc.alt_2p2h_truth)) > 0.0:
         _reg_model("GENIE_2p2h_enhanced", channel_acc.alt_2p2h_truth)
     if float(np.sum(channel_acc.alt_fsi_truth)) > 0.0:
@@ -2146,6 +2203,23 @@ def _build_channel_systematics_and_results(
                 R_sh[c, c] = new_d
                 R_sh[c_dn, c] = max(0.0, float(R_sh[c_dn, c]) - delta)
         return np.asarray(R_sh, dtype=np.float64)
+
+    def _sum_proton_det_covariance(
+        cv_vec: np.ndarray[Any, Any],
+        mode_vecs: Mapping[str, np.ndarray[Any, Any]],
+    ) -> np.ndarray[Any, Any]:
+        """Sum independent proton detector covariances (Birks 1-sided + Bethe-Bloch +/- + MEU +/- + Mass +/-)."""
+        cov_sum = np.zeros((cv_vec.size, cv_vec.size), dtype=np.float64)
+        if "birks" in mode_vecs:
+            cov_sum += lateral_shift_covariance(cv_vec, mode_vecs["birks"], None)
+        for up_k, dn_k in (("bethe_up", "bethe_down"), ("meu_up", "meu_down"), ("mass_up", "mass_down")):
+            if up_k in mode_vecs and dn_k in mode_vecs:
+                cov_sum += lateral_shift_covariance(cv_vec, mode_vecs[up_k], mode_vecs[dn_k], mode="two_universe")
+            elif up_k in mode_vecs:
+                cov_sum += lateral_shift_covariance(cv_vec, mode_vecs[up_k], None)
+            elif dn_k in mode_vecs:
+                cov_sum += lateral_shift_covariance(cv_vec, mode_vecs[dn_k], None)
+        return np.asarray(0.5 * (cov_sum + cov_sum.T), dtype=np.float64)
 
     # --- Case 1: Gate 0, Gate 1, and Gate 2 ALL PASSED -> HONEST UNBLINDING ---
     if runner.is_unblinded:
@@ -2180,17 +2254,19 @@ def _build_channel_systematics_and_results(
             "background": np.asarray([_p_vec(channel_acc.mu_bkg_up) * float(pot_scale), _p_vec(channel_acc.mu_bkg_dn) * float(pot_scale)], dtype=np.float64),
         }
 
-        # 3. Proton Birks / Bethe-Bloch / MEU / Mass detector shifts
+        # 3. Proton Birks / Bethe-Bloch / MEU / Mass detector shifts (propagated individually, then summed cleanly!)
+        det_mode_names: List[str] = []
         det_r_list: List[np.ndarray[Any, Any]] = []
         det_b_list: List[np.ndarray[Any, Any]] = []
         for dm in channel_acc.det_modes:
             m_dm = _p_mat(channel_acc.det_mig[dm])
             if float(np.sum(m_dm)) > 0.0:
                 rdm, _ = build_response_matrix(m_dm, truth_act)
+                det_mode_names.append(dm)
                 det_r_list.append(rdm)
                 det_b_list.append(_p_vec(channel_acc.det_bkg[dm]) * float(pot_scale))
         if det_r_list:
-            univ_specs["proton_birks_dedx"] = {
+            univ_specs["_proton_det_raw"] = {
                 "response": np.asarray(det_r_list, dtype=np.float64),
                 "background": np.asarray(det_b_list, dtype=np.float64),
             }
@@ -2227,6 +2303,11 @@ def _build_channel_systematics_and_results(
         xsec_nom, _ = extract_differential_cross_section(
             wsvd_nom.unfolded, eff_act, phi_total_cm2, float(n_targets), cell_widths_act, already_efficiency_corrected=True
         )
+
+        if "_proton_det_raw" in propagated:
+            det_prop = propagated.pop("_proton_det_raw")
+            det_xsec_map = {dm: det_prop[idx] for idx, dm in enumerate(det_mode_names)}
+            extra_covs_xsec["proton_birks_dedx"] = _sum_proton_det_covariance(xsec_nom, det_xsec_map)
 
         # Constrained 3.3% ME flux covariance (preserving PPFX bin-to-bin shape correlation when available)
         if "flux_ppfx_unconstrained" in propagated:
@@ -2313,9 +2394,10 @@ def _build_channel_systematics_and_results(
     except BlindingViolationError as exc:
         fail_closed_msg = f"VERIFIED FAIL-CLOSED: {exc}"
 
-    # Build complete multi-universe covariance in folded-spectrum (D - B) & forward-folded model comparison space!
-    # Forward-folded prediction for model variation u: M^(u) = R^(u) @ T^(u) * pot_scale + (B^(u) - B_nom)
-    # Using exact difference of (D - B^(u)) vs MC prediction shift for total covariance on folded comparison
+    # Build complete multi-universe covariance in folded-spectrum (D - B) vs forward-folded model space!
+    # Forward-folded residual is r = (D - B) - M = D - (B + M), so under systematic universe u:
+    #   delta r^(u) = -[(M^(u) - M_nom) + (B^(u) - B_nom)],
+    # meaning signal (dM) and background (dB) shifts MUST enter with the SAME sign!
     mc_sig_nom = np.asarray(resp_act @ (truth_act * float(pot_scale)), dtype=np.float64)
     folded_extra_covs: Dict[str, np.ndarray[Any, Any]] = {}
 
@@ -2326,9 +2408,8 @@ def _build_channel_systematics_and_results(
             t_u = _p_vec(channel_acc.ppfx_truth[u])
             ru, _ = build_response_matrix(m_u, t_u)
             bu = _p_vec(channel_acc.ppfx_bkg[u]) * float(pot_scale)
-            # Folded-space flux variation combining background + MC rate change
             mc_u = ru @ (t_u * float(pot_scale))
-            ppfx_f_univs[u] = folded_act + (mc_u - mc_sig_nom) - (bu - bkg_act)
+            ppfx_f_univs[u] = folded_act + (mc_u - mc_sig_nom) + (bu - bkg_act)
         cov_ppfx_f = multi_universe_covariance(folded_act, ppfx_f_univs, ddof=0)
         std_pf = np.sqrt(np.maximum(np.diag(cov_ppfx_f), 0.0))
         rms_ppfx_f = float(np.sqrt(np.mean((std_pf / np.maximum(np.abs(folded_act), 1.0)) ** 2)))
@@ -2344,8 +2425,8 @@ def _build_channel_systematics_and_results(
     # Muon energy scale +/- 1%
     r_mu_up, _ = build_response_matrix(_p_mat(channel_acc.mu_mig_up), truth_act)
     r_mu_dn, _ = build_response_matrix(_p_mat(channel_acc.mu_mig_dn), truth_act)
-    f_mu_up = folded_act + (r_mu_up @ (truth_act * float(pot_scale)) - mc_sig_nom) - (_p_vec(channel_acc.mu_bkg_up) * float(pot_scale) - bkg_act)
-    f_mu_dn = folded_act + (r_mu_dn @ (truth_act * float(pot_scale)) - mc_sig_nom) - (_p_vec(channel_acc.mu_bkg_dn) * float(pot_scale) - bkg_act)
+    f_mu_up = folded_act + (r_mu_up @ (truth_act * float(pot_scale)) - mc_sig_nom) + (_p_vec(channel_acc.mu_bkg_up) * float(pot_scale) - bkg_act)
+    f_mu_dn = folded_act + (r_mu_dn @ (truth_act * float(pot_scale)) - mc_sig_nom) + (_p_vec(channel_acc.mu_bkg_dn) * float(pot_scale) - bkg_act)
     folded_extra_covs["muon_energy_scale"] = lateral_shift_covariance(folded_act, f_mu_up, f_mu_dn, mode="two_universe")
 
     # GENIE xsec & FSI knobs in folded space
@@ -2360,21 +2441,21 @@ def _build_channel_systematics_and_results(
             t_dn = _p_vec(channel_acc.genie_truth_dn[kn]) * float(pot_scale)
             b_up = _p_vec(channel_acc.genie_bkg_up[kn]) * float(pot_scale)
             b_dn = _p_vec(channel_acc.genie_bkg_dn[kn]) * float(pot_scale)
-            fu = folded_act + (r_up @ t_up - mc_sig_nom) - (b_up - bkg_act)
-            fd = folded_act + (r_dn @ t_dn - mc_sig_nom) - (b_dn - bkg_act)
+            fu = folded_act + (r_up @ t_up - mc_sig_nom) + (b_up - bkg_act)
+            fd = folded_act + (r_dn @ t_dn - mc_sig_nom) + (b_dn - bkg_act)
             cov_gf += lateral_shift_covariance(folded_act, fu, fd, mode="two_universe")
         folded_extra_covs[glabel] = np.asarray(0.5 * (cov_gf + cov_gf.T), dtype=np.float64)
 
-    # Proton Birks / Bethe-Bloch / MEU / Mass detector shifts in folded space
-    det_f_univs: List[np.ndarray[Any, Any]] = []
+    # Proton Birks / Bethe-Bloch / MEU / Mass detector shifts in folded space (sum independent covariances!)
+    det_f_map: Dict[str, np.ndarray[Any, Any]] = {}
     for dm in channel_acc.det_modes:
         m_dm = _p_mat(channel_acc.det_mig[dm])
         if float(np.sum(m_dm)) > 0.0:
             rdm, _ = build_response_matrix(m_dm, truth_act)
             bdm = _p_vec(channel_acc.det_bkg[dm]) * float(pot_scale)
-            det_f_univs.append(folded_act + (rdm @ (truth_act * float(pot_scale)) - mc_sig_nom) - (bdm - bkg_act))
-    if det_f_univs:
-        folded_extra_covs["proton_birks_dedx"] = multi_universe_covariance(folded_act, np.asarray(det_f_univs, dtype=np.float64), ddof=0)
+            det_f_map[dm] = folded_act + (rdm @ (truth_act * float(pot_scale)) - mc_sig_nom) + (bdm - bkg_act)
+    if det_f_map:
+        folded_extra_covs["proton_birks_dedx"] = _sum_proton_det_covariance(folded_act, det_f_map)
 
     # Tracking & 2p vertex merging lateral shift
     r_tk_up = _build_tracking_shifted_response(+TRACKING_EFF_FRAC_SHIFT)
@@ -2444,6 +2525,26 @@ def _build_channel_systematics_and_results(
         )
     if ch_gate_dir is not None:
         ch_gate_dir.mkdir(parents=True, exist_ok=True)
+        (ch_gate_dir / "folded_spectrum_24cell.json").write_text(
+            json.dumps(
+                _sanitize_json(
+                    {
+                        "grid": active_grid.to_dict(),
+                        "data_counts": data_act,
+                        "background_counts": bkg_act,
+                        "folded_signal": folded_act,
+                        "mc_folded_signal_pot_scaled": mc_sig_nom,
+                        "response_matrix": resp_act,
+                        "efficiency": eff_act,
+                        "total_cov": folded_cov_res.total_cov,
+                    }
+                ),
+                indent=2,
+                allow_nan=False,
+            )
+            + "\n",
+            encoding="utf-8",
+        )
         np.save(str(ch_gate_dir / "public_response_matrix_18x18.npy"), resp_18)
         (ch_gate_dir / "public_response_matrix_18x18.json").write_text(
             json.dumps(
@@ -2714,7 +2815,15 @@ def run_minerva_final_analysis(
             m_pt_ref = is_sig_ref & np.isfinite(true_pt)
             if bool(np.any(m_pt_ref)):
                 ref_truth_inc += np.histogram(true_pt[m_pt_ref], bins=ref_edges, weights=w_t[m_pt_ref])[0]
-                has_pip = thad_t["n_true_charged_pions"] >= 1
+                if "mc_w" in t_fields:
+                    mc_w_t = _to_numpy_safe(t_chunk["mc_w"], dtype=np.float64).ravel()
+                    pos_wt = mc_w_t[np.isfinite(mc_w_t) & (mc_w_t > 0.0)]
+                    if pos_wt.size > 0 and float(np.median(pos_wt)) > 50.0:
+                        mc_w_t = mc_w_t * 1e-3
+                    in_w14_t = np.isfinite(mc_w_t) & (mc_w_t > 0.0) & (mc_w_t < 1.4)
+                    has_pip = (thad_t["n_true_charged_pions"] == 1) & in_w14_t
+                else:
+                    has_pip = thad_t["n_true_charged_pions"] >= 1
                 m_1p = m_pt_ref & has_pip
                 if bool(np.any(m_1p)):
                     ref_truth_1pip += np.histogram(true_pt[m_1p], bins=ref_edges, weights=w_t[m_1p])[0]
@@ -2818,7 +2927,14 @@ def run_minerva_final_analysis(
         w_exp_v = kin["w_exp_gev"]
         mic_v = kin["n_michel"]
         sel_1p = is_sel & np.isfinite(w_exp_v) & (w_exp_v < 1.4) & np.isfinite(mic_v) & (mic_v >= 1.0) & np.isfinite(r_pt)
-        sig_1p = is_sig_ref & (thad_r["n_true_charged_pions"] >= 1)
+        if "mc_w" in m_fields:
+            mc_w_r = _to_numpy_safe(m_chunk["mc_w"], dtype=np.float64).ravel()
+            pos_wr = mc_w_r[np.isfinite(mc_w_r) & (mc_w_r > 0.0)]
+            if pos_wr.size > 0 and float(np.median(pos_wr)) > 50.0:
+                mc_w_r = mc_w_r * 1e-3
+            sig_1p = is_sig_ref & (thad_r["n_true_charged_pions"] == 1) & np.isfinite(mc_w_r) & (mc_w_r > 0.0) & (mc_w_r < 1.4)
+        else:
+            sig_1p = is_sig_ref & (thad_r["n_true_charged_pions"] >= 1)
         if bool(np.any(sel_1p)):
             ref_mc_cnt_1pip += np.histogram(r_pt[sel_1p], bins=ref_edges, weights=w_r[sel_1p])[0]
             ms1 = sel_1p & sig_1p
@@ -3097,7 +3213,17 @@ def run_minerva_final_analysis(
     full_eff_summary = eff_full_acc.finalize()
     shared_targets_final = target_acc.finalize(pot_scale)
     published_nuclear = compile_published_nuclear_target_suite(channels_dir, mc_target_summary=shared_targets_final["material_aggregates_and_double_ratios"])
-    highres_final = highres_acc.finalize(pot_scale, include_data_multiplicity=bool(gate1_verdict.passed))
+    # Include reco-space folded multiplicity cross-checks consistently with channels folded fallback (never unfolded!)
+    highres_final = highres_acc.finalize(pot_scale, include_data_multiplicity=True)
+
+    truth_np_ref = ch_np.acc.truth_counts
+    unity_tol = 1e-6 * max(float(np.max(truth_np_ref)), 1.0) if truth_np_ref.size > 0 else 1e-6
+    genie_unity_knobs = [
+        k for k in ALL_GENIE_KNOBS
+        if ch_np.genie_present.get(k, False)
+        and float(np.max(np.abs(ch_np.genie_truth_up[k] - truth_np_ref))) <= unity_tol
+        and float(np.max(np.abs(ch_np.genie_truth_dn[k] - truth_np_ref))) <= unity_tol
+    ]
 
     payload: Dict[str, Any] = {
         "phase": "MINERvA_Playlist1A_Final",
@@ -3117,6 +3243,7 @@ def run_minerva_final_analysis(
             "n_ppfx_flux_universes": int(n_ppfx_seen),
             "genie_xsec_knobs_active": [k for k in GENIE_XSEC_KNOBS if ch_np.genie_present.get(k, False)],
             "genie_fsi_knobs_active": [k for k in GENIE_FSI_KNOBS if ch_np.genie_present.get(k, False)],
+            "genie_unity_knobs_in_ntuple": genie_unity_knobs,
         },
         "pot": {
             "data_POT_Used": data_pot,
@@ -3315,7 +3442,7 @@ def generate_final_figures(report: Mapping[str, Any], figures_dir: Path) -> Dict
         ("muon_pt", r"$p_{T,\mu}$ (GeV/c)", r"Inclusive $p_{T,\mu}$"),
         ("muon_pz", r"$p_{\parallel,\mu}$ (GeV/c)", r"Inclusive $p_{\parallel,\mu}$"),
         ("muon_theta", r"$\theta_\mu$ (deg)", r"Inclusive $\theta_\mu$"),
-        ("recoil_e", r"$E_{\mathrm{recoil}}$ (GeV)", r"Spline-Corrected $E_{\mathrm{recoil}}$"),
+        ("recoil_e", r"$E_{\mathrm{recoil}}$ (GeV)", r"Hadronic Recoil Energy $E_{\mathrm{recoil}}$"),
     ]
     if all(p[0] in obs for p in panels):
         fig = plt.figure(figsize=(14.0, 9.2))
@@ -3369,8 +3496,20 @@ def generate_final_figures(report: Mapping[str, Any], figures_dir: Path) -> Dict
         im = ax0.imshow(mat, origin="lower", aspect="auto", cmap="viridis", vmin=0.0, vmax=1.0)
         fig.colorbar(im, ax=ax0, fraction=0.046, pad=0.04, label="Efficiency")
         ax0.set_title(r"Proton $\varepsilon(T_p, \theta_p)$ (70–110° Blind)", fontsize=9.8, fontweight="bold")
-        ax0.set_xlabel(r"$\theta_p$ Bin")
-        ax0.set_ylabel(r"$T_p$ Bin")
+        th_edges_p = pe2d.get("theta_edges_deg") or []
+        ke_edges_p = pe2d.get("ke_edges_mev") or []
+        if len(th_edges_p) == mat.shape[1] + 1:
+            ax0.set_xticks(np.arange(mat.shape[1]))
+            ax0.set_xticklabels([f"{int(th_edges_p[i])}-{int(th_edges_p[i+1])}" for i in range(mat.shape[1])], rotation=40, ha="right", fontsize=7.0)
+            ax0.set_xlabel(r"$\theta_p$ (deg)")
+        else:
+            ax0.set_xlabel(r"$\theta_p$ Bin")
+        if len(ke_edges_p) == mat.shape[0] + 1:
+            ax0.set_yticks(np.arange(mat.shape[0]))
+            ax0.set_yticklabels([f"{int(ke_edges_p[i])}-{int(ke_edges_p[i+1])}" for i in range(mat.shape[0])], fontsize=7.0)
+            ax0.set_ylabel(r"$T_p$ (MeV)")
+        else:
+            ax0.set_ylabel(r"$T_p$ Bin")
 
         curve = pid_opt.get("scan_curve") or []
         if curve:
