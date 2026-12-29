@@ -97,8 +97,23 @@ from acdso.physics.minerva_final import (
     generate_final_figures,
     run_minerva_final_analysis,
 )
-from acdso.physics.minerva_partb import (
+from acdso.physics.minerva_full_paper import (
     AVOGADRO_PER_MOL,
+    DEFAULT_HADRON_REINT_FRAC_SHIFT,
+    DEFAULT_ROOT6_MAT_DOCKER_IMAGE,
+    PUBLISHED_PASSIVE_TARGET_GEOMETRY,
+    compute_absolute_nuclear_target_xsecs,
+    compute_analytic_hadron_reinteraction_weights,
+    compute_mnvtune_v1_weights,
+    compute_unitarity_hadron_reinteraction_shifts,
+    export_hepdata_release,
+    extract_mnvtune_v1_weights_from_chunk,
+    run_live_root6_mat_docker_parity,
+    run_michel_and_highw_sideband_full,
+    run_proton_threshold_sensitivity,
+    run_two_proton_merging_control,
+)
+from acdso.physics.minerva_partb import (
     DEFAULT_DOCKER_XROOTD_IMAGE,
     ME_WATER_CHECK_PLAYLISTS,
     PUBLISHED_TARGET_GEOMETRY,
@@ -465,8 +480,22 @@ __all__ = [
     "StreamingMultiUniverseChannel",
     "run_minerva_final_analysis",
     "generate_final_figures",
-    # MINERvA Complementary Part B Gap-Closure Engine
+    # MINERvA Full-Paper Unified Physics & HEPData Release Engine
     "AVOGADRO_PER_MOL",
+    "DEFAULT_HADRON_REINT_FRAC_SHIFT",
+    "DEFAULT_ROOT6_MAT_DOCKER_IMAGE",
+    "PUBLISHED_PASSIVE_TARGET_GEOMETRY",
+    "compute_mnvtune_v1_weights",
+    "extract_mnvtune_v1_weights_from_chunk",
+    "compute_analytic_hadron_reinteraction_weights",
+    "compute_unitarity_hadron_reinteraction_shifts",
+    "run_michel_and_highw_sideband_full",
+    "run_two_proton_merging_control",
+    "run_proton_threshold_sensitivity",
+    "compute_absolute_nuclear_target_xsecs",
+    "run_live_root6_mat_docker_parity",
+    "export_hepdata_release",
+    # MINERvA Complementary Part B Gap-Closure Engine
     "DEFAULT_DOCKER_XROOTD_IMAGE",
     "ME_WATER_CHECK_PLAYLISTS",
     "PUBLISHED_TARGET_GEOMETRY",
