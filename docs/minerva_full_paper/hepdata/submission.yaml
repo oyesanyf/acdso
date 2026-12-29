@@ -1,0 +1,157 @@
+comment: 'MINERvA Medium-Energy nu_mu CC Hadron Multiplicity (N_p, N_ch), Higher-Resonance
+  (1.4 <= W_exp < 1.8 GeV), and Passive Nuclear-Target (C, H2O, Fe, Pb) Open Data
+  Release. Repository: https://github.com/oyesanyf/acdso'
+additional_resources:
+- description: ACDSO Public GitHub Repository
+  location: https://github.com/oyesanyf/acdso
+- description: Full Publication PDF
+  location: https://github.com/oyesanyf/acdso/blob/main/paper/minerva_multiplicity_paper.pdf
+---
+name: table1_inclusive_dsigma_dpt
+description: Inclusive ME nu_mu CC differential cross section d(sigma)/dp_T on CH
+  Tracker with GENIE 2.12 base, MnvTune v1, GENIE 3, NuWro, and NEUT comparisons.
+keywords:
+- name: reactions
+  values:
+  - NUMU CH --> MU- X
+- name: observables
+  values:
+  - DSIG/DPT
+data_file: table1_inclusive_dsigma_dpt.yaml
+---
+name: table_n_p_folded_spectrum_24cell
+description: Background-subtracted folded (D - B) 24-cell (N_p, p_T) spectrum on CH
+  Tracker with full statistical + multi-universe systematic uncertainties.
+keywords:
+- name: reactions
+  values:
+  - NUMU CH --> MU- X
+- name: observables
+  values:
+  - N_EVENTS_FOLDED
+data_file: table_n_p_folded_spectrum_24cell.yaml
+---
+name: table_n_p_response_24x24
+description: Real GEANT4 two-tree 24x24 detector response matrix R_ij = P(reco i |
+  true j) for N_p.
+keywords:
+- name: observables
+  values:
+  - RESPONSE_MATRIX
+data_file: table_n_p_response_24x24.yaml
+---
+name: table_n_p_wiener_ac_24x24
+description: Wiener-SVD additional smearing matrix A_C (24x24) for N_p regularized
+  truth comparisons.
+keywords:
+- name: observables
+  values:
+  - SMEARING_MATRIX_AC
+data_file: table_n_p_wiener_ac_24x24.yaml
+---
+name: table_n_p_covariance_24x24
+description: Full 24x24 statistical + multi-universe systematic covariance matrix
+  for folded N_p spectrum.
+keywords:
+- name: observables
+  values:
+  - COVARIANCE_MATRIX
+data_file: table_n_p_covariance_24x24.yaml
+---
+name: table_n_p_folded_spectrum_18cell
+description: Background-subtracted folded (D - B) merged 18-cell (N_p = 0, 1, >=2
+  x 6 p_T bins) spectrum with full augmented uncertainties.
+keywords:
+- name: reactions
+  values:
+  - NUMU CH --> MU- X
+- name: observables
+  values:
+  - N_EVENTS_FOLDED_18
+data_file: table_n_p_folded_spectrum_18cell.yaml
+---
+name: table_n_p_response_18x18
+description: Real GEANT4 merged 18x18 detector response matrix R_ij for N_p.
+keywords:
+- name: observables
+  values:
+  - RESPONSE_MATRIX_18
+data_file: table_n_p_response_18x18.yaml
+---
+name: table_n_ch_folded_spectrum_24cell
+description: Background-subtracted folded (D - B) 24-cell (N_ch, p_T) spectrum on
+  CH Tracker with full statistical + multi-universe systematic uncertainties.
+keywords:
+- name: reactions
+  values:
+  - NUMU CH --> MU- X
+- name: observables
+  values:
+  - N_EVENTS_FOLDED
+data_file: table_n_ch_folded_spectrum_24cell.yaml
+---
+name: table_n_ch_response_24x24
+description: Real GEANT4 two-tree 24x24 detector response matrix R_ij = P(reco i |
+  true j) for N_ch.
+keywords:
+- name: observables
+  values:
+  - RESPONSE_MATRIX
+data_file: table_n_ch_response_24x24.yaml
+---
+name: table_n_ch_wiener_ac_24x24
+description: Wiener-SVD additional smearing matrix A_C (24x24) for N_ch regularized
+  truth comparisons.
+keywords:
+- name: observables
+  values:
+  - SMEARING_MATRIX_AC
+data_file: table_n_ch_wiener_ac_24x24.yaml
+---
+name: table_n_ch_covariance_24x24
+description: Full 24x24 statistical + multi-universe systematic covariance matrix
+  for folded N_ch spectrum.
+keywords:
+- name: observables
+  values:
+  - COVARIANCE_MATRIX
+data_file: table_n_ch_covariance_24x24.yaml
+---
+name: table_n_ch_folded_spectrum_18cell
+description: Background-subtracted folded (D - B) merged 18-cell (N_ch = 0, 1, >=2
+  x 6 p_T bins) spectrum with full augmented uncertainties.
+keywords:
+- name: reactions
+  values:
+  - NUMU CH --> MU- X
+- name: observables
+  values:
+  - N_EVENTS_FOLDED_18
+data_file: table_n_ch_folded_spectrum_18cell.yaml
+---
+name: table_n_ch_response_18x18
+description: Real GEANT4 merged 18x18 detector response matrix R_ij for N_ch.
+keywords:
+- name: observables
+  values:
+  - RESPONSE_MATRIX_18
+data_file: table_n_ch_response_18x18.yaml
+---
+name: table_higher_resonance_w14_18_pt
+description: Higher-resonance window (1.4 <= W_exp < 1.8 GeV) differential cross section
+  d(sigma)/dp_T with data-driven high-W sideband constraint.
+keywords:
+- name: reactions
+  values:
+  - NUMU CH --> MU- X (1.4 <= W_exp < 1.8 GeV)
+data_file: table_higher_resonance_w14_18_pt.yaml
+---
+name: table_nuclear_targets_xsec_and_ratios
+description: Absolute per-nucleon inclusive d(sigma)/dp_T and (A/CH) cross-section
+  ratios for passive nuclear targets C, Fe, Pb (Playlist 1A) and H2O (water-filled
+  Playlist 1P).
+keywords:
+- name: reactions
+  values:
+  - NUMU A --> MU- X (A = C, H2O, Fe, Pb, CH)
+data_file: table_nuclear_targets_xsec_and_ratios.yaml

@@ -1,0 +1,36 @@
+Subject: MINERvA ME Hadron Multiplicity, Higher-Resonance & Nuclear-Target Full Paper Draft (PDF Attached) + HEPData Release
+
+Hi Bryan,
+
+Attached is our complete, publication-formatted APS REVTeX 4.2 manuscript PDF (minerva_multiplicity_paper.pdf) covering our full Medium-Energy MINERvA Open Data analysis of proton (N_p) and charged-hadron (N_ch) multiplicity, the higher-resonance window (1.4 <= W_exp < 1.8 GeV), and passive nuclear-target cross sections (C, H2O, Fe, Pb).
+
+Key Verified Highlights (Zero Mocks, Strict Fail-Closed Governance):
+1. Expanded Real Fermilab Open Data Exposure:
+   - Playlist 1A DATA: 238 subruns (358,725 selected CH Tracker events, POT_Used = 8.9689e+19).
+   - Playlist 1A MC (GENIE 2.12.6): 12 full subruns (2,236,838 reco / 6,528,315 Truth entries, POT_Used = 1.1972e+20).
+   - Live Water-Filled Playlist 1P: 40 DATA + 3 MC subruns (POT_Used = 4.6758e+19), directly verified water-filled (mc_targetZ == 8 Oxygen purity = 77.0% in [5170, 5420] mm), enabling real absolute H2O cross sections and H2O/CH ratios alongside C, Fe, and Pb.
+
+2. High-Statistics 7-Model Comparisons (MnvTune v1 + 5 Live NUISANCE Generators):
+   - Evaluated unweighted GENIE 2.12.6 base, transparent published MnvTune v1 reweight (Valencia RPA + empirical low-recoil 2p2h + non-res Rvn1pi suppression), and 100,000-event live NUISANCE generations for GENIE 3.04.00 (AR23_20i_00_000, G18_10a_02_11b, G21_11a_00_000), NuWro 21.09.2, and NEUT 5 (plus 50,000-event nuclear-target runs on C, H2O, Fe, Pb).
+   - Gate 1 inclusive d(sigma)/dp_T (6 bins, full covariance): NEUT 5 PASSES cleanly (abs chi2/dof = 1.05, shape chi2/dof = 0.96, max |pull| = 0.64); MnvTune v1 (reweighted) reduces low-p_T max |pull| from 1.88 to 1.34 (abs chi2/dof = 5.15 vs 5.16 base).
+
+3. Detector Systematics, Sidebands, & Fail-Closed Multiplicity Release:
+   - Data-driven improved_nmichel pion mis-ID calibration on proton-selected tracks + data-driven 2-proton opening-angle (<30 vs >=30 deg) merging systematic + analytic +/-10% inelastic hadron reinteraction systematic (explicitly distinguished from internal Fermilab G4Reweight).
+   - Quantitative T_p >= 150, 200, 250 MeV Gate 2 sensitivity study confirming fail-closed folded-spectrum (D - B) + public GEANT4 response + Wiener-SVD A_C release avoids multi-track unfolding bias.
+   - High-W sideband fit (alpha_high_W = 0.977 +/- 0.051 for W > 1.8 GeV; 0.985 for W > 1.9 GeV) constraining DIS background in 1.4 <= W_exp < 1.8 GeV.
+   - Passive nuclear-target integrated ratios: (C/CH) = 0.962 +/- 0.042, (H2O/CH) = 1.024 +/- 0.042, (Fe/CH) = 0.915 +/- 0.030, (Pb/CH) = 0.934 +/- 0.031.
+
+4. Live C++17 ROOT6/MAT Parity (Zero PyROOT):
+   - Compiled against CERN ROOT 6.32 + official MinervaExpt/MAT (libMAT.so) + MAT-MINERvA (libMAT-MINERvA.so) with -DHAVE_PLOTUTILS=1; exact max |Delta| = 0 parity verified on real Playlist 1A Data & MC and fail-closed exit-code-2 blinding confirmed (all_exact_parity = True).
+
+5. Permanent GitHub Links & Collaboration Gate 0 Note:
+   - Repository: https://github.com/oyesanyf/acdso
+   - Full Paper PDF: https://github.com/oyesanyf/acdso/blob/main/paper/minerva_multiplicity_paper.pdf
+   - GitHub Manuscript & Figures: https://github.com/oyesanyf/acdso/blob/main/docs/minerva_full_paper/README.md
+   - HEPData YAML/JSON Release (15 tables): https://github.com/oyesanyf/acdso/tree/main/docs/minerva_full_paper/hepdata
+   - 12-Slide Plain-Language Deck: https://github.com/oyesanyf/acdso/tree/main/reports/runs/minerva_full_paper_2026-12-28
+
+As highlighted in the Governance section of the manuscript, formal MINERvA co-spokespersons Gate 0 topic-overlap and authorship clearance remains a human step prior to any arXiv or journal submission. We would greatly welcome your feedback on the draft and guidance on Gate 0 coordination.
+
+Best regards,
+ACDSO MINERvA Analysis Team

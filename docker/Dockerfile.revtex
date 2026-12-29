@@ -1,0 +1,75 @@
+# ============================================================================
+# ACDSO APS REVTeX 4.2 Publication LaTeX Compiler Container
+# ============================================================================
+# Reproducible TeX Live + official APS REVTeX 4.2 (revtex4-2.cls, apsrev4-2.bst)
+# + BibTeX + Poppler pdftoppm for compiling and visually auditing
+# paper/minerva_multiplicity_paper.tex -> paper/minerva_multiplicity_paper.pdf.
+#
+# Build:
+#   docker build -f docker/Dockerfile.revtex -t acdso-revtex:latest .
+# ============================================================================
+
+FROM texlive/texlive:latest-basic
+
+LABEL org.opencontainers.image.title="ACDSO APS REVTeX 4.2 Publication Compiler"
+LABEL org.opencontainers.image.source="https://github.com/oyesanyf/acdso"
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        poppler-utils \
+    && rm -rf /var/lib/apt/lists/* \
+    && tlmgr update --self \
+    && tlmgr install \
+        revtex \
+        natbib \
+        textcase \
+        url \
+        booktabs \
+        hyperref \
+        amsmath \
+        amsfonts \
+        graphics \
+        tools \
+        xcolor \
+        float \
+        multirow \
+        microtype \
+        etoolbox \
+        oberdiek \
+        infwarerr \
+        kvoptions \
+        ltxcmds \
+        pdftexcmds \
+        refcount \
+        rerunfilecheck \
+        stringenc \
+        intcalc \
+        bigintcalc \
+        bitset \
+        uniquecounter \
+        atveryend \
+        atbegshi \
+        hycolor \
+        letltxmacro \
+        auxhook \
+        kvsetkeys \
+        kvdefinekeys \
+        pdfescape \
+        gettitlestring \
+        ec \
+        cm-super \
+        times \
+        psnfss \
+        symbol \
+        zapfding \
+        epstopdf-pkg \
+        siunitx \
+        xkeyval \
+        enumitem \
+        caption \
+        placeins \
+    && fmtutil-sys --all >/dev/null 2>&1 || true
+
+WORKDIR /work
+CMD ["bash"]
