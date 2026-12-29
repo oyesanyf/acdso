@@ -614,6 +614,10 @@ class TestGate1NuclearBaselinesAndGate2Closure:
         assert res_empty["water_target_reco_z8_mc_events"] == pytest.approx(2.0)
         assert res_empty["water_target_z8_bleed_through_mc_events"] == pytest.approx(2.0)
         assert res_empty["water_target_true_h2o_mc_events"] == pytest.approx(0.0)
+        assert res_empty["water_target_o8_fraction"] > 0.0
+        assert res_empty["water_target_o8_fraction"] == pytest.approx(
+            2.0 / res_empty["water_target_reco_total_mc_events"]
+        )
         assert res_empty["water_target_empty_in_mc"] is True
 
         # Filled-water 1C-1P configuration: genuine Z=8 interactions inside true [5170, 5420] mm.

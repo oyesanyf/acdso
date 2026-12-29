@@ -1545,8 +1545,8 @@ class StreamingNuclearTargetAccumulator:
             }
 
         water_reg_info = per_reg.get("WaterTarget_H2O") or {}
-        water_tot = float(water_reg_info.get("total_weighted_events") or 0.0)
-        water_o8_frac = (float(self.water_h2o_mc_events) / water_tot) if water_tot > 0.0 else 0.0
+        water_tot = float(water_reg_info.get("total_weighted_events") or self.water_reco_total_mc_events or 0.0)
+        water_o8_frac = (float(self.water_reco_z8_mc_events) / water_tot) if water_tot > 0.0 else 0.0
         water_purity = float(water_reg_info.get("region_purity") or 0.0)
         if self.n_mc_bleed_events <= 0:
             water_empty = False

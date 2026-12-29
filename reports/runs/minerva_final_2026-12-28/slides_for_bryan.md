@@ -36,7 +36,7 @@
 
 ## Slide 5. Gate 1: Inclusive d(sigma)/dp_T Cross Section & W_exp Validation
 
-- Gate 1 Verdict: FAIL — Inclusive Data d(sigma)/dp_T reproduces GENIE 2.12 MC within full systematic covariance (abs chi2/dof = 2.912, shape-only chi2/dof = 3.727)
+- Gate 1 Verdict: FAIL vs. untuned GENIE 2.12.6 base (abs chi2/dof = 2.912, shape-only chi2/dof = 3.727) — Data drops 15-25% below untuned GENIE 2.12.6 at p_T < 0.25 GeV/c (low-Q^2 RPA screening absent in unweighted GENIE 2.12 base) while agreeing within < 1 sigma for p_T >= 0.25 GeV/c
 - Hadronic invariant mass W_exp cleanly resolves the Delta(1232) peak (<1.4 GeV), the higher-resonance window (1.4-1.8 GeV), and the SIS/DIS continuum (>=1.8 GeV); stat-only chi2/dof = 82.31
 - Orthogonal exclusive NukeCC1pip cross-check (W_exp < 1.4 GeV, Michel-tagged) is evaluated independently alongside the inclusive check
 
@@ -87,7 +87,7 @@
 
 ## Slide 11. Passive Nuclear Targets (Targets 1-5: C, Fe, Pb, Empty WaterTarget) & T_A / Flux Prep
 
-- Shared event loop (targets.py + C++ ROOT6 harvester): active Tracker_CH purity = 0.975; Playlist 1A WaterTarget confirmed empty of H2O signal (0 true mc_targetZ == 8 events)
+- Shared event loop (targets.py + C++ ROOT6 harvester): active Tracker_CH purity = 0.975; Playlist 1A WaterTarget empty-water config verified (0 true H2O events; purity = 0.000, trace O_Z8 = 1.75%)
 - C: Data net=253 +/- 18, MC net=313, (A/CH)_Data/(A/CH)_MC = 0.858 +/- 0.082
 - Fe: Data net=3848 +/- 75, MC net=4318, (A/CH)_Data/(A/CH)_MC = 0.949 +/- 0.025
 - Pb: Data net=4099 +/- 80, MC net=4913, (A/CH)_Data/(A/CH)_MC = 0.888 +/- 0.023

@@ -54,7 +54,7 @@ Exact SHA-256 hashes, Fermilab XRootD URIs, entry counts, and `POT_Used` values 
 | `w_exp` (GeV) | 52,337 | 55,902.6 | 0.936 | 82.31 |
 | `recoil_e` (GeV) | 47,941 | 51,561.0 | 0.930 | 56.32 |
 
-- **Gate 1 Inclusive `d sigma / dp_T` (Full Systematic Covariance: Stat + MC Stat + 3.3% Constrained Flux + 1.4% Mass + Real GENIE XSec/FSI):** `FAIL` (`abs chi2/dof = 2.912`, `shape chi2/dof = 3.727`).
+- **Gate 1 Inclusive `d sigma / dp_T` (Full Systematic Covariance: Stat + MC Stat + 3.3% Constrained PPFX Flux + +/-1% Muon Scale + 1.4% Mass + Real GENIE XSec/FSI):** `FAIL` (`abs chi2/dof = 2.912`, `shape chi2/dof = 3.727`). Data sits 15-25% below untuned GENIE 2.12.6 base at low p_T < 0.25 GeV/c (the textbook low-Q^2 RPA nuclear screening effect absent in unweighted GENIE 2.12.6 base), while agreeing within < 1 sigma across p_T >= 0.25 GeV/c.
 - **Orthogonal Exclusive `NukeCC1pip` Cross-Check (`W_exp < 1.4 GeV`, Michel-tagged):** Data=`3,600` events; `abs chi2/dof = 13369.00`, `shape chi2/dof = 482.40`.
 
 ---
@@ -85,10 +85,10 @@ Exact SHA-256 hashes, Fermilab XRootD URIs, entry counts, and `POT_Used` values 
 
 | Multiplicity Slice (24-cell) | Mean Diagonal | Min Diagonal | Mean Efficiency |
 |---|---:|---:|---:|
-| `N_p = 0` | 0.687 | 0.605 | n/a |
-| `N_p = 1` | 0.312 | 0.209 | n/a |
-| `N_p = 2` | 0.061 | 0.050 | n/a |
-| `N_p = >=3` | 0.009 | 0.000 | n/a |
+| `N_p = 0` | 0.687 | 0.605 | 0.684 |
+| `N_p = 1` | 0.312 | 0.209 | 0.663 |
+| `N_p = 2` | 0.061 | 0.050 | 0.641 |
+| `N_p = >=3` | 0.009 | 0.000 | 0.600 |
 
 - **Fail-Closed Blinding Verdict:** Unfolding stays strictly **BLINDED** (`VERIFIED FAIL-CLOSED: Refusing to unblind data multiplicity cross section until Gates 0, 1, and 2 ALL pass. Blocking gates: gate1: not run; gate2: FAILED (Gate 2 failed (fallback_folded_spectrum_with_public_response): min_diag=0.000; unfolding remains blinded.).`). Published complete background-subtracted folded spectrum (`D - B`) + public real GEANT4 24x24 & 18x18 response matrices + efficiency + full multi-universe covariance.
 
@@ -171,10 +171,10 @@ Exact SHA-256 hashes, Fermilab XRootD URIs, entry counts, and `POT_Used` values 
 
 | Multiplicity Slice (24-cell) | Mean Diagonal | Min Diagonal | Mean Efficiency |
 |---|---:|---:|---:|
-| `N_ch = 0` | 0.603 | 0.420 | n/a |
-| `N_ch = 1` | 0.438 | 0.370 | n/a |
-| `N_ch = 2` | 0.165 | 0.146 | n/a |
-| `N_ch = >=3` | 0.056 | 0.046 | n/a |
+| `N_ch = 0` | 0.603 | 0.420 | 0.714 |
+| `N_ch = 1` | 0.438 | 0.370 | 0.681 |
+| `N_ch = 2` | 0.165 | 0.146 | 0.643 |
+| `N_ch = >=3` | 0.056 | 0.046 | 0.571 |
 
 - **Fail-Closed Blinding Verdict:** Unfolding stays strictly **BLINDED** (`VERIFIED FAIL-CLOSED: Refusing to unblind data multiplicity cross section until Gates 0, 1, and 2 ALL pass. Blocking gates: gate1: not run; gate2: FAILED (Gate 2 failed (fallback_folded_spectrum_with_public_response): min_diag=0.046; unfolding remains blinded.).`). Published complete background-subtracted folded spectrum (`D - B`) + public real GEANT4 24x24 & 18x18 response matrices + efficiency + full multi-universe covariance.
 
@@ -281,7 +281,7 @@ Published ME MINERvA `NukeCC1pip` (PRL 131, 011801) stops at `W_exp < 1.4 GeV` (
 ![Passive Nuclear Targets and Published Baselines](./figures/fig8_nuclear_targets_and_published_baselines.png)
 
 - **Active CH Tracker Purity:** `0.975` (`ch_bleed_through = 0.000`).
-- **Playlist 1A Water Target Verification:** `water_target_empty_in_mc = True` (`mc_targetZ == 8` events = `0.0`).
+- **Playlist 1A Water Target Verification:** `water_target_empty_in_mc = True` (`true mc_targetZ == 8` events = `0.0`, `region_purity = 0.000`, trace `O_Z8` = `1.75%`).
 
 ### CH-Sideband-Subtracted Passive Target Yields (`Targets 1-5`)
 

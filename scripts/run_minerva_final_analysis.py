@@ -527,6 +527,21 @@ def build_final_readme(
     sb_m = nt.get("sideband_subtraction_mc") or {}
     mat_agg = nt.get("material_aggregates_and_double_ratios") or {}
     bleed = (nt.get("bleed_through_diagnostics") or {}).get("per_region") or {}
+    wt_bleed = bleed.get("WaterTarget_H2O") or {}
+    wt_pur = nt.get("water_target_purity")
+    if wt_pur is None:
+        wt_pur = wt_bleed.get("region_purity")
+    wt_o8 = nt.get("water_target_o8_fraction")
+    if wt_o8 is None:
+        reco_z8 = nt.get("water_target_reco_z8_mc_events")
+        reco_tot = nt.get("water_target_reco_total_mc_events")
+        if reco_z8 is not None and reco_tot is not None and float(reco_tot) > 0.0:
+            wt_o8 = float(reco_z8) / float(reco_tot)
+        else:
+            o8_cnt = (wt_bleed.get("mc_target_z_counts") or {}).get("O_Z8")
+            wt_tot = wt_bleed.get("total_weighted_events")
+            if o8_cnt is not None and wt_tot is not None and float(wt_tot) > 0.0:
+                wt_o8 = float(o8_cnt) / float(wt_tot)
     lines.extend([
         "",
         "---",
@@ -536,7 +551,7 @@ def build_final_readme(
         "![Passive Nuclear Targets and Published Baselines](./figures/fig8_nuclear_targets_and_published_baselines.png)",
         "",
         f"- **Active CH Tracker Purity:** `{_fmt((bleed.get('Tracker_CH') or {}).get('region_purity'), '.3f')}` (`ch_bleed_through = {_fmt((bleed.get('Tracker_CH') or {}).get('ch_bleed_through_fraction'), '.3f')}`).",
-        f"- **Playlist 1A Water Target Verification:** `water_target_empty_in_mc = {nt.get('water_target_empty_in_mc')}` (`true mc_targetZ == 8` events = `{nt.get('water_target_h2o_mc_events')}`, `region_purity = {_fmt(nt.get('water_target_purity'), '.3f')}`, trace `O_Z8` = `{100.0 * float(nt.get('water_target_o8_fraction') or 0.0):.2f}%`).",
+        f"- **Playlist 1A Water Target Verification:** `water_target_empty_in_mc = {nt.get('water_target_empty_in_mc')}` (`true mc_targetZ == 8` events = `{nt.get('water_target_h2o_mc_events')}`, `region_purity = {_fmt(wt_pur, '.3f')}`, trace `O_Z8` = `{100.0 * float(wt_o8 or 0.0):.2f}%`).",
         "",
         "### CH-Sideband-Subtracted Passive Target Yields (`Targets 1-5`)",
         "",

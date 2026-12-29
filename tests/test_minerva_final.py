@@ -524,3 +524,13 @@ def test_final_slides_deck_has_exactly_12_declarative_slides(tmp_path: Path) -> 
     assert "channels_dir" not in readme_text and "mc_predictions" not in readme_text
     assert "## 8. Pilot Scope & Publication Roadmap" in readme_text
 
+    # Verify Slide 5 has no self-contradictory phrasing when Gate 1 fails vs untuned GENIE 2.12.6
+    import copy
+
+    dummy_fail_g1 = copy.deepcopy(dummy_fin)
+    dummy_fail_g1["gate1"]["reference_comparison"]["gate1_verdict"]["passed"] = False  # type: ignore[index]
+    slides_fail = mod._final_slides_spec(tmp_path, dummy_fail_g1)
+    slide5_text = slides_fail[4][0] + "\n" + "\n".join(slides_fail[4][1])
+    assert "FAIL vs. untuned GENIE" in slide5_text
+    assert "FAIL — Inclusive Data" not in slide5_text and "reproduces GENIE" not in slide5_text
+

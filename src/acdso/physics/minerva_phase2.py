@@ -2123,7 +2123,7 @@ def run_shared_nuclear_target_loop(
 
     water_reg_bt = ((bleed_through or {}).get("per_region") or {}).get("WaterTarget_H2O") or {}
     water_tot_w = float(water_reg_bt.get("total_weighted_events") or mc_region_counts.get("water_target", 0.0))
-    water_o8_frac = (water_h2o_mc_events / water_tot_w) if water_tot_w > 0.0 else 0.0
+    water_o8_frac = (water_reco_z8_mc_events / water_tot_w) if water_tot_w > 0.0 else 0.0
     water_purity = float(water_reg_bt.get("region_purity") or 0.0)
     if vx_c.size == 0:
         water_empty = False
