@@ -1,183 +1,62 @@
 {
-  "updated_at_utc": "2026-12-29T08:38:49.912862+00:00",
-  "latest_track": "fusion",
-  "latest_run_id": "fusion_strategy_20261229_083849_912",
-  "latest_title": "ACDSO Multi-Model LLM Fusion Scientific Strategy",
+  "updated_at_utc": "2026-12-29T08:38:55.903567+00:00",
+  "latest_track": "minerva",
+  "latest_run_id": "minervame1a_mc0_data13_20261229_083855_903",
+  "latest_title": "MINERvA minervame1A Analysis Milestone",
   "github_urls": {
     "repository": "https://github.com/oyesanyf/acdso",
     "publish_branch": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries",
     "main_branch": "https://github.com/oyesanyf/acdso/tree/main",
     "discovery_log": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/docs/autonomous_discoveries/DISCOVERY_LOG.md",
-    "report_tree": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261229_083849_912",
-    "report_readme": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261229_083849_912/README.md",
-    "report_summary_json": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261229_083849_912/summary.json",
-    "report_main_tree": "https://github.com/oyesanyf/acdso/tree/main/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261229_083849_912"
+    "report_tree": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries/reports/runs/autonomous_24x7/minerva/minervame1a_mc0_data13_20261229_083855_903",
+    "report_readme": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/minerva/minervame1a_mc0_data13_20261229_083855_903/README.md",
+    "report_summary_json": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/minerva/minervame1a_mc0_data13_20261229_083855_903/summary.json",
+    "report_main_tree": "https://github.com/oyesanyf/acdso/tree/main/reports/runs/autonomous_24x7/minerva/minervame1a_mc0_data13_20261229_083855_903"
   },
   "summary": {
-    "backend": "ollama_multi_model_fusion",
-    "participating_models": [
-      "qwen2.5:7b",
-      "gemma2:9b",
-      "glm4:9b"
-    ],
-    "agreement_score": 0.5832,
-    "quirks_diagnosed": 1,
-    "directives_posted": [],
-    "strategy": {
-      "domain": "both",
-      "questions": [
-        {
-          "rank": 1,
-          "domain": "astro",
-          "question": "Can the habitability of exoplanets with pre-main-sequence hot starts be accurately predicted using current models?",
-          "rationale": "The paper 'Evolutionary habitable-zone histories of known exoplanets: pre-main-sequence hot starts and ocean condensation around low-mass stars' suggests that pre-main-sequence hot starts could significantly affect exoplanet habitability. Further research could validate these models.",
-          "falsifiable_check": "Compare model predictions with observational data from newly discovered exoplanets with pre-main-sequence hot starts.",
-          "recommended_directive": {
-            "target_agent": "ACDSO 24/7 swarm",
-            "directive": "Analyze observational data for exoplanets with pre-main-sequence hot starts to validate model predictions.",
-            "payload": {
-              "exoplanet_criteria": {
-                "pre_main_sequence_hot_starts": true,
-                "habitable_zone": true
-              }
-            }
-          }
-        },
-        {
-          "rank": 2,
-          "domain": "minerva",
-          "question": "How do transverse-mass distributions resolve the two-pole puzzle in the case of $Λ(1405)$?",
-          "rationale": "The paper 'Resolving the Two-Pole Puzzle through Transverse-Mass Distributions: The Case of $Λ(1405)$' suggests that transverse-mass distributions could provide insights into the two-pole puzzle. Further analysis could confirm this.",
-          "falsifiable_check": "Analyze transverse-mass distributions from $Λ(1405)$ decays to determine if they resolve the two-pole puzzle.",
-          "recommended_directive": {
-            "target_agent": "ACDSO 24/7 swarm",
-            "directive": "Analyze transverse-mass distributions from $Λ(1405)$ decays to resolve the two-pole puzzle.",
-            "payload": {
-              "particle": "Λ(1405)",
-              "analysis_type": "transverse-mass distribution"
-            }
-          }
-        },
-        {
-          "rank": 3,
-          "domain": "astro",
-          "question": "What are the implications of ocean condensation around low-mass stars on the habitability of exoplanets?",
-          "rationale": "The paper 'Evolutionary habitable-zone histories of known exoplanets: pre-main-sequence hot starts and ocean condensation around low-mass stars' suggests that ocean condensation could significantly affect exoplanet habitability. Further research could explore these implications.",
-          "falsifiable_check": "Simulate the effects of ocean condensation on exoplanet habitability and compare with observational data.",
-          "recommended_directive": {
-            "target_agent": "ACDSO 24/7 swarm",
-            "directive": "Simulate the effects of ocean condensation on exoplanet habitability and compare with observational data.",
-            "payload": {
-              "simulation_criteria": {
-                "low_mass_stars": true,
-                "ocean_condensation": true
-              }
-            }
-          }
-        },
-        {
-          "rank": 4,
-          "domain": "minerva",
-          "question": "Can the resonance and recoil mass reconstruction in proton-tagged $Z$ plus invisible searches at the LHC be improved?",
-          "rationale": "The paper 'Resonance and Recoil Mass Reconstruction in Proton-Tagged $Z$ plus Invisible Searches at the LHC' suggests that current methods for resonance and recoil mass reconstruction could be improved. Further research could validate and improve these methods.",
-          "falsifiable_check": "Compare the current reconstruction methods with new methods to determine if improvements can be made.",
-          "recommended_directive": {
-            "target_agent": "ACDSO 24/7 swarm",
-            "directive": "Compare current and new methods for resonance and recoil mass reconstruction at the LHC.",
-            "payload": {
-              "method_comparison": {
-                "current_methods": true,
-                "new_methods": true
-              }
-            }
-          }
-        },
-        {
-          "rank": 5,
-          "domain": "astro",
-          "question": "Does the radius valley observed in TOI-2285's planetary system extend to planets with masses below 1 Earth mass?",
-          "rationale": "The CARMENES paper highlights the radius valley for planets around M dwarfs. Investigating smaller planets in TOI-2285 could reveal more about the radius valley's characteristics.",
-          "falsifiable_check": "Analyze observational data for planets in TOI-2285 with masses below 1 Earth mass to determine if the radius valley extends to these planets.",
-          "recommended_directive": {
-            "target_agent": "ACDSO 24/7 swarm",
-            "directive": "Analyze observational data for planets in TOI-2285 with masses below 1 Earth mass to determine if the radius valley extends to these planets.",
-            "payload": {
-              "planet_criteria": {
-                "TOI_2285": true,
-                "mass_below_1_earth_mass": true
-              }
-            }
-          }
-        }
-      ],
-      "plain_language_briefing": "The next steps should focus on validating and improving models for exoplanet habitability and particle physics analysis. These questions are designed to be falsifiable and will provide valuable insights into the current state of research in both domains."
+    "playlist": "minervame1A",
+    "mc_subruns": 0,
+    "data_subruns": 13,
+    "total_pot_data": 5.161963990244704e+18,
+    "total_pot_mc": 0.0,
+    "events_selected_total": 161840,
+    "w_window_1p4_to_1p8_gev_events": 0,
+    "tracker_ch_events": 0,
+    "passive_target_counts": {
+      "target_1_fe": 0,
+      "target_1_pb": 0,
+      "target_2_fe": 0,
+      "target_2_pb": 0,
+      "target_3_c": 0,
+      "target_3_fe": 0,
+      "target_3_pb": 0,
+      "target_4_pb": 0,
+      "target_5_fe": 0,
+      "target_5_pb": 0
     },
-    "quirk_diagnoses": [
-      {
-        "domain": "minerva",
-        "anomaly_summary": "MINERvA minervame1A milestone quirk: Gate 0 branch audit failed; Zero events in higher-resonance 1.4 <= W_exp < 1.8 GeV window",
-        "hypotheses": [
-          {
-            "hypothesis": "This quirk is due to a missing or incorrect reweighting of MC events in the higher-resonance window, likely due to a software artifact.",
-            "classification": "calibration_or_software_artifact",
-            "likelihood": "high"
-          },
-          {
-            "hypothesis": "Gate 0 selection criteria inadvertently excludes events in the 1.4 <= W_exp < 1.8 GeV window.",
-            "classification": "calibration_or_software_artifact",
-            "likelihood": "high"
-          },
-          {
-            "hypothesis": "MINERvA playlist minervame1A ran with WaterTarget_H2O drained (empty) during this milestone, leading to a lack of events in the specified W_exp window.",
-            "classification": "calibration_or_software_artifact",
-            "likelihood": "medium"
-          },
-          {
-            "hypothesis": "Calibration issue with the energy scale for the W_exp measurement.",
-            "classification": "calibration_or_software_artifact",
-            "likelihood": "high"
-          },
-          {
-            "hypothesis": "Software artifact in event selection or reconstruction.",
-            "classification": "calibration_or_software_artifact",
-            "likelihood": "medium"
-          },
-          {
-            "hypothesis": "Detector hardware quirk affecting the higher-resonance events.",
-            "classification": "detector_hardware_quirk",
-            "likelihood": "medium"
-          },
-          {
-            "hypothesis": "Genuine physics signal, possibly indicating a new resonance or process.",
-            "classification": "genuine_physics_signal",
-            "likelihood": "low"
-          }
-        ],
-        "falsifiable_next_checks": [
-          "Verify the MC reweighting factors for the higher-resonance window against the latest GENIE anatuples.",
-          "Cross-check the reweighting with a different MC sample or a known good dataset.",
-          "Run a consistency check with the lower-resonance windows to ensure they are correctly weighted.",
-          "Visually inspect the Gate 0 branch definition in the minervame1A milestone configuration.",
-          "Compare the Gate 0 selection criteria for minervame1A to playlists with filled WaterTarget_H2O (e.g., minervame1E/1F).",
-          "Examine the event distribution in the W_exp variable for minervame1A across different milestones and playlists.",
-          "Run a dedicated simulation with the minervame1A configuration and WaterTarget_H2O drained to verify the expected event distribution in the 1.4 <= W_exp < 1.8 GeV window.",
-          "Perform a blind analysis on a subset of the data to check for any systematic biases in the event selection or reconstruction.",
-          "Re-run the analysis with a different energy calibration to see if the anomaly persists.",
-          "Check the detector hardware for any anomalies or issues that could affect the energy measurement.",
-          "Verify the consistency of the W_exp distribution across different target materials and conditions."
-        ],
-        "affected_gates": [
-          "Gate 0"
-        ],
-        "requires_human_review": true,
-        "overrides_gates": false,
-        "overrides_blinding": false
-      }
-    ],
-    "human_oversight": {
-      "overrides_gates": false,
-      "overrides_blinding": false,
-      "requires_human_review": true
+    "passive_target_to_ch_ratios": {
+      "target_1_fe": 0.0,
+      "target_1_pb": 0.0,
+      "target_2_fe": 0.0,
+      "target_2_pb": 0.0,
+      "target_3_c": 0.0,
+      "target_3_fe": 0.0,
+      "target_3_pb": 0.0,
+      "target_4_pb": 0.0,
+      "target_5_fe": 0.0,
+      "target_5_pb": 0.0
+    },
+    "target1_sideband_subtracted": 0.0,
+    "gate0_pass": false,
+    "gate1_pass": false,
+    "gate2_pass": false,
+    "unblinded": false,
+    "fail_closed_blinding_verified": true,
+    "gate1_metrics": {
+      "status": "awaiting_inclusive_spectrum"
+    },
+    "gate2_metrics": {
+      "status": "awaiting_geant4_response_matrix"
     }
   }
 }
