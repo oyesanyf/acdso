@@ -629,7 +629,7 @@ def _final_slides_spec(run_dir: Path, fin: Mapping[str, Any]) -> List[Tuple[str,
             "Gate 1: Data vs. GENIE 2.12 E_nu & Constrained ME NuMI Flux",
             [
                 f"Selected CH Tracker sample: {prov.get('data_tracker_ch_selected'):,} Data events vs. {sum(float(v) for v in (enu_obs.get('mc_base_pot_scaled') or [])):,.0f} POT-scaled GENIE 2.12 MC events",
-                f"Reconstructed neutrino energy E_nu_reco = E_mu + recoilE_SplineCorrected tracks the constrained ME NuMI flux peak (~5.85 GeV); stat-only chi2/dof = {_fmt_num(enu_obs.get('reduced_chi2'), '.2f')}",
+                f"Reconstructed neutrino energy E_nu_reco = E_mu + E_recoil (MasterAnaDev_recoil_E) tracks the constrained ME NuMI flux peak (~5.85 GeV); stat-only chi2/dof = {_fmt_num(enu_obs.get('reduced_chi2'), '.2f')}",
                 "GENIE 2.12 base interaction channels (QE, 2p2h, RES, DIS, COH) are explicitly separated across all 12 ME neutrino energy bins with zero fabricated MC overlays",
             ],
             _pick("fig1", "fig1_data_vs_genie_enu_and_flux.png"),
@@ -687,7 +687,7 @@ def _final_slides_spec(run_dir: Path, fin: Mapping[str, Any]) -> List[Tuple[str,
             [
                 _ch_status(c_np, "N_p"),
                 _ch_status(c_nch, "N_ch"),
-                "Every model comparison evaluates correlated absolute AND Peelle-free shape-only chi^2 across GENIE 2.12 base plus real single-knob (MaRES, FrAbs_N, MFP_N, NormDISCC), 2p2h-enhanced, softened-FSI, and combined reweighted variants",
+                "Every model comparison evaluates correlated absolute AND Peelle-free shape-only chi^2 across GENIE 2.12 base plus real active single-knob (MaRES, FrAbs_N, MFP_N, Rvn1pi, MaCCQE), 2p2h-enhanced, softened-FSI, and combined reweighted variants",
                 (
                     f"External NUISANCE/matrix audit (response_applied={ext_mat.get('response_matrix_applied')}, A_C_applied={ext_mat.get('smearing_matrix_ac_applied')}): "
                     "published 1D/other NUISANCE tables cannot use (N, p_T) R/A_C directly; MnvTune v1 is absent in Open Data tuples and GENIE 3 / NuWro / GiBUU / NEUT event tuples are unavailable locally (containerized NUISANCE bridge handled on sibling branch feat/root6-mat-nuisance-docker)"
@@ -719,7 +719,7 @@ def _final_slides_spec(run_dir: Path, fin: Mapping[str, Any]) -> List[Tuple[str,
                     f"1.4 <= W_exp < 1.8 GeV scale factor alpha_high_W = {_fmt_num(hw_sb.get('alpha_high_W'), '.4f')} +/- {_fmt_num(hw_sb.get('alpha_high_W_total_err'), '.4f')} "
                     f"(projects W_exp < 1.4 GeV Data/MC from {_fmt_num(hw_proj.get('data_over_mc_unconstrained'), '.3f')} to {_fmt_num(hw_proj.get('data_over_mc_constrained'), '.3f')})"
                     if mic_hw
-                    else "Real +/-1 sigma GENIE sensitivities (MaRES, MvRES, NormCCRES, Rvn1pi, Rvp1pi, NormDISCC, FrAbs_pi, MFP_pi) and folded N_p / N_ch multiplicity cross-checks quantified inside the 1.4-1.8 GeV window"
+                    else "Real +/-1 sigma GENIE sensitivities (MaRES, MvRES, NormCCRES, Rvn1pi, Rvp1pi, FrAbs_pi, MFP_pi; with NormDISCC noted identically 1.0 in GENIE 2.12.6 Open Data) and reco-space folded N_p / N_ch multiplicity cross-checks quantified inside the 1.4-1.8 GeV window"
                 ),
             ],
             _pick("fig7", "fig7_higher_resonance_w14_18_analysis.png"),

@@ -18,9 +18,9 @@
 | POT Normalization (`Meta`) | Data `POT_Used = 1.3830e+19`, MC `POT_Used = 9.9769e+19`, `pot_scale = 0.138623` |
 | MC Tune Provenance | GENIE 2.12.6 base (`genie_base_mc_present = True`, `mnvtune_v1_weights_present = False`) |
 | Real Systematic Universes | `100` PPFX flux universes, `9` GENIE XSec knobs, `8` GENIE FSI knobs, real Birks/Bethe-Bloch/MEU/Mass shifts, +/-1% muon scale, 1.4% mass, tracking/2p merging |
-| Frozen MC Thresholds | `T_p >= 150.0 MeV`, `T_pi >= 150.0 MeV`, frozen Pass-1 cal cut `MasterAnaDev_proton_score1 >= 0.23` (full-MC diagnostic opt `0.17` on flat `0.15-0.25` plateau), blind polar zone `70-110 deg` |
+| Frozen MC Thresholds | `T_p >= 150.0 MeV`, `T_pi >= 150.0 MeV`, frozen Pass-1 cal cut `MasterAnaDev_proton_score1 >= 0.23` (full-MC diagnostic opt `0.15` on flat `0.15-0.25` plateau), blind polar zone `70-110 deg` |
 | Gate 0 (Branch & Unit Audit) | `PASS` |
-| Gate 1 (Inclusive `d sigma/dp_T`) | `FAIL` (`abs chi2/dof = 2.912`, `shape chi2/dof = 3.727`) |
+| Gate 1 (Inclusive `d sigma/dp_T`) | `FAIL` (`abs chi2/dof = 2.723`, `shape chi2/dof = 3.463`) |
 | Gate 2 & Status (`N_p`) | `FAIL` -> `folded_spectrum_with_public_response_fallback` |
 | Gate 2 & Status (`N_ch`) | `FAIL` -> `folded_spectrum_with_public_response_fallback` |
 
@@ -54,8 +54,8 @@ Exact SHA-256 hashes, Fermilab XRootD URIs, entry counts, and `POT_Used` values 
 | `w_exp` (GeV) | 52,337 | 55,902.6 | 0.936 | 82.31 |
 | `recoil_e` (GeV) | 47,941 | 51,561.0 | 0.930 | 56.32 |
 
-- **Gate 1 Inclusive `d sigma / dp_T` (Full Systematic Covariance: Stat + MC Stat + 3.3% Constrained PPFX Flux + +/-1% Muon Scale + 1.4% Mass + Real GENIE XSec/FSI):** `FAIL` (`abs chi2/dof = 2.912`, `shape chi2/dof = 3.727`). Data sits 15-25% below untuned GENIE 2.12.6 base at low p_T < 0.25 GeV/c (the textbook low-Q^2 RPA nuclear screening effect absent in unweighted GENIE 2.12.6 base), while agreeing within < 1 sigma across p_T >= 0.25 GeV/c.
-- **Orthogonal Exclusive `NukeCC1pip` Cross-Check (`W_exp < 1.4 GeV`, Michel-tagged):** Data=`3,600` events; `abs chi2/dof = 13369.00`, `shape chi2/dof = 482.40`.
+- **Gate 1 Inclusive `d sigma / dp_T` (Full Systematic Covariance: Stat + MC Stat + 3.3% Constrained PPFX Flux + +/-1% Muon Scale + 1.4% Mass + Real GENIE XSec/FSI):** `FAIL` (`abs chi2/dof = 2.723`, `shape chi2/dof = 3.463`). Data sits 15-25% below untuned GENIE 2.12.6 base at low p_T < 0.25 GeV/c (the textbook low-Q^2 RPA nuclear screening effect absent in unweighted GENIE 2.12.6 base), while agreeing within < 1 sigma across p_T >= 0.25 GeV/c.
+- **Orthogonal Exclusive `NukeCC1pip` Cross-Check (`W_exp < 1.4 GeV`, Michel-tagged):** Data=`3,600` events; `abs chi2/dof = 133.51`, `shape chi2/dof = 337.03`.
 
 ---
 
@@ -64,8 +64,8 @@ Exact SHA-256 hashes, Fermilab XRootD URIs, entry counts, and `POT_Used` values 
 ![2D Efficiency, PID Optimization, and Two-Proton Vertex Merging](./figures/fig4_efficiency_maps_pid_and_2p_merging.png)
 
 - **Frozen Kinematic Thresholds:** `T_p >= 150.0 MeV`, `T_pi >= 150.0 MeV`, polar blind zone `70-110 deg`.
-- **Proton Score Cut Calibration vs. Full-MC Diagnostic (`MasterAnaDev_proton_score1`):** The **frozen Pass-1 pre-unblinding calibration cut** applied throughout production event selection is `MasterAnaDev_proton_score1 >= 0.23` (frozen on the calibration subruns prior to full production and held fixed to prevent post-hoc tuning). The **full-sample post-freeze diagnostic optimum** across all `10` MC subruns is `0.17` (efficiency `0.719`, purity `0.530`, `eff * purity = 0.381`), sitting on a flat `eff * purity` plateau across `0.15-0.25` (both vertical markers are shown in Fig. 4).
-- **Two-Proton Vertex Merging (`16,420` true 2p events):** merged-to-1 = `42.38%`, resolved-to-2 = `8.42%`, missed-to-0 = `48.92%`.
+- **Proton Score Cut Calibration vs. Full-MC Diagnostic (`MasterAnaDev_proton_score1`):** The **frozen Pass-1 pre-unblinding calibration cut** applied throughout production event selection is `MasterAnaDev_proton_score1 >= 0.23` (frozen on the calibration subruns prior to full production and held fixed to prevent post-hoc tuning). The **full-sample post-freeze diagnostic optimum** across all `10` MC subruns is `0.15` (efficiency `0.738`, purity `0.519`, `eff * purity = 0.383`), sitting on a flat `eff * purity` plateau across `0.15-0.25` (both vertical markers are shown in Fig. 4).
+- **Two-Proton Vertex Merging (`16,431` true 2p events):** merged-to-1 = `42.36%`, resolved-to-2 = `8.42%`, missed-to-0 = `48.93%`.
 
 ---
 
@@ -78,174 +78,178 @@ Exact SHA-256 hashes, Fermilab XRootD URIs, entry counts, and `POT_Used` values 
 ### N_p Channel (`folded_spectrum_with_public_response_fallback`)
 
 - **Gate 2 Verdict:** `FAIL` — Gate 2 failed (fallback_folded_spectrum_with_public_response): min_diag=0.000; unfolding remains blinded.
-- **24-cell Response Stability:** `min_diag = 0.000`, `condition_number = 1563.11`, `recommended_action = fallback_folded_spectrum_with_public_response`
-- **18-cell Merged Evaluation (`N >= 3 -> N >= 2`):** `passed = False`, `min_diag = 0.061`, `condition_number = 235.00`
-- **Two-Tree Efficiency Contract (24-cell):** valid=`True`, min=`0.489`, max=`0.877`
-- **PPFX Unconstrained RMS (Reference):** `0.01%` (constrained to `3.3%` ME NuMI nu-e scattering flux uncertainty in total covariance)
+- **24-cell Response Stability:** `min_diag = 0.000`, `condition_number = 1867.00`, `recommended_action = fallback_folded_spectrum_with_public_response`
+- **18-cell Merged Evaluation (`N >= 3 -> N >= 2`):** `passed = False`, `min_diag = 0.060`, `condition_number = 232.51`
+- **Two-Tree Efficiency Contract (24-cell):** valid=`True`, min=`0.488`, max=`0.877`
+- **PPFX Unconstrained RMS (Reference):** `9.20%` (constrained to `3.3%` ME NuMI nu-e scattering flux uncertainty in total covariance)
 
 | Multiplicity Slice (24-cell) | Mean Diagonal | Min Diagonal | Mean Efficiency |
 |---|---:|---:|---:|
 | `N_p = 0` | 0.687 | 0.605 | 0.684 |
-| `N_p = 1` | 0.312 | 0.209 | 0.663 |
-| `N_p = 2` | 0.061 | 0.050 | 0.641 |
-| `N_p = >=3` | 0.009 | 0.000 | 0.600 |
+| `N_p = 1` | 0.312 | 0.209 | 0.664 |
+| `N_p = 2` | 0.061 | 0.051 | 0.641 |
+| `N_p = >=3` | 0.009 | 0.000 | 0.603 |
 
-- **Fail-Closed Blinding Verdict:** Unfolding stays strictly **BLINDED** (`VERIFIED FAIL-CLOSED: Refusing to unblind data multiplicity cross section until Gates 0, 1, and 2 ALL pass. Blocking gates: gate1: not run; gate2: FAILED (Gate 2 failed (fallback_folded_spectrum_with_public_response): min_diag=0.000; unfolding remains blinded.).`). Published complete background-subtracted folded spectrum (`D - B`) + public real GEANT4 24x24 & 18x18 response matrices + efficiency + full multi-universe covariance.
+- **Fail-Closed Blinding Verdict:** Unfolding stays strictly **BLINDED** (`VERIFIED FAIL-CLOSED: Refusing to unblind data multiplicity cross section until Gates 0, 1, and 2 ALL pass. Blocking gates: gate1: FAILED (inclusive reduced chi2=2.723 exceeds threshold 2.000); gate2: FAILED (Gate 2 failed (fallback_folded_spectrum_with_public_response): min_diag=0.000; unfolding remains blinded.).`). Published complete background-subtracted folded spectrum (`D - B`) + public real GEANT4 24x24 & 18x18 response matrices + efficiency + full multi-universe covariance.
 
 #### Background-Subtracted Folded Spectrum (`D - B`, 24-Cell Reco Space)
 
 | Cell | Multiplicity | `p_T` (GeV/c) | Data `D - B` | Stat | Syst | Total | Forward-Folded GENIE 2.12 |
 |---:|---|---:|---:|---:|---:|---:|---:|
-| 0 | `0` | [0.00, 0.25) | 2,995.5 | 56.0 | 370.1 | 374.3 | 3,617.4 |
-| 1 | `0` | [0.25, 0.40) | 5,492.3 | 75.2 | 645.8 | 650.2 | 6,180.7 |
-| 2 | `0` | [0.40, 0.55) | 7,231.8 | 86.3 | 858.5 | 862.8 | 7,680.7 |
-| 3 | `0` | [0.55, 0.85) | 12,302.8 | 112.8 | 1,616.6 | 1,620.5 | 12,944.5 |
-| 4 | `0` | [0.85, 1.25) | 7,750.9 | 90.0 | 1,110.6 | 1,114.2 | 7,771.3 |
-| 5 | `0` | [1.25, 2.50) | 3,419.6 | 62.3 | 361.9 | 367.2 | 3,385.6 |
-| 6 | `1` | [0.00, 0.25) | 521.8 | 23.6 | 87.2 | 90.4 | 679.0 |
-| 7 | `1` | [0.25, 0.40) | 1,219.6 | 35.5 | 186.2 | 189.5 | 1,486.6 |
-| 8 | `1` | [0.40, 0.55) | 2,120.2 | 46.6 | 314.4 | 317.9 | 2,464.4 |
-| 9 | `1` | [0.55, 0.85) | 4,697.0 | 69.2 | 695.3 | 698.7 | 5,113.3 |
-| 10 | `1` | [0.85, 1.25) | 2,901.9 | 54.5 | 419.6 | 423.1 | 2,873.7 |
-| 11 | `1` | [1.25, 2.50) | 1,237.7 | 36.4 | 131.7 | 136.6 | 1,201.6 |
-| 12 | `2` | [0.00, 0.25) | 24.6 | 5.2 | 6.4 | 8.2 | 29.6 |
-| 13 | `2` | [0.25, 0.40) | 49.3 | 7.2 | 15.3 | 16.9 | 71.6 |
-| 14 | `2` | [0.40, 0.55) | 109.2 | 10.5 | 26.6 | 28.6 | 128.3 |
-| 15 | `2` | [0.55, 0.85) | 267.3 | 16.5 | 71.7 | 73.6 | 308.1 |
-| 16 | `2` | [0.85, 1.25) | 224.8 | 15.2 | 46.5 | 48.9 | 222.5 |
-| 17 | `2` | [1.25, 2.50) | 134.2 | 11.9 | 27.2 | 29.7 | 118.0 |
-| 18 | `>=3` | [0.00, 0.25) | 1.0 | 1.0 | 0.2 | 1.0 | 0.8 |
-| 19 | `>=3` | [0.25, 0.40) | 2.0 | 1.4 | 1.1 | 1.8 | 2.7 |
-| 20 | `>=3` | [0.40, 0.55) | 4.0 | 2.0 | 1.4 | 2.4 | 4.2 |
-| 21 | `>=3` | [0.55, 0.85) | 6.0 | 2.4 | 4.3 | 5.0 | 11.2 |
+| 0 | `0` | [0.00, 0.25) | 2,995.5 | 56.0 | 392.7 | 396.7 | 3,617.4 |
+| 1 | `0` | [0.25, 0.40) | 5,492.3 | 75.2 | 685.1 | 689.2 | 6,180.7 |
+| 2 | `0` | [0.40, 0.55) | 7,231.8 | 86.3 | 916.1 | 920.2 | 7,680.7 |
+| 3 | `0` | [0.55, 0.85) | 12,302.8 | 112.8 | 1,733.7 | 1,737.4 | 12,944.5 |
+| 4 | `0` | [0.85, 1.25) | 7,750.9 | 90.0 | 1,187.7 | 1,191.1 | 7,771.3 |
+| 5 | `0` | [1.25, 2.50) | 3,419.6 | 62.3 | 413.7 | 418.3 | 3,385.6 |
+| 6 | `1` | [0.00, 0.25) | 521.8 | 23.6 | 95.8 | 98.7 | 679.0 |
+| 7 | `1` | [0.25, 0.40) | 1,219.6 | 35.5 | 203.8 | 206.8 | 1,486.6 |
+| 8 | `1` | [0.40, 0.55) | 2,120.2 | 46.6 | 342.4 | 345.6 | 2,464.4 |
+| 9 | `1` | [0.55, 0.85) | 4,697.0 | 69.2 | 759.1 | 762.2 | 5,113.3 |
+| 10 | `1` | [0.85, 1.25) | 2,901.9 | 54.5 | 464.2 | 467.4 | 2,873.7 |
+| 11 | `1` | [1.25, 2.50) | 1,237.7 | 36.4 | 161.8 | 165.9 | 1,201.6 |
+| 12 | `2` | [0.00, 0.25) | 24.6 | 5.2 | 6.1 | 8.0 | 29.6 |
+| 13 | `2` | [0.25, 0.40) | 49.3 | 7.2 | 13.9 | 15.7 | 71.6 |
+| 14 | `2` | [0.40, 0.55) | 109.2 | 10.5 | 26.5 | 28.5 | 128.3 |
+| 15 | `2` | [0.55, 0.85) | 267.3 | 16.5 | 65.3 | 67.3 | 308.1 |
+| 16 | `2` | [0.85, 1.25) | 224.8 | 15.2 | 48.4 | 50.8 | 222.5 |
+| 17 | `2` | [1.25, 2.50) | 134.2 | 11.9 | 27.3 | 29.8 | 118.0 |
+| 18 | `>=3` | [0.00, 0.25) | 1.0 | 1.0 | 0.3 | 1.0 | 0.8 |
+| 19 | `>=3` | [0.25, 0.40) | 2.0 | 1.4 | 0.9 | 1.7 | 2.7 |
+| 20 | `>=3` | [0.40, 0.55) | 4.0 | 2.0 | 1.6 | 2.6 | 4.2 |
+| 21 | `>=3` | [0.55, 0.85) | 6.0 | 2.4 | 3.7 | 4.4 | 11.2 |
 | 22 | `>=3` | [0.85, 1.25) | 9.0 | 3.0 | 3.7 | 4.7 | 9.9 |
-| 23 | `>=3` | [1.25, 2.50) | 8.2 | 3.0 | 1.6 | 3.4 | 6.7 |
+| 23 | `>=3` | [1.25, 2.50) | 8.2 | 3.0 | 3.0 | 4.2 | 6.7 |
 
 #### Forward-Folded Model Comparisons (`D - B` vs. `R @ S_model`, 24-Cell Full Covariance, Zero Unfolding Bias)
 
 | Model | Abs `chi^2` | dof | Abs `chi^2/dof` | Shape `chi^2` | Shape dof | Shape `chi^2/dof` | Max `|pull|` |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| `GENIE_2_12_base` | 18.69 | 24 | 0.779 | 17.40 | 23 | 0.757 | 1.74 |
-| `GENIE_MaRES_plus1sig` | 18.52 | 24 | 0.772 | 14.23 | 23 | 0.619 | 1.90 |
-| `GENIE_FrAbsN_minus1sig` | 19.71 | 24 | 0.821 | 18.36 | 23 | 0.798 | 1.82 |
-| `GENIE_MFPN_plus1sig` | 20.14 | 24 | 0.839 | 18.35 | 23 | 0.798 | 1.96 |
-| `GENIE_NormDISCC_plus1sig` | 18.69 | 24 | 0.779 | 17.40 | 23 | 0.757 | 1.74 |
-| `GENIE_2p2h_enhanced` | 19.37 | 24 | 0.807 | 18.58 | 23 | 0.808 | 1.89 |
-| `GENIE_FSI_softened` | 19.63 | 24 | 0.818 | 17.23 | 23 | 0.749 | 2.15 |
-| `GENIE_MaRES_FrAbsN_2p2h` | 20.38 | 24 | 0.849 | 15.55 | 23 | 0.676 | 2.15 |
+| `GENIE_2_12_base` | 18.33 | 24 | 0.764 | 17.07 | 23 | 0.742 | 1.59 |
+| `GENIE_MaRES_plus1sig` | 18.11 | 24 | 0.755 | 14.31 | 23 | 0.622 | 1.74 |
+| `GENIE_FrAbsN_minus1sig` | 19.28 | 24 | 0.803 | 17.94 | 23 | 0.780 | 1.67 |
+| `GENIE_MFPN_plus1sig` | 19.62 | 24 | 0.818 | 17.91 | 23 | 0.779 | 1.79 |
+| `GENIE_Rvn1pi_plus1sig` | 18.46 | 24 | 0.769 | 15.70 | 23 | 0.683 | 1.69 |
+| `GENIE_MaCCQE_plus1sig` | 16.89 | 24 | 0.704 | 14.64 | 23 | 0.637 | 1.66 |
+| `GENIE_2p2h_enhanced` | 20.26 | 24 | 0.844 | 19.42 | 23 | 0.845 | 1.78 |
+| `GENIE_FSI_softened` | 18.81 | 24 | 0.784 | 16.63 | 23 | 0.723 | 2.03 |
+| `GENIE_MaRES_FrAbsN_2p2h` | 19.74 | 24 | 0.822 | 15.50 | 23 | 0.674 | 1.97 |
 
 #### Forward-Folded Model Comparisons (Merged 18-Cell `N=0, 1, >=2`, Full Covariance)
 
 | Model | Abs `chi^2` | dof | Abs `chi^2/dof` | Shape `chi^2` | Shape dof | Shape `chi^2/dof` | Max `|pull|` |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| `GENIE_2_12_base` | 16.70 | 18 | 0.928 | 15.54 | 17 | 0.914 | 1.74 |
-| `GENIE_MaRES_plus1sig` | 16.26 | 18 | 0.903 | 12.37 | 17 | 0.727 | 1.90 |
-| `GENIE_FrAbsN_minus1sig` | 17.69 | 18 | 0.983 | 16.47 | 17 | 0.969 | 1.82 |
-| `GENIE_MFPN_plus1sig` | 18.10 | 18 | 1.006 | 16.48 | 17 | 0.970 | 1.96 |
-| `GENIE_NormDISCC_plus1sig` | 16.70 | 18 | 0.928 | 15.54 | 17 | 0.914 | 1.74 |
-| `GENIE_2p2h_enhanced` | 17.57 | 18 | 0.976 | 16.84 | 17 | 0.991 | 1.89 |
-| `GENIE_FSI_softened` | 17.58 | 18 | 0.977 | 15.37 | 17 | 0.904 | 2.15 |
-| `GENIE_MaRES_FrAbsN_2p2h` | 18.10 | 18 | 1.005 | 13.69 | 17 | 0.805 | 2.15 |
+| `GENIE_2_12_base` | 15.86 | 18 | 0.881 | 14.77 | 17 | 0.869 | 1.59 |
+| `GENIE_MaRES_plus1sig` | 15.42 | 18 | 0.857 | 12.07 | 17 | 0.710 | 1.74 |
+| `GENIE_FrAbsN_minus1sig` | 16.79 | 18 | 0.933 | 15.63 | 17 | 0.919 | 1.67 |
+| `GENIE_MFPN_plus1sig` | 17.12 | 18 | 0.951 | 15.62 | 17 | 0.919 | 1.79 |
+| `GENIE_Rvn1pi_plus1sig` | 15.82 | 18 | 0.879 | 13.41 | 17 | 0.789 | 1.69 |
+| `GENIE_MaCCQE_plus1sig` | 14.45 | 18 | 0.803 | 12.49 | 17 | 0.735 | 1.66 |
+| `GENIE_2p2h_enhanced` | 17.73 | 18 | 0.985 | 17.00 | 17 | 1.000 | 1.76 |
+| `GENIE_FSI_softened` | 16.32 | 18 | 0.906 | 14.35 | 17 | 0.844 | 2.03 |
+| `GENIE_MaRES_FrAbsN_2p2h` | 17.02 | 18 | 0.946 | 13.27 | 17 | 0.780 | 1.97 |
 
 #### Systematic Uncertainty Budget (N_p, RMS & Max Fractional Uncertainty Across Cells)
 
 | Source | RMS Frac. Unc. (%) | Max Frac. Unc. (%) |
 |---|---:|---:|
 | `stat` | 30.69% | 100.00% |
-| `flux_constrained` | 0.01% | 0.03% |
-| `muon_energy_scale` | 2.94% | 8.16% |
+| `flux_constrained` | 3.30% | 5.31% |
+| `muon_energy_scale` | 2.91% | 8.16% |
 | `target_mass` | 1.40% | 1.40% |
-| `genie_xsec` | 11.04% | 14.61% |
-| `genie_fsi` | 9.56% | 24.85% |
-| `proton_birks_dedx` | 22.92% | 65.95% |
-| `tracking_merging` | 1.13% | 2.40% |
-| `total` | 41.14% | 101.88% |
+| `genie_xsec` | 11.29% | 15.05% |
+| `genie_fsi` | 9.69% | 24.85% |
+| `proton_birks_dedx` | 21.58% | 53.80% |
+| `tracking_merging` | 1.12% | 2.40% |
+| `total` | 40.64% | 103.68% |
 
 ### N_ch Channel (`folded_spectrum_with_public_response_fallback`)
 
 - **Gate 2 Verdict:** `FAIL` — Gate 2 failed (fallback_folded_spectrum_with_public_response): min_diag=0.046; unfolding remains blinded.
-- **24-cell Response Stability:** `min_diag = 0.046`, `condition_number = 215.87`, `recommended_action = fallback_folded_spectrum_with_public_response`
-- **18-cell Merged Evaluation (`N >= 3 -> N >= 2`):** `passed = False`, `min_diag = 0.192`, `condition_number = 32.05`
+- **24-cell Response Stability:** `min_diag = 0.046`, `condition_number = 227.43`, `recommended_action = fallback_folded_spectrum_with_public_response`
+- **18-cell Merged Evaluation (`N >= 3 -> N >= 2`):** `passed = False`, `min_diag = 0.191`, `condition_number = 32.53`
 - **Two-Tree Efficiency Contract (24-cell):** valid=`True`, min=`0.484`, max=`0.890`
-- **PPFX Unconstrained RMS (Reference):** `0.01%` (constrained to `3.3%` ME NuMI nu-e scattering flux uncertainty in total covariance)
+- **PPFX Unconstrained RMS (Reference):** `8.36%` (constrained to `3.3%` ME NuMI nu-e scattering flux uncertainty in total covariance)
 
 | Multiplicity Slice (24-cell) | Mean Diagonal | Min Diagonal | Mean Efficiency |
 |---|---:|---:|---:|
-| `N_ch = 0` | 0.603 | 0.420 | 0.714 |
-| `N_ch = 1` | 0.438 | 0.370 | 0.681 |
-| `N_ch = 2` | 0.165 | 0.146 | 0.643 |
+| `N_ch = 0` | 0.603 | 0.424 | 0.714 |
+| `N_ch = 1` | 0.438 | 0.369 | 0.682 |
+| `N_ch = 2` | 0.164 | 0.145 | 0.643 |
 | `N_ch = >=3` | 0.056 | 0.046 | 0.571 |
 
-- **Fail-Closed Blinding Verdict:** Unfolding stays strictly **BLINDED** (`VERIFIED FAIL-CLOSED: Refusing to unblind data multiplicity cross section until Gates 0, 1, and 2 ALL pass. Blocking gates: gate1: not run; gate2: FAILED (Gate 2 failed (fallback_folded_spectrum_with_public_response): min_diag=0.046; unfolding remains blinded.).`). Published complete background-subtracted folded spectrum (`D - B`) + public real GEANT4 24x24 & 18x18 response matrices + efficiency + full multi-universe covariance.
+- **Fail-Closed Blinding Verdict:** Unfolding stays strictly **BLINDED** (`VERIFIED FAIL-CLOSED: Refusing to unblind data multiplicity cross section until Gates 0, 1, and 2 ALL pass. Blocking gates: gate1: FAILED (inclusive reduced chi2=2.723 exceeds threshold 2.000); gate2: FAILED (Gate 2 failed (fallback_folded_spectrum_with_public_response): min_diag=0.046; unfolding remains blinded.).`). Published complete background-subtracted folded spectrum (`D - B`) + public real GEANT4 24x24 & 18x18 response matrices + efficiency + full multi-universe covariance.
 
 #### Background-Subtracted Folded Spectrum (`D - B`, 24-Cell Reco Space)
 
 | Cell | Multiplicity | `p_T` (GeV/c) | Data `D - B` | Stat | Syst | Total | Forward-Folded GENIE 2.12 |
 |---:|---|---:|---:|---:|---:|---:|---:|
-| 0 | `0` | [0.00, 0.25) | 2,188.1 | 47.6 | 285.8 | 289.7 | 2,703.9 |
-| 1 | `0` | [0.25, 0.40) | 3,965.2 | 63.8 | 495.1 | 499.2 | 4,412.6 |
-| 2 | `0` | [0.40, 0.55) | 4,976.2 | 71.5 | 606.9 | 611.1 | 5,000.0 |
-| 3 | `0` | [0.55, 0.85) | 7,258.1 | 86.8 | 1,005.5 | 1,009.2 | 7,336.2 |
-| 4 | `0` | [0.85, 1.25) | 3,999.0 | 65.0 | 611.0 | 614.4 | 3,903.2 |
-| 5 | `0` | [1.25, 2.50) | 1,745.7 | 45.4 | 186.9 | 192.3 | 1,673.8 |
-| 6 | `1` | [0.00, 0.25) | 1,145.7 | 34.9 | 167.4 | 171.0 | 1,420.3 |
-| 7 | `1` | [0.25, 0.40) | 2,315.3 | 48.9 | 324.7 | 328.4 | 2,767.7 |
-| 8 | `1` | [0.40, 0.55) | 3,618.5 | 61.0 | 516.1 | 519.7 | 4,257.0 |
-| 9 | `1` | [0.55, 0.85) | 7,963.5 | 90.3 | 1,118.3 | 1,122.0 | 8,656.9 |
-| 10 | `1` | [0.85, 1.25) | 5,175.4 | 73.0 | 753.5 | 757.0 | 5,256.2 |
-| 11 | `1` | [1.25, 2.50) | 2,090.4 | 47.6 | 227.3 | 232.3 | 2,156.0 |
-| 12 | `2` | [0.00, 0.25) | 189.9 | 14.5 | 16.2 | 21.8 | 177.7 |
-| 13 | `2` | [0.25, 0.40) | 415.3 | 20.7 | 40.6 | 45.6 | 492.7 |
-| 14 | `2` | [0.40, 0.55) | 749.6 | 27.7 | 73.6 | 78.6 | 891.6 |
-| 15 | `2` | [0.55, 0.85) | 1,755.7 | 42.4 | 186.3 | 191.1 | 2,081.3 |
-| 16 | `2` | [0.85, 1.25) | 1,466.3 | 38.7 | 159.3 | 163.9 | 1,478.0 |
-| 17 | `2` | [1.25, 2.50) | 804.2 | 29.2 | 60.3 | 67.0 | 731.4 |
-| 18 | `>=3` | [0.00, 0.25) | 19.2 | 4.6 | 1.6 | 4.9 | 24.9 |
-| 19 | `>=3` | [0.25, 0.40) | 67.4 | 8.3 | 4.1 | 9.3 | 68.7 |
-| 20 | `>=3` | [0.40, 0.55) | 120.9 | 11.2 | 8.5 | 14.0 | 129.2 |
-| 21 | `>=3` | [0.55, 0.85) | 295.9 | 17.4 | 18.5 | 25.4 | 302.9 |
-| 22 | `>=3` | [0.85, 1.25) | 245.9 | 15.8 | 15.3 | 22.0 | 240.0 |
-| 23 | `>=3` | [1.25, 2.50) | 159.4 | 13.0 | 9.5 | 16.1 | 150.8 |
+| 0 | `0` | [0.00, 0.25) | 2,188.1 | 47.6 | 302.0 | 305.7 | 2,703.9 |
+| 1 | `0` | [0.25, 0.40) | 3,965.2 | 63.8 | 520.7 | 524.6 | 4,412.6 |
+| 2 | `0` | [0.40, 0.55) | 4,976.2 | 71.5 | 639.0 | 643.0 | 5,000.0 |
+| 3 | `0` | [0.55, 0.85) | 7,258.1 | 86.8 | 1,060.6 | 1,064.2 | 7,336.2 |
+| 4 | `0` | [0.85, 1.25) | 3,999.0 | 65.0 | 645.7 | 649.0 | 3,903.2 |
+| 5 | `0` | [1.25, 2.50) | 1,745.7 | 45.4 | 210.3 | 215.2 | 1,673.8 |
+| 6 | `1` | [0.00, 0.25) | 1,145.7 | 34.9 | 178.4 | 181.8 | 1,420.3 |
+| 7 | `1` | [0.25, 0.40) | 2,315.3 | 48.9 | 344.1 | 347.5 | 2,767.7 |
+| 8 | `1` | [0.40, 0.55) | 3,618.5 | 61.0 | 545.2 | 548.6 | 4,257.0 |
+| 9 | `1` | [0.55, 0.85) | 7,963.5 | 90.3 | 1,173.9 | 1,177.4 | 8,656.9 |
+| 10 | `1` | [0.85, 1.25) | 5,175.4 | 73.0 | 790.5 | 793.8 | 5,256.2 |
+| 11 | `1` | [1.25, 2.50) | 2,090.4 | 47.6 | 244.9 | 249.5 | 2,156.0 |
+| 12 | `2` | [0.00, 0.25) | 189.9 | 14.5 | 17.9 | 23.0 | 177.7 |
+| 13 | `2` | [0.25, 0.40) | 415.3 | 20.7 | 43.8 | 48.5 | 492.7 |
+| 14 | `2` | [0.40, 0.55) | 749.6 | 27.7 | 79.8 | 84.4 | 891.6 |
+| 15 | `2` | [0.55, 0.85) | 1,755.7 | 42.4 | 199.6 | 204.0 | 2,081.3 |
+| 16 | `2` | [0.85, 1.25) | 1,466.3 | 38.7 | 168.4 | 172.8 | 1,478.0 |
+| 17 | `2` | [1.25, 2.50) | 804.2 | 29.2 | 67.0 | 73.1 | 731.4 |
+| 18 | `>=3` | [0.00, 0.25) | 19.2 | 4.6 | 2.0 | 5.0 | 24.9 |
+| 19 | `>=3` | [0.25, 0.40) | 67.4 | 8.3 | 4.6 | 9.5 | 68.7 |
+| 20 | `>=3` | [0.40, 0.55) | 120.9 | 11.2 | 9.7 | 14.8 | 129.2 |
+| 21 | `>=3` | [0.55, 0.85) | 295.9 | 17.4 | 22.4 | 28.3 | 302.9 |
+| 22 | `>=3` | [0.85, 1.25) | 245.9 | 15.8 | 17.3 | 23.4 | 240.0 |
+| 23 | `>=3` | [1.25, 2.50) | 159.4 | 13.0 | 11.3 | 17.2 | 150.8 |
 
 #### Forward-Folded Model Comparisons (`D - B` vs. `R @ S_model`, 24-Cell Full Covariance, Zero Unfolding Bias)
 
 | Model | Abs `chi^2` | dof | Abs `chi^2/dof` | Shape `chi^2` | Shape dof | Shape `chi^2/dof` | Max `|pull|` |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| `GENIE_2_12_base` | 54.57 | 24 | 2.274 | 49.58 | 23 | 2.156 | 1.81 |
-| `GENIE_MaRES_plus1sig` | 56.26 | 24 | 2.344 | 45.16 | 23 | 1.964 | 2.41 |
-| `GENIE_FrAbsN_minus1sig` | 55.59 | 24 | 2.316 | 50.43 | 23 | 2.193 | 1.85 |
-| `GENIE_MFPN_plus1sig` | 56.12 | 24 | 2.338 | 50.17 | 23 | 2.181 | 1.96 |
-| `GENIE_NormDISCC_plus1sig` | 54.57 | 24 | 2.274 | 49.58 | 23 | 2.156 | 1.81 |
-| `GENIE_2p2h_enhanced` | 81.77 | 24 | 3.407 | 59.01 | 23 | 2.565 | 3.52 |
-| `GENIE_FSI_softened` | 57.32 | 24 | 2.388 | 50.54 | 23 | 2.197 | 2.17 |
-| `GENIE_MaRES_FrAbsN_2p2h` | 57.99 | 24 | 2.416 | 46.18 | 23 | 2.008 | 2.48 |
+| `GENIE_2_12_base` | 53.36 | 24 | 2.223 | 46.72 | 23 | 2.031 | 1.69 |
+| `GENIE_MaRES_plus1sig` | 54.39 | 24 | 2.266 | 42.78 | 23 | 1.860 | 2.26 |
+| `GENIE_FrAbsN_minus1sig` | 54.39 | 24 | 2.266 | 47.49 | 23 | 2.065 | 1.72 |
+| `GENIE_MFPN_plus1sig` | 54.79 | 24 | 2.283 | 47.24 | 23 | 2.054 | 1.82 |
+| `GENIE_Rvn1pi_plus1sig` | 53.73 | 24 | 2.239 | 43.38 | 23 | 1.886 | 1.92 |
+| `GENIE_MaCCQE_plus1sig` | 50.71 | 24 | 2.113 | 42.04 | 23 | 1.828 | 1.80 |
+| `GENIE_2p2h_enhanced` | 72.10 | 24 | 3.004 | 56.12 | 23 | 2.440 | 3.28 |
+| `GENIE_FSI_softened` | 56.18 | 24 | 2.341 | 47.71 | 23 | 2.074 | 2.05 |
+| `GENIE_MaRES_FrAbsN_2p2h` | 56.00 | 24 | 2.333 | 43.71 | 23 | 1.901 | 2.33 |
 
 #### Forward-Folded Model Comparisons (Merged 18-Cell `N=0, 1, >=2`, Full Covariance)
 
 | Model | Abs `chi^2` | dof | Abs `chi^2/dof` | Shape `chi^2` | Shape dof | Shape `chi^2/dof` | Max `|pull|` |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| `GENIE_2_12_base` | 48.41 | 18 | 2.689 | 44.40 | 17 | 2.612 | 1.78 |
-| `GENIE_MaRES_plus1sig` | 50.22 | 18 | 2.790 | 40.38 | 17 | 2.375 | 2.35 |
-| `GENIE_FrAbsN_minus1sig` | 49.45 | 18 | 2.747 | 45.30 | 17 | 2.664 | 1.80 |
-| `GENIE_MFPN_plus1sig` | 50.01 | 18 | 2.779 | 45.09 | 17 | 2.653 | 1.91 |
-| `GENIE_NormDISCC_plus1sig` | 48.41 | 18 | 2.689 | 44.40 | 17 | 2.612 | 1.78 |
-| `GENIE_2p2h_enhanced` | 73.85 | 18 | 4.103 | 50.95 | 17 | 2.997 | 3.62 |
-| `GENIE_FSI_softened` | 51.45 | 18 | 2.858 | 46.07 | 17 | 2.710 | 2.17 |
-| `GENIE_MaRES_FrAbsN_2p2h` | 51.97 | 18 | 2.887 | 41.45 | 17 | 2.438 | 2.41 |
+| `GENIE_2_12_base` | 47.23 | 18 | 2.624 | 41.82 | 17 | 2.460 | 1.69 |
+| `GENIE_MaRES_plus1sig` | 48.21 | 18 | 2.678 | 38.21 | 17 | 2.248 | 2.18 |
+| `GENIE_FrAbsN_minus1sig` | 48.31 | 18 | 2.684 | 42.66 | 17 | 2.509 | 1.67 |
+| `GENIE_MFPN_plus1sig` | 48.71 | 18 | 2.706 | 42.46 | 17 | 2.498 | 1.79 |
+| `GENIE_Rvn1pi_plus1sig` | 47.99 | 18 | 2.666 | 39.11 | 17 | 2.301 | 1.87 |
+| `GENIE_MaCCQE_plus1sig` | 44.57 | 18 | 2.476 | 37.34 | 17 | 2.196 | 1.80 |
+| `GENIE_2p2h_enhanced` | 63.08 | 18 | 3.505 | 48.07 | 17 | 2.827 | 3.35 |
+| `GENIE_FSI_softened` | 50.71 | 18 | 2.817 | 43.59 | 17 | 2.564 | 2.05 |
+| `GENIE_MaRES_FrAbsN_2p2h` | 49.87 | 18 | 2.770 | 39.21 | 17 | 2.307 | 2.24 |
 
 #### Systematic Uncertainty Budget (N_ch, RMS & Max Fractional Uncertainty Across Cells)
 
 | Source | RMS Frac. Unc. (%) | Max Frac. Unc. (%) |
 |---|---:|---:|
 | `stat` | 6.85% | 24.00% |
-| `flux_constrained` | 0.01% | 0.06% |
-| `muon_energy_scale` | 2.22% | 3.33% |
+| `flux_constrained` | 3.30% | 4.29% |
+| `muon_energy_scale` | 2.24% | 3.33% |
 | `target_mass` | 1.40% | 1.40% |
-| `genie_xsec` | 10.03% | 14.88% |
-| `genie_fsi` | 3.64% | 6.16% |
-| `proton_birks_dedx` | 0.25% | 0.46% |
-| `tracking_merging` | 1.75% | 3.49% |
-| `total` | 13.07% | 25.33% |
+| `genie_xsec` | 10.30% | 15.45% |
+| `genie_fsi` | 4.00% | 7.58% |
+| `proton_birks_dedx` | 0.50% | 0.82% |
+| `tracking_merging` | 1.75% | 3.45% |
+| `total` | 13.79% | 26.07% |
 
 ---
 
@@ -263,16 +267,25 @@ Published ME MINERvA `NukeCC1pip` (PRL 131, 011801) stops at `W_exp < 1.4 GeV` (
 
 ### Real GENIE +/-1 Sigma Sensitivity in `1.4 <= W_exp < 1.8 GeV`
 
-| GENIE Knob | `+1 sigma` Total Rate Shift (%) | `-1 sigma` Total Rate Shift (%) |
-|---|---:|---:|
-| `MaRES` | +11.04% | -10.41% |
-| `MvRES` | +5.68% | -4.90% |
-| `NormCCRES` | +9.14% | -9.14% |
-| `Rvn1pi` | +6.86% | -6.86% |
-| `Rvp1pi` | +1.54% | -1.54% |
-| `FrAbs_pi` | +0.04% | -0.04% |
-| `MFP_pi` | +2.23% | -2.16% |
-| `NormDISCC` | +0.00% | +0.00% |
+| GENIE Knob | `+1 sigma` Total Rate Shift (%) | `-1 sigma` Total Rate Shift (%) | Provenance Note |
+|---|---:|---:|---|
+| `MaRES` | +11.04% | -10.41% | Active real GENIE reweight branch |
+| `MvRES` | +5.68% | -4.90% | Active real GENIE reweight branch |
+| `NormCCRES` | +9.14% | -9.14% | Active real GENIE reweight branch |
+| `Rvn1pi` | +6.86% | -6.86% | Active real GENIE reweight branch |
+| `Rvp1pi` | +1.54% | -1.54% | Active real GENIE reweight branch |
+| `FrAbs_pi` | +0.04% | -0.04% | Active real GENIE reweight branch |
+| `MFP_pi` | +2.23% | -2.16% | Active real GENIE reweight branch |
+| `NormDISCC` | +0.00% | +0.00% | Identically 1.0 in GENIE 2.12.6 Open Data ntuples |
+
+### Folded Reco-Space Multiplicity Cross-Check in `1.4 <= W_exp < 1.8 GeV`
+
+| Multiplicity Bin | `N_p` Data (Folded) | `N_p` MC (POT-Scaled) | `N_ch` Data (Folded) | `N_ch` MC (POT-Scaled) |
+|---|---:|---:|---:|---:|
+| `N = 0` | 7,083 | 8,545.9 | 3,742 | 4,496.9 |
+| `N = 1` | 2,836 | 3,640.7 | 5,215 | 6,562.8 |
+| `N = 2` | 127 | 175.4 | 1,035 | 1,233.2 |
+| `N = >=3` | 1 | 3.9 | 55 | 73.0 |
 
 ---
 
@@ -302,9 +315,9 @@ Published ME MINERvA `NukeCC1pip` (PRL 131, 011801) stops at `W_exp < 1.4 GeV` (
 
 | Material | Data Net +/- Err | MC Net (POT-Scaled) | `(A/CH)_Data` | `(A/CH)_MC` | Double Ratio `Data/MC` |
 |---|---:|---:|---:|---:|---:|
-| **C** | 252.7 +/- 18.1 | 313.5 | 0.0046 | 0.0053 | 0.858 +/- 0.082 |
-| **Fe** | 3,847.8 +/- 75.1 | 4,318.4 | 0.0694 | 0.0732 | 0.949 +/- 0.025 |
-| **Pb** | 4,099.2 +/- 79.8 | 4,913.1 | 0.0740 | 0.0832 | 0.888 +/- 0.023 |
+| **C** | 252.7 +/- 18.1 | 313.5 | 0.0046 | 0.0053 | 0.858 +/- 0.065 |
+| **Fe** | 3,847.8 +/- 75.1 | 4,318.4 | 0.0694 | 0.0732 | 0.949 +/- 0.020 |
+| **Pb** | 4,099.2 +/- 79.8 | 4,913.1 | 0.0740 | 0.0832 | 0.888 +/- 0.019 |
 
 ### Compiled Published MINERvA Nuclear Baselines (`C:\dataset\minerva\channels\`)
 
@@ -314,7 +327,7 @@ Published ME MINERvA `NukeCC1pip` (PRL 131, 011801) stops at `W_exp < 1.4 GeV` (
 
 ## 7. Native C++17 ROOT6 Harvester Parity (`HAVE_PLOTUTILS=0`) & Handoff
 
-- `cpp/root6_minerva_harvester/minerva_multiplicity_harvester.cpp` (strictly native C++17, zero PyROOT) is synchronized with the exact NuMI `3.37 deg` beam-tilt rotation (`kNumiBeamTiltRad = 0.05887`), `Tracker_CH` + `Targets 1-5` fiducial boundaries (`25 mm` transverse seam buffer + MC-calibrated US/DS plastic sidebands), and dedicated `MasterAnaDev_proton_*` + `MasterAnaDev_sec_protons_*` + Birks bias branches.
+- `cpp/root6_minerva_harvester/minerva_multiplicity_harvester.cpp` (strictly native C++17, zero PyROOT) is synchronized with the exact NuMI `3.37 deg` beam-tilt rotation (`kNumiBeamTiltRad = 0.05887` on both leptons and truth hadrons), `MasterAnaDev_recoil_E` / `MasterAnaDev_Q2_Inclusive` branch alias fallback chains, `Tracker_CH` + `Targets 1-5` fiducial boundaries (`25 mm` transverse seam buffer + MC-calibrated US/DS plastic sidebands), dedicated `MasterAnaDev_proton_*` + `MasterAnaDev_sec_protons_*` + Birks bias branches, and frozen `T_p >= 150 MeV` / `MasterAnaDev_proton_score1 >= 0.23` primary + secondary proton thresholds (live-compiled and parity-verified in ROOT `6.32.04` against real Fermilab `run00010066`).
 - **Live Linux Docker Build & Parity Verdict (`rootproject/root:6.32.04-ubuntu24.04`):** `all_passed = True`, `ROOT = 6.32.04`, `C++ = C++17`, `HAVE_PLOTUTILS = 0`, `zero_pyroot_verified = True`.
 
 | Parity Sample | Events Processed | Selected CH Events | `max_abs_diff` | Meta POT Passed | Governance Passed | All Sections Passed |
@@ -340,7 +353,7 @@ This verified Playlist 1A package establishes an end-to-end, zero-mock pilot acr
 3. **Hadronic Reinteraction & Two-Track Merging Systematics:** Propagate full `G4Reweight` secondary proton/pion reinteraction universes and constrain the two-proton vertex-merging systematic directly with a data-driven two-track control sample.
 4. **Data-Driven Michel & High-`W` Sideband Constraints:** Calibrate pion mis-identification with a Michel-electron control sample and constrain high-`W` / DIS backgrounds via sideband fits rather than pure MC subtraction.
 5. **Absolute Passive Nuclear-Target Cross Sections (`C`, `H2O`, `Fe`, `Pb`):** Convert CH-sideband-subtracted target yields to absolute `d sigma / dp_T` and `(A/CH)` cross-section ratios using exact per-target nucleon counts (`T_A`) and target-specific NuMI flux reweighting (PRL 130, 161801).
-6. **Live Compiled Linux ROOT6/MAT Docker Parity:** Execute the synchronized `cpp/root6_minerva_harvester/` binary with `PlotUtils::MnvH1D/2D` in a Linux ROOT6/MAT container to verify bit-level parity against the Python streaming engine.
+6. **Full Multi-Subrun MAT/PlotUtils `MnvH1D/2D` Container Parity:** Extend the verified standalone ROOT `6.32.04` C++17 harvester check to full multi-subrun `PlotUtils::MnvH1D/2D` MAT universe band parity across all MC & DATA `TTree` inputs.
 7. **Collaboration Gate 0 Topic-Overlap Clearance:** Complete formal MINERvA analysis-group Gate 0 overlap review before full-exposure unblinding.
 
 ---
@@ -397,7 +410,7 @@ This verified Playlist 1A package establishes an end-to-end, zero-mock pilot acr
 ### 9.5 Two-Proton Vertex-Merging Control Sample & Phase-Space Coverage
 
 - **2-Proton Control Region (`0 Michel, W_exp < 1.4 GeV, >=2 reco protons`):** Data pairs = `56` vs. MC (POT) = `56.0`; small-angle (`<30 deg`) share Data = `17.9%` vs. MC = `13.9%` (`small/wide double ratio = 1.351 +/- 0.703`).
-- **MC Truth Merging & Blind-Zone Check:** `21,927` true 2p events (merged-to-1 = `42.5%`, resolved-to-2 = `7.3%`); true protons in `70-110 deg` blind polar zone = `12.8%`.
+- **MC Truth Merging & Blind-Zone Check:** `21,957` true 2p events (merged-to-1 = `42.4%`, resolved-to-2 = `7.4%`); true protons in `70-110 deg` blind polar zone = `12.7%`.
 
 ### 9.6 Passive Nuclear Targets (`Targets 1-5`): Nominal `T_A`, Target-Flux Reweighting & Migration Prep
 
@@ -405,9 +418,9 @@ This verified Playlist 1A package establishes an end-to-end, zero-mock pilot acr
 
 | Material | `T_A` (Nominal Nucleons) | `Phi_A / Phi_CH` | Raw `(A/CH)_Data / (A/CH)_MC` | Prelim Flux/Nucleon-Norm `A/CH` (Uncorrected Eff) |
 |---|---:|---:|---:|---:|
-| **C** | `9.446e+28` | `1.0120` | `0.858 +/- 0.082` | `0.154 +/- 0.011` |
-| **Fe** | `6.471e+29` | `0.9735` | `0.949 +/- 0.025` | `0.356 +/- 0.007` |
-| **Pb** | `6.304e+29` | `0.9942` | `0.888 +/- 0.023` | `0.381 +/- 0.008` |
+| **C** | `9.446e+28` | `1.0120` | `0.858 +/- 0.065` | `0.154 +/- 0.011` |
+| **Fe** | `6.471e+29` | `0.9735` | `0.949 +/- 0.020` | `0.356 +/- 0.007` |
+| **Pb** | `6.304e+29` | `0.9942` | `0.888 +/- 0.019` | `0.381 +/- 0.008` |
 
 ### 9.7 Honest Collaboration-Gated & External-Input Checklist
 

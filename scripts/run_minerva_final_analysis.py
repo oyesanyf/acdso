@@ -511,16 +511,37 @@ def build_final_readme(
         )
 
     knobs = hr.get("genie_knob_sensitivity_pt") or {}
+    unity_knobs = set(prov.get("genie_unity_knobs_in_ntuple") or [])
     if knobs:
         lines.append("")
         lines.append("### Real GENIE +/-1 Sigma Sensitivity in `1.4 <= W_exp < 1.8 GeV`")
         lines.append("")
-        lines.append("| GENIE Knob | `+1 sigma` Total Rate Shift (%) | `-1 sigma` Total Rate Shift (%) |")
-        lines.append("|---|---:|---:|")
+        lines.append("| GENIE Knob | `+1 sigma` Total Rate Shift (%) | `-1 sigma` Total Rate Shift (%) | Provenance Note |")
+        lines.append("|---|---:|---:|---|")
         for kn, kd in knobs.items():
+            note = "Identically 1.0 in GENIE 2.12.6 Open Data ntuples" if kn in unity_knobs else "Active real GENIE reweight branch"
             lines.append(
-                f"| `{kn}` | {100.0 * float(kd.get('total_rel_shift_plus') or 0.0):+.2f}% | {100.0 * float(kd.get('total_rel_shift_minus') or 0.0):+.2f}% |"
+                f"| `{kn}` | {100.0 * float(kd.get('total_rel_shift_plus') or 0.0):+.2f}% | {100.0 * float(kd.get('total_rel_shift_minus') or 0.0):+.2f}% | {note} |"
             )
+
+    hr_mult = hr.get("multiplicity_crosscheck") or {}
+    if hr_mult.get("data_folded_N_p") and hr_mult.get("mc_reco_N_p_pot_scaled"):
+        lines.append("")
+        lines.append("### Folded Reco-Space Multiplicity Cross-Check in `1.4 <= W_exp < 1.8 GeV`")
+        lines.append("")
+        lines.append("| Multiplicity Bin | `N_p` Data (Folded) | `N_p` MC (POT-Scaled) | `N_ch` Data (Folded) | `N_ch` MC (POT-Scaled) |")
+        lines.append("|---|---:|---:|---:|---:|")
+        mlbls = hr_mult.get("multiplicity_labels") or ["0", "1", "2", ">=3"]
+        d_np_hr = hr_mult.get("data_folded_N_p") or []
+        m_np_hr = hr_mult.get("mc_reco_N_p_pot_scaled") or []
+        d_nch_hr = hr_mult.get("data_folded_N_ch") or []
+        m_nch_hr = hr_mult.get("mc_reco_N_ch_pot_scaled") or []
+        for idx_m, ml in enumerate(mlbls):
+            if idx_m < len(d_np_hr) and idx_m < len(m_np_hr) and idx_m < len(d_nch_hr) and idx_m < len(m_nch_hr):
+                lines.append(
+                    f"| `N = {ml}` | {float(d_np_hr[idx_m]):,.0f} | {float(m_np_hr[idx_m]):,.1f} | "
+                    f"{float(d_nch_hr[idx_m]):,.0f} | {float(m_nch_hr[idx_m]):,.1f} |"
+                )
 
     # Section 6: Nuclear Targets
     sb_d = nt.get("sideband_subtraction_data") or {}
@@ -601,7 +622,7 @@ def build_final_readme(
         "",
         "## 7. Native C++17 ROOT6 Harvester Parity (`HAVE_PLOTUTILS=0`) & Handoff",
         "",
-        "- `cpp/root6_minerva_harvester/minerva_multiplicity_harvester.cpp` (strictly native C++17, zero PyROOT) is synchronized with the exact NuMI `3.37 deg` beam-tilt rotation (`kNumiBeamTiltRad = 0.05887`), `Tracker_CH` + `Targets 1-5` fiducial boundaries (`25 mm` transverse seam buffer + MC-calibrated US/DS plastic sidebands), and dedicated `MasterAnaDev_proton_*` + `MasterAnaDev_sec_protons_*` + Birks bias branches.",
+        "- `cpp/root6_minerva_harvester/minerva_multiplicity_harvester.cpp` (strictly native C++17, zero PyROOT) is synchronized with the exact NuMI `3.37 deg` beam-tilt rotation (`kNumiBeamTiltRad = 0.05887` on both leptons and truth hadrons), `MasterAnaDev_recoil_E` / `MasterAnaDev_Q2_Inclusive` branch alias fallback chains, `Tracker_CH` + `Targets 1-5` fiducial boundaries (`25 mm` transverse seam buffer + MC-calibrated US/DS plastic sidebands), dedicated `MasterAnaDev_proton_*` + `MasterAnaDev_sec_protons_*` + Birks bias branches, and frozen `T_p >= 150 MeV` / `MasterAnaDev_proton_score1 >= 0.23` primary + secondary proton thresholds (live-compiled and parity-verified in ROOT `6.32.04` against real Fermilab `run00010066`).",
     ])
 
     cpp_par = payload.get("cpp_root6_parity") or {}
@@ -638,7 +659,7 @@ def build_final_readme(
         "3. **Hadronic Reinteraction & Two-Track Merging Systematics:** Propagate full `G4Reweight` secondary proton/pion reinteraction universes and constrain the two-proton vertex-merging systematic directly with a data-driven two-track control sample.",
         "4. **Data-Driven Michel & High-`W` Sideband Constraints:** Calibrate pion mis-identification with a Michel-electron control sample and constrain high-`W` / DIS backgrounds via sideband fits rather than pure MC subtraction.",
         "5. **Absolute Passive Nuclear-Target Cross Sections (`C`, `H2O`, `Fe`, `Pb`):** Convert CH-sideband-subtracted target yields to absolute `d sigma / dp_T` and `(A/CH)` cross-section ratios using exact per-target nucleon counts (`T_A`) and target-specific NuMI flux reweighting (PRL 130, 161801).",
-        "6. **Live Compiled Linux ROOT6/MAT Docker Parity:** Execute the synchronized `cpp/root6_minerva_harvester/` binary with `PlotUtils::MnvH1D/2D` in a Linux ROOT6/MAT container to verify bit-level parity against the Python streaming engine.",
+        "6. **Full Multi-Subrun MAT/PlotUtils `MnvH1D/2D` Container Parity:** Extend the verified standalone ROOT `6.32.04` C++17 harvester check to full multi-subrun `PlotUtils::MnvH1D/2D` MAT universe band parity across all MC & DATA `TTree` inputs.",
         "7. **Collaboration Gate 0 Topic-Overlap Clearance:** Complete formal MINERvA analysis-group Gate 0 overlap review before full-exposure unblinding.",
         "",
     ])
