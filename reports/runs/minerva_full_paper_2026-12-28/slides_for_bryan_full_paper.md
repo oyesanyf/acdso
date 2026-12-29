@@ -7,7 +7,7 @@
 - Expanded Playlist 1A DATA: 238 subruns, 358,725 selected CH events (POT = 8.969e+19); 12 full MC subruns (6,528,315 Truth entries)
 - Live Water-Filled Playlist 1P: 40 DATA + 3 MC subruns verified water-filled (Oxygen Z=8 purity = 77.0%) for absolute H2O cross sections!
 - High-Statistics Multi-Generator Suite: 100,000 events/generator on CH (GENIE 3.04 AR23, G18_10a, G21_11a, NuWro 21.09.2, NEUT 5) + 50,000 events/target on C, H2O, Fe, Pb
-- Complete APS REVTeX 4.2 LaTeX + compiled PDF, 15-table HEPData YAML/JSON release, and live C++17 ROOT6/MAT (-DHAVE_PLOTUTILS=1) exact parity
+- Complete APS REVTeX 4.2 LaTeX + compiled PDF, 20-table HEPData YAML/JSON release, and live C++17 ROOT6/MAT (-DHAVE_PLOTUTILS=1) exact parity
 - Public GitHub: https://github.com/oyesanyf/acdso | Compiled PDF: https://github.com/oyesanyf/acdso/blob/main/paper/minerva_multiplicity_paper.pdf
 
 ## Slide 2. Expanded Exposure & Constrained Per-Target ME NuMI Fluxes
@@ -21,8 +21,8 @@
 ## Slide 3. Gate 1 Inclusive d(sigma)/dp_T: GENIE 2.12 Base vs. MnvTune v1 & 5 NUISANCE Generators
 
 - GENIE 2.12.6 base: abs chi2/dof = 5.16, shape chi2/dof = 5.26
-- GENIE 2.12 + MnvTune v1 (reweighted): abs chi2/dof = 5.15, shape chi2/dof = 6.02
-- GENIE 3.04 AR23: abs chi2/dof = 26.80 | NuWro 21.09: 15.87 | NEUT 5: 1.05
+- GENIE 2.12 + MnvTune v1 (reweighted): abs chi2/dof = 4.81, shape chi2/dof = 5.39
+- GENIE 3.04 AR23: abs chi2/dof = 6.16 | NuWro 21.09: 15.87 | NEUT 5: 1.05
 
 ![3. Gate 1 Inclusive d(sigma)/dp_T: GENIE 2.12 Base vs. MnvTune v1 & 5 NUISANCE Generators](./figures/fig2_gate1_inclusive_pt_mnvtune_and_generators.png)
 
@@ -76,8 +76,8 @@
 
 ## Slide 10. Absolute Passive Nuclear-Target Cross Sections (C, H2O, Fe, Pb) & (A/CH) Ratios
 
-- C (1A): (C/CH) = 0.962 +/- 0.042 | Fe (1A): (Fe/CH) = 0.915 +/- 0.030 | Pb (1A): (Pb/CH) = 0.934 +/- 0.031
-- Water-filled H2O (1P, verified O Z=8 purity = 77.0%): (H2O/CH) = 1.024 +/- 0.042
+- C (1A): (C/CH) = 0.917 +/- 0.041 | Fe (1A): (Fe/CH) = 1.056 +/- 0.035 | Pb (1A): (Pb/CH) = 1.043 +/- 0.035
+- Water-filled H2O (1P, verified O Z=8 purity = 77.0%): (H2O/CH) = 0.983 +/- 0.041
 - Computed with nominal PRL 130 geometry T_A, exact per-target ME NuMI fluxes, CH plastic sideband subtraction, bleed-through purity, and two-tree efficiency, overlaid with live NUISANCE multi-target generator curves
 
 ![10. Absolute Passive Nuclear-Target Cross Sections (C, H2O, Fe, Pb) & (A/CH) Ratios](./figures/fig9_nuclear_targets_xsec_and_a_ch_ratios.png)
@@ -94,6 +94,6 @@
 
 - APS REVTeX 4.2 Paper PDF: https://github.com/oyesanyf/acdso/blob/main/paper/minerva_multiplicity_paper.pdf
 - GitHub Full-Paper Manuscript: https://github.com/oyesanyf/acdso/blob/main/docs/minerva_full_paper/README.md
-- HEPData YAML/JSON Release (15 tables): https://github.com/oyesanyf/acdso/tree/main/docs/minerva_full_paper/hepdata
+- HEPData YAML/JSON Release (20 tables): https://github.com/oyesanyf/acdso/tree/main/docs/minerva_full_paper/hepdata
 - Strict JSON Evidence & Run Archive: https://github.com/oyesanyf/acdso/blob/main/docs/minerva_full_paper/minerva_full_paper_results.json
 - Collaboration Transparency: formal MINERvA co-spokespersons Gate 0 topic-overlap & authorship clearance is explicitly noted as the required human step prior to arXiv/journal submission

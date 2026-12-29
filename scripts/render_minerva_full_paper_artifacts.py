@@ -414,8 +414,9 @@ def generate_all_publication_figures(
         ("genie_xsec", "GENIE\nXSec"),
         ("genie_fsi", "GENIE\nFSI"),
         ("proton_birks_dedx", "Birks/\ndE/dx"),
-        ("hadron_reinteraction_analytic", "Hadron\nReint (±10%)"),
-        ("tracking_merging_data_driven", "2p Merge\n(Data-Drv)"),
+        ("hadron_reinteraction_analytic", "Hadron\nReint"),
+        ("tracking_merging_data_driven", "2p Merge\n(DD)"),
+        ("michel_pion_misid_data_driven", "Michel\nMis-ID"),
         ("total_augmented", "Total\nAug."),
     ]
     x_s = np.arange(len(src_keys))
@@ -424,17 +425,17 @@ def generate_all_publication_figures(
     ax2.bar(x_s - 0.19, v_np, width=0.38, color="#1f4e79", alpha=0.88, label=r"$N_p$ RMS Frac. Unc. (%)")
     ax2.bar(x_s + 0.19, v_nch, width=0.38, color="#c0392b", alpha=0.85, label=r"$N_{\mathrm{ch}}$ RMS Frac. Unc. (%)")
     ax2.set_xticks(x_s)
-    ax2.set_xticklabels([lbl for _, lbl in src_keys], fontsize=8.0)
+    ax2.set_xticklabels([lbl for _, lbl in src_keys], fontsize=7.6)
     ax2.set_ylabel("RMS Fractional Uncertainty [%]")
-    ax2.set_title("(b) Full Multi-Universe + Analytic Reinteraction + Data-Driven 2p Merging Uncertainty Budget")
+    ax2.set_title("(b) Full Multi-Universe + Unitarity Reinteraction + Data-Driven 2p Merging & Michel Budget")
     ax2.legend(frameon=True, facecolor="white", fontsize=8.0)
     _save_fig(fig, "fig7_nch_multiplicity_and_systematic_budget", out_dirs, paper_fig_dir)
     stems.append("fig7_nch_multiplicity_and_systematic_budget")
 
     # ------------------------------------------------------------------
-    # Fig 8: Higher-Resonance Window (1.4 <= W_exp < 1.8 GeV) + High-W Sideband & GENIE Sensitivities
+    # Fig 8: Higher-Resonance Window (1.4 <= W < 1.8 GeV) d(sigma)/dp_T, d(sigma)/dW & GENIE Sensitivities
     # ------------------------------------------------------------------
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10.5, 4.4), constrained_layout=True)
+    fig, (ax1, ax2, ax3) = plt.subplots(1, 3, figsize=(13.2, 4.3), constrained_layout=True)
     hr_d = np.asarray(hr.get("dsigma_dpt_data") or np.zeros(len(pt_c)), dtype=np.float64) * 1e40
     hr_e = np.asarray(hr.get("dsigma_dpt_err") or np.zeros(len(pt_c)), dtype=np.float64) * 1e40
     hr_mods = hr.get("model_predictions_dsigma_dpt") or {}
@@ -445,38 +446,63 @@ def generate_all_publication_figures(
         mv = np.asarray(hr_mods[mk], dtype=np.float64) * 1e40
         if mv.size == pt_c.size:
             lbl, col, ls = MODEL_STYLE[mk]
-            ax1.step(pt_edges, np.append(mv, mv[-1]), where="post", color=col, ls=ls, lw=1.6, label=lbl)
+            ax1.step(pt_edges, np.append(mv, mv[-1]), where="post", color=col, ls=ls, lw=1.5, label=lbl)
     ax1.set_xlabel(r"$p_{T,\mu}$ [GeV/$c$]")
     ax1.set_ylabel(r"$d\sigma/dp_{T,\mu}$ [$10^{-40}\,\mathrm{cm}^2/(\mathrm{GeV}/c)/\mathrm{nuc}$]")
     a18 = hr.get("alpha_high_W_gt_1p8")
-    ax1.set_title(rf"(a) Higher-Res ($1.4\leq W_{{\exp}}<1.8$ GeV), $\alpha_{{W>1.8}}={_fmt(a18, '.3f')}$")
-    ax1.legend(frameon=True, facecolor="white", fontsize=7.0)
+    ax1.set_title(rf"(a) $1.4\leq W<1.8$ GeV $d\sigma/dp_T$ ($\alpha_{{W>1.8}}={_fmt(a18, '.3f')}$)")
+    ax1.set_xlim(0.0, 2.50)
+    ax1.legend(frameon=True, facecolor="white", fontsize=6.6, loc="upper right")
 
-    # Panel (b): GENIE +/-1 sigma knob tornado chart in 1.4 <= W_exp < 1.8 GeV
+    # Panel (b): Purity & sideband-corrected d(sigma)/dW vs 7 models
+    hr_w_edges = np.asarray(((hr.get("higher_res_w14_18") or {}).get("w_edges_gev")) or [1.40, 1.48, 1.56, 1.64, 1.72, 1.80], dtype=np.float64)
+    hr_w_c = 0.5 * (hr_w_edges[:-1] + hr_w_edges[1:])
+    hr_dw = np.asarray(hr.get("dsigma_dw_data") or np.zeros(len(hr_w_c)), dtype=np.float64) * 1e40
+    hr_dw_e = np.asarray(hr.get("dsigma_dw_err") or np.zeros(len(hr_w_c)), dtype=np.float64) * 1e40
+    hr_mods_w = hr.get("model_predictions_dsigma_dw") or {}
+    ax2.errorbar(hr_w_c, hr_dw, yerr=hr_dw_e, fmt="ko", ms=4.5, capsize=2.5, zorder=10, label="MINERvA 1A Data")
+    for mk in MODEL_ORDER:
+        if mk not in hr_mods_w:
+            continue
+        mv = np.asarray(hr_mods_w[mk], dtype=np.float64) * 1e40
+        if mv.size == hr_w_c.size:
+            lbl, col, ls = MODEL_STYLE[mk]
+            ax2.step(hr_w_edges, np.append(mv, mv[-1]), where="post", color=col, ls=ls, lw=1.5, label=lbl)
+    ax2.set_xlabel(r"Hadronic Invariant Mass $W$ [GeV]")
+    ax2.set_ylabel(r"$d\sigma/dW$ [$10^{-40}\,\mathrm{cm}^2/\mathrm{GeV}/\mathrm{nuc}$]")
+    ax2.set_title(r"(b) Higher-Res $d\sigma/dW$ (Purity- & Sideband-Corrected)")
+    ax2.set_xlim(1.40, 1.80)
+
+    # Panel (c): Active GENIE +/-1 sigma knob tornado chart (omitting unity/zero-effect NormDISCC)
     kn_sens = ((hr.get("higher_res_w14_18") or {}).get("genie_knob_sensitivities_pct")) or {}
-    if kn_sens:
-        kn_sorted = sorted(kn_sens.keys(), key=lambda k: max(abs(float(kn_sens[k]["rel_up_pct"])), abs(float(kn_sens[k]["rel_dn_pct"]))))
+    active_kn = {
+        k: v
+        for k, v in kn_sens.items()
+        if max(abs(float(v.get("rel_up_pct") or 0.0)), abs(float(v.get("rel_dn_pct") or 0.0))) > 1e-4
+    }
+    if active_kn:
+        kn_sorted = sorted(active_kn.keys(), key=lambda k: max(abs(float(active_kn[k]["rel_up_pct"])), abs(float(active_kn[k]["rel_dn_pct"]))))
         y_k = np.arange(len(kn_sorted))
-        ups = [float(kn_sens[k]["rel_up_pct"]) for k in kn_sorted]
-        dns = [float(kn_sens[k]["rel_dn_pct"]) for k in kn_sorted]
-        ax2.barh(y_k, ups, color="#c0392b", alpha=0.82, height=0.55, label=r"$+1\sigma$ shift")
-        ax2.barh(y_k, dns, color="#1f4e79", alpha=0.82, height=0.55, label=r"$-1\sigma$ shift")
-        ax2.axvline(0.0, color="#111111", lw=0.9)
-        ax2.set_yticks(y_k)
-        ax2.set_yticklabels(kn_sorted, fontsize=8.5)
-        ax2.set_xlabel("Fractional Rate Shift in $1.4 \\leq W_{\\exp} < 1.8$ GeV [%]")
-        ax2.set_title(r"(b) Real GENIE $\pm 1\sigma$ Resonance/DIS/FSI Sensitivities")
-        ax2.legend(frameon=True, facecolor="white", fontsize=8.0)
+        ups = [float(active_kn[k]["rel_up_pct"]) for k in kn_sorted]
+        dns = [float(active_kn[k]["rel_dn_pct"]) for k in kn_sorted]
+        ax3.barh(y_k, ups, color="#c0392b", alpha=0.82, height=0.55, label=r"$+1\sigma$ shift")
+        ax3.barh(y_k, dns, color="#1f4e79", alpha=0.82, height=0.55, label=r"$-1\sigma$ shift")
+        ax3.axvline(0.0, color="#111111", lw=0.9)
+        ax3.set_yticks(y_k)
+        ax3.set_yticklabels(kn_sorted, fontsize=8.2)
+        ax3.set_xlabel("Rate Shift in $1.4 \\leq W_{\\exp} < 1.8$ GeV [%]")
+        ax3.set_title(r"(c) Active GENIE $\pm 1\sigma$ Sensitivities")
+        ax3.legend(frameon=True, facecolor="white", fontsize=7.5)
     _save_fig(fig, "fig8_higher_resonance_w14_18_sideband", out_dirs, paper_fig_dir)
     stems.append("fig8_higher_resonance_w14_18_sideband")
 
     # ------------------------------------------------------------------
-    # Fig 9: Passive Nuclear Targets (C, H2O, Fe, Pb) Absolute d(sigma)/dp_T & (A/CH) Ratios
+    # Fig 9: Passive Nuclear Targets (C, H2O, Fe, Pb) Absolute d(sigma)/dp_T & (A/CH) Ratios + Published Baselines
     # ------------------------------------------------------------------
     nt_mats = nt_abs.get("materials") or {}
     nuis_rats = nuis.get("nuclear_target_ratios_A_over_CH") or {}
     avail_mats = [m for m in ("C", "H2O", "Fe", "Pb") if m in nt_mats]
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10.8, 4.5), constrained_layout=True)
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11.0, 4.6), constrained_layout=True)
     mat_colors = {"C": "#4b5563", "H2O": "#0284c7", "Fe": "#d97706", "Pb": "#7c3aed"}
     mat_markers = {"C": "s", "H2O": "D", "Fe": "^", "Pb": "o"}
     for m_k in avail_mats:
@@ -502,14 +528,15 @@ def generate_all_publication_figures(
     ax1.set_xlim(0.0, 2.50)
     ax1.legend(frameon=True, facecolor="white", fontsize=7.5)
 
-    # Panel (b): Integrated (A/CH) cross-section ratios vs atomic mass A (Data vs GENIE 2.12 vs Live NUISANCE!)
+    # Panel (b): Integrated (A/CH) cross-section ratios vs atomic mass A
+    # Overlaid with GENIE 2.12, Live NUISANCE (incl. NEUT 5 RFG Pb!), AND compiled published MINERvA nuclear baselines!
     a_mass = {"C": 12.0, "H2O": 16.0, "Fe": 56.0, "Pb": 208.0}
     x_a = [a_mass[m] for m in avail_mats]
     y_a = [float(nt_mats[m]["integrated_ratio_A_over_CH"] or 0.0) for m in avail_mats]
     e_a = [float(nt_mats[m]["integrated_ratio_A_over_CH_total_err"] or 0.0) for m in avail_mats]
     mc_a = [float(nt_mats[m]["mc_genie212_ratio_A_over_CH"] or 0.0) for m in avail_mats]
-    ax2.errorbar(x_a, y_a, yerr=e_a, fmt="ko", ms=6.5, capsize=3.5, lw=1.8, zorder=10, label="MINERvA Data (1A + 1P H2O)")
-    ax2.plot(x_a, mc_a, "s-", color="#1f4e79", lw=1.6, ms=5.0, label="GENIE 2.12.6 base MC")
+    ax2.errorbar(x_a, y_a, yerr=e_a, fmt="ko", ms=6.5, capsize=3.5, lw=1.8, zorder=10, label="This work: ME CCinc (1A+1P)")
+    ax2.plot(x_a, mc_a, "s-", color="#1f4e79", lw=1.6, ms=4.8, label="GENIE 2.12.6 base MC")
     for g_k in ("GENIE_3_AR23", "NuWro_21_09", "NEUT_5"):
         gx, gy = [], []
         for m in avail_mats:
@@ -519,7 +546,60 @@ def generate_all_publication_figures(
                 gy.append(float(gr["ratio_A_over_CH"]))
         if gx:
             lbl, col, ls = MODEL_STYLE[g_k]
-            ax2.plot(gx, gy, marker="^", color=col, ls=ls, lw=1.5, ms=4.5, label=f"{lbl} (NUISANCE)")
+            ax2.plot(gx, gy, marker="^", color=col, ls=ls, lw=1.4, ms=4.2, label=f"{lbl} (NUISANCE)")
+
+    # Overlay real compiled published MINERvA nuclear baselines from C:\dataset\minerva\channels\
+    def _wmean_ratio(rec: Mapping[str, Any]) -> Tuple[Optional[float], Optional[float]]:
+        rs = np.asarray(rec.get("ratios") or [], dtype=np.float64)
+        es = np.asarray(rec.get("errors") or [], dtype=np.float64)
+        ok = np.isfinite(rs) & (rs > 0.0)
+        if not bool(np.any(ok)):
+            return None, None
+        if es.size == rs.size and bool(np.all(np.isfinite(es[ok]) & (es[ok] > 0.0))):
+            w_i = 1.0 / (es[ok] ** 2)
+            return float(np.sum(w_i * rs[ok]) / np.sum(w_i)), float(1.0 / math.sqrt(float(np.sum(w_i))))
+        return float(np.mean(rs[ok])), float(np.std(rs[ok]) / math.sqrt(max(int(np.sum(ok)), 1)))
+
+    ccinc_enu = (pub_nt.get("ccinc") or {}).get("vs_Enu") or {}
+    pub_inc_x, pub_inc_y, pub_inc_e = [], [], []
+    for tk, av in (("C12", 11.4), ("Fe56", 53.0), ("Pb208", 196.0)):
+        if tk in ccinc_enu:
+            rm, re_ = _wmean_ratio(ccinc_enu[tk])
+            if rm is not None:
+                pub_inc_x.append(av)
+                pub_inc_y.append(rm)
+                pub_inc_e.append(re_ or 0.03)
+    if pub_inc_x:
+        ax2.errorbar(pub_inc_x, pub_inc_y, yerr=pub_inc_e, fmt="d", mfc="none", mec="#b45309", ecolor="#b45309", ms=6.0, capsize=2.5, lw=1.2, label="Pub. MINERvA LE CCinc (PRL 112)")
+
+    ccdis_enu = (pub_nt.get("ccdis") or {}).get("vs_Enu") or {}
+    pub_dis_x, pub_dis_y, pub_dis_e = [], [], []
+    for tk, av in (("C12", 12.6), ("Fe56", 59.0), ("Pb208", 220.0)):
+        if tk in ccdis_enu:
+            rm, re_ = _wmean_ratio(ccdis_enu[tk])
+            if rm is not None:
+                pub_dis_x.append(av)
+                pub_dis_y.append(rm)
+                pub_dis_e.append(re_ or 0.04)
+    if pub_dis_x:
+        ax2.errorbar(pub_dis_x, pub_dis_y, yerr=pub_dis_e, fmt="p", mfc="none", mec="#be123c", ecolor="#be123c", ms=6.0, capsize=2.5, lw=1.2, label="Pub. MINERvA CCDIS (PRD 93)")
+
+    n1p_tgts = (pub_nt.get("nukecc1pip") or {}).get("targets") or {}
+    if "CH" in n1p_tgts and float(n1p_tgts["CH"].get("integrated_xsec") or 0.0) > 0.0:
+        ch_1p = float(n1p_tgts["CH"]["integrated_xsec"])
+        ch_1p_e = float(n1p_tgts["CH"].get("integrated_err") or 0.0)
+        p1_x, p1_y, p1_e = [], [], []
+        for tk, av in (("C", 11.7), ("H2O", 16.8), ("Fe", 54.5), ("Pb", 202.0)):
+            if tk in n1p_tgts and float(n1p_tgts[tk].get("integrated_xsec") or 0.0) > 0.0:
+                tx = float(n1p_tgts[tk]["integrated_xsec"])
+                te = float(n1p_tgts[tk].get("integrated_err") or 0.0)
+                r1 = tx / ch_1p
+                p1_x.append(av)
+                p1_y.append(r1)
+                p1_e.append(r1 * math.hypot(te / tx, ch_1p_e / ch_1p))
+        if p1_x:
+            ax2.errorbar(p1_x, p1_y, yerr=p1_e, fmt="v", mfc="none", mec="#047857", ecolor="#047857", ms=5.5, capsize=2.2, lw=1.1, label=r"Pub. ME NukeCC1$\pi^+$ (PRL 131)")
+
     ax2.axhline(1.0, color="#666666", ls=":", lw=1.0)
     ax2.set_xscale("log")
     ax2.set_xlim(9.5, 290.0)
@@ -527,9 +607,9 @@ def generate_all_publication_figures(
     ax2.set_xticks([12, 16, 56, 208])
     ax2.set_xticklabels(["C\n(12)", "$\\mathrm{H}_2\\mathrm{O}$\n(O16)", "Fe\n(56)", "Pb\n(208)"])
     ax2.set_ylabel(r"Integrated Cross-Section Ratio $\sigma_A / \sigma_{\mathrm{CH}}$")
-    ax2.set_title(r"(b) Nuclear-Target Ratios $(A/\mathrm{CH})$ vs. Multi-Generator Predictions")
-    ax2.set_ylim(0.75, 1.35)
-    ax2.legend(frameon=True, facecolor="white", fontsize=7.5, loc="upper left")
+    ax2.set_title(r"(b) Nuclear-Target Ratios $(A/\mathrm{CH})$ vs. Generators & Published Baselines")
+    ax2.set_ylim(0.42, 1.46)
+    ax2.legend(frameon=True, facecolor="white", fontsize=6.4, ncol=2, loc="upper left")
     _save_fig(fig, "fig9_nuclear_targets_xsec_and_a_ch_ratios", out_dirs, paper_fig_dir)
     stems.append("fig9_nuclear_targets_xsec_and_a_ch_ratios")
 
@@ -621,7 +701,12 @@ def write_latex_macros_and_tables(payload: Mapping[str, Any], paper_dir: Path) -
     np_ch = mchs.get("N_p") or {}
     nch_ch = mchs.get("N_ch") or {}
     np_ff24 = (np_ch.get("folded_spectrum_24cell") or {}).get("forward_folded_7model_comparisons") or {}
+    np_ff18 = (np_ch.get("folded_spectrum_18cell") or {}).get("forward_folded_7model_comparisons") or {}
     nch_ff24 = (nch_ch.get("folded_spectrum_24cell") or {}).get("forward_folded_7model_comparisons") or {}
+    nch_ff18 = (nch_ch.get("folded_spectrum_18cell") or {}).get("forward_folded_7model_comparisons") or {}
+    np_uc = np_ch.get("unfolding_method_crosscheck") or {}
+    nch_uc = nch_ch.get("unfolding_method_crosscheck") or {}
+    nuis_rats = nuis.get("nuclear_target_ratios_A_over_CH") or {}
 
     macros: List[Tuple[str, str]] = [
         ("ValNDataSubruns", f"{int(prov.get('n_data_subruns') or 0)}"),
@@ -643,8 +728,22 @@ def write_latex_macros_and_tables(payload: Mapping[str, Any], paper_dir: Path) -
         ("ValGateOneEightShapeChi", _fmt((g1_8_c2.get("shape_only") or {}).get("reduced_chi2"), ".2f")),
         ("ValGateOneBaseChi", _fmt((g1_c2.get("GENIE_2_12_6_base") or {}).get("abs_reduced_chi2"), ".2f")),
         ("ValGateOneBaseShapeChi", _fmt((g1_c2.get("GENIE_2_12_6_base") or {}).get("shape_reduced_chi2"), ".2f")),
+        ("ValGateOneBasePull", _fmt((g1_c2.get("GENIE_2_12_6_base") or {}).get("max_abs_pull"), ".2f")),
         ("ValGateOneMnvChi", _fmt((g1_c2.get("GENIE_2_12_6_MnvTune_v1_reweighted") or {}).get("abs_reduced_chi2"), ".2f")),
         ("ValGateOneMnvShapeChi", _fmt((g1_c2.get("GENIE_2_12_6_MnvTune_v1_reweighted") or {}).get("shape_reduced_chi2"), ".2f")),
+        ("ValGateOneMnvPull", _fmt((g1_c2.get("GENIE_2_12_6_MnvTune_v1_reweighted") or {}).get("max_abs_pull"), ".2f")),
+        ("ValGateOneNeutChi", _fmt((g1_c2.get("NEUT_5") or {}).get("abs_reduced_chi2"), ".2f")),
+        ("ValGateOneNeutAbs", _fmt((g1_c2.get("NEUT_5") or {}).get("abs_chi2"), ".2f")),
+        ("ValGateOneNeutShapeChi", _fmt((g1_c2.get("NEUT_5") or {}).get("shape_reduced_chi2"), ".2f")),
+        ("ValGateOneNeutShape", _fmt((g1_c2.get("NEUT_5") or {}).get("shape_chi2"), ".2f")),
+        ("ValGateOneNeutPull", _fmt((g1_c2.get("NEUT_5") or {}).get("max_abs_pull"), ".2f")),
+        ("ValGateOneArChi", _fmt((g1_c2.get("GENIE_3_AR23") or {}).get("abs_reduced_chi2"), ".2f")),
+        ("ValGateOneArShape", _fmt((g1_c2.get("GENIE_3_AR23") or {}).get("shape_reduced_chi2"), ".2f")),
+        ("ValGateOneGeighteenChi", _fmt((g1_c2.get("GENIE_3_G18_10a") or {}).get("abs_reduced_chi2"), ".2f")),
+        ("ValGateOneGtwentyoneChi", _fmt((g1_c2.get("GENIE_3_G21_11a") or {}).get("abs_reduced_chi2"), ".2f")),
+        ("ValGateOneGtwentyoneShapeChi", _fmt((g1_c2.get("GENIE_3_G21_11a") or {}).get("shape_reduced_chi2"), ".2f")),
+        ("ValGateOneGtwentyonePull", _fmt((g1_c2.get("GENIE_3_G21_11a") or {}).get("max_abs_pull"), ".2f")),
+        ("ValGateOneNuwroChi", _fmt((g1_c2.get("NuWro_21_09") or {}).get("abs_reduced_chi2"), ".2f")),
         ("ValMnvMeanWeight", _fmt(mnv_w.get("w_total"), ".3f")),
         ("ValMnvMeanRPA", _fmt(mnv_w.get("w_rpa"), ".3f")),
         ("ValMnvMeanMEC", _fmt(mnv_w.get("w_2p2h"), ".3f")),
@@ -655,26 +754,52 @@ def write_latex_macros_and_tables(payload: Mapping[str, Any], paper_dir: Path) -
         ("ValMichelPselErr", _fmt(mic.get("data_over_mc_proton_sel_michel_total_err"), ".3f")),
         ("ValMichelDataRatePct", _fmt(100.0 * float(mic.get("proton_selected_data_michel_rate") or 0.0), ".2f")),
         ("ValMichelMcRatePct", _fmt(100.0 * float(mic.get("proton_selected_mc_michel_rate") or 0.0), ".2f")),
+        ("ValMichelMisidFracPct", _fmt(100.0 * float(mic.get("mc_proton_sel_true_pip_fraction") or 0.0), ".1f")),
         ("ValTwoProtonMergePct", _fmt(100.0 * float(m2p.get("merged_to_1_fraction") or 0.0), ".1f")),
         ("ValTwoProtonDataPairs", f"{int(round(float(m_dd.get('data_2p_total') or 0.0))):,}"),
         ("ValTwoProtonDR", _fmt(m_dd.get("small_to_wide_double_ratio"), ".2f")),
         ("ValTwoProtonDRErr", _fmt(m_dd.get("small_to_wide_double_ratio_err"), ".2f")),
+        ("ValTwoProtonSmallFracPct", _fmt(100.0 * float(m_dd.get("small_angle_lt30_fraction") or 0.0), ".1f")),
         ("ValTwoProtonSystPct", _fmt(100.0 * float(m_dd.get("data_driven_merging_frac_syst") or 0.0), ".1f")),
+        ("ValTwoProtonEffSystPct", _fmt(100.0 * float(m_dd.get("effective_n2_merging_frac_syst") or 0.0), ".1f")),
         ("ValAlphaHighW", _fmt(hr.get("alpha_high_W_gt_1p8"), ".3f")),
         ("ValAlphaHighWStat", _fmt(hr.get("alpha_high_W_gt_1p8_stat_err"), ".3f")),
         ("ValAlphaHighWSyst", _fmt(hr.get("alpha_high_W_gt_1p8_genie_syst_err"), ".3f")),
         ("ValAlphaHighWNineteen", _fmt(hr.get("alpha_high_W_gt_1p9"), ".3f")),
         ("ValHighResDataEv", f"{int(round(float(hr_w.get('data_events') or 0.0))):,}"),
+        ("ValHighResPurityPct", _fmt(100.0 * float(hr_w.get("mean_window_purity") or 0.0), ".1f")),
         ("ValHighResDataOverMc", _fmt(hr_w.get("data_over_mc_unconstrained"), ".3f")),
         ("ValHighResDataOverMcCon", _fmt(hr_w.get("data_over_mc_constrained"), ".3f")),
         ("ValNpBaseChi", _fmt((np_ff24.get("GENIE_2_12_6_base") or {}).get("abs_reduced_chi2"), ".2f")),
         ("ValNpBaseShapeChi", _fmt((np_ff24.get("GENIE_2_12_6_base") or {}).get("shape_reduced_chi2"), ".2f")),
         ("ValNpMnvChi", _fmt((np_ff24.get("GENIE_2_12_6_MnvTune_v1_reweighted") or {}).get("abs_reduced_chi2"), ".2f")),
+        ("ValNpNeutChi", _fmt((np_ff24.get("NEUT_5") or {}).get("abs_reduced_chi2"), ".2f")),
+        ("ValNpNeutShapeChi", _fmt((np_ff24.get("NEUT_5") or {}).get("shape_reduced_chi2"), ".2f")),
+        ("ValNpNeutEighteenChi", _fmt((np_ff18.get("NEUT_5") or {}).get("abs_reduced_chi2"), ".2f")),
+        ("ValNpNeutEighteenShapeChi", _fmt((np_ff18.get("NEUT_5") or {}).get("shape_reduced_chi2"), ".2f")),
+        ("ValNpArChi", _fmt((np_ff24.get("GENIE_3_AR23") or {}).get("abs_reduced_chi2"), ".2f")),
+        ("ValNpGtwentyoneChi", _fmt((np_ff24.get("GENIE_3_G21_11a") or {}).get("abs_reduced_chi2"), ".2f")),
+        ("ValNpGtwentyoneShapeChi", _fmt((np_ff24.get("GENIE_3_G21_11a") or {}).get("shape_reduced_chi2"), ".2f")),
+        ("ValNpGtwentyoneEighteenChi", _fmt((np_ff18.get("GENIE_3_G21_11a") or {}).get("abs_reduced_chi2"), ".2f")),
+        ("ValNpGtwentyoneEighteenShapeChi", _fmt((np_ff18.get("GENIE_3_G21_11a") or {}).get("shape_reduced_chi2"), ".2f")),
         ("ValNchBaseChi", _fmt((nch_ff24.get("GENIE_2_12_6_base") or {}).get("abs_reduced_chi2"), ".2f")),
         ("ValNchBaseShapeChi", _fmt((nch_ff24.get("GENIE_2_12_6_base") or {}).get("shape_reduced_chi2"), ".2f")),
         ("ValNchMnvChi", _fmt((nch_ff24.get("GENIE_2_12_6_MnvTune_v1_reweighted") or {}).get("abs_reduced_chi2"), ".2f")),
+        ("ValNchMnvShapeChi", _fmt((nch_ff24.get("GENIE_2_12_6_MnvTune_v1_reweighted") or {}).get("shape_reduced_chi2"), ".2f")),
+        ("ValNchNeutChi", _fmt((nch_ff24.get("NEUT_5") or {}).get("abs_reduced_chi2"), ".2f")),
+        ("ValNchNeutEighteenChi", _fmt((nch_ff18.get("NEUT_5") or {}).get("abs_reduced_chi2"), ".2f")),
+        ("ValNchNeutEighteenShapeChi", _fmt((nch_ff18.get("NEUT_5") or {}).get("shape_reduced_chi2"), ".2f")),
+        ("ValNchArChi", _fmt((nch_ff24.get("GENIE_3_AR23") or {}).get("abs_reduced_chi2"), ".2f")),
+        ("ValNchGtwentyoneChi", _fmt((nch_ff24.get("GENIE_3_G21_11a") or {}).get("abs_reduced_chi2"), ".2f")),
+        ("ValNchGtwentyoneShapeChi", _fmt((nch_ff24.get("GENIE_3_G21_11a") or {}).get("shape_reduced_chi2"), ".2f")),
+        ("ValNchGtwentyoneEighteenChi", _fmt((nch_ff18.get("GENIE_3_G21_11a") or {}).get("abs_reduced_chi2"), ".2f")),
+        ("ValNchNuwroChi", _fmt((nch_ff24.get("NuWro_21_09") or {}).get("abs_reduced_chi2"), ".2f")),
         ("ValNpReintPct", _fmt(100.0 * float(((np_ch.get("systematic_source_summary_24cell") or {}).get("hadron_reinteraction_analytic") or {}).get("rms_frac_err") or 0.0), ".2f")),
         ("ValNchReintPct", _fmt(100.0 * float(((nch_ch.get("systematic_source_summary_24cell") or {}).get("hadron_reinteraction_analytic") or {}).get("rms_frac_err") or 0.0), ".2f")),
+        ("ValNpMichelSystPct", _fmt(100.0 * float(((np_ch.get("systematic_source_summary_24cell") or {}).get("michel_pion_misid_data_driven") or {}).get("rms_frac_err") or 0.0), ".2f")),
+        ("ValNpAcMeanDiagTwentyFour", _fmt(((np_uc.get("grid_24") or {}).get("wiener_svd_ac_mean_diag")), ".3f")),
+        ("ValNpAcMeanDiagEighteen", _fmt(((np_uc.get("grid_18") or {}).get("wiener_svd_ac_mean_diag")), ".3f")),
+        ("ValNchAcMeanDiagEighteen", _fmt(((nch_uc.get("grid_18") or {}).get("wiener_svd_ac_mean_diag")), ".3f")),
         ("ValTpOneFiftyDiag", _fmt(((tp_s.get("Tp_ge_150MeV") or {}).get("grid_18") or {}).get("mean_diag_np2p"), ".3f")),
         ("ValTpTwoHundredDiag", _fmt(((tp_s.get("Tp_ge_200MeV") or {}).get("grid_18") or {}).get("mean_diag_np2p"), ".3f")),
         ("ValTpTwoFiftyDiag", _fmt(((tp_s.get("Tp_ge_250MeV") or {}).get("grid_18") or {}).get("mean_diag_np2p"), ".3f")),
@@ -685,12 +810,20 @@ def write_latex_macros_and_tables(payload: Mapping[str, Any], paper_dir: Path) -
         ("ValWaterHtoOPurityPct", _fmt(100.0 * float(w_ver.get("h2o_z8_plus_z1_purity_in_water_window") or 0.0), ".1f")),
         ("ValRatioC", _fmt((nt_mats.get("C") or {}).get("integrated_ratio_A_over_CH"), ".3f")),
         ("ValRatioCErr", _fmt((nt_mats.get("C") or {}).get("integrated_ratio_A_over_CH_total_err"), ".3f")),
+        ("ValRatioCMC", _fmt((nt_mats.get("C") or {}).get("mc_genie212_ratio_A_over_CH"), ".3f")),
         ("ValRatioHtoO", _fmt((nt_mats.get("H2O") or {}).get("integrated_ratio_A_over_CH"), ".3f")),
         ("ValRatioHtoOErr", _fmt((nt_mats.get("H2O") or {}).get("integrated_ratio_A_over_CH_total_err"), ".3f")),
+        ("ValRatioHtoOMC", _fmt((nt_mats.get("H2O") or {}).get("mc_genie212_ratio_A_over_CH"), ".3f")),
+        ("ValRatioHtoODR", _fmt((nt_mats.get("H2O") or {}).get("double_ratio_A_CH_data_over_mc"), ".3f")),
+        ("ValRatioHtoODRErr", _fmt((nt_mats.get("H2O") or {}).get("double_ratio_err"), ".3f")),
         ("ValRatioFe", _fmt((nt_mats.get("Fe") or {}).get("integrated_ratio_A_over_CH"), ".3f")),
         ("ValRatioFeErr", _fmt((nt_mats.get("Fe") or {}).get("integrated_ratio_A_over_CH_total_err"), ".3f")),
+        ("ValRatioFeMC", _fmt((nt_mats.get("Fe") or {}).get("mc_genie212_ratio_A_over_CH"), ".3f")),
         ("ValRatioPb", _fmt((nt_mats.get("Pb") or {}).get("integrated_ratio_A_over_CH"), ".3f")),
         ("ValRatioPbErr", _fmt((nt_mats.get("Pb") or {}).get("integrated_ratio_A_over_CH_total_err"), ".3f")),
+        ("ValRatioPbMC", _fmt((nt_mats.get("Pb") or {}).get("mc_genie212_ratio_A_over_CH"), ".3f")),
+        ("ValRatioPbNeut", _fmt(((nuis_rats.get("Pb") or {}).get("NEUT_5") or {}).get("ratio_A_over_CH"), ".3f")),
+        ("ValRatioPbNuwro", _fmt(((nuis_rats.get("Pb") or {}).get("NuWro_21_09") or {}).get("ratio_A_over_CH"), ".3f")),
         ("ValRootCppDataEv", f"{int((r6.get('data_parity') or {}).get('total_events') or 0):,}"),
         ("ValRootCppMcEv", f"{int((r6.get('mc_parity') or {}).get('total_events') or 0):,}"),
         ("ValHepDataTables", f"{int((payload.get('hepdata_release') or {}).get('n_tables') or 0)}"),
@@ -729,8 +862,6 @@ def write_latex_macros_and_tables(payload: Mapping[str, Any], paper_dir: Path) -
     tbl_lines.extend(["\\end{tabular}", "\\end{ruledtabular}", "}", "\\end{table}", "}"])
 
     # Table 2: Forward-folded 7-model comparisons for N_p and N_ch (24-cell & 18-cell)
-    np_ff18 = (np_ch.get("folded_spectrum_18cell") or {}).get("forward_folded_7model_comparisons") or {}
-    nch_ff18 = (nch_ch.get("folded_spectrum_18cell") or {}).get("forward_folded_7model_comparisons") or {}
     tbl_lines.extend([
         "\\newcommand{\\TableMultiplicityModels}{%",
         "\\begin{table*}[htbp]",
@@ -764,7 +895,7 @@ def write_latex_macros_and_tables(payload: Mapping[str, Any], paper_dir: Path) -
     tbl_lines.extend([
         "\\newcommand{\\TableSystematicBudget}{%",
         "\\begin{table}[htbp]",
-        "\\caption{RMS and maximum fractional uncertainty (\\%) across the 24 multiplicity cells for $N_p$ and $N_{\\mathrm{ch}}$, including real PPFX/GENIE/Birks universes, analytic $\\pm 10\\%$ inelastic hadron reinteraction, and data-driven two-proton vertex merging.}",
+        "\\caption{RMS and maximum fractional uncertainty (\\%) across the 24 multiplicity cells for $N_p$ and $N_{\\mathrm{ch}}$, including real PPFX/GENIE/Birks universes, unitarity-conserving analytic $\\pm 10\\%$ inelastic hadron reinteraction, data-driven two-proton vertex merging, and data-driven Michel $\\pi^+$ misidentification.}",
         "\\label{tab:syst_budget}",
         "{\\footnotesize",
         "\\begin{ruledtabular}",
@@ -782,8 +913,9 @@ def write_latex_macros_and_tables(payload: Mapping[str, Any], paper_dir: Path) -
         ("genie_xsec", "GENIE cross section (9 knobs)"),
         ("genie_fsi", "GENIE FSI (8 knobs)"),
         ("proton_birks_dedx", "Birks / Bethe-Bloch / MEU / Mass"),
-        ("hadron_reinteraction_analytic", "Hadron reint. (analytic $\\pm 10\\%$)"),
+        ("hadron_reinteraction_analytic", "Hadron reint. (unitarity $\\pm 10\\%$)"),
         ("tracking_merging_data_driven", "2p vertex merging (data-driven)"),
+        ("michel_pion_misid_data_driven", "Michel $\\pi^+$ mis-ID (data-driven)"),
         ("total_augmented", "Total augmented"),
     ]
     for sk, slbl in src_rows:
@@ -796,11 +928,10 @@ def write_latex_macros_and_tables(payload: Mapping[str, Any], paper_dir: Path) -
     tbl_lines.extend(["\\end{tabular}", "\\end{ruledtabular}", "}", "\\end{table}", "}"])
 
     # Table 4: Passive Nuclear Targets (C, H2O, Fe, Pb) Absolute Cross Sections & (A/CH) Ratios
-    nuis_rats = nuis.get("nuclear_target_ratios_A_over_CH") or {}
     tbl_lines.extend([
         "\\newcommand{\\TableNuclearTargets}{%",
         "\\begin{table*}[htbp]",
-        "\\caption{Integrated inclusive per-nucleon cross sections ($0 \\le p_{T,\\mu} < 2.5$~GeV/$c$) and $(A/\\mathrm{CH})$ cross-section ratios for passive nuclear targets C, Fe, Pb (Playlist~1A) and water-filled $\\mathrm{H}_2\\mathrm{O}$ (Playlist~1P), compared with GENIE~2.12.6 base and live NUISANCE multi-target generator predictions.}",
+        "\\caption{Integrated inclusive per-nucleon cross sections ($0 \\le p_{T,\\mu} < 2.5$~GeV/$c$) and $(A/\\mathrm{CH})$ cross-section ratios for passive nuclear targets C, Fe, Pb (Playlist~1A) and water-filled $\\mathrm{H}_2\\mathrm{O}$ (Playlist~1P) using NIM~A~743 target geometry, compared with GENIE~2.12.6 base and live 0--100~GeV NUISANCE predictions (NEUT~5 uses RFG \\texttt{--MDLQE 2} on Pb).}",
         "\\label{tab:nuclear_targets}",
         "\\begin{ruledtabular}",
         "\\begin{tabular}{lcccccccc}",
@@ -886,7 +1017,7 @@ def build_github_readme(payload: Mapping[str, Any]) -> str:
         f"| Expanded Playlist 1A MC | `{prov.get('n_mc_subruns')}` full subruns, `{int(prov.get('mc_reco_entries') or 0):,}` reco / `{int(prov.get('mc_truth_entries') or 0):,}` Truth entries (`POT_Used = {_fmt(pot.get('mc_POT_Used'), '.4e')}`, `pot_scale = {_fmt(pot.get('pot_scale'), '.5f')}`) |",
         f"| Water-Filled Playlist 1P (`H2O`) | `{w_ver.get('n_water_data_files', 0)}` DATA + `{w_ver.get('n_water_mc_files', 0)}` MC subruns (`POT_Used = {_fmt(w_ver.get('water_data_pot_used'), '.4e')}`), `water_target_empty_in_mc = {w_ver.get('water_target_empty_in_mc')}`, Oxygen `Z=8` purity = `{100.0*float(w_ver.get('oxygen_z8_purity_in_water_window') or 0.0):.1f}%` (`H2O` `Z=8+1` = `{100.0*float(w_ver.get('h2o_z8_plus_z1_purity_in_water_window') or 0.0):.1f}%`) |",
         f"| High-Stat Live NUISANCE Suite | `{int(nuis.get('n_events_ch') or 0):,}` events/generator on CH (`GENIE 3.04 AR23/G18_10a/G21_11a`, `NuWro 21.09.2`, `NEUT 5`) + `{int(nuis.get('n_events_target') or 0):,}` events/target on `C`, `H2O`, `Fe`, `Pb` |",
-        f"| Gate 1 Inclusive `d sigma/dp_T` (6-bin) | `NEUT 5` **PASS** (`abs chi2/dof = {_fmt((g1_c2.get('NEUT_5') or {}).get('abs_reduced_chi2'), '.2f')}`, `shape = {_fmt((g1_c2.get('NEUT_5') or {}).get('shape_reduced_chi2'), '.2f')}`, `max |pull| = {_fmt((g1_c2.get('NEUT_5') or {}).get('max_abs_pull'), '.2f')}`); `MnvTune v1 (reweighted)` cuts low-`p_T` `max |pull|` `1.88 -> {_fmt((g1_c2.get('GENIE_2_12_6_MnvTune_v1_reweighted') or {}).get('max_abs_pull'), '.2f')}` (`abs = {_fmt((g1_c2.get('GENIE_2_12_6_MnvTune_v1_reweighted') or {}).get('abs_reduced_chi2'), '.2f')}`) |",
+        f"| Gate 1 Inclusive `d sigma/dp_T` (6-bin) | `NEUT 5` **PASS** (`abs chi2/dof = {_fmt((g1_c2.get('NEUT_5') or {}).get('abs_reduced_chi2'), '.2f')}`, `shape = {_fmt((g1_c2.get('NEUT_5') or {}).get('shape_reduced_chi2'), '.2f')}`, `max |pull| = {_fmt((g1_c2.get('NEUT_5') or {}).get('max_abs_pull'), '.2f')}`); `MnvTune v1 (reweighted)` cuts low-`p_T` `max |pull|` `{_fmt((g1_c2.get('GENIE_2_12_6_base') or {}).get('max_abs_pull'), '.2f')} -> {_fmt((g1_c2.get('GENIE_2_12_6_MnvTune_v1_reweighted') or {}).get('max_abs_pull'), '.2f')}` (`abs = {_fmt((g1_c2.get('GENIE_2_12_6_MnvTune_v1_reweighted') or {}).get('abs_reduced_chi2'), '.2f')}`) |",
         f"| Data-Driven Michel & 2p Merging | Proton-sel Michel Data/MC = `{_fmt(mic.get('data_over_mc_proton_sel_michel_ratio'), '.3f')} +/- {_fmt(mic.get('data_over_mc_proton_sel_michel_total_err'), '.3f')}`; 2p opening-angle `<30/>=30 deg` double ratio = `{_fmt(m_dd.get('small_to_wide_double_ratio'), '.2f')} +/- {_fmt(m_dd.get('small_to_wide_double_ratio_err'), '.2f')}` |",
         f"| High-W Sideband & Higher-Res (`1.4-1.8 GeV`) | `alpha_high_W (>1.8 GeV) = {_fmt(hr.get('alpha_high_W_gt_1p8'), '.3f')} +/- {_fmt(hr.get('alpha_high_W_gt_1p8_total_err'), '.3f')}` (`>1.9 GeV`: `{_fmt(hr.get('alpha_high_W_gt_1p9'), '.3f')}`); Data = `{int(round(float(hr_w.get('data_events') or 0.0))):,}` events |",
         f"| C++17 ROOT6/MAT Parity (`-DHAVE_PLOTUTILS=1`) | `all_exact_parity = {r6.get('all_exact_parity')}` (`max |Delta| = 0` on Data & MC, `libMAT.so` + `libMAT-MINERvA.so`, zero PyROOT, fail-closed exit code `{(r6.get('blinding_enforcement') or {}).get('exit_code')}`) |",

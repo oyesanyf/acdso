@@ -18,8 +18,10 @@ from acdso.physics.minerva_full_paper import (
     _compute_fiducial_areas_cm2,
     compute_analytic_hadron_reinteraction_weights,
     compute_mnvtune_v1_weights,
+    compute_unitarity_hadron_reinteraction_shifts,
     export_hepdata_release,
 )
+from acdso.physics.unfolding import MultiplicityGridSpec
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 CONTROL_CHAR_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ufffd]")
@@ -28,14 +30,14 @@ CONTROL_CHAR_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ufffd]")
 def test_mnvtune_v1_rpa_2p2h_and_nonres1pi_physics() -> None:
     """Verify Valencia RPA, empirical 2p2h enhancement, and non-resonant 1pi suppression physics."""
     # Events: [0]=CCQE on C12 Q2=0.01, [1]=CCQE on C12 Q2=0.55, [2]=CCQE on free H1 Q2=0.01,
-    #         [3]=2p2h on C12 at dip (q0=0.25, q3=0.52), [4]=2p2h on H1, [5]=non-res 1pi with Rvn1pi -1sig=0.50,
-    #         [6]=RES (unmodified)
-    mc_int = np.array([1, 1, 1, 8, 8, 3, 2], dtype=np.float64)
-    mc_tz = np.array([6, 6, 1, 6, 1, 6, 6], dtype=np.float64)
-    q2 = np.array([0.01, 0.55, 0.01, 0.21, 0.21, 0.40, 0.40], dtype=np.float64)
-    q0 = np.array([0.05, 0.30, 0.05, 0.25, 0.25, 0.60, 0.50], dtype=np.float64)
-    w = np.array([0.94, 0.94, 0.94, 1.15, 1.15, 1.45, 1.23], dtype=np.float64)
-    rvn_dn = np.array([1.0, 1.0, 1.0, 1.0, 1.0, 0.50, 1.0], dtype=np.float64)
+    #         [3]=2p2h on C12 at dip (q0=0.25, q3=0.52), [4]=2p2h on H1, [5]=non-res 1pi W=1.45 (<1.7) Rvn1pi=0.50,
+    #         [6]=RES (unmodified), [7]=high-W DIS W=1.95 (>=1.7) Rvn1pi=0.50 (MUST stay 1.0 per PRD 101 092001!)
+    mc_int = np.array([1, 1, 1, 8, 8, 3, 2, 3], dtype=np.float64)
+    mc_tz = np.array([6, 6, 1, 6, 1, 6, 6, 6], dtype=np.float64)
+    q2 = np.array([0.01, 0.55, 0.01, 0.21, 0.21, 0.40, 0.40, 0.90], dtype=np.float64)
+    q0 = np.array([0.05, 0.30, 0.05, 0.25, 0.25, 0.60, 0.50, 1.50], dtype=np.float64)
+    w = np.array([0.94, 0.94, 0.94, 1.15, 1.15, 1.45, 1.23, 1.95], dtype=np.float64)
+    rvn_dn = np.array([1.0, 1.0, 1.0, 1.0, 1.0, 0.50, 1.0, 0.50], dtype=np.float64)
 
     res = compute_mnvtune_v1_weights(
         mc_int_type=mc_int,
@@ -55,10 +57,12 @@ def test_mnvtune_v1_rpa_2p2h_and_nonres1pi_physics() -> None:
     assert 1.80 < float(res["w_2p2h"][3]) <= 2.30
     # 5. Free Hydrogen gets zero 2p2h weight shift
     assert float(res["w_2p2h"][4]) == pytest.approx(1.0)
-    # 6. Non-resonant single-pion event maps -1sig=0.50 -> 0.43x suppression
+    # 6. Non-resonant single-pion event at W < 1.7 GeV maps -1sig=0.50 -> 0.43x suppression
     assert float(res["w_nonres1pi"][5]) == pytest.approx(0.43, abs=1e-6)
     # 7. Unmodified RES event remains 1.0
     assert float(res["w_total"][6]) == pytest.approx(1.0)
+    # 8. Rvn1pi at W >= 1.7 GeV MUST NOT be suppressed per published MnvTune v1 (EPJC 76, 474)
+    assert float(res["w_nonres1pi"][7]) == pytest.approx(1.0)
     assert bool(np.all(np.isfinite(res["w_total"])))
     assert bool(np.all(res["w_total"] > 0.0))
 
@@ -108,15 +112,63 @@ def test_analytic_hadron_reinteraction_weights() -> None:
         compute_analytic_hadron_reinteraction_weights(ev_idx, ke_mev, is_p, is_pi, n_events=4, delta_sigma_inel=-0.05)
 
 
+def test_unitarity_conserving_hadron_reinteraction_shifts() -> None:
+    """Verify unitarity-conserving N -> N-1 reinteraction migration preserves sum_N Y(N, p_T) identically."""
+    grid = MultiplicityGridSpec.minerva_default(multiplicity_name="N_p")
+    # 5 events across 2 p_T bins: ev0 (N=0, pt=0.1), ev1 (N=1, pt=0.1), ev2 (N=2, pt=0.6), ev3 (N=1, pt=0.6), ev4 (N=0, pt=0.6)
+    n_mult = np.array([0, 1, 2, 1, 0], dtype=np.int64)
+    pt = np.array([0.10, 0.15, 0.60, 0.65, 0.70], dtype=np.float64)
+    wt = np.array([10.0, 20.0, 30.0, 40.0, 50.0], dtype=np.float64)
+    mask = np.ones(5, dtype=bool)
+    p_ev = np.array([1, 2, 2, 3], dtype=np.int64)
+    p_ke = np.array([250.0, 200.0, 320.0, 180.0], dtype=np.float64)
+    p_sc = np.array([0.8, 0.7, 0.9, 0.6], dtype=np.float64)
+
+    y_cv, y_dn, y_up = compute_unitarity_hadron_reinteraction_shifts(
+        prong_event_idx=p_ev,
+        prong_ke_mev=p_ke,
+        prong_proton_score=p_sc,
+        n_reco_mult=n_mult,
+        reco_pt_gev=pt,
+        event_weights=wt,
+        event_mask=mask,
+        grid=grid,
+        channel="N_p",
+        delta_sigma_inel=0.10,
+    )
+    # Exact inclusive conservation in EVERY p_T bin (sum over N = 0,1,2,>=3)!
+    for k in range(6):
+        sum_cv = float(np.sum(y_cv[k::6]))
+        sum_up = float(np.sum(y_up[k::6]))
+        sum_dn = float(np.sum(y_dn[k::6]))
+        assert sum_up == pytest.approx(sum_cv, abs=1e-12)
+        assert sum_dn == pytest.approx(sum_cv, abs=1e-12)
+    # +10% inelastic xsec loses tracks from N=1 (cell 6) into N=0 (cell 0) and N=2 (cell 15) into N=1 (cell 9)
+    assert y_up[6] < y_cv[6] < y_dn[6]
+    assert y_up[0] > y_cv[0] > y_dn[0]
+    assert y_up[15] < y_cv[15] < y_dn[15]
+    # Reasonable physical magnitude across populated cells (< 15% per cell, NOT 21-38% unitarity violation!)
+    pop = y_cv > 0.0
+    rel_shift = np.abs(y_up[pop] - y_cv[pop]) / y_cv[pop]
+    assert float(np.max(rel_shift)) < 0.15
+
+
 def test_passive_target_fiducial_areas_and_nucleons() -> None:
-    """Verify exact hexagonal + 25 mm seam exclusion fiducial areas and T_A scale."""
+    """Verify exact NIM A 743 target geometry (incl. half-inch Target 5 & 452 kg H2O) and T_A scale."""
     areas = _compute_fiducial_areas_cm2(grid_step_mm=10.0)
     assert set(areas.keys()) == set(PUBLISHED_PASSIVE_TARGET_GEOMETRY.keys())
     for r_key, area_cm2 in areas.items():
         assert area_cm2 > 1000.0, f"Unexpectedly small fiducial area for {r_key}: {area_cm2}"
         meta = PUBLISHED_PASSIVE_TARGET_GEOMETRY[r_key]
+        assert "true_z_window_mm" in meta and len(meta["true_z_window_mm"]) == 2
         t_a = area_cm2 * float(meta["thickness_cm"]) * float(meta["density_g_cm3"]) * AVOGADRO_PER_MOL
         assert t_a > 1e28
+    # Target 5 MUST be half-inch (~1.29 cm Fe / ~1.32 cm Pb per NIM A 743 Table 3), NOT 2.54 cm!
+    assert 1.20 < float(PUBLISHED_PASSIVE_TARGET_GEOMETRY["target_5_fe"]["thickness_cm"]) < 1.35
+    assert 1.25 < float(PUBLISHED_PASSIVE_TARGET_GEOMETRY["target_5_pb"]["thickness_cm"]) < 1.38
+    # Water target fiducial mass across 850 mm apothem matches published ~452 kg (NIM A 743)
+    water_mass_kg = areas["water_target"] * float(PUBLISHED_PASSIVE_TARGET_GEOMETRY["water_target"]["thickness_cm"]) * float(PUBLISHED_PASSIVE_TARGET_GEOMETRY["water_target"]["density_g_cm3"]) / 1000.0
+    assert 435.0 < water_mass_kg < 470.0
     # Full-hexagon targets (target_4_pb, water_target) exceed split targets (target_3_c)
     assert areas["water_target"] > areas["target_3_c"]
     assert areas["target_4_pb"] > areas["target_1_pb"]
@@ -148,12 +200,16 @@ def test_hepdata_exporter_roundtrip_and_strict_json(tmp_path: Path) -> None:
                 "response_matrix_24x24": np.eye(24).tolist(),
                 "response_matrix_18x18": np.eye(18).tolist(),
                 "wiener_svd_ac_24x24": np.eye(24).tolist(),
+                "wiener_svd_ac_18x18": np.eye(18).tolist(),
                 "total_covariance_24x24": np.eye(24).tolist(),
+                "total_covariance_18x18": np.eye(18).tolist(),
             },
         },
         "higher_resonance_w14_18": {
             "dsigma_dpt_data": [0.4e-40] * 6,
             "dsigma_dpt_err": [0.04e-40] * 6,
+            "dsigma_dw_data": [0.8e-40] * 5,
+            "dsigma_dw_err": [0.08e-40] * 5,
         },
         "nuclear_targets_absolute": {
             "materials": {
@@ -174,12 +230,15 @@ def test_hepdata_exporter_roundtrip_and_strict_json(tmp_path: Path) -> None:
     }
     hep_dir = tmp_path / "hepdata"
     info = export_hepdata_release(dummy_payload, hep_dir)
-    assert info["n_tables"] >= 8
+    assert info["n_tables"] >= 11
     sub_p = hep_dir / "submission.yaml"
     assert sub_p.is_file()
     sub_text = sub_p.read_text(encoding="utf-8")
     assert "https://github.com/oyesanyf/acdso" in sub_text
     assert "table1_inclusive_dsigma_dpt.yaml" in sub_text
+    assert "table_n_p_wiener_ac_18x18.yaml" in sub_text
+    assert "table_n_p_covariance_18x18.yaml" in sub_text
+    assert "table_higher_resonance_w14_18_w.yaml" in sub_text
     assert "table_nuclear_targets_xsec_and_ratios.yaml" in sub_text
 
     # Every exported JSON must parse strictly without NaN/Inf
@@ -243,9 +302,15 @@ def test_real_root_michel_and_highw_sideband_roundtrip(tmp_path: Path) -> None:
 
     out = run_michel_and_highw_sideband_full([data_root], [mc_root])
     assert out["pot"]["pot_scale"] == pytest.approx(0.5)
+    assert out["michel_pion_misid_calibration"]["misid_definition"] == "(n_reco_protons > n_true_protons) & has_true_pip"
     assert out["michel_pion_misid_calibration"]["data_over_mc_proton_sel_michel_ratio"] == pytest.approx(1.0, abs=1e-6)
     assert out["high_w_sideband_and_higher_resonance"]["alpha_high_W_gt_1p8"] == pytest.approx(2.0, abs=1e-6)
-    assert out["high_w_sideband_and_higher_resonance"]["higher_res_w14_18"]["data_events"] == pytest.approx(15.0)
+    hr_out = out["high_w_sideband_and_higher_resonance"]["higher_res_w14_18"]
+    assert hr_out["data_events"] == pytest.approx(15.0)
+    assert len(hr_out["data_sig_net_by_pt"]) == 6
+    assert len(hr_out["mc_truth_base_by_pt_pot"]) == 6
+    assert len(hr_out["mc_truth_mnvtune_by_pt_pot"]) == 6
+    assert float(hr_out["mean_window_purity"]) == pytest.approx(1.0, abs=1e-6)
 
 
 def test_full_paper_artifacts_sanity_and_clickable_urls() -> None:

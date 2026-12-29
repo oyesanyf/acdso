@@ -104,21 +104,90 @@ CH_PION_INTERACTION_LEN_CM: float = 105.0
 CH_MAX_TRACKER_PATH_CM: float = 120.0
 PASSIVE_TARGET_MASS_SYST_FRAC: float = 0.015  # Published nominal-geometry vs as-built thickness/density envelope
 
-# Published nominal MINERvA passive nuclear target geometry (PRL 112 231801, PRD 93 071101, PRL 130 161801)
-# Water target effective thickness (~18.0 cm water column in the 25 cm Z-window [5170, 5420] mm when filled;
-# PRL 130 161801 / PRD 101 092001: filled water tank areal density ~17.5-18.5 g/cm^2 across central region).
+# Published nominal MINERvA passive nuclear target geometry (NIM A 743 (2014) 130 Table 3-4,
+# PRL 112 231801, PRD 93 071101, PRL 130 161801).
+# Note: Target 5 is half-inch (~1.29 cm Fe / ~1.32 cm Pb), NOT 1-inch!
+# Water target fiducial mass is 452 kg (NIM A 743) across 850 mm apothem (~18.50 cm @ 0.998 g/cm^3).
+# ``true_z_window_mm`` matches the physical target Z span in GEANT4 MC truth (excluding adjacent
+# scintillator planes from Truth denominators and target_3_c / water_target signal purity).
 PUBLISHED_PASSIVE_TARGET_GEOMETRY: Dict[str, Dict[str, Any]] = {
-    "target_1_fe": {"material": "Fe", "z_window_mm": [4450.0, 4520.0], "thickness_cm": 2.54, "density_g_cm3": 7.874},
-    "target_1_pb": {"material": "Pb", "z_window_mm": [4450.0, 4520.0], "thickness_cm": 2.54, "density_g_cm3": 11.34},
-    "target_2_fe": {"material": "Fe", "z_window_mm": [4670.0, 4740.0], "thickness_cm": 2.54, "density_g_cm3": 7.874},
-    "target_2_pb": {"material": "Pb", "z_window_mm": [4670.0, 4740.0], "thickness_cm": 2.54, "density_g_cm3": 11.34},
-    "target_3_c": {"material": "C", "z_window_mm": [4890.0, 4990.0], "thickness_cm": 7.62, "density_g_cm3": 1.75},
-    "target_3_fe": {"material": "Fe", "z_window_mm": [4890.0, 4990.0], "thickness_cm": 2.54, "density_g_cm3": 7.874},
-    "target_3_pb": {"material": "Pb", "z_window_mm": [4890.0, 4990.0], "thickness_cm": 2.54, "density_g_cm3": 11.34},
-    "water_target": {"material": "H2O", "z_window_mm": [5170.0, 5420.0], "thickness_cm": 17.8, "density_g_cm3": 0.998},
-    "target_4_pb": {"material": "Pb", "z_window_mm": [5610.0, 5680.0], "thickness_cm": 0.80, "density_g_cm3": 11.34},
-    "target_5_fe": {"material": "Fe", "z_window_mm": [5745.0, 5815.0], "thickness_cm": 2.54, "density_g_cm3": 7.874},
-    "target_5_pb": {"material": "Pb", "z_window_mm": [5745.0, 5815.0], "thickness_cm": 2.54, "density_g_cm3": 11.34},
+    "target_1_fe": {
+        "material": "Fe",
+        "z_window_mm": [4450.0, 4520.0],
+        "true_z_window_mm": [4465.0, 4500.0],
+        "thickness_cm": 2.567,
+        "density_g_cm3": 7.874,
+    },
+    "target_1_pb": {
+        "material": "Pb",
+        "z_window_mm": [4450.0, 4520.0],
+        "true_z_window_mm": [4465.0, 4500.0],
+        "thickness_cm": 2.578,
+        "density_g_cm3": 11.34,
+    },
+    "target_2_fe": {
+        "material": "Fe",
+        "z_window_mm": [4670.0, 4740.0],
+        "true_z_window_mm": [4685.0, 4720.0],
+        "thickness_cm": 2.563,
+        "density_g_cm3": 7.874,
+    },
+    "target_2_pb": {
+        "material": "Pb",
+        "z_window_mm": [4670.0, 4740.0],
+        "true_z_window_mm": [4685.0, 4720.0],
+        "thickness_cm": 2.581,
+        "density_g_cm3": 11.34,
+    },
+    "target_3_c": {
+        "material": "C",
+        "z_window_mm": [4890.0, 4990.0],
+        "true_z_window_mm": [4905.0, 4988.0],
+        "thickness_cm": 7.620,
+        "density_g_cm3": 1.740,
+    },
+    "target_3_fe": {
+        "material": "Fe",
+        "z_window_mm": [4890.0, 4990.0],
+        "true_z_window_mm": [4905.0, 4938.0],
+        "thickness_cm": 2.573,
+        "density_g_cm3": 7.874,
+    },
+    "target_3_pb": {
+        "material": "Pb",
+        "z_window_mm": [4890.0, 4990.0],
+        "true_z_window_mm": [4905.0, 4938.0],
+        "thickness_cm": 2.563,
+        "density_g_cm3": 11.34,
+    },
+    "water_target": {
+        "material": "H2O",
+        "z_window_mm": [5170.0, 5420.0],
+        "true_z_window_mm": [5195.0, 5420.0],
+        "thickness_cm": 18.50,
+        "density_g_cm3": 0.998,
+    },
+    "target_4_pb": {
+        "material": "Pb",
+        "z_window_mm": [5610.0, 5680.0],
+        "true_z_window_mm": [5634.0, 5650.0],
+        "thickness_cm": 0.795,
+        "density_g_cm3": 11.34,
+    },
+    "target_5_fe": {
+        "material": "Fe",
+        "z_window_mm": [5745.0, 5815.0],
+        "true_z_window_mm": [5766.0, 5787.0],
+        "thickness_cm": 1.289,
+        "density_g_cm3": 7.874,
+    },
+    "target_5_pb": {
+        "material": "Pb",
+        "z_window_mm": [5745.0, 5815.0],
+        "true_z_window_mm": [5766.0, 5787.0],
+        "thickness_cm": 1.317,
+        "density_g_cm3": 11.34,
+    },
 }
 
 
@@ -195,16 +264,18 @@ def compute_mnvtune_v1_weights(
         enh = 1.0 + 1.15 * np.exp(-0.5 * (dq0 * dq0 + dq3 * dq3))
         w_2p2h[is_2p2h] = np.clip(enh, 1.0, 2.30)
 
-    # 3. Non-resonant single-pion suppression (Rvn1pi -> 0.43x of GENIE 2.12 base)
+    # 3. Non-resonant single-pion suppression (Rvn1pi -> 0.43x of GENIE 2.12 base, restricted to W < 1.7 GeV
+    # per published MnvTune v1: PRD 101, 092001 / EPJC 76, 474; GENIE 2.12 Rvn1pi extends to W = 2.0 GeV).
     w_nonres1pi = np.ones(n_ev, dtype=np.float64)
+    in_w_nonres = (w > 0.0) & (w < 1.70)
     if rvn1pi_minus1sig is not None and rvn1pi_minus1sig.size == n_ev:
         w_dn = np.where(np.isfinite(rvn1pi_minus1sig), rvn1pi_minus1sig, 1.0).ravel()
         # In GENIE 2.12, -1 sigma Rvn1pi corresponds to 0.50 on affected non-res 1pi events.
         # Scaling shift by 1.14 maps 0.50 -> 0.43 (published Rodrigues/Wilkinson/McFarland tune).
-        affected = np.abs(w_dn - 1.0) > 1e-4
+        affected = (np.abs(w_dn - 1.0) > 1e-4) & in_w_nonres
         w_nonres1pi[affected] = np.clip(1.0 + 1.14 * (w_dn[affected] - 1.0), 0.43, 1.0)
     else:
-        nonres_mask = is_dis & (w > 1.08) & (w < 1.70)
+        nonres_mask = is_dis & (w > 1.08) & in_w_nonres
         w_nonres1pi[nonres_mask] = 0.65  # Conservative mix average when event-level Rvn1pi tag unavailable
 
     w_total = w_rpa * w_2p2h * w_nonres1pi
@@ -329,6 +400,125 @@ def compute_analytic_hadron_reinteraction_weights(
     return w_dn, w_up
 
 
+def compute_unitarity_hadron_reinteraction_shifts(
+    *,
+    prong_event_idx: np.ndarray[Any, Any],
+    prong_ke_mev: np.ndarray[Any, Any],
+    prong_proton_score: np.ndarray[Any, Any],
+    n_reco_mult: np.ndarray[Any, Any],
+    reco_pt_gev: np.ndarray[Any, Any],
+    event_weights: np.ndarray[Any, Any],
+    event_mask: np.ndarray[Any, Any],
+    grid: MultiplicityGridSpec,
+    channel: str = "N_p",
+    proton_ke_min_mev: float = DEFAULT_PROTON_KE_MIN_MEV,
+    pion_ke_min_mev: float = 150.0,
+    proton_score_cut: float = 0.23,
+    delta_sigma_inel: float = DEFAULT_HADRON_REINT_FRAC_SHIFT,
+) -> Tuple[np.ndarray[Any, Any], np.ndarray[Any, Any], np.ndarray[Any, Any]]:
+    """Compute unitarity-conserving +/-delta inelastic hadron reinteraction yield shifts on a 2D (N, p_T) grid.
+
+    Secondary hadron nuclear reinteraction in the detector CANNOT destroy a primary neutrino
+    interaction; it migrates reconstructed tracks between multiplicity slices ``N`` and ``N - 1``
+    while strictly conserving the inclusive sum ``sum_N Y(N, p_T)`` in every ``p_T`` bin.
+
+    For each selected event with reconstructed multiplicity ``k >= 1``, each reconstructed
+    track passing that channel's threshold contributes CSDA optical depth
+    ``tau_m = min(R_m(T_m), 120 cm) / L_{I,m}`` in polystyrene CH (``L_{I,p} = 79.4 cm``,
+    ``L_{I,pi} = 105.0 cm``). Under ``sigma_inel -> (1 + delta) * sigma_inel``, fractional
+    track-loss probability ``dP = min(1 - exp(-delta * sum_m tau_m), 0.5)`` transfers weight
+    ``w * dP`` from ``(k, p_T)`` to ``(k - 1, p_T)``, and the symmetric ``-delta`` variation
+    transfers the opposite amount. Explicitly distinguished from internal Fermilab ``G4Reweight``.
+    """
+    delta = float(delta_sigma_inel)
+    if delta < 0.0:
+        raise ValueError("delta_sigma_inel must be non-negative.")
+    n_cells = int(grid.n_cells)
+    y_cv = np.zeros(n_cells, dtype=np.float64)
+    y_up = np.zeros(n_cells, dtype=np.float64)
+    y_dn = np.zeros(n_cells, dtype=np.float64)
+
+    mask = np.asarray(event_mask, dtype=bool).ravel()
+    n_ev = int(mask.size)
+    if n_ev == 0 or not bool(np.any(mask)):
+        return y_cv, y_dn, y_up
+
+    n_mult = np.asarray(n_reco_mult, dtype=np.int64).ravel()
+    pt = np.asarray(reco_pt_gev, dtype=np.float64).ravel()
+    wt = np.asarray(event_weights, dtype=np.float64).ravel()
+
+    # Accumulate optical depth strictly over reconstructed tracks belonging to this channel
+    ev_tau = np.zeros(n_ev, dtype=np.float64)
+    if prong_event_idx.size > 0:
+        p_ev = np.asarray(prong_event_idx, dtype=np.int64).ravel()
+        p_ke = np.maximum(np.asarray(prong_ke_mev, dtype=np.float64).ravel(), 0.0)
+        p_sc = np.asarray(prong_proton_score, dtype=np.float64).ravel()
+        in_m = (p_ev >= 0) & (p_ev < n_ev)
+        in_m = in_m & mask[np.where(in_m, p_ev, 0)]
+        is_p_trk = in_m & (p_ke > float(proton_ke_min_mev)) & (p_sc >= float(proton_score_cut))
+        if channel == "N_p":
+            if bool(np.any(is_p_trk)):
+                r_p = np.minimum(0.0022 * np.power(p_ke[is_p_trk], 1.77), CH_MAX_TRACKER_PATH_CM)
+                np.add.at(ev_tau, p_ev[is_p_trk], r_p / CH_PROTON_INTERACTION_LEN_CM)
+        else:
+            is_ch_trk = in_m & (p_ke > float(pion_ke_min_mev))
+            is_pi_like = is_ch_trk & (~is_p_trk)
+            if bool(np.any(is_p_trk)):
+                r_p = np.minimum(0.0022 * np.power(p_ke[is_p_trk], 1.77), CH_MAX_TRACKER_PATH_CM)
+                np.add.at(ev_tau, p_ev[is_p_trk], r_p / CH_PROTON_INTERACTION_LEN_CM)
+            if bool(np.any(is_pi_like)):
+                r_pi = np.minimum(0.0090 * np.power(p_ke[is_pi_like], 1.45), CH_MAX_TRACKER_PATH_CM)
+                np.add.at(ev_tau, p_ev[is_pi_like], r_pi / CH_PION_INTERACTION_LEN_CM)
+
+    # For N_ch events where extra pions came from MasterAnaDev_pion_T outside proton prong list,
+    # assign conservative pion optical depth (R(200 MeV)/L_I,pi ~ 0.19) to unmatched tracks
+    if channel != "N_p":
+        n_matched_tau = ev_tau[mask]
+        mult_s = n_mult[mask]
+        need_fallback = (mult_s >= 1) & (n_matched_tau <= 0.0)
+        if bool(np.any(need_fallback)):
+            idx_m = np.where(mask)[0][need_fallback]
+            ev_tau[idx_m] = mult_s[need_fallback].astype(np.float64) * 0.19
+
+    m_sel = n_mult[mask]
+    pt_sel = pt[mask]
+    w_sel = wt[mask]
+    tau_sel = ev_tau[mask]
+
+    c_curr = grid.cell_index(m_sel, pt_sel)
+    valid = c_curr >= 0
+    if not bool(np.any(valid)):
+        return y_cv, y_dn, y_up
+
+    c_v = c_curr[valid]
+    w_v = w_sel[valid]
+    m_v = m_sel[valid]
+    pt_v = pt_sel[valid]
+    tau_v = tau_sel[valid]
+
+    np.add.at(y_cv, c_v, w_v)
+    y_up[:] = y_cv
+    y_dn[:] = y_cv
+
+    # Unitarity-conserving migration for events with reconstructed multiplicity k >= 1
+    has_trk = (m_v >= 1) & (tau_v > 0.0)
+    if bool(np.any(has_trk)):
+        dp = np.minimum(1.0 - np.exp(-delta * tau_v[has_trk]), 0.50)
+        dw = w_v[has_trk] * dp
+        c_from = c_v[has_trk]
+        c_to = grid.cell_index(m_v[has_trk] - 1, pt_v[has_trk])
+        ok_to = c_to >= 0
+        if bool(np.any(ok_to)):
+            # +delta (higher inelastic xsec): track lost -> N migrates to N-1
+            np.add.at(y_up, c_from[ok_to], -dw[ok_to])
+            np.add.at(y_up, c_to[ok_to], +dw[ok_to])
+            # -delta (lower inelastic xsec): symmetric opposite shift (conserves sum_N identically!)
+            np.add.at(y_dn, c_from[ok_to], +dw[ok_to])
+            np.add.at(y_dn, c_to[ok_to], -dw[ok_to])
+
+    return y_cv, y_dn, y_up
+
+
 def run_michel_and_highw_sideband_full(
     data_files: Sequence[Union[str, Path]],
     mc_files: Sequence[Union[str, Path]],
@@ -378,7 +568,7 @@ def run_michel_and_highw_sideband_full(
     m_psel_mic_w2 = 0.0
     m_psel_true_pip = 0.0
     m_psel_true_pip_mic = 0.0
-    # Per-24-cell MC events where a reco proton-selected event contains a true pi+ (mis-ID component)
+    # Per-24-cell MC events where a reco proton track is genuinely overcounted due to a true pi+ mis-ID
     m_np24_total = np.zeros(24, dtype=np.float64)
     m_np24_true_pip_contam = np.zeros(24, dtype=np.float64)
     m_np24_true_pip_w2 = np.zeros(24, dtype=np.float64)
@@ -395,7 +585,8 @@ def run_michel_and_highw_sideband_full(
     m_sb19 = 0.0
     m_sb19_w2 = 0.0
 
-    # Higher-resonance 1.4 <= W_exp < 1.8 GeV (Data + MC decomposed into RES vs DIS/Other)
+    # Higher-resonance 1.4 <= W_exp < 1.8 GeV (Data + MC decomposed into RES vs DIS/Other
+    # AND into true in-window signal vs out-of-window W_true < 1.4 / W_true >= 1.8 feed-in!)
     d_hr_tot = 0.0
     d_hr_pt = np.zeros(n_pt, dtype=np.float64)
     d_hr_w = np.zeros(n_hr_w, dtype=np.float64)
@@ -412,11 +603,21 @@ def run_michel_and_highw_sideband_full(
     m_hr_pt_mnvtune = np.zeros(n_pt, dtype=np.float64)
     m_hr_w_mnvtune = np.zeros(n_hr_w, dtype=np.float64)
 
-    # Efficiency numerator (reco in 1.4-1.8 with true W in 1.4-1.8) & truth denominator
+    # Exact in-window signal vs out-of-window feed-in (for unbiased purity & sideband subtraction!)
+    m_hr_pt_sig_in = np.zeros(n_pt, dtype=np.float64)
+    m_hr_pt_out_lo = np.zeros(n_pt, dtype=np.float64)
+    m_hr_pt_out_hi = np.zeros(n_pt, dtype=np.float64)
+    m_hr_w_sig_in = np.zeros(n_hr_w, dtype=np.float64)
+    m_hr_w_out_lo = np.zeros(n_hr_w, dtype=np.float64)
+    m_hr_w_out_hi = np.zeros(n_hr_w, dtype=np.float64)
+
+    # Truth-tree denominators (GENIE 2.12 base & MnvTune v1) in 1.4 <= W_true < 1.8 GeV
     m_hr_eff_num_pt = np.zeros(n_pt, dtype=np.float64)
     m_hr_eff_den_pt = np.zeros(n_pt, dtype=np.float64)
+    m_hr_eff_den_mnv_pt = np.zeros(n_pt, dtype=np.float64)
     m_hr_eff_num_w = np.zeros(n_hr_w, dtype=np.float64)
     m_hr_eff_den_w = np.zeros(n_hr_w, dtype=np.float64)
+    m_hr_eff_den_mnv_w = np.zeros(n_hr_w, dtype=np.float64)
 
     knobs: Tuple[str, ...] = ("MaRES", "MvRES", "NormCCRES", "NormDISCC", "Rvn1pi", "Rvp1pi", "FrAbs_pi", "MFP_pi")
     m_sb18_up: Dict[str, float] = {k: 0.0 for k in knobs}
@@ -461,6 +662,10 @@ def run_michel_and_highw_sideband_full(
         "mc_w",
         "mc_primFSLepton",
         "mc_FSPartPDG",
+        "mc_FSPartE",
+        "mc_FSPartPx",
+        "mc_FSPartPy",
+        "mc_FSPartPz",
         "mc_cvweight_total",
         "mc_cvweight_totalFlux",
         "mc_ppfx1_cvweight",
@@ -474,11 +679,13 @@ def run_michel_and_highw_sideband_full(
         "mc_current",
         "mc_incoming",
         "mc_vtx",
+        "mc_Q2",
         "mc_w",
         "mc_primFSLepton",
         "mc_cvweight_total",
         "mc_cvweight_totalFlux",
         "mc_ppfx1_cvweight",
+        "truth_genie_wgt_Rvn1pi",
     )
 
     mc_bundle = iter_minerva_two_tree(
@@ -499,7 +706,7 @@ def run_michel_and_highw_sideband_full(
     mc_pot = float(mc_bundle["meta_pot"].get("POT_Used") or 1.0)
     pot_scale = data_pot / mc_pot
 
-    # MC Truth denominator for 1.4 <= W_true < 1.8 GeV
+    # MC Truth denominator for 1.4 <= W_true < 1.8 GeV (GENIE 2.12 base & MnvTune v1)
     if mc_bundle["truth_stream"] is not None:
         for t_chunk in mc_bundle["truth_stream"]:
             t_fields = _get_chunk_fields(t_chunk)
@@ -512,8 +719,19 @@ def run_michel_and_highw_sideband_full(
             wt_gev = mw * w_sc
             in_hr_t = is_sig & np.isfinite(wt_gev) & (wt_gev >= 1.4) & (wt_gev < 1.8)
             if bool(np.any(in_hr_t)):
-                m_hr_eff_den_pt += np.histogram(true_pt[in_hr_t], bins=pt_edges, weights=w_cv[in_hr_t])[0]
-                m_hr_eff_den_w += np.histogram(wt_gev[in_hr_t], bins=hr_w_edges, weights=w_cv[in_hr_t])[0]
+                kin_t = {
+                    "p_t_gev": true_pt,
+                    "q2_gev2": np.zeros_like(true_pt),
+                    "e_recoil_gev": np.zeros_like(true_pt),
+                    "w_exp_gev": wt_gev,
+                }
+                mnv_t = extract_mnvtune_v1_weights_from_chunk(t_chunk, kin_t)["w_total"]
+                w_base_t = w_cv[in_hr_t]
+                w_mnv_t = w_base_t * mnv_t[in_hr_t]
+                m_hr_eff_den_pt += np.histogram(true_pt[in_hr_t], bins=pt_edges, weights=w_base_t)[0]
+                m_hr_eff_den_mnv_pt += np.histogram(true_pt[in_hr_t], bins=pt_edges, weights=w_mnv_t)[0]
+                m_hr_eff_den_w += np.histogram(wt_gev[in_hr_t], bins=hr_w_edges, weights=w_base_t)[0]
+                m_hr_eff_den_mnv_w += np.histogram(wt_gev[in_hr_t], bins=hr_w_edges, weights=w_mnv_t)[0]
 
     # MC Reco loop
     ak_mod: Any = importlib.import_module("awkward")
@@ -545,8 +763,9 @@ def run_michel_and_highw_sideband_full(
         mic_cat = np.clip(np.rint(np.where(mic_ok, mic_raw, 0.0)).astype(np.int64), 0, 2)
         np_sel = n_reco_p[sel]
 
-        # True pi+ presence per event (for Michel calibration of pi+ mis-ID as proton)
+        # True pi+ presence & true proton multiplicity (exact pi+ -> proton overcounting definition!)
         has_true_pip = np.zeros(int(np.sum(sel)), dtype=bool)
+        n_true_p_sel = np.zeros(int(np.sum(sel)), dtype=np.int64)
         if "mc_FSPartPDG" in fields:
             col_pdg = m_chunk["mc_FSPartPDG"]
             if hasattr(col_pdg, "layout"):
@@ -554,6 +773,9 @@ def run_michel_and_highw_sideband_full(
             else:
                 full_pip = np.asarray([any(int(p) == 211 for p in row) for row in col_pdg[:n_ev]], dtype=bool)
             has_true_pip = full_pip[sel]
+            if "mc_FSPartE" in fields and "mc_FSPartPz" in fields:
+                thad_m = extract_truth_hadrons(m_chunk, proton_ke_min_mev=proton_ke_min_mev, event_mask=sel)
+                n_true_p_sel = thad_m["n_true_protons"][sel]
 
         for c_i in (0, 1, 2):
             cm = mic_ok & (mic_cat == c_i)
@@ -561,23 +783,24 @@ def run_michel_and_highw_sideband_full(
                 m_mic[c_i] += float(np.sum(wt[cm]))
                 m_mic_w2[c_i] += float(np.sum(wt[cm] ** 2))
 
-        # Proton-score-selected sample (n_reco_protons >= 1)
+        # Proton-score-selected sample (n_reco_protons >= 1) and genuine pi+-induced proton overcounting
         has_p_sel = np_sel >= 1
+        is_misid_pip = has_p_sel & (np_sel > n_true_p_sel) & has_true_pip
         if bool(np.any(has_p_sel)):
             m_psel_tot += float(np.sum(wt[has_p_sel]))
             m_psel_tot_w2 += float(np.sum(wt[has_p_sel] ** 2))
             pm = has_p_sel & mic_ok & (mic_cat >= 1)
             m_psel_mic += float(np.sum(wt[pm]))
             m_psel_mic_w2 += float(np.sum(wt[pm] ** 2))
-            m_psel_true_pip += float(np.sum(wt[has_p_sel & has_true_pip]))
-            m_psel_true_pip_mic += float(np.sum(wt[pm & has_true_pip]))
+            m_psel_true_pip += float(np.sum(wt[is_misid_pip]))
+            m_psel_true_pip_mic += float(np.sum(wt[pm & is_misid_pip]))
 
-        # Per-24-cell proton-multiplicity Michel & pi+ contamination
+        # Per-24-cell proton-multiplicity Michel & genuine pi+ mis-ID overcounting
         cells = spec24.cell_index(np_sel, pt)
         valid_c = cells >= 0
         if bool(np.any(valid_c)):
             np.add.at(m_np24_total, cells[valid_c], wt[valid_c])
-            c_pip = valid_c & (np_sel >= 1) & has_true_pip
+            c_pip = valid_c & is_misid_pip
             if bool(np.any(c_pip)):
                 np.add.at(m_np24_true_pip_contam, cells[c_pip], wt[c_pip])
                 np.add.at(m_np24_true_pip_w2, cells[c_pip], wt[c_pip] ** 2)
@@ -621,18 +844,35 @@ def run_michel_and_highw_sideband_full(
             m_hr_w_dis += np.histogram(wexp[in_hr & is_dis], bins=hr_w_edges, weights=wt[in_hr & is_dis])[0]
             m_hr_w_mnvtune += np.histogram(wexp[in_hr], bins=hr_w_edges, weights=wt_mnv[in_hr])[0]
 
-            # Efficiency numerator matching truth signal in 1.4 <= W_true < 1.8
+            # Decompose reco [1.4, 1.8) into true in-window signal vs out-of-window feed-in (W_true < 1.4 & W_true >= 1.8)
             if "mc_w" in fields:
                 is_sig_r, true_pt_r, _ = _evaluate_truth_signal_chunk(m_chunk, region=region)
                 mw_r = _to_numpy_safe(m_chunk["mc_w"], dtype=np.float64).ravel()
                 pw = mw_r[np.isfinite(mw_r) & (mw_r > 0.0)]
                 ws = 1e-3 if (pw.size > 0 and float(np.median(pw)) > 50.0) else 1.0
                 wt_r = mw_r * ws
-                hr_true_sel = is_sig_r[sel] & np.isfinite(wt_r[sel]) & (wt_r[sel] >= 1.4) & (wt_r[sel] < 1.8)
+                wt_sel = wt_r[sel]
+                hr_true_sel = is_sig_r[sel] & np.isfinite(wt_sel) & (wt_sel >= 1.4) & (wt_sel < 1.8)
+                hr_out_hi_sel = (~hr_true_sel) & np.isfinite(wt_sel) & (wt_sel >= 1.8)
+                hr_out_lo_sel = (~hr_true_sel) & (~hr_out_hi_sel)
+
                 eff_hit = in_hr & hr_true_sel
+                out_hi_hit = in_hr & hr_out_hi_sel
+                out_lo_hit = in_hr & hr_out_lo_sel
                 if bool(np.any(eff_hit)):
                     m_hr_eff_num_pt += np.histogram(true_pt_r[sel][eff_hit], bins=pt_edges, weights=wt[eff_hit])[0]
-                    m_hr_eff_num_w += np.histogram(wt_r[sel][eff_hit], bins=hr_w_edges, weights=wt[eff_hit])[0]
+                    m_hr_eff_num_w += np.histogram(wt_sel[eff_hit], bins=hr_w_edges, weights=wt[eff_hit])[0]
+                    if bool(np.any(eff_hit & np.isfinite(pt))):
+                        m_hr_pt_sig_in += np.histogram(pt[eff_hit & np.isfinite(pt)], bins=pt_edges, weights=wt[eff_hit & np.isfinite(pt)])[0]
+                    m_hr_w_sig_in += np.histogram(wexp[eff_hit], bins=hr_w_edges, weights=wt[eff_hit])[0]
+                if bool(np.any(out_lo_hit)):
+                    if bool(np.any(out_lo_hit & np.isfinite(pt))):
+                        m_hr_pt_out_lo += np.histogram(pt[out_lo_hit & np.isfinite(pt)], bins=pt_edges, weights=wt[out_lo_hit & np.isfinite(pt)])[0]
+                    m_hr_w_out_lo += np.histogram(wexp[out_lo_hit], bins=hr_w_edges, weights=wt[out_lo_hit])[0]
+                if bool(np.any(out_hi_hit)):
+                    if bool(np.any(out_hi_hit & np.isfinite(pt))):
+                        m_hr_pt_out_hi += np.histogram(pt[out_hi_hit & np.isfinite(pt)], bins=pt_edges, weights=wt[out_hi_hit & np.isfinite(pt)])[0]
+                    m_hr_w_out_hi += np.histogram(wexp[out_hi_hit], bins=hr_w_edges, weights=wt[out_hi_hit])[0]
 
         # Real GENIE +/-1 sigma knob sensitivities in both sideband and higher-res window
         for kn in knobs:
@@ -719,6 +959,10 @@ def run_michel_and_highw_sideband_full(
     data_driven_pip_sub_err_24 = np.sqrt(
         (r_eff_tot_err * mc_pip_contam_pot) ** 2 + (r_eff * mc_pip_contam_stat) ** 2
     )
+    # Differential Data - MC shift (nominal MC response matrix already models 1.0 * mc_pip_contam_pot)
+    # and pure correlated Michel calibration systematic (no MC-stat double-counting into rank-1 cov!)
+    data_mc_pip_diff_24 = (r_eff - 1.0) * mc_pip_contam_pot
+    data_mc_pip_syst_24 = r_eff_tot_err * mc_pip_contam_pot
 
     # Finalize high-W sideband alpha_high_W (both W > 1.8 and W > 1.9 GeV)
     m_sb18_pot = m_sb18 * ps
@@ -754,9 +998,20 @@ def run_michel_and_highw_sideband_full(
     m_hr_dis_constrained_err = math.hypot(a_err * m_hr_dis_pot, a_use * math.sqrt(max(m_hr_dis_w2 * ps * ps, 0.0)))
     m_hr_tot_constrained = float((m_hr_tot - m_hr_dis) * ps + m_hr_dis_constrained)
 
-    # Efficiency in 1.4 <= W < 1.8 GeV
-    eff_hr_pt = np.where(m_hr_eff_den_pt > 0.0, np.clip(m_hr_eff_num_pt / np.maximum(m_hr_eff_den_pt, 1e-12), 0.05, 1.0), 0.65)
-    eff_hr_w = np.where(m_hr_eff_den_w > 0.0, np.clip(m_hr_eff_num_w / np.maximum(m_hr_eff_den_w, 1e-12), 0.05, 1.0), 0.65)
+    # Bin-by-bin efficiency & in-window purity in 1.4 <= W < 1.8 GeV (exact closure on MC!)
+    # C_bin = N_MC(reco in [1.4,1.8) & true in [1.4,1.8)) / N_MC(Truth in [1.4,1.8))
+    eff_hr_pt = np.where(m_hr_eff_den_pt > 0.0, np.clip(m_hr_pt_sig_in / np.maximum(m_hr_eff_den_pt, 1e-12), 0.05, 1.5), 0.65)
+    eff_hr_w = np.where(m_hr_eff_den_w > 0.0, np.clip(m_hr_w_sig_in / np.maximum(m_hr_eff_den_w, 1e-12), 0.05, 1.5), 0.65)
+    pur_hr_pt = np.where(m_hr_pt_tot > 0.0, np.clip(m_hr_pt_sig_in / np.maximum(m_hr_pt_tot, 1e-12), 0.05, 1.0), 1.0)
+    pur_hr_w = np.where(m_hr_w_tot > 0.0, np.clip(m_hr_w_sig_in / np.maximum(m_hr_w_tot, 1e-12), 0.05, 1.0), 1.0)
+    # Sideband-constrained out-of-window feed-in subtraction (W_true < 1.4 + alpha_high_W * W_true >= 1.8)
+    bkg_out_pt_pot = m_hr_pt_out_lo * ps + a_use * m_hr_pt_out_hi * ps
+    bkg_out_w_pot = m_hr_w_out_lo * ps + a_use * m_hr_w_out_hi * ps
+    data_sig_net_pt = np.maximum(d_hr_pt - bkg_out_pt_pot, 0.0)
+    data_sig_net_w = np.maximum(d_hr_w - bkg_out_w_pot, 0.0)
+    # Propagate out-of-window background subtraction uncertainty (alpha_high_W err + 10% low-W feed-in syst)
+    bkg_out_pt_err = np.sqrt((a_err * m_hr_pt_out_hi * ps) ** 2 + (0.10 * m_hr_pt_out_lo * ps) ** 2)
+    bkg_out_w_err = np.sqrt((a_err * m_hr_w_out_hi * ps) ** 2 + (0.10 * m_hr_w_out_lo * ps) ** 2)
 
     return _sanitize_dict(
         {
@@ -764,6 +1019,7 @@ def run_michel_and_highw_sideband_full(
             "michel_pion_misid_calibration": {
                 "proton_score_cut": float(proton_score_cut),
                 "proton_ke_min_mev": float(proton_ke_min_mev),
+                "misid_definition": "(n_reco_protons > n_true_protons) & has_true_pip",
                 "inclusive_michel_data": d_mic.tolist(),
                 "inclusive_michel_mc_pot": (m_mic * ps).tolist(),
                 "proton_selected_data_events": d_psel_tot,
@@ -781,6 +1037,8 @@ def run_michel_and_highw_sideband_full(
                 "np_24cell_mc_true_pip_contam_pot": mc_pip_contam_pot.tolist(),
                 "np_24cell_data_driven_pip_subtraction": data_driven_pip_sub_24.tolist(),
                 "np_24cell_data_driven_pip_subtraction_err": data_driven_pip_sub_err_24.tolist(),
+                "np_24cell_data_mc_pip_diff_shift": data_mc_pip_diff_24.tolist(),
+                "np_24cell_michel_syst_shift": data_mc_pip_syst_24.tolist(),
                 "np_24cell_data_michel_ge1": d_np24_mic_ge1.tolist(),
                 "np_24cell_mc_michel_ge1_pot": (m_np24_mic_ge1 * ps).tolist(),
             },
@@ -813,18 +1071,35 @@ def run_michel_and_highw_sideband_full(
                     "mc_total_constrained_pot": m_hr_tot_constrained,
                     "data_over_mc_unconstrained": float(d_hr_tot / (m_hr_tot * ps)) if m_hr_tot > 0.0 else None,
                     "data_over_mc_constrained": float(d_hr_tot / m_hr_tot_constrained) if m_hr_tot_constrained > 0.0 else None,
+                    "mean_window_purity": float(np.sum(m_hr_pt_sig_in) / max(float(np.sum(m_hr_pt_tot)), 1.0)),
+                    "out_of_window_lo_fraction": float(np.sum(m_hr_pt_out_lo) / max(float(np.sum(m_hr_pt_tot)), 1.0)),
+                    "out_of_window_hi_fraction": float(np.sum(m_hr_pt_out_hi) / max(float(np.sum(m_hr_pt_tot)), 1.0)),
                     "pt_edges_gev_c": pt_edges.tolist(),
                     "data_by_pt": d_hr_pt.tolist(),
+                    "data_sig_net_by_pt": data_sig_net_pt.tolist(),
+                    "bkg_out_by_pt_pot": bkg_out_pt_pot.tolist(),
+                    "bkg_out_err_by_pt": bkg_out_pt_err.tolist(),
                     "mc_base_by_pt_pot": (m_hr_pt_tot * ps).tolist(),
                     "mc_mnvtune_by_pt_pot": (m_hr_pt_mnvtune * ps).tolist(),
+                    "mc_sig_in_by_pt_pot": (m_hr_pt_sig_in * ps).tolist(),
+                    "mc_truth_base_by_pt_pot": (m_hr_eff_den_pt * ps).tolist(),
+                    "mc_truth_mnvtune_by_pt_pot": (m_hr_eff_den_mnv_pt * ps).tolist(),
                     "mc_res_by_pt_pot": (m_hr_pt_res * ps).tolist(),
                     "mc_dis_constrained_by_pt_pot": (a_use * m_hr_pt_dis * ps).tolist(),
+                    "purity_by_pt": pur_hr_pt.tolist(),
                     "eff_by_pt": eff_hr_pt.tolist(),
                     "w_edges_gev": hr_w_edges.tolist(),
                     "data_by_w": d_hr_w.tolist(),
+                    "data_sig_net_by_w": data_sig_net_w.tolist(),
+                    "bkg_out_by_w_pot": bkg_out_w_pot.tolist(),
+                    "bkg_out_err_by_w": bkg_out_w_err.tolist(),
                     "mc_base_by_w_pot": (m_hr_w_tot * ps).tolist(),
                     "mc_mnvtune_by_w_pot": (m_hr_w_mnvtune * ps).tolist(),
+                    "mc_sig_in_by_w_pot": (m_hr_w_sig_in * ps).tolist(),
+                    "mc_truth_base_by_w_pot": (m_hr_eff_den_w * ps).tolist(),
+                    "mc_truth_mnvtune_by_w_pot": (m_hr_eff_den_mnv_w * ps).tolist(),
                     "mc_dis_constrained_by_w_pot": (a_use * m_hr_w_dis * ps).tolist(),
+                    "purity_by_w": pur_hr_w.tolist(),
                     "eff_by_w": eff_hr_w.tolist(),
                     "genie_knob_sensitivities_pct": knob_sens_hr,
                 },
@@ -1313,18 +1588,28 @@ def compute_absolute_nuclear_target_xsecs(
         m_ch_truth_pt = np.zeros(n_pt, dtype=np.float64)
         water_z_counts: Dict[int, float] = {}
 
-        # Truth tree denominator per subregion (strictly matching target material Z)
+        # Truth tree denominator per subregion (strictly matching target material Z AND physical true_z_window_mm!)
         if mb["truth_stream"] is not None:
             for tc in mb["truth_stream"]:
                 tf = _get_chunk_fields(tc)
                 tz_t = np.rint(_to_numpy_safe(tc["mc_targetZ"], dtype=np.float64).ravel()).astype(np.int64) if "mc_targetZ" in tf else np.zeros(len(tc), dtype=np.int64)
+                tvz_t = (
+                    _to_numpy_safe(tc["mc_vtx"], dtype=np.float64)[:, 2]
+                    if "mc_vtx" in tf
+                    else np.full(len(tc), np.nan, dtype=np.float64)
+                )
                 sig_ch, pt_ch, w_ch = _evaluate_truth_signal_chunk(tc, region="tracker_ch")
                 if bool(np.any(sig_ch)):
                     m_ch_truth_pt += np.histogram(pt_ch[sig_ch], bins=pt_edges, weights=w_ch[sig_ch])[0]
                 for r_key in subregions:
                     sig_r, pt_r, w_r = _evaluate_truth_signal_chunk(tc, region=r_key)
                     z_ok = np.isin(tz_t, list(mat_z_map[r_key]))
-                    m_r = sig_r & z_ok
+                    tz_win = PUBLISHED_PASSIVE_TARGET_GEOMETRY.get(r_key, {}).get("true_z_window_mm")
+                    if tz_win is not None and "mc_vtx" in tf:
+                        in_tz = np.isfinite(tvz_t) & (tvz_t >= float(tz_win[0])) & (tvz_t <= float(tz_win[1]))
+                    else:
+                        in_tz = np.ones(len(tc), dtype=bool)
+                    m_r = sig_r & z_ok & in_tz
                     if bool(np.any(m_r)):
                         m_truth_pt[r_key] += np.histogram(pt_r[m_r], bins=pt_edges, weights=w_r[m_r])[0]
 
@@ -1357,24 +1642,34 @@ def compute_absolute_nuclear_target_xsecs(
                 m_ch_reco_pt += np.histogram(pt[m_ch], bins=pt_edges, weights=wt[m_ch])[0]
                 m_ch_pure_pt += np.histogram(pt[m_ch & is_true_cc & np.isin(tz, [1, 6])], bins=pt_edges, weights=wt[m_ch & is_true_cc & np.isin(tz, [1, 6])])[0]
 
+            mv_mu = _to_numpy_safe(mc_c["mc_vtx"], dtype=np.float64)[mu_ok] if "mc_vtx" in mf else None
             for r_key in subregions:
                 rm = target_region_mask(vx, vy, vz, r_key)
                 if bool(np.any(rm)):
                     m_tgt_pt[r_key] += np.histogram(pt[rm], bins=pt_edges, weights=wt[rm])[0]
-                    z_ok = is_true_cc & np.isin(tz, list(mat_z_map[r_key]))
-                    m_tgt_pure_pt[r_key] += np.histogram(pt[rm & z_ok], bins=pt_edges, weights=wt[rm & z_ok])[0]
+                    tz_win = PUBLISHED_PASSIVE_TARGET_GEOMETRY.get(r_key, {}).get("true_z_window_mm")
+                    if tz_win is not None and mv_mu is not None and mv_mu.ndim == 2 and mv_mu.shape[1] >= 3:
+                        in_true_z = (
+                            np.isfinite(mv_mu[:, 2])
+                            & (mv_mu[:, 2] >= float(tz_win[0]))
+                            & (mv_mu[:, 2] <= float(tz_win[1]))
+                        )
+                    else:
+                        in_true_z = np.ones(int(np.sum(mu_ok)), dtype=bool)
+                    z_ok = is_true_cc & np.isin(tz, list(mat_z_map[r_key])) & in_true_z
                     ch_bkg = np.isin(tz, [1, 6]) if r_key != "target_3_c" else np.zeros_like(z_ok)
                     if r_key == "water_target":
-                        # For water target, CH plastic scintillator background is Z=6 (carbon in scintillator/walls)
-                        ch_bkg = tz == 6
+                        # For water target, CH plastic scintillator/wall background is Z=6 or outside physical water Z span
+                        ch_bkg = (tz == 6) | (~in_true_z)
                         for z_val in np.unique(tz[rm]).tolist():
                             water_z_counts[int(z_val)] = water_z_counts.get(int(z_val), 0.0) + float(np.sum(wt[rm & (tz == z_val)]))
                     elif r_key == "target_3_c":
-                        # For C target, CH scintillator background is identified by mc_vtx outside target_3_c
-                        if "mc_vtx" in mf:
-                            mv = _to_numpy_safe(mc_c["mc_vtx"], dtype=np.float64)[mu_ok]
-                            in_true_c = target_region_mask(mv[:, 0], mv[:, 1], mv[:, 2], "target_3_c")
+                        # For graphite Target 3, require true vertex inside graphite sector AND physical Z span [4905, 4988] mm!
+                        if mv_mu is not None and mv_mu.ndim == 2 and mv_mu.shape[1] >= 3:
+                            in_true_c = target_region_mask(mv_mu[:, 0], mv_mu[:, 1], mv_mu[:, 2], "target_3_c") & in_true_z
+                            z_ok = z_ok & in_true_c
                             ch_bkg = ~in_true_c
+                    m_tgt_pure_pt[r_key] += np.histogram(pt[rm & z_ok], bins=pt_edges, weights=wt[rm & z_ok])[0]
                     m_tgt_ch_pt[r_key] += np.histogram(pt[rm & ch_bkg], bins=pt_edges, weights=wt[rm & ch_bkg])[0]
                 us_m, ds_m = plastic_sideband_masks(vx, vy, vz, r_key)
                 if bool(np.any(us_m)):
@@ -1588,7 +1883,7 @@ def compute_absolute_nuclear_target_xsecs(
             "mc_genie212_ratio_A_over_CH": float(mc_sig_a / mc_sig_ch) if mc_sig_ch > 0.0 else None,
             "double_ratio_A_CH_data_over_mc": dr_raw,
             "double_ratio_err": dr_raw_err,
-            "geometry_note": "Nominal published target geometry (PRL 130, 161801; 850 mm apothem, 25 mm seams; +/-1.5% mass envelope).",
+            "geometry_note": "Published NIM A 743 (2014) 130 Table 3-4 & PRL 130 (2023) 161801 geometry (850 mm apothem, 25 mm seams, half-inch Target 5, 452 kg water fiducial mass; +/-1.5% mass envelope).",
         }
 
     materials_out: Dict[str, Any] = {
@@ -2200,14 +2495,46 @@ def export_hepdata_release(
                     ],
                 },
             )
+        ac18 = ch.get("wiener_svd_ac_18x18") or []
+        if len(ac18) == 18:
+            _dump_table(
+                f"table_{ch_key.lower()}_wiener_ac_18x18",
+                f"Wiener-SVD additional smearing matrix A_C (18x18) for merged {ch_key} regularized truth comparisons.",
+                [{"name": "observables", "values": ["SMEARING_MATRIX_AC_18"]}],
+                {
+                    "independent_variables": [
+                        {"header": {"name": "Row i"}, "values": [{"value": i} for i in range(18) for _ in range(18)]},
+                        {"header": {"name": "Col j"}, "values": [{"value": j} for _ in range(18) for j in range(18)]},
+                    ],
+                    "dependent_variables": [
+                        {"header": {"name": "A_C(i,j)"}, "values": [{"value": float(ac18[i][j])} for i in range(18) for j in range(18)]}
+                    ],
+                },
+            )
+        cov18 = ch.get("total_covariance_18x18") or []
+        if len(cov18) == 18:
+            _dump_table(
+                f"table_{ch_key.lower()}_covariance_18x18",
+                f"Full 18x18 statistical + multi-universe augmented systematic covariance matrix for merged folded {ch_key} spectrum.",
+                [{"name": "observables", "values": ["COVARIANCE_MATRIX_18"]}],
+                {
+                    "independent_variables": [
+                        {"header": {"name": "Cell i"}, "values": [{"value": i} for i in range(18) for _ in range(18)]},
+                        {"header": {"name": "Cell j"}, "values": [{"value": j} for _ in range(18) for j in range(18)]},
+                    ],
+                    "dependent_variables": [
+                        {"header": {"name": "Cov(i,j)"}, "values": [{"value": float(cov18[i][j])} for i in range(18) for j in range(18)]}
+                    ],
+                },
+            )
 
-    # 3. Higher-resonance 1.4 <= W_exp < 1.8 GeV cross section
+    # 3. Higher-resonance 1.4 <= W_exp < 1.8 GeV cross sections (both d sigma / dp_T AND d sigma / dW)
     hr = payload.get("higher_resonance_w14_18") or {}
     if hr.get("dsigma_dpt_data") and len(hr["dsigma_dpt_data"]) == n_pt:
         _dump_table(
             "table_higher_resonance_w14_18_pt",
-            "Higher-resonance window (1.4 <= W_exp < 1.8 GeV) differential cross section d(sigma)/dp_T with data-driven high-W sideband constraint.",
-            [{"name": "reactions", "values": ["NUMU CH --> MU- X (1.4 <= W_exp < 1.8 GeV)"]}],
+            "Higher-resonance window (1.4 <= W_true < 1.8 GeV) purity- and sideband-corrected differential cross section d(sigma)/dp_T.",
+            [{"name": "reactions", "values": ["NUMU CH --> MU- X (1.4 <= W < 1.8 GeV)"]}],
             {
                 "independent_variables": [
                     {
@@ -2224,6 +2551,34 @@ def export_hepdata_release(
                                 "errors": [{"symerror": float((hr.get("dsigma_dpt_err") or [0.0] * n_pt)[i]) * 1e40, "label": "total"}],
                             }
                             for i in range(n_pt)
+                        ],
+                    }
+                ],
+            },
+        )
+    hr_w_e = ((hr.get("higher_res_w14_18") or {}).get("w_edges_gev")) or [1.40, 1.48, 1.56, 1.64, 1.72, 1.80]
+    n_hr_w = max(0, len(hr_w_e) - 1)
+    if hr.get("dsigma_dw_data") and len(hr["dsigma_dw_data"]) == n_hr_w and n_hr_w > 0:
+        _dump_table(
+            "table_higher_resonance_w14_18_w",
+            "Higher-resonance window (1.4 <= W_true < 1.8 GeV) purity- and sideband-corrected differential cross section d(sigma)/dW.",
+            [{"name": "reactions", "values": ["NUMU CH --> MU- X (1.4 <= W < 1.8 GeV)"]}],
+            {
+                "independent_variables": [
+                    {
+                        "header": {"name": "W", "units": "GeV"},
+                        "values": [{"low": float(hr_w_e[i]), "high": float(hr_w_e[i + 1])} for i in range(n_hr_w)],
+                    }
+                ],
+                "dependent_variables": [
+                    {
+                        "header": {"name": "d(sigma)/dW", "units": "1e-40 cm^2 / GeV / nucleon"},
+                        "values": [
+                            {
+                                "value": float(hr["dsigma_dw_data"][i]) * 1e40,
+                                "errors": [{"symerror": float((hr.get("dsigma_dw_err") or [0.0] * n_hr_w)[i]) * 1e40, "label": "total"}],
+                            }
+                            for i in range(n_hr_w)
                         ],
                     }
                 ],
@@ -2320,6 +2675,7 @@ __all__ = [
     "compute_mnvtune_v1_weights",
     "extract_mnvtune_v1_weights_from_chunk",
     "compute_analytic_hadron_reinteraction_weights",
+    "compute_unitarity_hadron_reinteraction_shifts",
     "run_michel_and_highw_sideband_full",
     "run_two_proton_merging_control",
     "run_proton_threshold_sensitivity",

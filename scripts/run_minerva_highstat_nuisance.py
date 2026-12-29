@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import argparse
 import concurrent.futures
+import gzip
 import json
 import math
 import os
@@ -29,6 +30,7 @@ import shutil
 import subprocess
 import sys
 import time
+import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Set, Tuple
@@ -77,6 +79,7 @@ TARGET_SPECS: Dict[str, Dict[str, Any]] = {
         "flux_hist": "flux_ch",
         "genie_spec": "1000060120[0.923077],1000010010[0.076923]",
         "genie_required_pdgs": ("1000060120", "1000010010"),
+        "genie_nucleon_composition": (("1000060120", 1.0, 12.0), ("1000010010", 1.0, 1.0)),
         "nuwro_target": "CH",
         "neut_target": "CH",
         "label": "CH (12/13 C12 + 1/13 H1)",
@@ -85,6 +88,7 @@ TARGET_SPECS: Dict[str, Dict[str, Any]] = {
         "flux_hist": "flux_carbon",
         "genie_spec": "1000060120[1.0]",
         "genie_required_pdgs": ("1000060120",),
+        "genie_nucleon_composition": (("1000060120", 1.0, 12.0),),
         "nuwro_target": "C",
         "neut_target": "C",
         "label": "Carbon-12",
@@ -93,6 +97,7 @@ TARGET_SPECS: Dict[str, Dict[str, Any]] = {
         "flux_hist": "flux_water",
         "genie_spec": "1000080160[0.888889],1000010010[0.111111]",
         "genie_required_pdgs": ("1000080160", "1000010010"),
+        "genie_nucleon_composition": (("1000080160", 1.0, 16.0), ("1000010010", 2.0, 1.0)),
         "nuwro_target": "H2O",
         "neut_target": "H2O",
         "label": "Water (8/9 O16 + 1/9 H1)",
@@ -101,6 +106,7 @@ TARGET_SPECS: Dict[str, Dict[str, Any]] = {
         "flux_hist": "flux_iron",
         "genie_spec": "1000260560[1.0]",
         "genie_required_pdgs": ("1000260560",),
+        "genie_nucleon_composition": (("1000260560", 1.0, 56.0),),
         "nuwro_target": "Fe",
         "neut_target": "Fe",
         "label": "Iron-56",
@@ -109,6 +115,7 @@ TARGET_SPECS: Dict[str, Dict[str, Any]] = {
         "flux_hist": "flux_lead",
         "genie_spec": "1000822080[1.0]",
         "genie_required_pdgs": ("1000822080",),
+        "genie_nucleon_composition": (("1000822080", 1.0, 208.0),),
         "nuwro_target": "Pb",
         "neut_target": "Pb",
         "label": "Lead-208",
@@ -200,20 +207,30 @@ def rebin_flux_to_uniform(flux_file: Path, out_path: Path, flux_hist: str, step_
     }
 
 
-def inspect_container_and_splines(image: str = DEFAULT_IMAGE) -> Dict[str, Any]:
-    """Inspect container provenance + exact target PDGs available in each GENIE 3.04.00 spline XML."""
+def inspect_container_and_splines(
+    image: str = DEFAULT_IMAGE,
+    spline_cache_dir: Optional[Path] = None,
+) -> Dict[str, Any]:
+    """Inspect container provenance, target PDGs in each GENIE 3.04.00 spline XML, and cache XMLs locally."""
+    vol_args: List[str] = []
+    copy_clause = ""
+    if spline_cache_dir is not None:
+        spline_cache_dir.mkdir(parents=True, exist_ok=True)
+        vol_args = ["-v", f"{_norm_docker_path(spline_cache_dir)}:/splines:rw"]
+        copy_clause = '    cp -f "$f" "/splines/gxspl_${t}.xml.gz"; '
     cmd = (
         "cat /opt/nuisance/acdso_nuisance_build_info.json; echo '===SPLINES==='; "
         "for t in AR23_20i_00_000 G18_10a_02_11b G21_11a_00_000; do "
         "  f=/opt/genie_xsec/3_04_00/$t/gxspl-min.xml.gz; "
         "  if [ -f \"$f\" ]; then "
-        "    tgts=$(zgrep -o 'tgt:[0-9]*' \"$f\" | sort -u | tr '\\n' ','); "
+        + copy_clause
+        + "    tgts=$(zgrep -o 'tgt:[0-9]*' \"$f\" | sort -u | tr '\\n' ','); "
         "    echo \"SPLINE:$t:$tgts\"; "
         "  fi; "
         "done"
     )
     proc = subprocess.run(
-        ["docker", "run", "--rm", image, "bash", "-lc", cmd],
+        ["docker", "run", "--rm", *vol_args, image, "bash", "-lc", cmd],
         capture_output=True,
         text=True,
         encoding="utf-8",
@@ -231,6 +248,85 @@ def inspect_container_and_splines(image: str = DEFAULT_IMAGE) -> Dict[str, Any]:
                 pdgs = sorted({m for m in re.findall(r"tgt:(\d+)", raw_t)})
                 splines[tune] = pdgs
     return {"build_info": prov, "genie_spline_targets": splines}
+
+
+def compute_exact_genie_xml_flux_avg_xsec(
+    spline_xml_gz: Path,
+    flux_file: Path,
+    *,
+    target_key: str,
+    e_max_gev: float = 100.0,
+) -> float:
+    """Compute exact flux-averaged total nu_mu xsec (cm^2/nucleon) directly from GENIE XML splines.
+
+    Eliminates legacy ``PrepareGENIE``'s finite-sample empty-bin spline reconstruction bias
+    (~3-6% underestimate on 50k-100k events over 0-100 GeV) by integrating the exact same
+    ``gxspl-min.xml.gz`` splines used by ``gevgen`` against the constrained ME NuMI flux.
+    """
+    import uproot
+
+    t_spec = TARGET_SPECS[target_key]
+    flux_hist = str(t_spec["flux_hist"])
+    comp = t_spec["genie_nucleon_composition"]
+    needed_pdgs = {pdg for pdg, _, _ in comp}
+
+    with uproot.open(str(flux_file)) as rf:
+        h_flux_obj: Any = rf[flux_hist]
+        f_vals_raw, f_edges_raw = h_flux_obj.to_numpy(flow=False)
+    f_vals = np.maximum(np.asarray(f_vals_raw, dtype=np.float64).ravel(), 0.0)
+    f_edges = np.asarray(f_edges_raw, dtype=np.float64).ravel()
+
+    # 1 GeV^-2 = 0.38937937217e-27 cm^2
+    gev2_to_cm2 = 0.38937937217e-27
+    e_grid = np.linspace(0.05, float(e_max_gev) - 0.05, 2000, dtype=np.float64)
+    tot_by_pdg: Dict[str, np.ndarray[Any, Any]] = {p: np.zeros_like(e_grid) for p in needed_pdgs}
+
+    with gzip.open(str(spline_xml_gz), "rb") as fh:
+        for _, elem in ET.iterparse(fh, events=("end",)):
+            if elem.tag == "spline":
+                nm = elem.attrib.get("name", "")
+                if "nu:14;tgt:" in nm and ("Weak[CC]" in nm or "Weak[NC]" in nm):
+                    matched_pdg: Optional[str] = None
+                    for pdg in needed_pdgs:
+                        if f"nu:14;tgt:{pdg};" in nm:
+                            matched_pdg = pdg
+                            break
+                    if matched_pdg is not None:
+                        xs: List[float] = []
+                        ys: List[float] = []
+                        for knot in elem.findall("knot"):
+                            e_el = knot.find("E")
+                            x_el = knot.find("xsec")
+                            if e_el is not None and x_el is not None and e_el.text and x_el.text:
+                                xs.append(float(e_el.text))
+                                ys.append(float(x_el.text))
+                        if xs:
+                            xa = np.asarray(xs, dtype=np.float64)
+                            ya = np.asarray(ys, dtype=np.float64) * gev2_to_cm2
+                            tot_by_pdg[matched_pdg] += np.interp(e_grid, xa, ya, left=0.0, right=0.0)
+                elem.clear()
+
+    # Molecular total cross section per nucleon: sum_i (n_i * sigma_nucleus_i) / sum_i (n_i * A_i)
+    sigma_per_nuc = np.zeros_like(e_grid)
+    total_nuc = 0.0
+    for pdg, mult, a_nuc in comp:
+        sigma_per_nuc += float(mult) * tot_by_pdg[pdg]
+        total_nuc += float(mult) * float(a_nuc)
+    sigma_per_nuc /= max(total_nuc, 1.0)
+
+    # Exact piecewise integration over flux histogram bins up to e_max_gev
+    in_range = f_edges[1:] <= float(e_max_gev) + 1e-6
+    num = 0.0
+    den = 0.0
+    for i in np.where(in_range)[0]:
+        e0, e1 = float(f_edges[i]), float(f_edges[i + 1])
+        pts = np.linspace(e0, e1, 11)
+        mids = 0.5 * (pts[:-1] + pts[1:])
+        dw = (e1 - e0) / 10.0
+        fv = float(f_vals[i])
+        num += fv * float(np.sum(np.interp(mids, e_grid, sigma_per_nuc))) * dw
+        den += fv * (e1 - e0)
+    return float(num / max(den, 1e-100))
 
 
 def _map_mode(mode_arr: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
@@ -251,6 +347,7 @@ def extract_flattree_metrics(
     proton_ke_min_mev: float = DEFAULT_PROTON_KE_MIN_MEV,
     proton_ke_alt_mev: float = 200.0,
     pion_ke_min_mev: float = DEFAULT_PION_KE_MIN_MEV,
+    exact_total_xsec_cm2: Optional[float] = None,
 ) -> Dict[str, Any]:
     """Extract comprehensive MINERvA truth differential cross sections from NUISANCE FlatTree_VARS."""
     import awkward as ak
@@ -284,7 +381,14 @@ def extract_flattree_metrics(
     fscale = np.asarray(ak.to_numpy(arrs["fScaleFactor"]), dtype=np.float64).ravel()
     wgts = np.asarray(ak.to_numpy(arrs["Weight"]), dtype=np.float64).ravel() if "Weight" in extra else np.ones(n_ev)
 
-    ev_xsec = np.where(np.isfinite(fscale) & (fscale > 0.0) & np.isfinite(wgts), fscale * wgts, 0.0)
+    raw_ev_xsec = np.where(np.isfinite(fscale) & (fscale > 0.0) & np.isfinite(wgts), fscale * wgts, 0.0)
+    raw_inclusive_xsec = float(np.sum(raw_ev_xsec))
+    if exact_total_xsec_cm2 is not None and exact_total_xsec_cm2 > 0.0 and raw_inclusive_xsec > 0.0:
+        xsec_norm_ratio = float(exact_total_xsec_cm2 / raw_inclusive_xsec)
+        ev_xsec = raw_ev_xsec * xsec_norm_ratio
+    else:
+        xsec_norm_ratio = 1.0
+        ev_xsec = raw_ev_xsec
     inclusive_xsec = float(np.sum(ev_xsec))
 
     m_mu = 0.1056583755
@@ -413,6 +517,10 @@ def extract_flattree_metrics(
     return {
         "n_events_total": n_ev,
         "n_events_selected_cc_minerva": int(np.sum(in_kin)),
+        "enu_max_gev": float(np.max(enu)) if n_ev > 0 else 0.0,
+        "enu_frac_gt_30gev": float(np.mean(enu > 30.0)) if n_ev > 0 else 0.0,
+        "preparegenie_raw_inclusive_xsec_cm2": raw_inclusive_xsec,
+        "exact_xml_norm_scale_applied": xsec_norm_ratio,
         "inclusive_xsec_cm2_per_nucleon": inclusive_xsec,
         "selected_cc_xsec_cm2_per_nucleon": selected_cc_xsec,
         "selected_cc_xsec_err": float(math.sqrt(float(np.sum(x_sel * x_sel)))),
@@ -469,10 +577,11 @@ def run_one_generator_target(
     base_out_dir: Path,
     seed: int,
     run_nuiscomp: bool,
+    spline_cache_dir: Optional[Path] = None,
     image: str = DEFAULT_IMAGE,
     timeout_s: int = 3600,
 ) -> Dict[str, Any]:
-    """Run one (generator, nuclear target) job inside Docker; resume cleanly if already generated."""
+    """Run one (generator, nuclear target) job inside Docker; resume cleanly if already generated at full 0-100 GeV."""
     t_spec = TARGET_SPECS[target_key]
     flux_hist = str(t_spec["flux_hist"])
     job_dir = base_out_dir / target_key / model_id
@@ -480,7 +589,7 @@ def run_one_generator_target(
     flat_host = job_dir / f"{model_id}_{target_key}_flat.root"
     nuiscomp_host = job_dir / f"{model_id}_{target_key}_nuiscomp.root"
 
-    # Resume check
+    # Resume check: verify both event count AND full 0-100 GeV energy coverage (max Enu > 30.5 GeV!)
     already_ok = False
     if flat_host.is_file() and flat_host.stat().st_size > 10000:
         try:
@@ -489,12 +598,15 @@ def run_one_generator_target(
             with uproot.open(str(flat_host)) as rf:
                 ft_obj: Any = rf["FlatTree_VARS"] if "FlatTree_VARS" in rf else None
                 if ft_obj is not None and int(ft_obj.num_entries) >= int(n_events * 0.95):
-                    already_ok = True
+                    enu_chk = np.asarray(ft_obj["Enu_true"].array(library="np"), dtype=np.float64)
+                    if enu_chk.size > 0 and float(np.max(enu_chk)) > 30.5:
+                        already_ok = True
         except Exception:
             already_ok = False
 
     t0 = time.time()
     flux_rebinned = False
+    neut_model_note: Optional[str] = None
     if not already_ok:
         flux_in_c = f"/flux/{flux_file.name}"
         prep_c = f"/out/{model_id}_{target_key}_prepared.root"
@@ -506,20 +618,16 @@ def run_one_generator_target(
             nuis_prefix = "GENIE"
             spline_c = f"/opt/genie_xsec/3_04_00/{tune}/gxspl-min.xml.gz"
             g_tgt = str(t_spec["genie_spec"])
-            raw_host = job_dir / f"{model_id}_{target_key}_raw.ghep.root"
-            gen_lines = []
-            if not (raw_host.is_file() and raw_host.stat().st_size > 1_000_000):
-                gen_lines.append(
-                    f"gevgen -n {int(n_events)} -p 14 -t '{g_tgt}' "
-                    f"-e 0.0,30.0 -f '{flux_in_c},{flux_hist}' "
-                    f"--seed {int(seed)} --tune '{tune}' --cross-sections '{spline_c}' "
-                    f"-o /out/{model_id}_{target_key}_raw.ghep.root"
-                )
-            gen_lines.extend([
+            gen_lines = [
+                f"rm -f /out/{model_id}_{target_key}_raw.ghep.root '{prep_c}' '{flat_c}' '{nuiscomp_c}'",
+                f"gevgen -n {int(n_events)} -p 14 -t '{g_tgt}' "
+                f"-e 0.0,100.0 -f '{flux_in_c},{flux_hist}' "
+                f"--seed {int(seed)} --tune '{tune}' --cross-sections '{spline_c}' "
+                f"-o /out/{model_id}_{target_key}_raw.ghep.root",
                 f"PrepareGENIE -i /out/{model_id}_{target_key}_raw.ghep.root "
                 f"-f '{flux_in_c},{flux_hist}' -t '{g_tgt}' -o '{prep_c}'",
                 f"rm -f /out/{model_id}_{target_key}_raw.ghep.root",
-            ])
+            ]
         elif model_id == "NuWro_21_09":
             nuis_prefix = "NuWro"
             u_flux = job_dir / f"{model_id}_{target_key}_uflux.root"
@@ -534,8 +642,12 @@ def run_one_generator_target(
             u_flux = job_dir / f"{model_id}_{target_key}_uflux.root"
             rebin_flux_to_uniform(flux_file, u_flux, flux_hist=flux_hist, step_gev=0.1)
             flux_rebinned = True
+            # NEUT 5 LFG (MDLQE=1) does not ship a Pb208 spectral table; use NEUT's documented RFG mode (--MDLQE 2) on Pb
+            extra_neut = " --MDLQE 2" if target_key == "Pb" else ""
+            if target_key == "Pb":
+                neut_model_note = "NEUT 5 RFG (--MDLQE 2) for Pb208 (LFG table absent in NEUT 5)"
             gen_lines = [
-                f"nuis gen NEUT -n {int(n_events)} -P numu -t {t_spec['neut_target']} "
+                f"nuis gen NEUT -n {int(n_events)} -P numu -t {t_spec['neut_target']}{extra_neut} "
                 f"-f '/out/{u_flux.name},{flux_hist}' -o '{prep_c}'",
             ]
 
@@ -589,15 +701,31 @@ def run_one_generator_target(
             }
         print(f"[DONE] {model_id} on {target_key} in {time.time() - t0:.1f}s", flush=True)
     else:
-        print(f"[CACHE] {model_id} on {target_key} already generated -> {flat_host}", flush=True)
+        print(f"[CACHE] {model_id} on {target_key} already generated (0-100 GeV) -> {flat_host}", flush=True)
+        if model_id == "NEUT_5" and target_key == "Pb":
+            neut_model_note = "NEUT 5 RFG (--MDLQE 2) for Pb208 (LFG table absent in NEUT 5)"
 
-    metrics = extract_flattree_metrics(flat_host)
+    exact_xml_xsec: Optional[float] = None
+    if model_id in GENIE_TUNES and spline_cache_dir is not None:
+        spl_local = spline_cache_dir / f"gxspl_{GENIE_TUNES[model_id]}.xml.gz"
+        if spl_local.is_file():
+            exact_xml_xsec = compute_exact_genie_xml_flux_avg_xsec(
+                spl_local,
+                flux_file,
+                target_key=target_key,
+                e_max_gev=100.0,
+            )
+
+    metrics = extract_flattree_metrics(flat_host, exact_total_xsec_cm2=exact_xml_xsec)
     return {
         "ok": True,
         "model_id": model_id,
         "target": target_key,
         "target_label": t_spec["label"],
         "flux_hist": flux_hist,
+        "energy_range_gev": [0.0, 100.0],
+        "exact_xml_spline_normalization": exact_xml_xsec is not None,
+        "model_note": neut_model_note,
         "flux_rebinned_uniform": flux_rebinned or (model_id in ("NuWro_21_09", "NEUT_5")),
         "n_events_requested": int(n_events),
         "elapsed_sec": round(time.time() - t0, 2),
@@ -617,14 +745,15 @@ def main() -> int:
     args = parser.parse_args()
 
     args.out_dir.mkdir(parents=True, exist_ok=True)
-    print("[STEP 1] Inspecting acdso-nuisance-gen:latest provenance & GENIE spline nuclei...", flush=True)
-    insp = inspect_container_and_splines(args.image)
+    spline_cache_dir = args.out_dir / "genie_splines"
+    print("[STEP 1] Inspecting acdso-nuisance-gen:latest provenance & caching GENIE 3 XML splines...", flush=True)
+    insp = inspect_container_and_splines(args.image, spline_cache_dir=spline_cache_dir)
     splines_map: Dict[str, Set[str]] = {k: set(v) for k, v in (insp.get("genie_spline_targets") or {}).items()}
     for tune, pdgs in sorted(splines_map.items()):
         print(f"  GENIE spline {tune}: {len(pdgs)} nuclei -> {sorted(pdgs)[:15]}", flush=True)
 
-    # Step 2: Run all 5 generators on CH at high statistics (100,000 events each) in parallel!
-    print(f"[STEP 2] Running all 5 CH generators at N={args.n_events_ch:,} in parallel (workers={args.workers})...", flush=True)
+    # Step 2: Run all 5 generators on CH at high statistics (100,000 events each, full 0-100 GeV!) in parallel!
+    print(f"[STEP 2] Running all 5 CH generators at N={args.n_events_ch:,} (0-100 GeV) in parallel (workers={args.workers})...", flush=True)
     ch_results: Dict[str, Any] = {}
     with concurrent.futures.ThreadPoolExecutor(max_workers=min(int(args.workers), len(GENERATORS))) as ex:
         futs = {
@@ -637,6 +766,7 @@ def main() -> int:
                 base_out_dir=args.out_dir,
                 seed=2026100 + idx * 17,
                 run_nuiscomp=True,
+                spline_cache_dir=spline_cache_dir,
                 image=args.image,
             ): g
             for idx, g in enumerate(GENERATORS)
@@ -682,6 +812,7 @@ def main() -> int:
                 base_out_dir=args.out_dir,
                 seed=sd,
                 run_nuiscomp=False,
+                spline_cache_dir=spline_cache_dir,
                 image=args.image,
             ): (g, tgt)
             for (g, tgt, sd) in target_jobs

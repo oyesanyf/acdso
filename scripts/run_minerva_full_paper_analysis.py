@@ -55,7 +55,7 @@ from acdso.physics.minerva_final import (  # noqa: E402
 from acdso.physics.minerva_full_paper import (  # noqa: E402
     DEFAULT_HADRON_REINT_FRAC_SHIFT,
     compute_absolute_nuclear_target_xsecs,
-    compute_analytic_hadron_reinteraction_weights,
+    compute_unitarity_hadron_reinteraction_shifts,
     export_hepdata_release,
     extract_mnvtune_v1_weights_from_chunk,
     run_live_root6_mat_docker_parity,
@@ -66,6 +66,7 @@ from acdso.physics.minerva_full_paper import (  # noqa: E402
 from acdso.physics.minerva_phase2 import (  # noqa: E402
     DEFAULT_PROTON_KE_MIN_MEV,
     DEFAULT_TRACKER_CH_N_NUCLEONS,
+    PHASE2_OBSERVABLE_BINS,
     _evaluate_truth_signal_chunk,
     _get_chunk_fields,
     _sanitize_json,
@@ -78,6 +79,7 @@ from acdso.physics.minerva_phase2 import (  # noqa: E402
 from acdso.physics.unfolding import (  # noqa: E402
     MINERVA_PT_EDGES,
     MultiplicityGridSpec,
+    unfold_dagostini,
     unfold_wiener_svd,
 )
 
@@ -151,22 +153,16 @@ def compute_mnvtune_v1_and_reinteraction_pass(
     data_pot: float,
     integrated_flux_cm2: float,
     proton_ke_min_mev: float = DEFAULT_PROTON_KE_MIN_MEV,
+    pion_ke_min_mev: float = 150.0,
     proton_score_cut: float = 0.23,
     reint_delta: float = DEFAULT_HADRON_REINT_FRAC_SHIFT,
     step_size: str = "50 MB",
     entry_stop_mc: Optional[int] = None,
 ) -> Dict[str, Any]:
-    """Single O(1)-RAM MC pass computing MnvTune v1 spectra + +/-10% analytic hadron reinteraction shifts."""
+    """Single O(1)-RAM MC pass computing MnvTune v1 spectra (all 6 observables + 24/18c) + unitarity-conserving +/-10% hadron reinteraction."""
     pt_edges = np.asarray(MINERVA_PT_EDGES, dtype=np.float64)
     pt_widths = np.diff(pt_edges)
     spec24 = MultiplicityGridSpec.minerva_default(multiplicity_name="N_p")
-    spec18 = MultiplicityGridSpec(
-        kinematic_edges=spec24.kinematic_edges,
-        max_multiplicity=2,
-        kinematic_name=spec24.kinematic_name,
-        kinematic_unit=spec24.kinematic_unit,
-        multiplicity_name="N_p",
-    )
 
     reco_b: Tuple[str, ...] = (
         "vtx",
@@ -190,9 +186,15 @@ def compute_mnvtune_v1_and_reinteraction_pass(
         "MasterAnaDev_proton_score1",
         "MasterAnaDev_proton_theta",
         "MasterAnaDev_proton_theta_fromdEdx",
+        "MasterAnaDev_proton_Px_fromdEdx",
+        "MasterAnaDev_proton_Py_fromdEdx",
+        "MasterAnaDev_proton_Pz_fromdEdx",
         "MasterAnaDev_sec_protons_T_fromdEdx",
         "MasterAnaDev_sec_protons_proton_scores1",
         "MasterAnaDev_sec_protons_theta_fromdEdx",
+        "MasterAnaDev_sec_protons_Px_fromdEdx",
+        "MasterAnaDev_sec_protons_Py_fromdEdx",
+        "MasterAnaDev_sec_protons_Pz_fromdEdx",
         "MasterAnaDev_pion_T",
         "MasterAnaDev_pion_theta",
         "n_anchored_long_trk_prongs",
@@ -254,7 +256,6 @@ def compute_mnvtune_v1_and_reinteraction_pass(
             is_sig, true_pt, w_cv = _evaluate_truth_signal_chunk(tc, region="tracker_ch")
             if not bool(np.any(is_sig)):
                 continue
-            # Minimal kin dict for extract_mnvtune_v1_weights_from_chunk
             kin_t = {
                 "p_t_gev": true_pt,
                 "q2_gev2": np.zeros_like(true_pt),
@@ -269,7 +270,7 @@ def compute_mnvtune_v1_and_reinteraction_pass(
             tr_pt_rpa_only += np.histogram(pt_s, bins=pt_edges, weights=w_s * mw["w_rpa"][is_sig])[0]
             tr_pt_2p2h_only += np.histogram(pt_s, bins=pt_edges, weights=w_s * mw["w_2p2h"][is_sig])[0]
 
-    # Reco-level MnvTune v1 folded 24-cell / 18-cell spectra + +/-10% analytic hadron reinteraction shifts
+    # Reco-level MnvTune v1 folded 24-cell / 18-cell spectra + unitarity-conserving +/-10% hadron reinteraction
     np24_cv = np.zeros(24, dtype=np.float64)
     np24_mnv = np.zeros(24, dtype=np.float64)
     np24_reint_dn = np.zeros(24, dtype=np.float64)
@@ -280,9 +281,21 @@ def compute_mnvtune_v1_and_reinteraction_pass(
     nch24_reint_dn = np.zeros(24, dtype=np.float64)
     nch24_reint_up = np.zeros(24, dtype=np.float64)
 
-    reco_enu_edges = np.asarray((0.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 10.0, 12.0, 15.0, 20.0, 30.0), dtype=np.float64)
-    enu_base = np.zeros(len(reco_enu_edges) - 1, dtype=np.float64)
-    enu_mnv = np.zeros(len(reco_enu_edges) - 1, dtype=np.float64)
+    # All 6 inclusive observables for MnvTune v1 (matching PHASE2_OBSERVABLE_BINS)
+    obs_kin_map: Dict[str, str] = {
+        "enu_reco": "e_nu_reco_gev",
+        "muon_pt": "p_t_gev",
+        "muon_pz": "p_z_gev",
+        "muon_theta": "theta_mu_deg",
+        "w_exp": "w_exp_gev",
+        "recoil_e": "e_recoil_gev",
+    }
+    obs_edges_map: Dict[str, np.ndarray[Any, Any]] = {
+        k: np.asarray(PHASE2_OBSERVABLE_BINS[k], dtype=np.float64) for k in obs_kin_map
+    }
+    obs_base: Dict[str, np.ndarray[Any, Any]] = {k: np.zeros(len(e) - 1, dtype=np.float64) for k, e in obs_edges_map.items()}
+    obs_mnv: Dict[str, np.ndarray[Any, Any]] = {k: np.zeros(len(e) - 1, dtype=np.float64) for k, e in obs_edges_map.items()}
+
     mean_w_rpa_num = 0.0
     mean_w_2p2h_num = 0.0
     mean_w_nonres_num = 0.0
@@ -302,58 +315,84 @@ def compute_mnvtune_v1_and_reinteraction_pass(
 
         wt = np.asarray(kin["base_weight"], dtype=np.float64)
         mw = extract_mnvtune_v1_weights_from_chunk(rc, kin)
-        enu_s = kin["e_nu_reco_gev"][sel]
-        ok_e = np.isfinite(enu_s)
-        if bool(np.any(ok_e)):
-            enu_base += np.histogram(enu_s[ok_e], bins=reco_enu_edges, weights=wt[sel][ok_e])[0]
-            enu_mnv += np.histogram(enu_s[ok_e], bins=reco_enu_edges, weights=(wt * mw["w_total"])[sel][ok_e])[0]
+        wt_sel = wt[sel]
+        wt_mnv_sel = (wt * mw["w_total"])[sel]
+        for obs_k, kin_k in obs_kin_map.items():
+            vals_s = np.asarray(kin[kin_k][sel], dtype=np.float64)
+            ok_v = np.isfinite(vals_s)
+            if bool(np.any(ok_v)):
+                obs_base[obs_k] += np.histogram(vals_s[ok_v], bins=obs_edges_map[obs_k], weights=wt_sel[ok_v])[0]
+                obs_mnv[obs_k] += np.histogram(vals_s[ok_v], bins=obs_edges_map[obs_k], weights=wt_mnv_sel[ok_v])[0]
 
-        mean_w_rpa_num += float(np.sum(wt[sel] * mw["w_rpa"][sel]))
-        mean_w_2p2h_num += float(np.sum(wt[sel] * mw["w_2p2h"][sel]))
-        mean_w_nonres_num += float(np.sum(wt[sel] * mw["w_nonres1pi"][sel]))
-        mean_w_tot_num += float(np.sum(wt[sel] * mw["w_total"][sel]))
-        mean_w_den += float(np.sum(wt[sel]))
+        mean_w_rpa_num += float(np.sum(wt_sel * mw["w_rpa"][sel]))
+        mean_w_2p2h_num += float(np.sum(wt_sel * mw["w_2p2h"][sel]))
+        mean_w_nonres_num += float(np.sum(wt_sel * mw["w_nonres1pi"][sel]))
+        mean_w_tot_num += float(np.sum(wt_mnv_sel))
+        mean_w_den += float(np.sum(wt_sel))
 
         if not bool(np.any(sig_sel)):
             continue
         rtrk = extract_reco_tracks_masteranadev(
             rc,
             proton_ke_min_mev=proton_ke_min_mev,
+            pion_ke_min_mev=pion_ke_min_mev,
             proton_score_cut=proton_score_cut,
             event_mask=sig_sel,
+            return_vectors=True,
         )
-        thad = extract_truth_hadrons(rc, proton_ke_min_mev=proton_ke_min_mev, event_mask=sig_sel)
-        w_re_dn, w_re_up = compute_analytic_hadron_reinteraction_weights(
-            thad["part_event_idx"],
-            thad["part_ke_mev"],
-            thad["part_is_proton"],
-            thad["part_is_pion"],
-            n_ev,
-            delta_sigma_inel=reint_delta,
+
+        # Unitarity-conserving track-survival migration (conserves sum_N Y_N(p_T) identically!)
+        c_np_cv, c_np_dn, c_np_up = compute_unitarity_hadron_reinteraction_shifts(
+            prong_event_idx=rtrk["prong_event_idx"],
+            prong_ke_mev=rtrk["prong_ke_mev"],
+            prong_proton_score=rtrk["prong_proton_score"],
+            n_reco_mult=rtrk["n_reco_protons"],
+            reco_pt_gev=kin["p_t_gev"],
+            event_weights=wt,
+            event_mask=sig_sel,
+            grid=spec24,
+            channel="N_p",
             proton_ke_min_mev=proton_ke_min_mev,
+            pion_ke_min_mev=pion_ke_min_mev,
+            proton_score_cut=proton_score_cut,
+            delta_sigma_inel=reint_delta,
         )
+        np24_cv += c_np_cv
+        np24_reint_dn += c_np_dn
+        np24_reint_up += c_np_up
+
+        c_nch_cv, c_nch_dn, c_nch_up = compute_unitarity_hadron_reinteraction_shifts(
+            prong_event_idx=rtrk["prong_event_idx"],
+            prong_ke_mev=rtrk["prong_ke_mev"],
+            prong_proton_score=rtrk["prong_proton_score"],
+            n_reco_mult=rtrk["n_reco_charged_hadrons"],
+            reco_pt_gev=kin["p_t_gev"],
+            event_weights=wt,
+            event_mask=sig_sel,
+            grid=spec24,
+            channel="N_ch",
+            proton_ke_min_mev=proton_ke_min_mev,
+            pion_ke_min_mev=pion_ke_min_mev,
+            proton_score_cut=proton_score_cut,
+            delta_sigma_inel=reint_delta,
+        )
+        nch24_cv += c_nch_cv
+        nch24_reint_dn += c_nch_dn
+        nch24_reint_up += c_nch_up
 
         pt_s = kin["p_t_gev"][sig_sel]
         wt_s = wt[sig_sel]
         mnv_s = mw["w_total"][sig_sel]
-        rdn_s = w_re_dn[sig_sel]
-        rup_s = w_re_up[sig_sel]
 
         c_np = spec24.cell_index(rtrk["n_reco_protons"][sig_sel], pt_s)
         v_np = c_np >= 0
         if bool(np.any(v_np)):
-            np.add.at(np24_cv, c_np[v_np], wt_s[v_np])
             np.add.at(np24_mnv, c_np[v_np], wt_s[v_np] * mnv_s[v_np])
-            np.add.at(np24_reint_dn, c_np[v_np], wt_s[v_np] * rdn_s[v_np])
-            np.add.at(np24_reint_up, c_np[v_np], wt_s[v_np] * rup_s[v_np])
 
         c_nch = spec24.cell_index(rtrk["n_reco_charged_hadrons"][sig_sel], pt_s)
         v_nch = c_nch >= 0
         if bool(np.any(v_nch)):
-            np.add.at(nch24_cv, c_nch[v_nch], wt_s[v_nch])
             np.add.at(nch24_mnv, c_nch[v_nch], wt_s[v_nch] * mnv_s[v_nch])
-            np.add.at(nch24_reint_dn, c_nch[v_nch], wt_s[v_nch] * rdn_s[v_nch])
-            np.add.at(nch24_reint_up, c_nch[v_nch], wt_s[v_nch] * rup_s[v_nch])
 
     exposure_mc = float(integrated_flux_cm2) * float(DEFAULT_TRACKER_CH_N_NUCLEONS) * mc_pot
     xsec_pt_base = tr_pt_base / np.maximum(pt_widths * exposure_mc, 1e-100)
@@ -383,7 +422,7 @@ def compute_mnvtune_v1_and_reinteraction_pass(
             "components": [
                 "Valencia low-Q^2 RPA nuclear screening on CCQE (Z > 1; PRD 101, 092001 / arXiv:1705.02932)",
                 "MINERvA low-recoil 2p2h Gaussian enhancement in (q0, q3) (PRL 116, 071802 / PRD 101, 092001)",
-                "Non-resonant single-pion Rvn1pi suppression (0.43x via real tuple truth_genie_wgt_Rvn1pi; EPJC 76, 474)",
+                "Non-resonant single-pion Rvn1pi suppression (0.43x restricted to W < 1.7 GeV via real tuple truth_genie_wgt_Rvn1pi; EPJC 76, 474)",
             ],
             "mean_weights_on_selected_mc": {
                 "w_rpa": float(mean_w_rpa_num / max(mean_w_den, 1.0)),
@@ -392,12 +431,17 @@ def compute_mnvtune_v1_and_reinteraction_pass(
                 "w_total": float(mean_w_tot_num / max(mean_w_den, 1.0)),
             },
         },
+        "reinteraction_model": "unitarity_conserving_track_migration_N_to_Nm1",
+        "pion_ke_min_mev_used": float(pion_ke_min_mev),
         "gate1_truth_dsigma_dpt_base": xsec_pt_base.tolist(),
         "gate1_truth_dsigma_dpt_mnvtune_v1": xsec_pt_mnv.tolist(),
         "gate1_truth_dsigma_dpt_rpa_only": xsec_pt_rpa.tolist(),
         "gate1_truth_dsigma_dpt_2p2h_only": xsec_pt_2p2h.tolist(),
-        "enu_reco_mc_base_pot": (enu_base * ps).tolist(),
-        "enu_reco_mc_mnvtune_pot": (enu_mnv * ps).tolist(),
+        "enu_reco_mc_base_pot": (obs_base["enu_reco"] * ps).tolist(),
+        "enu_reco_mc_mnvtune_pot": (obs_mnv["enu_reco"] * ps).tolist(),
+        "inclusive_observables_mnvtune_pot": {k: (arr * ps).tolist() for k, arr in obs_mnv.items()},
+        "folded_np_24_cv_pot": (np24_cv * ps).tolist(),
+        "folded_nch_24_cv_pot": (nch24_cv * ps).tolist(),
         "folded_np_24_mnvtune_pot": (np24_mnv * ps).tolist(),
         "folded_np_18_mnvtune_pot": _merge24_to_18(np24_mnv * ps).tolist(),
         "folded_nch_24_mnvtune_pot": (nch24_mnv * ps).tolist(),
@@ -550,6 +594,7 @@ def main() -> int:
     pot_scale = float(pot["pot_scale"])
     frz = core["frozen_selection_thresholds"]
     frozen_tp = float(frz["proton_ke_min_mev"])
+    frozen_tpi = float(frz["pion_ke_min_mev"])
     frozen_score = float(frz["proton_score_cut"])
     flux_info = load_constrained_me_flux(args.flux_path)
     phi_ch = float(flux_info["integrated_flux_cm2_per_pot"])
@@ -580,6 +625,7 @@ def main() -> int:
                 data_pot=data_pot,
                 integrated_flux_cm2=phi_ch,
                 proton_ke_min_mev=frozen_tp,
+                pion_ke_min_mev=frozen_tpi,
                 proton_score_cut=frozen_score,
                 reint_delta=DEFAULT_HADRON_REINT_FRAC_SHIFT,
                 step_size=args.step_size,
@@ -793,7 +839,15 @@ def main() -> int:
         multiplicity_name="N_p",
     )
     exposure_data = phi_ch * float(DEFAULT_TRACKER_CH_N_NUCLEONS) * data_pot
-    dd_merge_frac = float(merging_dd["data_driven_merging_frac_syst"])
+    dd_merge_frac_raw = float(merging_dd["data_driven_merging_frac_syst"])
+    small_angle_frac_2p = float(merging_dd["small_angle_lt30_data"]) / max(float(merging_dd["data_2p_total"]), 1.0)
+    # Effective merging fractional shift on all N >= 2 events = f(<30 deg) * syst(<30 / >=30)
+    eff_merge_frac_n2 = small_angle_frac_2p * dd_merge_frac_raw
+    # Pure correlated Michel calibration systematic (sigma(R_Michel,p) * MC mis-ID pi+ yield, no MC-stat double-counting)
+    r_mic_tot_err = float(mic_block.get("data_over_mc_proton_sel_michel_total_err") or 0.05)
+    mc_pip_contam_24 = np.asarray(mic_block.get("np_24cell_mc_true_pip_contam_pot") or np.zeros(24), dtype=np.float64)
+    mic_syst_shift_24 = r_mic_tot_err * mc_pip_contam_24
+    mic_block["np_24cell_michel_syst_shift"] = mic_syst_shift_24.tolist()
     mult_channels_out: Dict[str, Any] = {}
 
     for ch_key in ("N_p", "N_ch"):
@@ -831,22 +885,38 @@ def main() -> int:
         cov_reint24 = mnv_reint["cov_reint_np24"] if ch_key == "N_p" else mnv_reint["cov_reint_nch24"]
         cov_reint18 = mnv_reint["cov_reint_np18"] if ch_key == "N_p" else mnv_reint["cov_reint_nch18"]
 
-        # Data-driven 2-proton merging systematic applied cleanly to N >= 2 cells (cells 12..23 in 24-cell, 12..17 in 18-cell)
+        # Unitarity-conserving, small-angle-weighted 2-proton merging systematic (N >= 2 <-> N = 1)
         shift_m24 = np.zeros(24, dtype=np.float64)
-        shift_m24[12:24] = dd_merge_frac * np.maximum(sig24[12:24], 0.0)
+        shift_m24[12:24] = -eff_merge_frac_n2 * np.maximum(sig24[12:24], 0.0)
+        shift_m24[6:12] = -(shift_m24[12:18] + shift_m24[18:24])
         cov_merge24 = np.outer(shift_m24, shift_m24)
-        shift_m18 = np.zeros(18, dtype=np.float64)
-        shift_m18[12:18] = dd_merge_frac * np.maximum(sig18[12:18], 0.0)
+        shift_m18 = P18_proj @ shift_m24
         cov_merge18 = np.outer(shift_m18, shift_m18)
 
-        cov24_full = np.asarray(0.5 * ((cov24_base + cov_reint24 + cov_merge24) + (cov24_base + cov_reint24 + cov_merge24).T), dtype=np.float64)
-        cov18_full = np.asarray(0.5 * ((cov18_base + cov_reint18 + cov_merge18) + (cov18_base + cov_reint18 + cov_merge18).T), dtype=np.float64)
+        # Data-driven Michel pion mis-ID systematic (for N_p: conservative N -> N - 1 migration!)
+        shift_mic24 = np.zeros(24, dtype=np.float64)
+        if ch_key == "N_p" and mic_syst_shift_24.size == 24:
+            for mi in range(1, 4):
+                s_from = slice(mi * 6, (mi + 1) * 6)
+                s_to = slice((mi - 1) * 6, mi * 6)
+                delta_v = np.maximum(mic_syst_shift_24[s_from], 0.0)
+                shift_mic24[s_from] -= delta_v
+                shift_mic24[s_to] += delta_v
+        cov_mic24 = np.outer(shift_mic24, shift_mic24)
+        shift_mic18 = P18_proj @ shift_mic24
+        cov_mic18 = np.outer(shift_mic18, shift_mic18)
+
+        c24_sum = cov24_base + cov_reint24 + cov_merge24 + cov_mic24
+        c18_sum = cov18_base + cov_reint18 + cov_merge18 + cov_mic18
+        cov24_full = np.asarray(0.5 * (c24_sum + c24_sum.T), dtype=np.float64)
+        cov18_full = np.asarray(0.5 * (c18_sum + c18_sum.T), dtype=np.float64)
         tot24 = np.sqrt(np.maximum(np.diag(cov24_full), 0.0))
         syst24 = np.sqrt(np.maximum(tot24 ** 2 - stat24 ** 2, 0.0))
         tot18 = np.sqrt(np.maximum(np.diag(cov18_full), 0.0))
         syst18 = np.sqrt(np.maximum(tot18 ** 2 - stat18 ** 2, 0.0))
 
-        # Compute public Wiener-SVD A_C matrix (on MC prior for HEPData & regularized truth comparisons, never unblinding data)
+        # Compute public Wiener-SVD A_C matrix AND explicit Wiener-SVD vs Iterative D'Agostini MC closure cross-check
+        # (strictly on MC folded prior — never unblinding real Data!)
         eff24 = np.asarray(ch_core["efficiency_24"], dtype=np.float64)
         eff18 = np.asarray(ch_core["efficiency_18"], dtype=np.float64)
         mc_f24 = np.asarray(fs24["mc_folded_signal_pot_scaled"], dtype=np.float64)
@@ -857,6 +927,40 @@ def main() -> int:
         wsvd18 = unfold_wiener_svd(mc_f18, r18, signal_prior=mc_tr18, measured_cov=cov18_full, reg_order=2, grid=spec18)
         ac24 = wsvd24.smearing_matrix if wsvd24.smearing_matrix is not None else np.eye(24)
         ac18 = wsvd18.smearing_matrix if wsvd18.smearing_matrix is not None else np.eye(18)
+
+        # Iterative D'Agostini (4 iterations) MC closure cross-check against Wiener-SVD on BOTH 24c & 18c
+        dag24 = unfold_dagostini(r24 @ mc_tr24, r24, truth_prior=mc_tr24, n_iterations=4, measured_cov=cov24_full)
+        dag18 = unfold_dagostini(r18 @ mc_tr18, r18, truth_prior=mc_tr18, n_iterations=4, measured_cov=cov18_full)
+        wsvd24_exact = unfold_wiener_svd(r24 @ mc_tr24, r24, signal_prior=mc_tr24, measured_cov=cov24_full, reg_order=2, grid=spec24)
+        wsvd18_exact = unfold_wiener_svd(r18 @ mc_tr18, r18, signal_prior=mc_tr18, measured_cov=cov18_full, reg_order=2, grid=spec18)
+        unfolding_crosscheck = {
+            "grid_24": {
+                "wiener_svd_vs_AC_truth_max_rel_err": float(
+                    np.max(np.abs(wsvd24_exact.unfolded - (ac24 @ mc_tr24)) / np.maximum(np.abs(ac24 @ mc_tr24), 1.0))
+                ),
+                "wiener_svd_ac_mean_diag": float(np.mean(np.diag(ac24))),
+                "wiener_svd_ac_min_diag": float(np.min(np.diag(ac24))),
+                "dagostini_4iter_vs_truth_max_rel_err": float(
+                    np.max(np.abs(dag24.unfolded - mc_tr24) / np.maximum(np.abs(mc_tr24), 1.0))
+                ),
+                "wiener_svd_mean_rel_unc": float(np.mean(wsvd24.std / np.maximum(np.abs(wsvd24.unfolded), 1.0))),
+                "dagostini_4iter_mean_rel_unc": float(np.mean(dag24.std / np.maximum(np.abs(dag24.unfolded), 1.0))),
+                "condition_number": float(wsvd24.condition_number) if math.isfinite(float(wsvd24.condition_number)) else None,
+            },
+            "grid_18": {
+                "wiener_svd_vs_AC_truth_max_rel_err": float(
+                    np.max(np.abs(wsvd18_exact.unfolded - (ac18 @ mc_tr18)) / np.maximum(np.abs(ac18 @ mc_tr18), 1.0))
+                ),
+                "wiener_svd_ac_mean_diag": float(np.mean(np.diag(ac18))),
+                "wiener_svd_ac_min_diag": float(np.min(np.diag(ac18))),
+                "dagostini_4iter_vs_truth_max_rel_err": float(
+                    np.max(np.abs(dag18.unfolded - mc_tr18) / np.maximum(np.abs(mc_tr18), 1.0))
+                ),
+                "wiener_svd_mean_rel_unc": float(np.mean(wsvd18.std / np.maximum(np.abs(wsvd18.unfolded), 1.0))),
+                "dagostini_4iter_mean_rel_unc": float(np.mean(dag18.std / np.maximum(np.abs(dag18.unfolded), 1.0))),
+                "condition_number": float(wsvd18.condition_number) if math.isfinite(float(wsvd18.condition_number)) else None,
+            },
+        }
 
         # Forward-fold all 7 models through real GEANT4 R24 and R18!
         ff_models_24: Dict[str, np.ndarray[Any, Any]] = {
@@ -906,6 +1010,7 @@ def main() -> int:
         safe_sig = np.maximum(np.abs(sig24), 1.0)
         reint_frac = np.sqrt(np.maximum(np.diag(cov_reint24), 0.0)) / safe_sig
         merge_frac = np.sqrt(np.maximum(np.diag(cov_merge24), 0.0)) / safe_sig
+        mic_frac = np.sqrt(np.maximum(np.diag(cov_mic24), 0.0)) / safe_sig
         tot_frac = tot24 / safe_sig
         src_sum["hadron_reinteraction_analytic"] = {
             "rms_frac_err": float(np.sqrt(np.mean(reint_frac ** 2))),
@@ -914,6 +1019,10 @@ def main() -> int:
         src_sum["tracking_merging_data_driven"] = {
             "rms_frac_err": float(np.sqrt(np.mean(merge_frac ** 2))),
             "max_frac_err": float(np.max(merge_frac)),
+        }
+        src_sum["michel_pion_misid_data_driven"] = {
+            "rms_frac_err": float(np.sqrt(np.mean(mic_frac ** 2))),
+            "max_frac_err": float(np.max(mic_frac)),
         }
         src_sum["total_augmented"] = {
             "rms_frac_err": float(np.sqrt(np.mean(tot_frac ** 2))),
@@ -925,6 +1034,7 @@ def main() -> int:
             "is_unblinded": ch_core["is_unblinded"],
             "fail_closed_verification": ch_core.get("fail_closed_verification"),
             "gate2_verdict": ch_core["gate2_verdict"],
+            "unfolding_method_crosscheck": unfolding_crosscheck,
             "efficiency_24": ch_core["efficiency_24"],
             "efficiency_18": ch_core["efficiency_18"],
             "response_matrix_24x24": r24.tolist(),
@@ -952,33 +1062,41 @@ def main() -> int:
             },
         }
 
-    # Assemble Higher-Resonance 1.4 <= W_exp < 1.8 GeV cross section & 7-model comparison
+    # Assemble Higher-Resonance 1.4 <= W_true < 1.8 GeV cross section & 7-model comparison
+    # (properly subtracting out-of-window W_true < 1.4 and sideband-scaled alpha_high_W * W_true >= 1.8 feed-in!)
     hr_raw = hw_block["higher_res_w14_18"]
-    hr_pt_data = np.asarray(hr_raw["data_by_pt"], dtype=np.float64)
+    hr_pt_raw_data = np.asarray(hr_raw["data_by_pt"], dtype=np.float64)
+    hr_pt_net_data = np.asarray(hr_raw["data_sig_net_by_pt"], dtype=np.float64)
+    hr_pt_bkg_err = np.asarray(hr_raw["bkg_out_err_by_pt"], dtype=np.float64)
     hr_pt_eff = np.asarray(hr_raw["eff_by_pt"], dtype=np.float64)
     hr_w_edges = np.asarray(hr_raw["w_edges_gev"], dtype=np.float64)
     hr_w_widths = np.diff(hr_w_edges)
-    hr_w_data = np.asarray(hr_raw["data_by_w"], dtype=np.float64)
+    hr_w_raw_data = np.asarray(hr_raw["data_by_w"], dtype=np.float64)
+    hr_w_net_data = np.asarray(hr_raw["data_sig_net_by_w"], dtype=np.float64)
+    hr_w_bkg_err = np.asarray(hr_raw["bkg_out_err_by_w"], dtype=np.float64)
     hr_w_eff = np.asarray(hr_raw["eff_by_w"], dtype=np.float64)
 
-    hr_ds_dpt = hr_pt_data / np.maximum(hr_pt_eff * pt_widths * exposure_data, 1e-100)
+    hr_denom_pt = np.maximum(hr_pt_eff * pt_widths * exposure_data, 1e-100)
+    hr_denom_w = np.maximum(hr_w_eff * hr_w_widths * exposure_data, 1e-100)
+    hr_ds_dpt = hr_pt_net_data / hr_denom_pt
     hr_syst_f = math.hypot(CONSTRAINED_ME_FLUX_FRAC_ERR, TARGET_MASS_FRAC_ERR, 0.045)
     hr_ds_dpt_err = np.sqrt(
-        (np.sqrt(np.maximum(hr_pt_data, 1.0)) / np.maximum(hr_pt_eff * pt_widths * exposure_data, 1e-100)) ** 2
+        (np.sqrt(np.maximum(hr_pt_raw_data, 1.0) + hr_pt_bkg_err ** 2) / hr_denom_pt) ** 2
         + (hr_syst_f * hr_ds_dpt) ** 2
     )
-    hr_ds_dw = hr_w_data / np.maximum(hr_w_eff * hr_w_widths * exposure_data, 1e-100)
+    hr_ds_dw = hr_w_net_data / hr_denom_w
     hr_ds_dw_err = np.sqrt(
-        (np.sqrt(np.maximum(hr_w_data, 1.0)) / np.maximum(hr_w_eff * hr_w_widths * exposure_data, 1e-100)) ** 2
+        (np.sqrt(np.maximum(hr_w_raw_data, 1.0) + hr_w_bkg_err ** 2) / hr_denom_w) ** 2
         + (hr_syst_f * hr_ds_dw) ** 2
     )
+    # Exact Truth-tree GENIE 2.12 base & MnvTune v1 cross sections in 1.4 <= W_true < 1.8 GeV (exact MC closure!)
     hr_models_pt: Dict[str, List[float]] = {
-        "GENIE_2_12_6_base": (np.asarray(hr_raw["mc_base_by_pt_pot"], dtype=np.float64) / np.maximum(hr_pt_eff * pt_widths * exposure_data, 1e-100)).tolist(),
-        "GENIE_2_12_6_MnvTune_v1_reweighted": (np.asarray(hr_raw["mc_mnvtune_by_pt_pot"], dtype=np.float64) / np.maximum(hr_pt_eff * pt_widths * exposure_data, 1e-100)).tolist(),
+        "GENIE_2_12_6_base": (np.asarray(hr_raw["mc_truth_base_by_pt_pot"], dtype=np.float64) / np.maximum(pt_widths * exposure_data, 1e-100)).tolist(),
+        "GENIE_2_12_6_MnvTune_v1_reweighted": (np.asarray(hr_raw["mc_truth_mnvtune_by_pt_pot"], dtype=np.float64) / np.maximum(pt_widths * exposure_data, 1e-100)).tolist(),
     }
     hr_models_w: Dict[str, List[float]] = {
-        "GENIE_2_12_6_base": (np.asarray(hr_raw["mc_base_by_w_pot"], dtype=np.float64) / np.maximum(hr_w_eff * hr_w_widths * exposure_data, 1e-100)).tolist(),
-        "GENIE_2_12_6_MnvTune_v1_reweighted": (np.asarray(hr_raw["mc_mnvtune_by_w_pot"], dtype=np.float64) / np.maximum(hr_w_eff * hr_w_widths * exposure_data, 1e-100)).tolist(),
+        "GENIE_2_12_6_base": (np.asarray(hr_raw["mc_truth_base_by_w_pot"], dtype=np.float64) / np.maximum(hr_w_widths * exposure_data, 1e-100)).tolist(),
+        "GENIE_2_12_6_MnvTune_v1_reweighted": (np.asarray(hr_raw["mc_truth_mnvtune_by_w_pot"], dtype=np.float64) / np.maximum(hr_w_widths * exposure_data, 1e-100)).tolist(),
     }
     for gname in ("GENIE_3_AR23", "GENIE_3_G18_10a", "GENIE_3_G21_11a", "NuWro_21_09", "NEUT_5"):
         grec = ch_gens.get(gname)
@@ -988,6 +1106,15 @@ def main() -> int:
                 hr_models_pt[gname] = [float(v) for v in hr_g["dsigma_dpt"]]
             if hr_g.get("dsigma_dw"):
                 hr_models_w[gname] = [float(v) for v in hr_g["dsigma_dw"]]
+
+    # Populate MnvTune v1 across all 6 inclusive observables
+    obs_with_mnv: Dict[str, Any] = {}
+    mnv_obs_map = mnv_reint.get("inclusive_observables_mnvtune_pot") or {}
+    for ok_k, ok_v in (core["gate1"]["observables"] or {}).items():
+        rec_copy = dict(ok_v)
+        if ok_k in mnv_obs_map and len(mnv_obs_map[ok_k]) == len(rec_copy.get("mc_base_pot_scaled") or []):
+            rec_copy["mc_mnvtune_v1_pot_scaled"] = mnv_obs_map[ok_k]
+        obs_with_mnv[ok_k] = rec_copy
 
     # Published ME NukeCC1pip_CH_ptmu comparison against all 5 live NUISANCE generators
     nukecc1pip_comp: Dict[str, Any] = {}
@@ -1058,13 +1185,17 @@ def main() -> int:
             "model_predictions_dsigma_dpt": g1_models,
             "chi2_by_model": g1_chi2_by_model,
             "gate1_8bin_verdict": g1_ref.get("gate1_verdict"),
-            "observables": core["gate1"]["observables"],
+            "observables": obs_with_mnv,
             "enu_reco_mc_mnvtune_pot": mnv_reint["enu_reco_mc_mnvtune_pot"],
             "exclusive_1pip_crosscheck": g1_ref.get("exclusive_1pip_crosscheck"),
         },
         "efficiency_pid_and_merging": {
             **core["efficiency_pid_and_merging"],
-            "data_driven_two_proton_merging_control": merging_dd,
+            "data_driven_two_proton_merging_control": {
+                **merging_dd,
+                "small_angle_lt30_fraction": small_angle_frac_2p,
+                "effective_n2_merging_frac_syst": eff_merge_frac_n2,
+            },
             "proton_threshold_sensitivity": tp_sens,
         },
         "michel_pion_misid_calibration": mic_block,

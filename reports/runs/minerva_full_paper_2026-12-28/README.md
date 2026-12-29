@@ -7,7 +7,7 @@
 - **Compiled APS REVTeX 4.2 Paper (PDF):** [https://github.com/oyesanyf/acdso/blob/main/paper/minerva_multiplicity_paper.pdf](https://github.com/oyesanyf/acdso/blob/main/paper/minerva_multiplicity_paper.pdf)
 - **GitHub Full-Paper Report:** [https://github.com/oyesanyf/acdso/blob/main/docs/minerva_full_paper/README.md](https://github.com/oyesanyf/acdso/blob/main/docs/minerva_full_paper/README.md)
 - **Strict RFC 8259 JSON Results:** [https://github.com/oyesanyf/acdso/blob/main/docs/minerva_full_paper/minerva_full_paper_results.json](https://github.com/oyesanyf/acdso/blob/main/docs/minerva_full_paper/minerva_full_paper_results.json)
-- **HEPData YAML/JSON Data Release (`15` tables):** [https://github.com/oyesanyf/acdso/tree/main/docs/minerva_full_paper/hepdata](https://github.com/oyesanyf/acdso/tree/main/docs/minerva_full_paper/hepdata)
+- **HEPData YAML/JSON Data Release (`20` tables):** [https://github.com/oyesanyf/acdso/tree/main/docs/minerva_full_paper/hepdata](https://github.com/oyesanyf/acdso/tree/main/docs/minerva_full_paper/hepdata)
 - **Run Archive & 12-Slide Plain-Language Deck:** [https://github.com/oyesanyf/acdso/tree/main/reports/runs/minerva_full_paper_2026-12-28](https://github.com/oyesanyf/acdso/tree/main/reports/runs/minerva_full_paper_2026-12-28)
 - **Native C++17 ROOT6/MAT Harvester (Zero PyROOT):** [https://github.com/oyesanyf/acdso/tree/main/cpp/root6_minerva_harvester](https://github.com/oyesanyf/acdso/tree/main/cpp/root6_minerva_harvester)
 
@@ -19,7 +19,7 @@
 | Expanded Playlist 1A MC | `12` full subruns, `2,236,838` reco / `6,528,315` Truth entries (`POT_Used = 1.1972e+20`, `pot_scale = 0.74919`) |
 | Water-Filled Playlist 1P (`H2O`) | `40` DATA + `3` MC subruns (`POT_Used = 4.6758e+19`), `water_target_empty_in_mc = False`, Oxygen `Z=8` purity = `77.0%` (`H2O` `Z=8+1` = `85.7%`) |
 | High-Stat Live NUISANCE Suite | `100,000` events/generator on CH (`GENIE 3.04 AR23/G18_10a/G21_11a`, `NuWro 21.09.2`, `NEUT 5`) + `50,000` events/target on `C`, `H2O`, `Fe`, `Pb` |
-| Gate 1 Inclusive `d sigma/dp_T` (6-bin) | `NEUT 5` **PASS** (`abs chi2/dof = 1.05`, `shape = 0.96`, `max |pull| = 0.64`); `MnvTune v1 (reweighted)` cuts low-`p_T` `max |pull|` `1.88 -> 1.34` (`abs = 5.15`) |
+| Gate 1 Inclusive `d sigma/dp_T` (6-bin) | `NEUT 5` **PASS** (`abs chi2/dof = 1.05`, `shape = 0.96`, `max |pull| = 0.64`); `MnvTune v1 (reweighted)` cuts low-`p_T` `max |pull|` `1.88 -> 1.37` (`abs = 4.81`) |
 | Data-Driven Michel & 2p Merging | Proton-sel Michel Data/MC = `1.057 +/- 0.053`; 2p opening-angle `<30/>=30 deg` double ratio = `1.28 +/- 0.28` |
 | High-W Sideband & Higher-Res (`1.4-1.8 GeV`) | `alpha_high_W (>1.8 GeV) = 0.977 +/- 0.051` (`>1.9 GeV`: `0.985`); Data = `64,570` events |
 | C++17 ROOT6/MAT Parity (`-DHAVE_PLOTUTILS=1`) | `all_exact_parity = True` (`max |Delta| = 0` on Data & MC, `libMAT.so` + `libMAT-MINERvA.so`, zero PyROOT, fail-closed exit code `2`) |
@@ -36,10 +36,10 @@
 | Model (6-bin Inclusive `d sigma/dp_T`, `0 <= p_T < 2.5 GeV/c`) | Abs `chi^2/dof` | Abs Red. `chi^2` | Shape `chi^2/dof` | Shape Red. `chi^2` | Max `|pull|` |
 |---|---:|---:|---:|---:|---:|
 | `GENIE_2_12_6_base` | 30.96/6 | 5.159 | 26.28/5 | 5.256 | 1.88 |
-| `GENIE_2_12_6_MnvTune_v1_reweighted` | 30.91/6 | 5.151 | 30.11/5 | 6.021 | 1.34 |
-| `GENIE_3_AR23` | 160.80/6 | 26.800 | 47.57/5 | 9.515 | 2.51 |
-| `GENIE_3_G18_10a` | 126.72/6 | 21.120 | 32.98/5 | 6.597 | 2.58 |
-| `GENIE_3_G21_11a` | 168.17/6 | 28.028 | 31.35/5 | 6.270 | 2.53 |
+| `GENIE_2_12_6_MnvTune_v1_reweighted` | 28.89/6 | 4.815 | 26.93/5 | 5.386 | 1.37 |
+| `GENIE_3_AR23` | 36.99/6 | 6.165 | 32.86/5 | 6.573 | 1.13 |
+| `GENIE_3_G18_10a` | 39.67/6 | 6.611 | 40.63/5 | 8.127 | 1.17 |
+| `GENIE_3_G21_11a` | 16.21/6 | 2.702 | 8.87/5 | 1.775 | 0.35 |
 | `NuWro_21_09` | 95.24/6 | 15.874 | 112.15/5 | 22.430 | 1.90 |
 | `NEUT_5` | 6.31/6 | 1.052 | 4.82/5 | 0.965 | 0.64 |
 
@@ -63,13 +63,13 @@
 
 | Model (Forward-Folded Full Augmented Cov.) | `N_p` 24c Abs | `N_p` 24c Shape | `N_p` 18c Abs | `N_ch` 24c Abs | `N_ch` 24c Shape | `N_ch` 18c Abs |
 |---|---:|---:|---:|---:|---:|---:|
-| `GENIE_2_12_6_base` | 1.91 | 1.53 | 2.20 | 3.87 | 2.90 | 4.64 |
-| `GENIE_2_12_6_MnvTune_v1_reweighted` | 1.86 | 1.70 | 2.08 | 7.65 | 5.17 | 8.98 |
-| `GENIE_3_AR23` | 3.17 | 2.35 | 3.85 | 5.56 | 5.49 | 6.60 |
-| `GENIE_3_G18_10a` | 2.68 | 1.98 | 3.23 | 5.25 | 4.97 | 6.14 |
-| `GENIE_3_G21_11a` | 2.22 | 1.65 | 2.48 | 5.15 | 4.38 | 5.81 |
-| `NuWro_21_09` | 5.13 | 5.10 | 6.41 | 13.17 | 17.78 | 13.96 |
-| `NEUT_5` | 1.53 | 1.33 | 1.56 | 3.32 | 3.62 | 2.82 |
+| `GENIE_2_12_6_base` | 1.93 | 1.71 | 2.24 | 3.75 | 3.13 | 4.43 |
+| `GENIE_2_12_6_MnvTune_v1_reweighted` | 1.82 | 1.73 | 2.03 | 3.24 | 2.91 | 3.70 |
+| `GENIE_3_AR23` | 2.57 | 2.67 | 3.14 | 3.74 | 4.24 | 4.45 |
+| `GENIE_3_G18_10a` | 2.66 | 2.90 | 3.30 | 3.92 | 4.51 | 4.69 |
+| `GENIE_3_G21_11a` | 1.26 | 1.15 | 1.28 | 2.99 | 2.87 | 3.27 |
+| `NuWro_21_09` | 5.36 | 5.99 | 6.85 | 13.91 | 18.39 | 13.88 |
+| `NEUT_5` | 1.50 | 1.77 | 1.59 | 3.16 | 3.72 | 2.72 |
 
 ---
 
@@ -85,10 +85,10 @@
 
 | Target | Playlist | Data Net Yield | Integrated `sigma_A` (`10^-38 cm^2/nuc`) | Data `(A/CH)` | GENIE 2.12 `(A/CH)` | GENIE 3 AR23 `(A/CH)` | NuWro 21.09 `(A/CH)` | NEUT 5 `(A/CH)` |
 |---|---|---:|---:|---:|---:|---:|---:|---:|
-| `C` | 1A | 1,596 +/- 46 | 2.851 +/- 0.157 | 0.962 +/- 0.042 | 1.102 | 1.032 | 1.032 | 1.041 |
-| `H2O` | 1P (Water) | 1,916 +/- 46 | 3.163 +/- 0.168 | 1.024 +/- 0.042 | 1.025 | 0.971 | 0.977 | 0.983 |
-| `Fe` | 1A | 27,118 +/- 184 | 2.713 +/- 0.129 | 0.915 +/- 0.030 | 0.922 | 1.040 | 1.041 | 1.049 |
-| `Pb` | 1A | 29,715 +/- 193 | 2.769 +/- 0.132 | 0.934 +/- 0.031 | 0.999 | -- | 1.099 | -- |
+| `C` | 1A | 1,508 +/- 46 | 2.717 +/- 0.153 | 0.917 +/- 0.041 | 1.052 | 1.041 | 1.032 | 1.041 |
+| `H2O` | 1P (Water) | 1,831 +/- 46 | 3.037 +/- 0.163 | 0.983 +/- 0.041 | 0.983 | 0.991 | 0.977 | 0.983 |
+| `Fe` | 1A | 27,118 +/- 184 | 3.129 +/- 0.149 | 1.056 +/- 0.035 | 1.064 | 1.042 | 1.041 | 1.049 |
+| `Pb` | 1A | 29,715 +/- 193 | 3.090 +/- 0.147 | 1.043 +/- 0.035 | 1.115 | -- | 1.099 | 1.117 |
 
 ---
 

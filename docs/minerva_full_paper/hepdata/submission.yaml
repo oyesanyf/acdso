@@ -78,6 +78,24 @@ keywords:
   - RESPONSE_MATRIX_18
 data_file: table_n_p_response_18x18.yaml
 ---
+name: table_n_p_wiener_ac_18x18
+description: Wiener-SVD additional smearing matrix A_C (18x18) for merged N_p regularized
+  truth comparisons.
+keywords:
+- name: observables
+  values:
+  - SMEARING_MATRIX_AC_18
+data_file: table_n_p_wiener_ac_18x18.yaml
+---
+name: table_n_p_covariance_18x18
+description: Full 18x18 statistical + multi-universe augmented systematic covariance
+  matrix for merged folded N_p spectrum.
+keywords:
+- name: observables
+  values:
+  - COVARIANCE_MATRIX_18
+data_file: table_n_p_covariance_18x18.yaml
+---
 name: table_n_ch_folded_spectrum_24cell
 description: Background-subtracted folded (D - B) 24-cell (N_ch, p_T) spectrum on
   CH Tracker with full statistical + multi-universe systematic uncertainties.
@@ -137,14 +155,41 @@ keywords:
   - RESPONSE_MATRIX_18
 data_file: table_n_ch_response_18x18.yaml
 ---
+name: table_n_ch_wiener_ac_18x18
+description: Wiener-SVD additional smearing matrix A_C (18x18) for merged N_ch regularized
+  truth comparisons.
+keywords:
+- name: observables
+  values:
+  - SMEARING_MATRIX_AC_18
+data_file: table_n_ch_wiener_ac_18x18.yaml
+---
+name: table_n_ch_covariance_18x18
+description: Full 18x18 statistical + multi-universe augmented systematic covariance
+  matrix for merged folded N_ch spectrum.
+keywords:
+- name: observables
+  values:
+  - COVARIANCE_MATRIX_18
+data_file: table_n_ch_covariance_18x18.yaml
+---
 name: table_higher_resonance_w14_18_pt
-description: Higher-resonance window (1.4 <= W_exp < 1.8 GeV) differential cross section
-  d(sigma)/dp_T with data-driven high-W sideband constraint.
+description: Higher-resonance window (1.4 <= W_true < 1.8 GeV) purity- and sideband-corrected
+  differential cross section d(sigma)/dp_T.
 keywords:
 - name: reactions
   values:
-  - NUMU CH --> MU- X (1.4 <= W_exp < 1.8 GeV)
+  - NUMU CH --> MU- X (1.4 <= W < 1.8 GeV)
 data_file: table_higher_resonance_w14_18_pt.yaml
+---
+name: table_higher_resonance_w14_18_w
+description: Higher-resonance window (1.4 <= W_true < 1.8 GeV) purity- and sideband-corrected
+  differential cross section d(sigma)/dW.
+keywords:
+- name: reactions
+  values:
+  - NUMU CH --> MU- X (1.4 <= W < 1.8 GeV)
+data_file: table_higher_resonance_w14_18_w.yaml
 ---
 name: table_nuclear_targets_xsec_and_ratios
 description: Absolute per-nucleon inclusive d(sigma)/dp_T and (A/CH) cross-section
