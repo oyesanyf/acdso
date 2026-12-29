@@ -1,0 +1,436 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{colortbl}
+\usepackage{hyperref}
+
+% Clean Fermilab / MINERvA Collaboration Palette
+\definecolor{MinervaNavy}{HTML}{1E3A5F}
+\definecolor{MinervaTeal}{HTML}{0F766E}
+\definecolor{MinervaRed}{HTML}{B91C1C}
+\definecolor{MinervaLight}{HTML}{F1F5F9}
+\definecolor{MinervaWarm}{HTML}{FEF3C7}
+\definecolor{MinervaSlate}{HTML}{334155}
+
+\usetheme{default}
+\usecolortheme{default}
+\setbeamertemplate{navigation symbols}{}
+\setbeamercolor{frametitle}{bg=MinervaNavy,fg=white}
+\setbeamercolor{title}{fg=MinervaNavy}
+\setbeamercolor{subtitle}{fg=MinervaTeal}
+\setbeamercolor{structure}{fg=MinervaNavy}
+\setbeamercolor{block title}{bg=MinervaNavy,fg=white}
+\setbeamercolor{block body}{bg=MinervaLight,fg=black}
+\setbeamercolor{alertblock title}{bg=MinervaTeal,fg=white}
+\setbeamercolor{alertblock body}{bg=MinervaWarm,fg=black}
+\setbeamerfont{frametitle}{size=\large,series=\bfseries}
+\setbeamerfont{title}{size=\Large,series=\bfseries}
+\setbeamerfont{subtitle}{size=\normalsize}
+
+\setbeamertemplate{frametitle}{%
+  \nointerlineskip%
+  \begin{beamercolorbox}[wd=\paperwidth,ht=2.35ex,dp=1.0ex,leftskip=1.0em,rightskip=1.0em]{frametitle}%
+    \usebeamerfont{frametitle}\insertframetitle%
+  \end{beamercolorbox}%
+}
+
+\setbeamertemplate{footline}{%
+  \leavevmode%
+  \hbox{%
+    \begin{beamercolorbox}[wd=.42\paperwidth,ht=2.4ex,dp=1.0ex,leftskip=1em]{author in head/foot}%
+      \tiny\color{MinervaSlate} Femi Oyesanya (presented by Bryan Ramson) \quad$\cdot$\quad \texttt{oyesanyf/acdso}
+    \end{beamercolorbox}%
+    \begin{beamercolorbox}[wd=.42\paperwidth,ht=2.4ex,dp=1.0ex,center]{title in head/foot}%
+      \tiny\color{MinervaSlate} MINERvA Collaboration Review --- ODP \texttt{minervame1A} / \texttt{minervame1P}
+    \end{beamercolorbox}%
+    \begin{beamercolorbox}[wd=.16\paperwidth,ht=2.4ex,dp=1.0ex,rightskip=1em]{date in head/foot}%
+      \hfill\tiny\bfseries\color{MinervaNavy} \insertframenumber{} / \inserttotalframenumber
+    \end{beamercolorbox}%
+  }%
+}
+
+\input{generated_technote_macros.tex}
+
+\title[MINERvA ME Multiplicity Tech Note]{Charged-Current \texorpdfstring{$\nu_\mu$}{nu-mu} Hadron Multiplicity, 2D Kinematics, Higher Resonances (\texorpdfstring{$1.4 \le W < 1.8$~GeV}{1.4 <= W < 1.8 GeV}), and Passive Nuclear Targets}
+\subtitle{MINERvA Internal Technical Note \& Collaboration Review Update}
+\author[F. Oyesanya]{Femi Oyesanya \texorpdfstring{\\[2pt] {\small (Circulated and Presented for Collaboration Discussion by Bryan Ramson)}}{ (Presented by Bryan Ramson)}}
+\institute{Fermilab MINERvA Open Data Preservation (\texttt{minervame1A} / \texttt{minervame1P}) \\ \url{https://github.com/oyesanyf/acdso}}
+\date{December 29, 2026}
+
+\begin{document}
+
+% ----------------------------------------------------------------------------
+% Slide 1: Title + Executive Agenda (Compact 16:9 Fit, Zero Overflow)
+% ----------------------------------------------------------------------------
+\begin{frame}[plain]
+\begin{center}
+    {\footnotesize\bfseries\color{MinervaTeal} FERMILAB MINERvA OPEN DATA PRESERVATION \quad$\cdot$\quad INTERNAL TECHNICAL NOTE}\\[4pt]
+    {\Large\bfseries\color{MinervaNavy} Charged-Current $\nu_\mu$ Hadron Multiplicity, 2D Kinematics,\\Higher Resonances ($1.4 \le W < 1.8$~GeV), and Passive Nuclear Targets}\\[6pt]
+    {\normalsize\bfseries Femi Oyesanya}\\
+    {\footnotesize (Circulated and Presented for Collaboration Discussion by Bryan Ramson)}\\[4pt]
+    {\scriptsize\color{MinervaSlate} \texttt{minervame1A} / \texttt{minervame1P} \quad$\cdot$\quad \url{https://github.com/oyesanyf/acdso} \quad$\cdot$\quad December 29, 2026}
+\end{center}
+\vspace{4pt}
+\begin{alertblock}{Collaboration Review Package Overview (Archived v1 Draft Preserved Untouched)}
+\footnotesize
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\begin{itemize}\setlength\itemsep{2pt}
+    \item \textbf{Fig.~1(a) Solved:} Event-by-event $\nu\text{-}e$ flux constraint + full ratio bands across 7 inclusive observables
+    \item \textbf{Diagnostic Pull Fit:} Exp-only (model fixed) \& Exp+GENIE consistency check
+\end{itemize}
+\end{column}
+\begin{column}{0.48\textwidth}
+\begin{itemize}\setlength\itemsep{2pt}
+    \item \textbf{Eff., Purity \& FOMs:} Two-tree curves across all cut variables + 3 explicit PID FOMs
+    \item \textbf{2D \& 3D:} Real 2D $(p_T, p_\parallel)$ \& $(p_T, W)$ cross-checks + full-ME 3D occupancy roadmap
+\end{itemize}
+\end{column}
+\end{columns}
+\end{alertblock}
+\end{frame}
+
+% ----------------------------------------------------------------------------
+% Slide 2: Physics Motivation — DUNE & RES -> SIS Transition
+% ----------------------------------------------------------------------------
+\begin{frame}{Physics Motivation: DUNE and the RES $\to$ SIS Transition ($1.4 \le W < 2.0$~GeV)}
+\begin{columns}[T]
+\begin{column}{0.52\textwidth}
+\begin{block}{Why DUNE Needs MINERvA ME Hadron Multiplicity}
+\small
+\begin{itemize}\setlength\itemsep{2.5pt}
+    \item \textbf{DUNE beam ($1$--$6$~GeV)} peaks squarely across QE, $2p2h$, $\Delta(1232)$, higher resonances ($1.4$--$1.8$~GeV), and SIS/DIS onset (DUNE TDR \emph{EPJC} 80, 978; NuSTEC \emph{PPNP} 100, 1).
+    \item \textbf{Calorimetric $E_\nu$ bias:} Energy reconstruction depends directly on charged-hadron multiplicity ($N_p$, $N_{\mathrm{ch}}$) and FSI energy transfer to undetectable neutrons/binding (Mosel \emph{ARNPS} 66, 171; Sajjad Athar \& Morf\'in \emph{J. Phys. G} 48, 034001).
+    \item \textbf{Complementarity:} Bridges MicroBooNE LArTPC ($\sim 0.8$~GeV) and MINERvA ME QE-like / $\mathrm{NukeCC1}\pi^+$ ($W < 1.4$~GeV) into multi-hadron SIS on $\mathrm{CH}, \mathrm{C}, \mathrm{H}_2\mathrm{O}, \mathrm{Fe}, \mathrm{Pb}$.
+\end{itemize}
+\end{block}
+\end{column}
+\begin{column}{0.45\textwidth}
+\begin{alertblock}{Four Linked Measurements in One Pipeline}
+\small
+\begin{enumerate}\setlength\itemsep{4pt}
+    \item \textbf{Inclusive 1D \& 2D Benchmark:} $d\sigma/dp_{T,\mu}$ and $d^2\sigma/dp_{T,\mu}\,dp_{\parallel,\mu}$ across 7 models
+    \item \textbf{Simultaneous 2D Multiplicity:} $(p_{T,\mu}, N_p)$ and $(p_{T,\mu}, N_{\mathrm{ch}})$ with public GEANT4 $R_{ij}$ \& Wiener-SVD $A_C$
+    \item \textbf{Higher Resonances ($1.4 \le W < 1.8$~GeV):} Directly above PRL~131 $\mathrm{NukeCC1}\pi^+$ cutoff with high-$W$ sideband
+    \item \textbf{Passive Nuclear Targets:} Absolute $d\sigma/dp_T$ and $(A/\mathrm{CH})$ for $\mathrm{C}$, water-filled $\mathrm{H}_2\mathrm{O}$, $\mathrm{Fe}$, $\mathrm{Pb}$
+\end{enumerate}
+\end{alertblock}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ----------------------------------------------------------------------------
+% Slide 3: ODP Sample Provenance & Collaboration Terminology Cleanup
+% ----------------------------------------------------------------------------
+\begin{frame}{Fermilab ODP Sample Provenance \& Collaboration Terminology Alignment}
+\small
+\begin{columns}[T]
+\begin{column}{0.49\textwidth}
+\begin{block}{Verified Public Fermilab ODP Samples}
+\begin{itemize}\setlength\itemsep{3pt}
+    \item \textbf{\texttt{minervame1A} (\texttt{MAD\_minervame1A\_*}):} \TnDataSubruns{} data subruns (\TnDataSelectedCH{} selected CH events, $\mathrm{POT} = \TnDataPOT \times 10^{19}$) + \TnMcSubruns{} full GEANT4 MC subruns ($\mathrm{POT} = \TnMcPOT \times 10^{19}$, scale $= \TnPotScale{}$).
+    \item \textbf{\texttt{minervame1P} (\texttt{MAD\_minervame1P\_*}, Water):} 40 data + 3 MC subruns; verified \TnWaterOxyPurPct{}\% pure $Z=8$ oxygen inside water window.
+    \item \textbf{Archived v1 draft:} Preserved untouched at \texttt{paper/minerva\_multiplicity\_paper.pdf} for comparison.
+\end{itemize}
+\end{block}
+\end{column}
+\begin{column}{0.49\textwidth}
+\begin{block}{Terminology Cleanup (v1 $\to$ MINERvA Standard)}
+\footnotesize
+\begin{tabular}{p{1.55cm}>{\raggedright\arraybackslash}p{4.4cm}}
+\toprule
+v1 Draft & Collaboration Standard \\
+\midrule
+v1 Step 0 & Sample \& Branch Readiness Audit (+ Topic/Overlap Check) \\
+v1 Step 1 & Inclusive $\nu_\mu$ CC Benchmark Cross-Check \\
+v1 Step 2 & MC Unfolding Closure \& Fake-Data Tests (w/ Forward-Folded Fallback) \\
+\bottomrule
+\end{tabular}
+\vspace{4pt}
+
+\scriptsize \textbf{Internal inputs absent from ODP (bounded explicitly):} \texttt{MParamFiles} $\to$ analytic MnvTune~v1 + 5 live 100k NUISANCE generators; \texttt{G4Reweight} $\to$ unitarity $\pm 10\%$ reint.; as-built mass survey $\to$ NIM~A~743 ($\pm 1.5\%$).
+\end{block}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ----------------------------------------------------------------------------
+% Slide 4: Fig 1(a) Solved — Unconstrained vs nu-e Constrained E_nu
+% ----------------------------------------------------------------------------
+\begin{frame}{Resolving v1 Fig.~1(a): Event-by-Event $\nu\text{-}e$ Flux Constraint Reweighting}
+\begin{columns}[c]
+\begin{column}{0.68\textwidth}
+\centering
+\includegraphics[width=\linewidth,height=0.73\textheight,keepaspectratio]{figures/tn_fig01_enu_flux_constraint_solved.pdf}
+\end{column}
+\begin{column}{0.30\textwidth}
+\scriptsize
+\begin{alertblock}{Root Cause Proved \& Fixed}
+\begin{itemize}\setlength\itemsep{2pt}
+    \item v1 plotted \textbf{unconstrained PPFX} (\texttt{mc\_cvweight\_total}), $+9$--$10\%$ above $\nu\text{-}e$ constrained flux (Valencia \emph{PRD} 100, 092001).
+    \item Official ratio $w_{\nu e} = \Phi_{\mathrm{con}}/\Phi_{\mathrm{unc}} = \TnFluxPeakRatio{}$ in $2$--$8$~GeV peak.
+    \item Integral Data/MC shifts: $\TnEnuIntUnc{} \to \TnEnuIntConBase{}$ (con.\ base) $\to \mathbf{\TnEnuIntConMnv{}}$ (con.\ MnvTune~v1).
+    \item Full-cov $\chi^2/\mathrm{dof} = \mathbf{\TnEnuChiConMnv{}}$ (shape $\TnEnuShapeConMnv{}$).
+    \item Audited \texttt{BeamFocus}: real 1000 univ., RMS \TnBeamFocusRmsPct{}\% on falling edge.
+\end{itemize}
+\end{alertblock}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ----------------------------------------------------------------------------
+% Slide 5: Full 7-Observable Kinematic Ratios + Full Systematics Band
+% ----------------------------------------------------------------------------
+\begin{frame}{All Seven Inclusive Kinematic Cross-Checks With Mandatory Ratio Bands}
+\begin{columns}[c]
+\begin{column}{0.74\textwidth}
+\centering
+\includegraphics[width=\linewidth,height=0.76\textheight,keepaspectratio]{figures/tn_fig02_inclusive_kinematics_ratios.pdf}
+\end{column}
+\begin{column}{0.24\textwidth}
+\footnotesize
+\begin{block}{Full Error Budget}
+\begin{itemize}\setlength\itemsep{3pt}
+    \item 100 constrained PPFX + \texttt{BeamFocus} shape + $3.3\%$ norm
+    \item $\pm 1\%$ muon energy scale
+    \item $\pm 2\%$ calorimetric recoil scale (propagated into $E_\nu, Q^2, W$)
+    \item $1.4\%$ CH mass + 17 GENIE XSec/FSI knobs
+    \item Every plot now shows bottom Data/MC ratio + shaded $1\sigma$ band
+\end{itemize}
+\end{block}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ----------------------------------------------------------------------------
+% Slide 6: Diagnostic Gaussian Nuisance-Parameter Pull Fit
+% ----------------------------------------------------------------------------
+\begin{frame}{Diagnostic Linearized Gaussian Nuisance-Parameter Pull Fit ($E_{\nu,\mathrm{reco}}$)}
+\begin{columns}[c]
+\begin{column}{0.68\textwidth}
+\centering
+\includegraphics[width=\linewidth,height=0.73\textheight,keepaspectratio]{figures/tn_fig03_nuisance_pull_fit.pdf}
+\end{column}
+\begin{column}{0.30\textwidth}
+\footnotesize
+\begin{block}{Answering ``Was a Fit Performed?''}
+\begin{itemize}\setlength\itemsep{3pt}
+    \item \textbf{v1 did unfolding only} (no fit).
+    \item \textbf{Exp-Only Pull Fit (model fixed):}
+      Pre-fit full-cov $\chi^2/\mathrm{dof} = \TnPullExpPreChi{}$, post-fit data $= \TnPullExpPostDataChi{}$, penalty $= \TnPullExpPenalty{}$, $\max|\hat{\theta}| = \TnPullExpMaxSig{}\sigma$.
+    \item \textbf{Exp + 6 GENIE Knobs:}
+      Post-fit data $\chi^2/\mathrm{dof} = \TnPullAllPostDataChi{}$, penalty $= \TnPullAllPenalty{}$, $\max|\hat{\theta}| = \TnPullAllMaxSig{}\sigma$.
+    \item \textbf{Diagnostic only:} Never used to tune MC prior to cross-section extraction.
+\end{itemize}
+\end{block}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ----------------------------------------------------------------------------
+% Slide 7: Differential Efficiency & Purity Across Inclusive Variables
+% ----------------------------------------------------------------------------
+\begin{frame}{Two-Tree Differential Selection Efficiency $\varepsilon(x)$ \& Purity $P(x)$ (Inclusive)}
+\begin{columns}[c]
+\begin{column}{0.75\textwidth}
+\centering
+\includegraphics[width=\linewidth,height=0.75\textheight,keepaspectratio]{figures/tn_fig04_diff_eff_purity_inclusive.pdf}
+\end{column}
+\begin{column}{0.23\textwidth}
+\footnotesize
+\begin{block}{12 Full MC Subruns}
+\begin{itemize}\setlength\itemsep{4pt}
+    \item Exact two-tree (\texttt{Truth} denom., \texttt{MasterAnaDev} num.) under $\nu\text{-}e$ constrained flux
+    \item Final inclusive $\varepsilon = \mathbf{\TnFinalIncEffPct{}\%}$, purity $P = \mathbf{\TnFinalIncPurPct{}\%}$
+    \item Smooth, flat purity across $p_T$, $p_\parallel$, $\theta_\mu$, $E_\nu$, $W$, and $Q^2$
+\end{itemize}
+\end{block}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ----------------------------------------------------------------------------
+% Slide 8: Hadron Cut Variables, Cut Waterfall & Explicit PID FOMs
+% ----------------------------------------------------------------------------
+\begin{frame}{Hadron Cut Variables, Cumulative Waterfall \& Explicit Proton PID FOMs}
+\begin{columns}[c]
+\begin{column}{0.49\textwidth}
+\centering
+\includegraphics[width=\linewidth,height=0.62\textheight,keepaspectratio]{figures/tn_fig05_diff_eff_purity_hadrons.pdf}
+\vspace{2pt}
+\scriptsize $T_p$, $\theta_p$ ($70^\circ$--$110^\circ$ transverse blind zone), $T_\pi$, and true $N_p / N_{\mathrm{ch}}$
+\end{column}
+\begin{column}{0.49\textwidth}
+\centering
+\includegraphics[width=\linewidth,height=0.62\textheight,keepaspectratio]{figures/tn_fig06_cut_waterfall_and_pid_fom.pdf}
+\vspace{2pt}
+\scriptsize Cut waterfall + 3 explicit PID FOMs ($\varepsilon_p P_p$, $S/\sqrt{S+B}$, $\varepsilon_p P_p^2$): frozen \texttt{0.23} sits on flat 99\% plateau ($\varepsilon_p=\TnPidFrozenEff{}$, $P_p=\TnPidFrozenPur{}$)
+\end{column}
+\end{columns}
+\end{frame}
+
+% ----------------------------------------------------------------------------
+% Slide 9: Real 2D (p_T, p_||) Inclusive Cross-Check (36 Cells, 7 Models)
+% ----------------------------------------------------------------------------
+\begin{frame}{NEW Real 2D Double-Differential Inclusive $d^2\sigma/dp_{T,\mu}\,dp_{\parallel,\mu}$ (36 Cells)}
+\begin{columns}[c]
+\begin{column}{0.73\textwidth}
+\centering
+\includegraphics[width=\linewidth,height=0.76\textheight,keepaspectratio]{figures/tn_fig07_2d_pt_pz_inclusive_slices.pdf}
+\end{column}
+\begin{column}{0.25\textwidth}
+\footnotesize
+\begin{block}{35-Cell Full-Cov $\chi^2$/dof}
+\begin{itemize}\setlength\itemsep{2.5pt}
+    \item \textbf{MnvTune~v1:} $\mathbf{\TnTwoDMnvChi{}}$ (improves over base $\TnTwoDBaseChi{}$)
+    \item \textbf{G3 \texttt{G18\_10a}:} $\TnTwoDGeighteenChi{}$
+    \item \textbf{NEUT~5:} $\TnTwoDNeutChi{}$
+    \item \textbf{G3 \texttt{AR23}:} $\TnTwoDArChi{}$
+    \item \textbf{NuWro~21.09:} $\TnTwoDNuwroChi{}$
+    \item \textbf{G3 \texttt{G21\_11a}:} $\TnTwoDGtwentyoneChi{}$
+\end{itemize}
+\vspace{2pt}
+\scriptsize Full 2D $(p_T, p_\parallel)$ correlations expose strong shape tension across all 7 models (5 live 100k NUISANCE flat trees).
+\end{block}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ----------------------------------------------------------------------------
+% Slide 10: Real 2D Higher-Resonance (p_T, W) & 3D Full-ME Roadmap
+% ----------------------------------------------------------------------------
+\begin{frame}{2D Higher-Resonance $(p_T, W)$ ($1.4$--$1.8$~GeV) \& 3D Full-ME Roadmap}
+\begin{columns}[c]
+\begin{column}{0.74\textwidth}
+\centering
+\includegraphics[width=\linewidth,height=0.75\textheight,keepaspectratio]{figures/tn_fig08_2d_higher_res_pt_w_and_3d_roadmap.pdf}
+\end{column}
+\begin{column}{0.24\textwidth}
+\footnotesize
+\begin{block}{Key Takeaways}
+\begin{itemize}\setlength\itemsep{3pt}
+    \item \textbf{2D $(p_T, W)$:} $\alpha_{W>1.8}^{\mathrm{con}} = \TnHrAlphaCon{}$, purity $\TnHrTwoDPurityPct{}\%$; confirms low-$p_T$ suppression across $1.4$--$1.8$~GeV.
+    \item \textbf{3D Full ME ($\TnFullMEScale{}\times$):}
+      $\mathbf{\TnThreeDPzGtFiftyFull{}/72}$ cells $>50$ ev, $\mathbf{\TnThreeDPzGtTwoHunFull{}/72}$ $>200$ ev in $(p_T, p_\parallel, N_p)$.
+    \item Full-ME 3D forward-folded multiplicity is statistically viable!
+\end{itemize}
+\end{block}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ----------------------------------------------------------------------------
+% Slide 11: Real GEANT4 Response, Wiener-SVD A_C & 4-Point T_p Stability FOM
+% ----------------------------------------------------------------------------
+\begin{frame}{GEANT4 Response Matrix, Wiener-SVD $A_C$ \& $T_p^{\min}$ Unfolding-Stability FOM}
+\begin{columns}[c]
+\begin{column}{0.98\textwidth}
+\centering
+\includegraphics[width=0.96\linewidth,height=0.52\textheight,keepaspectratio]{figures/tn_fig09_response_and_tp_stability.pdf}
+\end{column}
+\end{columns}
+\vspace{4pt}
+\footnotesize
+\begin{alertblock}{Why Forward-Folding + Public $R_{ij}$ \& $A_C$ Is the Zero-Bias Standard for $N_p \ge 2$}
+\begin{itemize}\setlength\itemsep{1.5pt}
+    \item Across $T_p^{\min} \in \{125, 150, 200, 250\}$~MeV, mean $N_p \ge 2$ diagonal retention stays $\approx 0.07$--$0.08$ (well below $0.40$) while high-$N$ statistical power $S/\sqrt{S+B}$ drops monotonically with higher thresholds.
+    \item Wiener-SVD ($A_C$) cross-checked against 4-iteration D'Agostini on MC quantifies regularization smearing; publishing $(D-B)$, full 10-source covariance, $R_{ij}$, and $A_C$ avoids forced-inversion bias completely.
+\end{itemize}
+\end{alertblock}
+\end{frame}
+
+% ----------------------------------------------------------------------------
+% Slide 12: Joint 2D (p_T, N_p) Forward-Folded Spectra + Ratios (7 Models)
+% ----------------------------------------------------------------------------
+\begin{frame}{Joint 2D $(p_{T,\mu}, N_p)$ Forward-Folded Spectra vs.\ 7 Models (Full Ratios)}
+\begin{columns}[c]
+\begin{column}{0.74\textwidth}
+\centering
+\includegraphics[width=\linewidth,height=0.76\textheight,keepaspectratio]{figures/tn_fig10_np_multiplicity_ratios.pdf}
+\end{column}
+\begin{column}{0.24\textwidth}
+\footnotesize
+\begin{block}{Simultaneous 2D $(p_T, N_p)$}
+\begin{itemize}\setlength\itemsep{3pt}
+    \item \textbf{Already 2D} ($6\ p_T \times 4\ N_p = 24$ cells) with full $24\times 24$ covariance!
+    \item \textbf{GENIE~3 \texttt{G21\_11a}} leads ($\chi^2/\mathrm{dof} = \mathbf{\TnNpGtwentyoneChi{}}$), followed by \textbf{NEUT~5} ($\mathbf{\TnNpNeutChi{}}$).
+    \item Mandatory Model/Data ratio + shaded 10-source band in every slice.
+\end{itemize}
+\end{block}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ----------------------------------------------------------------------------
+% Slide 13: Joint 2D (p_T, N_ch) + Full 10-Source Systematic Budget + Controls
+% ----------------------------------------------------------------------------
+\begin{frame}{Joint 2D $(p_{T,\mu}, N_{\mathrm{ch}})$, 10-Source Budget \& Data-Driven Controls}
+\begin{columns}[c]
+\begin{column}{0.51\textwidth}
+\centering
+\includegraphics[width=\linewidth,height=0.60\textheight,keepaspectratio]{figures/tn_fig11_nch_multiplicity_and_syst_budget.pdf}
+\vspace{2pt}
+\scriptsize $N_{\mathrm{ch}}$ 24c: G3 \texttt{G21\_11a} ($\TnNchGtwentyoneChi{}$), NEUT~5 ($\TnNchNeutChi{}$; 18c leader $2.72$)
+\end{column}
+\begin{column}{0.47\textwidth}
+\centering
+\includegraphics[width=\linewidth,height=0.60\textheight,keepaspectratio]{figures/tn_fig12_michel_and_2p_controls.pdf}
+\vspace{2pt}
+\scriptsize Michel $\pi^+$ mis-ID ($R_{\mathrm{Michel},p} = \TnMichelRatio \pm \TnMichelErr{}$) \& 2p merging control ($R_{<30/\ge 30} = \TnTwoPDR \pm \TnTwoPDRErr{}$)
+\end{column}
+\end{columns}
+\end{frame}
+
+% ----------------------------------------------------------------------------
+% Slide 14: Passive Nuclear Targets (C, H2O 1P, Fe, Pb)
+% ----------------------------------------------------------------------------
+\begin{frame}{Absolute Passive Nuclear Targets ($\mathrm{C}, \mathrm{H}_2\mathrm{O}, \mathrm{Fe}, \mathrm{Pb}$) \& Water-Filled \texttt{1P}}
+\begin{columns}[c]
+\begin{column}{0.68\textwidth}
+\centering
+\includegraphics[width=\linewidth,height=0.73\textheight,keepaspectratio]{figures/tn_fig13_nuclear_targets_ratios.pdf}
+\end{column}
+\begin{column}{0.30\textwidth}
+\footnotesize
+\begin{block}{Integrated $(A/\mathrm{CH})$ Ratios}
+\begin{itemize}\setlength\itemsep{3pt}
+    \item \textbf{C (1A):} $\TnRatioC \pm \TnRatioCErr{}$
+    \item \textbf{$\mathrm{H}_2\mathrm{O}$ (1P Water):} $\mathbf{\TnRatioHtoO \pm \TnRatioHtoOErr{}}$ (matches GENIE~2.12 \& NEUT~5 $0.983$; \TnWaterOxyPurPct{}\% $Z=8$ purity!)
+    \item \textbf{Fe (1A):} $\TnRatioFe \pm \TnRatioFeErr{}$
+    \item \textbf{Pb (1A):} $\TnRatioPb \pm \TnRatioPbErr{}$ (aligns with CCDIS shadowing)
+\end{itemize}
+\vspace{2pt}
+\scriptsize NIM~A~743 geometry (half-inch Tgt~5, $452$~kg $\mathrm{H}_2\mathrm{O}$), US/DS CH sidebands, per-target constrained fluxes.
+\end{block}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ----------------------------------------------------------------------------
+% Slide 15: Live C++17 ROOT6/MAT Parity & Collaboration Discussion
+% ----------------------------------------------------------------------------
+\begin{frame}{C++17 ROOT6/MAT Exact Parity \& Collaboration Discussion Questions}
+\begin{columns}[c]
+\begin{column}{0.54\textwidth}
+\centering
+\includegraphics[width=\linewidth,height=0.66\textheight,keepaspectratio]{figures/tn_fig14_root6_mat_parity_and_nuiscomp.pdf}
+\end{column}
+\begin{column}{0.44\textwidth}
+\footnotesize
+\begin{alertblock}{Open Questions for Collaboration Feedback}
+\begin{enumerate}\setlength\itemsep{4pt}
+    \item \textbf{Topic-Overlap \& Authorship:} Guidance from co-spokespersons on scope relative to active internal ME analyses.
+    \item \textbf{Full-ME Expansion (1A--1P):} Target a single combined 1A--1P paper (enabling 3D multiplicity) or split CH multiplicity and nuclear targets?
+    \item \textbf{Internal Inputs Path:} Interest in plugging internal \texttt{MParamFiles} / \texttt{G4Reweight} into our verified C++17 \texttt{MAT}/\texttt{MAT-MINERvA} harvester ($\max|\Delta|=0$, zero PyROOT)?
+    \item \textbf{Paper Framing:} After technical sign-off, proceed to full journal-style Introduction and submission draft (v1 preserved in archive).
+\end{enumerate}
+\end{alertblock}
+\end{column}
+\end{columns}
+\end{frame}
+
+\end{document}

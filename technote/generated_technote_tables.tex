@@ -1,0 +1,171 @@
+% Auto-generated booktabs tables for MINERvA Internal Technical Note
+\newcommand{\TableTnSevenObs}{%
+\begin{table}[htbp]
+\centering
+\caption{Inclusive $\nu_\mu$ CC CH tracker cross-checks across all seven kinematic observables comparing v1 unconstrained PPFX against $\nu$-$e$ constrained GENIE~2.12.6 base and $\nu$-$e$ constrained GENIE~2.12.6 $+$ MnvTune~v1 using full systematic covariance (flux + beam-focusing + $\pm 1\%$ muon + $\pm 2\%$ recoil + $1.4\%$ CH mass + 17 GENIE knobs).}
+\label{tab:tn_7obs}
+{\small
+\begin{tabular}{lccccccc}
+\toprule
+ & \multicolumn{2}{c}{Unconstrained Base} & \multicolumn{2}{c}{$\nu$-$e$ Con.\ Base} & \multicolumn{3}{c}{$\nu$-$e$ Con.\ MnvTune v1} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-8}
+Observable & D/MC & Abs $\chi^2$/dof & D/MC & Abs $\chi^2$/dof & D/MC & Abs $\chi^2$/dof & Shape $\chi^2$/dof \\
+\midrule
+$E_{\nu,\mathrm{reco}}$ [GeV] & 0.934 & 0.77 & 1.030 & 1.15 & 1.057 & 1.18 & 0.75 \\
+$p_{T,\mu}$ [GeV/$c$] & 0.937 & 3.77 & 1.033 & 4.21 & 1.060 & 3.56 & 4.32 \\
+$p_{\parallel,\mu}$ [GeV/$c$] & 0.938 & 4.05 & 1.034 & 3.73 & 1.061 & 3.56 & 3.97 \\
+$\theta_\mu$ [deg] & 0.938 & 1.50 & 1.034 & 1.61 & 1.061 & 0.79 & 0.82 \\
+$E_{\mathrm{recoil}}$ [GeV] & 0.925 & 5.95 & 1.020 & 7.11 & 1.051 & 2.23 & 2.22 \\
+$W_{\mathrm{exp}}$ [GeV] & 0.934 & 19.51 & 1.030 & 23.87 & 1.057 & 16.32 & 12.55 \\
+$Q^2_{\mathrm{reco}}$ [GeV$^2$] & 0.934 & 4.57 & 1.030 & 5.04 & 1.058 & 2.21 & 2.53 \\
+\bottomrule
+\end{tabular}}
+\end{table}}
+\newcommand{\TableTnPullFit}{%
+\begin{table}[htbp]
+\centering
+\caption{Diagnostic linearized Gaussian nuisance-parameter pull fit on $E_{\nu,\mathrm{reco}}$ (constrained MnvTune~v1 prediction). Left columns float \emph{only} experimental systematics (neutrino interaction model fixed); right columns add the six leading GENIE interaction knobs. Diagnostic consistency check only---not used to tune MC prior to cross-section extraction.}
+\label{tab:tn_pull_fit}
+{\small
+\begin{tabular}{llcc}
+\toprule
+Nuisance Parameter & Category & Exp-Only ($\hat{\theta}\pm\sigma$) & Exp + GENIE ($\hat{\theta}\pm\sigma$) \\
+\midrule
+\texttt{Flux\_norm\_nue\_3.3pct} & Experimental & $+1.45 \pm 0.39$ & $+2.37 \pm 0.73$ \\
+\texttt{PPFX\_shape\_PC1} & Experimental & $+0.26 \pm 0.20$ & $+0.02 \pm 0.26$ \\
+\texttt{PPFX\_shape\_PC2} & Experimental & $-1.53 \pm 0.56$ & $-0.93 \pm 0.60$ \\
+\texttt{PPFX\_shape\_PC3} & Experimental & $-2.03 \pm 0.22$ & $-1.90 \pm 0.23$ \\
+\texttt{Muon\_E\_scale\_1pct} & Experimental & $+1.51 \pm 0.56$ & $+0.24 \pm 0.66$ \\
+\texttt{CH\_target\_mass\_1.4pct} & Experimental & $+0.62 \pm 0.92$ & $+1.01 \pm 0.96$ \\
+\texttt{Recoil\_E\_scale\_2pct} & Experimental & $+0.16 \pm 0.83$ & $+0.30 \pm 0.86$ \\
+\texttt{GENIE\_MaCCQE} & GENIE Model & fixed (0) & $-0.57 \pm 0.85$ \\
+\texttt{GENIE\_MaRES} & GENIE Model & fixed (0) & $+0.17 \pm 0.67$ \\
+\texttt{GENIE\_NormCCRES} & GENIE Model & fixed (0) & $-1.41 \pm 0.64$ \\
+\texttt{GENIE\_Rvn1pi} & GENIE Model & fixed (0) & $+1.03 \pm 0.81$ \\
+\texttt{GENIE\_MFP\_N} & GENIE Model & fixed (0) & $+0.27 \pm 0.97$ \\
+\texttt{GENIE\_FrAbs\_pi} & GENIE Model & fixed (0) & $+0.16 \pm 0.98$ \\
+\midrule
+Pre-fit full-cov $\chi^2$/dof & -- & 38.71/12 (3.23) & 24.43/12 (2.04) \\
+Post-fit data $\chi^2$/dof & -- & 27.42/12 (2.28) & 9.68/12 (0.81) \\
+Penalty $\|\hat{\theta}\|_2^2$ & -- & 11.29 & 14.75 \\
+\bottomrule
+\end{tabular}}
+\end{table}}
+\newcommand{\TableTnCutWaterfall}{%
+\begin{table}[htbp]
+\centering
+\caption{Cumulative event-selection efficiency, sample purity, and $\varepsilon \times P$ waterfall across all Playlist~1A inclusive selection cuts (two-tree \texttt{Truth}/\texttt{MasterAnaDev} across 12 full MC subruns, $\nu$-$e$ flux-constrained) and proton track cuts.}
+\label{tab:tn_waterfall}
+{\small\setlength{\tabcolsep}{5pt}
+\begin{tabular}{lcccc}
+\toprule
+Selection Step & Data Events & Eff.\ $\varepsilon$ (\%) & Purity $P$ (\%) & $\varepsilon \times P$ \\
+\midrule
+All \texttt{MasterAnaDev} Reco Events & 2,791,649 & 74.9 & 26.1 & 0.196 \\
+Fiducial $z \in [5980, 8422]$~mm & 1,160,098 & 73.6 & 37.9 & 0.279 \\
+Hexagonal Apothem $\le 850$~mm & 712,527 & 73.0 & 59.4 & 0.433 \\
+MINOS Track Match & 397,918 & 67.8 & 91.3 & 0.619 \\
+Negative Charge ($q/p < 0$) & 373,720 & 65.8 & 94.5 & 0.622 \\
+Dead Time $\le 1$ Discr.\ Pair & 367,061 & 65.1 & 94.7 & 0.616 \\
+Muon Angle $\theta_\mu < 20^\circ$ & 359,967 & 64.9 & 96.2 & 0.624 \\
+$1.5 < p_{\parallel,\mu} < 60$~GeV/$c$ & 358,725 & 64.8 & 96.4 & 0.624 \\
+\midrule
+\emph{Track: All Reco Hadronic Tracks (in Selected CH Signal)} & -- & 49.9 & 39.9 & 0.199 \\
+\emph{Track: Outside $70^\circ$--$110^\circ$ Blind Zone} & -- & 49.6 & 40.0 & 0.199 \\
+\emph{Track: Proton Kinetic Energy $T_p \ge 150$~MeV} & -- & 45.5 & 39.3 & 0.179 \\
+\emph{Track: Proton PID Score $\ge 0.23$} & -- & 30.5 & 62.9 & 0.192 \\
+\bottomrule
+\end{tabular}}
+\end{table}}
+\newcommand{\TableTnTpFom}{%
+\begin{table}[htbp]
+\centering
+\caption{Unfolding-stability Figure of Merit across four proton kinetic energy thresholds $T_p^{\min} \in \{125, 150, 200, 250\}$~MeV on the merged 18-cell ($N_p = 0, 1, \ge 2$) real GEANT4 response matrix, combining diagonal retention, condition number $\kappa_{18}$, and high-multiplicity statistical power $S/\sqrt{S+B}$.}
+\label{tab:tn_tp_fom}
+{\small
+\begin{tabular}{lcccccc}
+\toprule
+$T_p^{\min}$ [MeV] & $\overline{D}_{N_p=0}$ & $\overline{D}_{N_p=1}$ & $\overline{D}_{N_p\ge 2}$ & $\min D_{N_p\ge 2}$ & $\kappa_{18}(R)$ & $S/\sqrt{S+B}$ ($N_p\ge 2$) \\
+\midrule
+125 & 0.684 & 0.312 & 0.063 & 0.058 & 241.9 & 24.7 \\
+150 & 0.689 & 0.310 & 0.070 & 0.060 & 290.3 & 22.0 \\
+200 & 0.699 & 0.296 & 0.079 & 0.067 & 186.9 & 16.3 \\
+250 & 0.710 & 0.261 & 0.069 & 0.059 & 334.1 & 10.3 \\
+\bottomrule
+\end{tabular}}
+\end{table}}
+\newcommand{\TableTnTwoDModels}{%
+\begin{table}[htbp]
+\centering
+\caption{Full-covariance $\chi^2/\mathrm{dof}$ across all seven neutrino interaction models for the real 2D double-differential inclusive cross section $d^2\sigma/dp_{T,\mu}\,dp_{\parallel,\mu}$ (36 cells, full $36\times 36$ covariance) and the 2D higher-resonance cross section $d^2\sigma/dp_{T,\mu}\,dW$ ($1.4 \le W < 1.8$~GeV, 24 cells), alongside forward-folded 24-cell $N_p$ and $N_{\mathrm{ch}}$ multiplicity benchmarks.}
+\label{tab:tn_2d_models}
+{\small
+\begin{tabular}{lcccccc}
+\toprule
+ & \multicolumn{2}{c}{2D $(p_T, p_\parallel)$ (36c)} & \multicolumn{2}{c}{2D $(p_T, W_{\mathrm{hr}})$ (24c)} & $N_p$ (24c) & $N_{\mathrm{ch}}$ (24c) \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Generator Model & Abs & Shape & Abs & Shape & Abs & Abs \\
+\midrule
+GENIE 2.12.6 base & 13.33 & 14.50 & 105.48 & 19.69 & 1.93 & 3.75 \\
+GENIE 2.12 + MnvTune v1 & 11.42 & 13.09 & 94.51 & 20.00 & 1.82 & 3.24 \\
+GENIE 3.04 AR23 & 16.35 & 18.58 & 34.71 & 5.22 & 2.57 & 3.74 \\
+GENIE 3.04 G18\_10a & 12.96 & 14.60 & 41.03 & 6.12 & 2.66 & 3.92 \\
+GENIE 3.04 G21\_11a & 18.67 & 17.89 & 46.48 & 6.34 & 1.26 & 2.99 \\
+NuWro 21.09.2 & 16.88 & 22.30 & 39.69 & 11.94 & 5.36 & 13.91 \\
+NEUT 5 & 15.09 & 17.25 & 58.29 & 10.61 & 1.50 & 3.16 \\
+\bottomrule
+\end{tabular}}
+\end{table}}
+\newcommand{\TableTnThreeDForecast}{%
+\begin{table}[htbp]
+\centering
+\caption{Quantitative triple-differential 3D occupancy and statistical precision roadmap across 72 cells ($6\ p_{T,\mu} \times 4\ \text{second-var} \times 3\ N_p$) comparing Playlist~1A Data ($\mathrm{POT} = 8.97\times 10^{19}$) against projected full ME FHC exposure ($10.61\times 10^{20}$~POT, $11.83\times$).}
+\label{tab:tn_3d_roadmap}
+{\footnotesize\setlength{\tabcolsep}{4.2pt}
+\begin{tabular}{llccccc}
+\toprule
+3D Grid & Exposure & Cells $>50$ & Cells $>200$ & Cells $>1{,}000$ & Med.\ Count & Med.\ Stat.\ Err \\
+\midrule
+$(p_T, p_\parallel, N_p)$ (72c) & Pl.~1A & 64/72 & 57/72 & 41/72 & 1562 & 2.5\% \\
+$(p_T, p_\parallel, N_p)$ (72c) & Full ME (11.83$\times$) & 72/72 & 69/72 & 63/72 & 18478 & 0.7\% \\
+\quad \emph{of which $N_p \ge 2$ (24c)} & Full ME (11.83$\times$) & 24/24 & 21/24 & 15/24 & 1709 & 2.4\% \\
+$(p_T, E_{\mathrm{rec}}, N_p)$ (72c) & Pl.~1A & 63/72 & 56/72 & 40/72 & 2110 & 2.2\% \\
+$(p_T, E_{\mathrm{rec}}, N_p)$ (72c) & Full ME (11.83$\times$) & 69/72 & 65/72 & 60/72 & 24961 & 0.6\% \\
+\quad \emph{of which $N_p \ge 2$ (24c)} & Full ME (11.83$\times$) & 21/24 & 17/24 & 13/24 & 1047 & 3.1\% \\
+\bottomrule
+\end{tabular}}
+\end{table}}
+\newcommand{\TableTnTerminology}{%
+\begin{table}[htbp]
+\centering
+\caption{Terminology and Fermilab ODP provenance alignment between the archived v1 draft paper (\texttt{paper/minerva\_multiplicity\_paper.pdf}, preserved untouched) and this MINERvA Internal Technical Note.}
+\label{tab:tn_terminology}
+{\small\setlength{\tabcolsep}{5pt}
+\begin{tabular}{>{\raggedright\arraybackslash}p{2.9cm}>{\raggedright\arraybackslash}p{5.2cm}>{\raggedright\arraybackslash}p{6.5cm}}
+\toprule
+Archived v1 Shorthand & Standard MINERvA Collaboration Term & Technical Scope \\
+\midrule
+Gate 0 & Sample \& Branch Readiness Audit (and Collaboration Topic/Overlap Check) & ODP tuple branch inventory, POT accounting, dimensional checks, and co-spokesperson topic clearance. \\
+Gate 1 & Inclusive $\nu_\mu$ CC Benchmark Cross-Check & Comparison of inclusive CH kinematics and $d\sigma/dp_T$ (and 2D $d^2\sigma/dp_T\,dp_\parallel$) against flux-constrained MC and published baselines. \\
+Gate 2 & MC Unfolding Closure \& Fake-Data Tests (with Forward-Folded Fallback) & Split-half and alternate-model unfolding closure (Wiener-SVD vs. D'Agostini) plus response diagonal stability; falls back to forward-folded spectra when multi-track migration prevents stable inversion. \\
+Playlist 1A / 1P Open Data & Fermilab MINERvA Open Data Preservation (ODP) ME FHC minervame1A / minervame1P (MAD\_minervame1A\_*, MAD\_minervame1P\_*) & Public MasterAnaDev AnaTuples streamed from Fermilab dCache/XRootD with full SHA-256 provenance manifests. \\
+\bottomrule
+\end{tabular}}
+\end{table}}
+\newcommand{\TableTnNuclearTargets}{%
+\begin{table}[htbp]
+\centering
+\caption{Absolute per-nucleon inclusive cross sections ($0 \le p_{T,\mu} < 2.5$~GeV/$c$) and integrated $(A/\mathrm{CH})$ ratios for C, Fe, Pb (\texttt{minervame1A}) and water-filled $\mathrm{H}_2\mathrm{O}$ (\texttt{minervame1P}, verified 77.0\% pure $Z=8$ oxygen in target window) using NIM~A~743 geometry.}
+\label{tab:tn_targets}
+{\small\setlength{\tabcolsep}{4.6pt}
+\begin{tabular}{lcccccc}
+\toprule
+Target & Playlist & Data Net & $\sigma_A$ [$10^{-38}$~cm$^2$/nuc] & Data $(A/\mathrm{CH})$ & GENIE 2.12 & NEUT 5 \\
+\midrule
+C (Tgt 3) & 1A & 1,508 $\pm$ 46 & 2.717 $\pm$ 0.153 & 0.917 $\pm$ 0.041 & 1.052 & 1.041 \\
+$\mathrm{H}_2\mathrm{O}$ & 1P (Water) & 1,831 $\pm$ 46 & 3.037 $\pm$ 0.163 & 0.983 $\pm$ 0.041 & 0.983 & 0.983 \\
+Fe (Tgt 1--3,5) & 1A & 27,118 $\pm$ 184 & 3.129 $\pm$ 0.149 & 1.056 $\pm$ 0.035 & 1.064 & 1.049 \\
+Pb (Tgt 1--5) & 1A & 29,715 $\pm$ 193 & 3.090 $\pm$ 0.147 & 1.043 $\pm$ 0.035 & 1.115 & 1.117 \\
+\bottomrule
+\end{tabular}}
+\end{table}}

@@ -1,0 +1,333 @@
+\documentclass[11pt,letterpaper]{article}
+
+\usepackage[margin=0.88in,headheight=14pt]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{colortbl}
+\usepackage{hyperref}
+\def\UrlBreaks{\do\/\do\_\do\-\do\.\do\:}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{parskip}
+\usepackage{microtype}
+\usepackage{placeins}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage{caption}
+
+\definecolor{MinervaNavy}{HTML}{1E3A5F}
+\definecolor{MinervaTeal}{HTML}{0F766E}
+\definecolor{MinervaAlert}{HTML}{FEF3C7}
+\definecolor{MinervaBorder}{HTML}{D97706}
+\definecolor{MinervaLight}{HTML}{F1F5F9}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=MinervaNavy,
+    citecolor=MinervaTeal,
+    urlcolor=MinervaNavy,
+    pdftitle={MINERvA Internal Technical Note: Charged-Current nu-mu Hadron Multiplicity, 2D Inclusive Cross-Checks, Higher Resonances, and Passive Nuclear Targets},
+    pdfauthor={Femi Oyesanya}
+}
+
+\titleformat{\section}{\large\bfseries\color{MinervaNavy}}{\thesection}{0.8em}{}[\vspace{-4pt}\rule{\textwidth}{0.6pt}]
+\titleformat{\subsection}{\normalsize\bfseries\color{MinervaTeal}}{\thesubsection}{0.7em}{}
+\captionsetup{font=small,labelfont={bf,color=MinervaNavy}}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\footnotesize\color{gray} MINERvA Internal Technical Note --- Collaboration Review Draft}
+\fancyhead[R]{\footnotesize\color{gray} Femi Oyesanya $\cdot$ \texttt{oyesanyf/acdso}}
+\fancyfoot[C]{\footnotesize\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+% Machine-generated exact physics values and booktabs tables from minerva_technote_results.json
+\input{generated_technote_macros.tex}
+\input{generated_technote_tables.tex}
+
+\begin{document}
+
+% ============================================================================
+% Title Block & Technical Note Header Banner
+% ============================================================================
+\begin{center}
+    {\small\bfseries\color{MinervaTeal} FERMILAB MINERvA OPEN DATA PRESERVATION --- INTERNAL TECHNICAL NOTE}\\[4pt]
+    {\LARGE\bfseries\color{MinervaNavy} Charged-Current $\nu_\mu$ Hadron Multiplicity, Event-Selection Cross-Checks, Double-Differential $(p_{T,\mu}, p_{\parallel,\mu})$ Validation, Higher Resonances ($1.4 \le W < 1.8$~GeV), and Passive Nuclear Targets in MINERvA Medium-Energy Open Data}\\[10pt]
+    {\large\bfseries Femi Oyesanya}\\[3pt]
+    {\small Open-Science Neutrino Physics Analysis (\url{https://github.com/oyesanyf/acdso})}\\
+    {\small Version 2.0 (Collaboration Review Technical Note) \quad$\cdot$\quad December 29, 2026}
+\end{center}
+
+\vspace{4pt}
+\noindent\fcolorbox{MinervaBorder}{MinervaAlert}{%
+\begin{minipage}{\dimexpr\textwidth-2\fboxsep-2\fboxrule\relax}
+\small
+\textbf{Collaboration Review Draft \& Archived Comparison Note:} This Technical Note and its companion 16:9 Beamer presentation deck (\texttt{technote/minerva\_collaboration\_slides.pdf}) directly address all collaboration review feedback on the initial v1 draft manuscript. Per review guidance, the archived v1 full-paper draft (\texttt{paper/minerva\_multiplicity\_paper.pdf}) is preserved completely untouched in the repository for side-by-side comparison. All histograms, flux reweights, multi-universe covariances, live 100k-event NUISANCE flat-tree cross sections, water-filled \texttt{minervame1P} $\mathrm{H}_2\mathrm{O}$ measurements, and compiled C++17 ROOT~6.32 + \texttt{MAT}/\texttt{MAT-MINERvA} parity checks derive strictly from public Fermilab MINERvA Open Data and publicly available generators.
+\end{minipage}}
+
+\vspace{8pt}
+\begin{abstract}
+\noindent We present a self-contained MINERvA Internal Technical Note documenting event-selection cross-checks, differential efficiency and purity audits, double-differential kinematic validation, hadronic multiplicity extraction, higher-resonance ($1.4 \le W_{\mathrm{exp}} < 1.8$~GeV) cross sections, and passive nuclear-target ($\mathrm{C}$, $\mathrm{H}_2\mathrm{O}$, $\mathrm{Fe}$, $\mathrm{Pb}$) cross sections using Fermilab MINERvA Medium-Energy (ME) Forward Horn Current (FHC) Open Data Preservation (ODP) samples (\texttt{minervame1A}: \TnDataSubruns{} data subruns, \TnDataSelectedCH{} selected active CH tracker events, $\mathrm{POT}_{\mathrm{Used}} = \TnDataPOT \times 10^{19}$; \TnMcSubruns{} full GEANT4 MC subruns, $\mathrm{POT}_{\mathrm{Used}} = \TnMcPOT \times 10^{19}$; plus water-filled \texttt{minervame1P}: 40 data and 3 MC subruns, verified \TnWaterOxyPurPct{}\% pure $Z=8$ oxygen in the water-target window). First, we diagnose and resolve the $\sim 9$--$10\%$ $E_{\nu,\mathrm{reco}}$ normalization offset present in v1 Fig.~1(a) by implementing exact event-by-event $\nu\text{-}e$ flux-constraint reweighting $w_{\nu e}(E_{\nu,\mathrm{true}}) = \Phi_{\mathrm{con}}(E_\nu)/\Phi_{\mathrm{unc}}(E_\nu)$ ($\TnFluxPeakRatio{}$ across $2$--$8$~GeV) from Fermilab's official flux files alongside real 100-universe PPFX, \texttt{mc\_wgt\_Flux\_BeamFocus}, $\pm 1\%$ muon energy scale, $\pm 2\%$ calorimetric recoil energy scale, $1.4\%$ CH mass, and 17 GENIE systematic knobs across all seven inclusive observables ($E_{\nu,\mathrm{reco}}$, $p_{T,\mu}$, $p_{\parallel,\mu}$, $\theta_\mu$, $E_{\mathrm{recoil}}$, $W_{\mathrm{exp}}$, $Q^2_{\mathrm{reco}}$) with full ratio panels and uncertainty bands. Integral $E_{\nu,\mathrm{reco}}$ Data/MC moves from \TnEnuIntUnc{} (v1 unconstrained) to \TnEnuIntConBase{} (constrained GENIE~2.12.6 base) and \TnEnuIntConMnv{} (constrained MnvTune~v1, full-cov $\chi^2/\mathrm{dof} = \TnEnuChiConMnv{}$). Second, we clarify that v1 performed unfolding only and introduce a diagnostic linearized Gaussian nuisance-parameter pull fit (experimental systematics only, model fixed: pre-fit full-cov $\chi^2/\mathrm{dof} = \TnPullExpPreChi{}$, post-fit data $\chi^2/\mathrm{dof} = \TnPullExpPostDataChi{}$, $\max|\hat{\theta}| = \TnPullExpMaxSig{}\sigma$; adding six leading GENIE knobs: post-fit data $\chi^2/\mathrm{dof} = \TnPullAllPostDataChi{}$), explicitly kept diagnostic and not used to tune MC prior to cross-section extraction. Third, we provide two-tree differential efficiency, differential purity, a cumulative cut waterfall (final inclusive $\varepsilon = \TnFinalIncEffPct{}\%$, $P = \TnFinalIncPurPct{}\%$), three explicit proton PID Figures of Merit verifying the frozen \texttt{0.23} cut plateau, and a four-point $T_p^{\min} \in \{125, 150, 200, 250\}$~MeV unfolding-stability study. Fourth, we clarify that the primary multiplicity result is already a simultaneous 2D $(p_{T,\mu}, N_p)$ and $(p_{T,\mu}, N_{\mathrm{ch}})$ measurement, add a real 2D double-differential inclusive benchmark $d^2\sigma/dp_{T,\mu}\,dp_{\parallel,\mu}$ (\TnTwoDActiveCells{}/36 active cells, full $36\times 36$ covariance, seven models including five live 100k-event NUISANCE flat trees: constrained MnvTune~v1 $\chi^2/\mathrm{dof} = \TnTwoDMnvChi{}$ improving over GENIE~2.12 base $\TnTwoDBaseChi{}$, GENIE~3.04 \texttt{G18\_10a} $\TnTwoDGeighteenChi{}$, NEUT~5 $\TnTwoDNeutChi{}$), add a 2D higher-resonance $(p_{T,\mu}, W_{\mathrm{exp}})$ cross-check ($\alpha_{W>1.8}^{\mathrm{con}} = \TnHrAlphaCon{}$), and quantify triple-differential 3D occupancy forecasts for Playlist~1A versus full ME FHC exposure ($10.61\times 10^{20}$~POT, $\TnFullMEScale{}\times$).
+\end{abstract}
+
+\tableofcontents
+\clearpage
+
+% ============================================================================
+\section{Executive Summary and Physics Motivation}\label{sec:motivation}
+% ============================================================================
+
+\subsection{Why the Resonance-to-SIS Transition (\texorpdfstring{$1.4 \le W < 2.0$~GeV}{1.4 <= W < 2.0 GeV}) Matters for DUNE}
+Next-generation long-baseline neutrino oscillation experiments---above all the Deep Underground Neutrino Experiment (DUNE)~\cite{DUNE:2020ypp}---depend on sub-percent control of calorimetric neutrino energy reconstruction $E_\nu = E_\mu + E_{\mathrm{had}}$ across a wideband $1$--$6$~GeV neutrino beam. Unlike low-energy experiments dominated by quasielastic (QE) scattering, DUNE's oscillation maxima sit squarely in the hadronic transition region bridging $\Delta(1232)$ excitation, higher-mass baryon resonances ($P_{11}(1440)$, $D_{13}(1520)$, $S_{11}(1535)$, $1.4 \le W < 1.8$~GeV), shallow-inelastic scattering (SIS, $1.4 \le W < 2.0$~GeV), and the onset of deep-inelastic scattering (DIS)~\cite{Alvarez-Ruso:2017oui,SajjadAthar:2020nvy}. In this regime, visible hadronic energy is governed by both the primary interaction multiplicity and intranuclear final-state interactions (FSI)---nucleon knockout, pion absorption, charge exchange, and inelastic rescattering---which shift energy between charged tracks, neutral particles, and undetectable nuclear binding losses~\cite{Mosel:2016cwa}.
+
+Modern event generators (GENIE~2, GENIE~3, NuWro, and NEUT) diverge substantially in the RES$\to$SIS transition and in multi-hadron final states, directly impacting oscillation parameter biases in DUNE~\cite{DUNE:2020ypp,Alvarez-Ruso:2017oui}. While MicroBooNE~\cite{MicroBooNE:2020akw,MicroBooNE:2020fxd} provides high-resolution exclusive proton measurements on argon at $\langle E_\nu \rangle \approx 0.8$~GeV, \textbf{MINERvA's Medium-Energy (ME) NuMI dataset ($\langle E_\nu \rangle \approx 6$~GeV) is uniquely positioned to anchor the DUNE energy and $W$ transition window} across both active hydrocarbon ($\mathrm{CH}$) and passive nuclear targets ($\mathrm{C}$, $\mathrm{H}_2\mathrm{O}$, $\mathrm{Fe}$, $\mathrm{Pb}$). Building directly on MINERvA's $\nu\text{-}e$ flux constraint~\cite{Valencia:2019mkf,Zazueta:2022fyb}, inclusive double-differential kinematics~\cite{Filkins:2020xol,Ruterbories:2021yhi}, quasielasticlike proton-lepton studies~\cite{Carneiro:2019jds,Ruterbories:2021jnl}, and ME single-pion nuclear ratios ($W < 1.4$~GeV)~\cite{Bercellie:2022xpm}, this analysis links four complementary observables inside a single open-science framework:
+\begin{enumerate}
+    \item Simultaneous double-differential $(p_{T,\mu}, N_p)$ and $(p_{T,\mu}, N_{\mathrm{ch}})$ hadron multiplicity with real GEANT4 response matrices, Wiener-SVD smearing matrices $A_C$, and full 10-source systematics;
+    \item Double-differential inclusive $d^2\sigma/dp_{T,\mu}\,dp_{\parallel,\mu}$ validation against seven generator models over the full $0$--$100$~GeV NuMI energy spectrum;
+    \item Sideband-constrained higher-resonance cross sections ($1.4 \le W < 1.8$~GeV) directly above the published ME $\mathrm{NukeCC1}\pi^+$ cutoff; and
+    \item Simultaneous absolute passive nuclear-target cross sections and $(A/\mathrm{CH})$ ratios across $\mathrm{C}$, water-filled $\mathrm{H}_2\mathrm{O}$, $\mathrm{Fe}$, and $\mathrm{Pb}$.
+\end{enumerate}
+A full journal-style Introduction rewrite is intentionally deferred until after collaboration feedback on this Technical Note.
+
+% ============================================================================
+\section{Fermilab ODP Provenance and Collaboration Terminology Alignment}\label{sec:provenance}
+% ============================================================================
+
+All experimental and Monte Carlo inputs derive strictly from Fermilab's public MINERvA Open Data Preservation (ODP) release streamed via XRootD (\nolinkurl{root://fndcadoor.fnal.gov:1095/pnfs/fnal.gov/usr/minerva/persistent/OpenData/MediumEnergy_FHC}) with branch-filtered local caching and full SHA-256 provenance manifests:
+\begin{itemize}
+    \item \textbf{Active CH Tracker \& Solid Passive Targets (\texttt{minervame1A}, \texttt{MAD\_minervame1A\_*}):} \TnDataSubruns{} populated data subruns (\TnDataSelectedCH{} selected CH tracker $\nu_\mu$ CC events, $\mathrm{POT}_{\mathrm{Used}} = \TnDataPOT \times 10^{19}$) and \TnMcSubruns{} full GEANT4~\cite{Agostinelli:2002hh} $+$ GENIE~2.12.6~\cite{Andreopoulos:2009rq} MC subruns ($2{,}236{,}838$ reconstructed \texttt{MasterAnaDev} entries, $6{,}528{,}315$ \texttt{Truth} entries, $\mathrm{POT}_{\mathrm{Used}} = \TnMcPOT \times 10^{19}$, exact POT scale factor $\mathrm{POT}_{\mathrm{Data}}/\mathrm{POT}_{\mathrm{MC}} = \TnPotScale{}$).
+    \item \textbf{Water-Filled Passive Target (\nolinkurl{minervame1P}, \nolinkurl{MAD_minervame1P_*}):} 40 data subruns ($\mathrm{POT}_{\mathrm{Used}} = 4.676 \times 10^{19}$) and 3 full MC subruns, confirming \nolinkurl{water_target_empty_in_mc = False} with \TnWaterOxyPurPct{}\% pure $Z=8$ oxygen ($85.7\%$ combined $\mathrm{H}_2\mathrm{O}$) purity inside the water-target fiducial region ($5170 \le z \le 5420$~mm).
+    \item \textbf{Official Fermilab ME NuMI Fluxes:} Unconstrained PPFX flux (\nolinkurl{MINERvA_ME_Flux_No_Constraint.root}, $\Phi_{\mathrm{CH}}^{\mathrm{unc}} = \TnFluxUncInt \times 10^{-8}\,\nu/\mathrm{cm}^2/\mathrm{POT}$) and $\nu\text{-}e$ constrained per-target fluxes from \nolinkurl{MINERvA_ME_NuMu_Flux_Nuclear_Targets_Constrained.root} ($\Phi_{\mathrm{CH}}^{\mathrm{con}} = \TnFluxConInt \times 10^{-8}\,\nu/\mathrm{cm}^2/\mathrm{POT}$ across \texttt{flux\_ch}, \texttt{flux\_carbon}, \texttt{flux\_water}, \texttt{flux\_iron}, and \texttt{flux\_lead})~\cite{Aliaga:2016oaz,Valencia:2019mkf}.
+    \item \textbf{Transparent ODP Scope Boundaries:} Three collaboration-internal inputs are not included in public ODP tuples and are explicitly documented and bounded: (i)~internal \texttt{MParamFiles} histogram tables (addressed via a published analytic MnvTune~v1 reweight layer~\cite{Cai:2019jzk,Rodrigues:2015hik,Gran:2017psn,Rodrigues:2016xjj} alongside five live 100k-event NUISANCE~\cite{Stowell:2016jfr} generators over $0$--$100$~GeV), (ii)~internal \texttt{G4Reweight} hadron reinteraction weights (addressed via a unitarity-conserving analytic $\pm 10\%$ track-migration systematic), and (iii)~as-built passive target mass/impurity surveys (addressed via NIM~A~743~\cite{Aliaga:2013uqz} and PRL~130~\cite{Kleykamp:2023dzn} nominal geometry with a $\pm 1.5\%$ mass envelope).
+\end{itemize}
+
+Following collaboration review feedback, custom internal workflow labels used in the archived v1 draft have been replaced throughout this Technical Note and the companion slides by standard MINERvA collaboration terminology. Table~\ref{tab:tn_terminology} provides an explicit one-to-one reference for collaborators comparing the archived v1 paper against this Technical Note.
+
+\TableTnTerminology
+\FloatBarrier
+
+% ============================================================================
+\section{Inclusive Event-Selection Cross-Checks, Flux Resolution, and Diagnostic Pull Fit}\label{sec:inclusive}
+% ============================================================================
+
+\subsection{Resolving v1 Figure 1(a): Exact Event-by-Event \texorpdfstring{$\nu\text{-}e$}{nu-e} Flux Constraint Reweighting}\label{sec:fig1_fix}
+In the archived v1 draft's Fig.~1(a), reconstructed neutrino energy $E_{\nu,\mathrm{reco}}$ in MC was weighted directly by \nolinkurl{mc_cvweight_total}---the \emph{unconstrained} PPFX flux weight ($\mathrm{median} = 0.929$, corresponding to $\Phi_{\mathrm{CH}}^{\mathrm{unc}} = \TnFluxUncInt \times 10^{-8}\,\nu/\mathrm{cm}^2/\mathrm{POT}$)---and was plotted without a systematic uncertainty band or a bottom Data/MC ratio panel. As established by MINERvA's $\nu e^- \to \nu e^-$ elastic-scattering flux constraint~\cite{Valencia:2019mkf} and seen directly in ME inclusive cross-section analyses~\cite{Filkins:2020xol}, the pre-constraint PPFX prediction sits $\approx 9$--$10\%$ above the constrained ME NuMI flux across the $2$--$8$~GeV focusing peak.
+
+To resolve this cleanly from first principles, we load both Fermilab flux histograms, exactly overlap-rebin the fine $0.1$~GeV-binned constrained \nolinkurl{flux_ch;1} density onto the 38 bin edges of \nolinkurl{reweightedflux_rebinned_CV_WithStatErr;1} (eliminating edge sawtooth artifacts while conserving $\int \Phi_{\mathrm{con}}(E)\,dE$ to machine precision), and apply the exact event-by-event weight
+\begin{equation}
+    w_{\nu e}(E_{\nu,\mathrm{true}}) = \frac{\bar{\Phi}_{\mathrm{con}}(E_{\nu,\mathrm{true}})}{\Phi_{\mathrm{unc}}(E_{\nu,\mathrm{true}})},
+\end{equation}
+which equals \TnFluxPeakRatio{} across the $2$--$8$~GeV focusing peak (\TnFluxGlobalRatio{} globally across $0$--$100$~GeV). We also directly audited \nolinkurl{mc_wgt_Flux_BeamFocus} in the Playlist~1A MC tuples: it contains 1,000 real fixed-point ($10^7$-scaled) beam-focusing universes with non-unity RMS variation of \TnBeamFocusRmsPct{}\% that peaks along the $6$--$12$~GeV falling edge.
+
+For every inclusive observable ($E_{\nu,\mathrm{reco}}$, $p_{T,\mu}$, $p_{\parallel,\mu}$, $\theta_\mu$, $E_{\mathrm{recoil}}$, $W_{\mathrm{exp}}$, and $Q^2_{\mathrm{reco}}$), we propagate the complete systematic covariance matrix:
+\begin{enumerate}
+    \item \emph{Constrained NuMI ME flux:} Exact energy-dependent shape covariance from 100 real \nolinkurl{mc_wgt_ppfx1_Total} universes $+$ 100 \nolinkurl{mc_wgt_Flux_BeamFocus} shape modes combined with the $\pm 3.3\%$ $\nu\text{-}e$ normalization constraint (compared directly against the unconstrained 100-universe PPFX $\approx 7.8\%$ band);
+    \item \emph{Muon energy scale ($\pm 1\%$):} Re-evaluated event-by-event across $p_{T,\mu}$, $p_{\parallel,\mu}$ (including the $1.5 < p_{\parallel,\mu} < 60$~GeV/$c$ boundary), $E_{\nu,\mathrm{reco}}$, $Q^2_{\mathrm{reco}}$, and $W_{\mathrm{exp}}$;
+    \item \emph{Calorimetric hadronic recoil energy scale ($\pm 2\%$):} Propagated consistently through $E_{\mathrm{recoil}} \to (1 \pm 0.02) E_{\mathrm{recoil}}$, $E_{\nu,\mathrm{reco}} = E_\mu + E_{\mathrm{recoil}}$, $Q^2_{\mathrm{reco}}$, and $W_{\mathrm{exp}}$;
+    \item \emph{CH target mass ($\pm 1.4\%$):} Correlated normalization across all bins; and
+    \item \emph{17 GENIE cross-section and FSI knobs:} Real \texttt{truth\_genie\_wgt\_*} $\pm 1\sigma$ variations (9 XSec + 8 FSI).
+\end{enumerate}
+
+Figure~\ref{fig:tn_fig01} demonstrates the quantitative resolution of v1 Fig.~1(a): applying $w_{\nu e}(E_{\nu,\mathrm{true}})$ shifts the integral $E_{\nu,\mathrm{reco}}$ Data/MC ratio from \TnEnuIntUnc{} (v1 unconstrained PPFX; $2$--$8$~GeV peak range \TnEnuPeakUncRange{}) directly to \TnEnuIntConBase{} (constrained GENIE~2.12.6 base; peak \TnEnuPeakConRange{}) and \TnEnuIntConMnv{} (constrained GENIE~2.12.6 $+$ MnvTune~v1; peak \TnEnuPeakMnvRange{}), achieving full-covariance $\chi^2/\mathrm{dof} = \TnEnuChiConMnv{}$ (shape-only $\TnEnuShapeConMnv{}$), with data lying cleanly within the $1\sigma$ systematic band across the spectrum. Figure~\ref{fig:tn_fig02} and Table~\ref{tab:tn_7obs} display all six remaining inclusive observables, every one equipped with a bottom Data/MC ratio panel, shaded full $1\sigma$ systematic band, and exact absolute and shape-only full-covariance $\chi^2/\mathrm{dof}$.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.98\textwidth]{figures/tn_fig01_enu_flux_constraint_solved.pdf}
+    \caption{(a)~Direct resolution of v1 Fig.~1(a) in $E_{\nu,\mathrm{reco}}$ comparing Playlist~1A Data against v1 unconstrained PPFX (dotted), $\nu\text{-}e$ constrained GENIE~2.12.6 base (dashed), and $\nu\text{-}e$ constrained GENIE~2.12.6 $+$ MnvTune~v1 (solid red) with shaded $1\sigma$ systematic bands and bottom Data/MC ratio panel. (b)~Official Fermilab flux ratio $w_{\nu e}(E_\nu) = \Phi_{\mathrm{con}}/\Phi_{\mathrm{unc}}$ (top) and bin-by-bin fractional flux uncertainties comparing unconstrained PPFX, constrained PPFX ($3.3\%$ + shape), and the \texttt{mc\_wgt\_Flux\_BeamFocus} shape mode (bottom).}
+    \label{fig:tn_fig01}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.99\textwidth]{figures/tn_fig02_inclusive_kinematics_ratios.pdf}
+    \caption{Complete inclusive $\nu_\mu$ CC event-selection cross-checks across $p_{T,\mu}$, $p_{\parallel,\mu}$, $\theta_\mu$, $E_{\mathrm{recoil}}$, $W_{\mathrm{exp}}$, and $Q^2_{\mathrm{reco}}$ on active CH tracker data, each showing unconstrained base, $\nu\text{-}e$ constrained base, and $\nu\text{-}e$ constrained MnvTune~v1 with mandatory bottom Data/MC ratio panels, shaded full $1\sigma$ systematic bands, and full-covariance $\chi^2/\mathrm{dof}$.}
+    \label{fig:tn_fig02}
+\end{figure}
+
+\TableTnSevenObs
+\FloatBarrier
+
+\subsection{Diagnostic Linearized Gaussian Nuisance-Parameter Pull Fit}\label{sec:pull_fit}
+Collaboration reviewers explicitly asked whether a fit was performed in v1 or only unfolding. We state unambiguously that \textbf{the v1 analysis performed unfolding only (no parameter fit)}. To test whether the observed inclusive Data/MC residual spectrum is fully compatible with our experimental uncertainty budget without over-pulling any systematic, we introduce a \emph{diagnostic} closed-form linearized Gaussian nuisance-parameter pull fit:
+\begin{equation}
+    \chi^2(\vec{\theta}) = (D - M_0 - S\vec{\theta})^{T} C_{\mathrm{stat}}^{-1} (D - M_0 - S\vec{\theta}) + \|\vec{\theta}\|_2^2,
+\end{equation}
+where $C_{\mathrm{stat}} = \mathrm{diag}(\sigma_{D}^2 + \sigma_{\mathrm{MC,stat}}^2)$ and column $k$ of $S$ is the $1\sigma$ shift template for nuisance parameter $\theta_k$. By the Woodbury matrix identity, the exact minimum $\chi^2_{\mathrm{post,total}} = \chi^2_{\mathrm{post,data}} + \|\hat{\theta}\|_2^2$ equals the pre-fit full-covariance $\chi^2_{\mathrm{pre,fullcov}} = (D - M_0)^T (C_{\mathrm{stat}} + S S^T)^{-1}(D - M_0)$ to machine precision ($< 10^{-10}$).
+
+We execute two complementary diagnostic fits on $E_{\nu,\mathrm{reco}}$ (Fig.~\ref{fig:tn_fig03} and Table~\ref{tab:tn_pull_fit}):
+\begin{enumerate}
+    \item \textbf{Experimental-Systematics-Only Fit (Neutrino Interaction Model Fixed):} Floats seven experimental nuisances ($\nu\text{-}e$ flux norm $3.3\%$, top three real PPFX+BeamFocus shape eigenvectors, $\pm 1\%$ muon energy scale, $\pm 1.4\%$ CH mass, $\pm 2\%$ recoil energy scale). On constrained MnvTune~v1, pre-fit full-cov $\chi^2/\mathrm{dof} = \TnPullExpPreChi{}$ decomposes into post-fit data $\chi^2/\mathrm{dof} = \TnPullExpPostDataChi{}$ plus penalty $\|\hat{\theta}\|_2^2 = \TnPullExpPenalty{}$ with $\max|\hat{\theta}_k| = \TnPullExpMaxSig{}\sigma$.
+    \item \textbf{Experimental $+$ Leading GENIE Interaction Nuisances Fit:} Adds six leading GENIE knobs (\texttt{MaCCQE}, \texttt{MaRES}, \texttt{NormCCRES}, \texttt{Rvn1pi}, \texttt{MFP\_N}, \texttt{FrAbs\_pi}), yielding post-fit data $\chi^2/\mathrm{dof} = \TnPullAllPostDataChi{}$, penalty $\|\hat{\theta}\|_2^2 = \TnPullAllPenalty{}$, and $\max|\hat{\theta}_k| = \TnPullAllMaxSig{}\sigma$.
+\end{enumerate}
+\textbf{Important methodological guardrail:} This pull fit is strictly a diagnostic audit of the experimental systematics budget and is \emph{never} applied to reweight or tune MC before cross-section extraction.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.98\textwidth]{figures/tn_fig03_nuisance_pull_fit.pdf}
+    \caption{(a)~Best-fit nuisance-parameter pulls $\hat{\theta}_k \pm \sigma_{\hat{\theta}_k}$ from the diagnostic linearized Gaussian fit on $E_{\nu,\mathrm{reco}}$ comparing Experimental-Only (red squares, interaction model fixed) versus Experimental $+$ GENIE (navy circles). (b)~Pre-fit vs.\ post-fit $E_{\nu,\mathrm{reco}}$ Data/MC ratio showing the constrained post-fit uncertainty envelope.}
+    \label{fig:tn_fig03}
+\end{figure}
+
+\TableTnPullFit
+\FloatBarrier
+
+% ============================================================================
+\section{Differential Efficiency, Purity, Cut Waterfall, and Explicit Figures of Merit}\label{sec:eff_fom}
+% ============================================================================
+
+Using all \TnMcSubruns{} full Playlist~1A MC subruns with exact two-tree (\texttt{Truth} denominator, \texttt{MasterAnaDev} numerator/purity) streaming under the $\nu\text{-}e$ constrained flux, we evaluate differential efficiency $\varepsilon(x)$, differential purity $P(x)$, and their product $\varepsilon(x)\times P(x)$ (with weighted Clopper-Pearson 68\% intervals) across every inclusive kinematic variable and every hadron/proton selection variable:
+\begin{itemize}
+    \item \textbf{Inclusive event/muon variables (Fig.~\ref{fig:tn_fig04}):} Smooth, well-behaved acceptance across $p_{T,\mu}$, $p_{\parallel,\mu}$, $\theta_\mu$, $E_\nu$, $W$, and $Q^2$, with overall inclusive active CH tracker efficiency $\varepsilon = \TnFinalIncEffPct{}\%$ and sample purity $P = \TnFinalIncPurPct{}\%$.
+    \item \textbf{Hadron and proton track cut variables (Fig.~\ref{fig:tn_fig05}):} Proton efficiency $\varepsilon_p(T_p)$ rises steeply above the frozen $T_p \ge 150$~MeV threshold; proton angular efficiency $\varepsilon_p(\theta_p)$ explicitly exposes MINERvA's $70^\circ$--$110^\circ$ transverse tracking blind zone perpendicular to the scintillator planes; pion tracking efficiency $\varepsilon_\pi(T_\pi)$ and true multiplicity diagonal retention $\varepsilon(N_p)$, $\varepsilon(N_{\mathrm{ch}})$ quantify the drop-off at $N \ge 2$ driven by track stopping, nuclear reinteractions, and two-proton vertex merging.
+    \item \textbf{Cumulative cut waterfall (Fig.~\ref{fig:tn_fig06}(a) and Table~\ref{tab:tn_waterfall}):} Tracks Data counts, cumulative efficiency $\varepsilon$, sample purity $P$, and $\varepsilon\times P$ across all seven inclusive selection cuts and the four proton-track selection steps.
+    \item \textbf{Explicit Proton PID Figures of Merit (Fig.~\ref{fig:tn_fig06}(b)):} We evaluate and compare three explicit Figures of Merit across \nolinkurl{MasterAnaDev_proton_score1}:
+    \begin{equation}
+        \mathrm{FOM}_1 = \varepsilon_p \times P_p, \qquad
+        \mathrm{FOM}_2 = \frac{S}{\sqrt{S + B}}, \qquad
+        \mathrm{FOM}_3 = \varepsilon_p \cdot P_p^2,
+    \end{equation}
+    obtaining optima at \TnPidOptFomOneCut{} ($\mathrm{FOM}_1$), \TnPidOptFomTwoCut{} ($\mathrm{FOM}_2$), and \TnPidOptFomThreeCut{} ($\mathrm{FOM}_3$). The frozen calibration cut \texttt{0.23} achieves $\varepsilon_p = \TnPidFrozenEff{}$, $P_p = \TnPidFrozenPur{}$, $\mathrm{FOM}_1 = \TnPidFrozenFomOne{}$, sitting squarely on the flat 99\% plateau of $\mathrm{FOM}_1$ while favoring higher purity ($\mathrm{FOM}_3$) to curb $\pi^+$ misidentification.
+    \item \textbf{Unfolding-Stability FOM Across $T_p^{\min} \in \{125, 150, 200, 250\}$~MeV (Fig.~\ref{fig:tn_fig09}(c) and Table~\ref{tab:tn_tp_fom}):} Across all four kinetic-energy thresholds on the merged 18-cell ($N_p = 0, 1, \ge 2$) real GEANT4 response matrix, mean $N_p \ge 2$ diagonal retention remains $\approx 0.07$--$0.08$ (far below the $0.40$ stable-inversion benchmark) while high-$N$ statistical power $S/\sqrt{S+B}$ declines monotonically with higher thresholds. This quantitatively justifies retaining $T_p \ge 150$~MeV and publishing forward-folded spectra together with the full GEANT4 response $R_{ij}$ and Wiener-SVD $A_C$ matrices.
+\end{itemize}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.98\textwidth]{figures/tn_fig04_diff_eff_purity_inclusive.pdf}
+    \caption{Two-tree differential efficiency $\varepsilon(x)$, differential purity $P(x)$, and $\varepsilon \times P$ across $p_{T,\mu}$, $p_{\parallel,\mu}$, $\theta_\mu$, $E_\nu$, $W$, and $Q^2$ from all 12 full Playlist~1A MC subruns.}
+    \label{fig:tn_fig04}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.96\textwidth]{figures/tn_fig05_diff_eff_purity_hadrons.pdf}
+    \caption{Differential efficiency and purity across hadron/proton selection variables: (a)~proton kinetic energy $T_p$, (b)~proton polar angle $\theta_p$ clearly displaying the $70^\circ$--$110^\circ$ transverse blind zone, (c)~charged pion $T_\pi$, and (d)~diagonal efficiency and purity versus true/reconstructed multiplicity $N_p$ and $N_{\mathrm{ch}}$.}
+    \label{fig:tn_fig05}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.98\textwidth]{figures/tn_fig06_cut_waterfall_and_pid_fom.pdf}
+    \caption{(a)~Cumulative cut-by-cut signal efficiency $\varepsilon$, sample purity $P$, and $\varepsilon \times P$ waterfall across the inclusive selection. (b)~Explicit comparison of three proton PID Figures of Merit ($\mathrm{FOM}_1 = \varepsilon_p \times P_p$, normalized $\mathrm{FOM}_2 = S/\sqrt{S+B}$, and $\mathrm{FOM}_3 = \varepsilon_p \cdot P_p^2$) across \nolinkurl{MasterAnaDev_proton_score1}, verifying that the frozen cut \texttt{0.23} lies squarely on the flat 99\% $\mathrm{FOM}_1$ plateau.}
+    \label{fig:tn_fig06}
+\end{figure}
+
+\TableTnCutWaterfall
+\TableTnTpFom
+\FloatBarrier
+
+% ============================================================================
+\section{Dimensionality Clarification, Real 2D Cross-Checks, and 3D Feasibility Roadmap}\label{sec:2d_3d}
+% ============================================================================
+
+\subsection{Architectural Clarification: Simultaneous Double-Differential Multiplicity}
+To prevent any ambiguity from the v1 summary wording: \textbf{our primary hadronic multiplicity measurement is already a simultaneous double-differential 2D extraction} in $(p_{T,\mu}, N_p)$ and $(p_{T,\mu}, N_{\mathrm{ch}})$---$6\ p_{T,\mu}$ bins $\times 4$ multiplicity slices ($24$ joint cells) and merged $6 \times 3 = 18$ joint cells---evaluated with full $24\times 24$ and $18\times 18$ cross-bin covariance matrices and response matrices, \emph{not} independent 1D extractions of muon and hadron energy.
+
+\subsection{NEW Real 2D Double-Differential Inclusive Cross-Check \texorpdfstring{$d^2\sigma/dp_{T,\mu}\,dp_{\parallel,\mu}$}{d2sigma/dpT dpll} on CH}
+As an independent kinematic benchmark directly aligned with MINERvA's published double-differential inclusive topology~\cite{Filkins:2020xol}, we extract the real 2D double-differential inclusive cross section $d^2\sigma/dp_{T,\mu}\,dp_{\parallel,\mu}$ on active CH across $6\ p_{T,\mu}$ bins ([0.0, 0.25, 0.40, 0.55, 0.85, 1.25, 2.50]~GeV/$c$) $\times 6\ p_{\parallel,\mu}$ bins ([1.5, 3.0, 5.0, 7.0, 10.0, 15.0, 60.0]~GeV/$c$; 36 joint cells, \TnTwoDActiveCells{} active cells with $\varepsilon > 5\%$). We apply two-tree 2D efficiency $\varepsilon(p_T, p_\parallel)$, MC non-signal background subtraction, $\nu\text{-}e$ constrained flux $\Phi_{\mathrm{CH}}^{\mathrm{con}}$, and full $36\times 36$ systematic covariance (Data+MC stat, 100 constrained PPFX + BeamFocus universes, $\pm 1\%$ muon scale, $\pm 2\%$ recoil scale, $1.4\%$ CH mass, and 17 GENIE knobs).
+
+Figure~\ref{fig:tn_fig07} and Table~\ref{tab:tn_2d_models} compare our 2D measurement against all seven models---constrained GENIE~2.12.6 base, constrained MnvTune~v1, and all five live 100k-event full-range ($0$--$100$~GeV) NUISANCE generator flat trees (\texttt{GENIE 3.04 AR23}, \texttt{G18\_10a}, \texttt{G21\_11a}, \texttt{NuWro 21.09.2}, and \texttt{NEUT 5})---showing Model/Data ratios with full shaded systematic bands in every $p_{\parallel,\mu}$ slice. Applying MnvTune~v1 improves 2D full-covariance $\chi^2/\mathrm{dof}$ from \TnTwoDBaseChi{} to \TnTwoDMnvChi{} (the lowest 2D $\chi^2/\mathrm{dof}$ among the seven models, followed by GENIE~3.04 \texttt{G18\_10a} at \TnTwoDGeighteenChi{} and NEUT~5 at \TnTwoDNeutChi{}, while \texttt{AR23}, NuWro~21.09.2, and \texttt{G21\_11a} lie at \TnTwoDArChi{}--\TnTwoDGtwentyoneChi{}). Notably, whereas 1D $d\sigma/dp_{T,\mu}$ allows NEUT~5 ($\chi^2/\mathrm{dof} = 1.05$) and \texttt{G21\_11a} ($2.70$) to describe the marginal spectrum closely, resolving the full 35-cell $(p_{T,\mu}, p_{\parallel,\mu})$ correlations exposes substantial 2D shape tension across every modern generator---highlighting the strong discriminating power of double-differential inclusive kinematics alongside $(p_{T,\mu}, N_p)$ and $(p_{T,\mu}, N_{\mathrm{ch}})$.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.99\textwidth]{figures/tn_fig07_2d_pt_pz_inclusive_slices.pdf}
+    \caption{Real 2D double-differential inclusive cross section $d^2\sigma/dp_{T,\mu}\,dp_{\parallel,\mu}$ on active CH across all six $p_{\parallel,\mu}$ slices ($36$ cells, full $36\times 36$ systematic covariance), compared against constrained GENIE~2.12.6 base, MnvTune~v1, and live 100k-event NUISANCE flat-tree predictions with Model/Data ratio panels and shaded $1\sigma$ uncertainty bands.}
+    \label{fig:tn_fig07}
+\end{figure}
+
+\subsection{NEW Real 2D Higher-Resonance \texorpdfstring{$(p_{T,\mu}, W_{\mathrm{exp}})$}{(pT, Wexp)} Cross-Check and 3D Feasibility Roadmap}
+Figure~\ref{fig:tn_fig08}(a) extends our higher-resonance measurement ($1.4 \le W_{\mathrm{exp}} < 1.8$~GeV) to a simultaneous 2D $(p_{T,\mu}, W)$ grid ($6\ p_T \times 4\ W$ bins $= 24$ cells, window purity \TnHrTwoDPurityPct{}\%) constrained by the $\nu\text{-}e$ flux-constrained high-$W$ sideband ($\alpha_{W>1.8}^{\mathrm{con}} = \TnHrAlphaCon \pm \TnHrAlphaConStat\,\text{(stat)}$, stable at $W > 1.9$~GeV: $\TnHrAlphaNineteenCon{}$). Across every $W$ slice, data confirms the pronounced low-$p_T$ ($< 0.85$~GeV/$c$) pion-production suppression below GENIE and NEUT~\cite{Stowell:2019zsh}, transitioning to agreement at high $p_T$ and peaking in the third-resonance region ($1.6$--$1.8$~GeV).
+
+Finally, to answer directly whether a triple-differential 3D multiplicity measurement is statistically viable, Fig.~\ref{fig:tn_fig08}(b--c) and Table~\ref{tab:tn_3d_roadmap} tabulate exact Playlist~1A Data event counts and full ME FHC exposure projections ($10.61\times 10^{20}$~POT, $\TnFullMEScale{}\times$ Playlist~1A) across 72 cells ($6\ p_{T,\mu} \times 4\ \text{second-var} \times 3\ N_p \in \{0, 1, \ge 2\}$) for both $(p_{T,\mu}, p_{\parallel,\mu}, N_p)$ and $(p_{T,\mu}, E_{\mathrm{recoil}}, N_p)$:
+\begin{itemize}
+    \item In Playlist~1A alone, \TnThreeDPzGtFiftyOneA{}/72 cells exceed 50 events (\TnThreeDPzGtTwoHunOneA{}/72 exceed 200), leaving high-$p_T$, $N_p \ge 2$ 3D cells statistics-limited.
+    \item At full ME FHC exposure ($10.61\times 10^{20}$~POT), \textbf{\TnThreeDPzGtFiftyFull{}/72 cells exceed 50 events, \TnThreeDPzGtTwoHunFull{}/72 exceed 200 events, and \TnThreeDPzGtThousandFull{}/72 exceed 1,000 events} in $(p_{T,\mu}, p_{\parallel,\mu}, N_p)$ (and \TnThreeDRecGtFiftyFull{}/72 exceed 50 events in $(p_{T,\mu}, E_{\mathrm{recoil}}, N_p)$), demonstrating quantitatively that a full-ME 3D forward-folded multiplicity measurement is statistically achievable once Playlists~1A--1P are combined.
+\end{itemize}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.99\textwidth]{figures/tn_fig08_2d_higher_res_pt_w_and_3d_roadmap.pdf}
+    \caption{(a)~Real 2D higher-resonance cross section $d^2\sigma/dp_{T,\mu}\,dW$ across four $W$ slices ($1.40$--$1.80$~GeV, sideband- and purity-corrected) with Model/Data ratio panels and shaded systematic bands. (b)~Projected full ME ($10.61\times 10^{20}$~POT) counts in the $N_p \ge 2$ slice of 3D $(p_{T,\mu}, p_{\parallel,\mu}, N_p)$. (c)~Cell occupancy viability ($>50$, $>200$, $>1{,}000$ events/cell across 72 cells) comparing Playlist~1A against full ME exposure.}
+    \label{fig:tn_fig08}
+\end{figure}
+
+\TableTnTwoDModels
+\TableTnThreeDForecast
+\FloatBarrier
+
+% ============================================================================
+\section{Joint 2D Multiplicity, Control Samples, Passive Nuclear Targets, and C++17 MAT Parity}\label{sec:multiplicity_targets}
+% ============================================================================
+
+For completeness inside this self-contained Technical Note, Figures~\ref{fig:tn_fig09}--\ref{fig:tn_fig14} and Table~\ref{tab:tn_targets} carry forward our full verified Playlist~1A and water-filled Playlist~1P results upgraded with mandatory ratio panels and full uncertainty bands throughout:
+\begin{itemize}
+    \item \textbf{MC Unfolding Closure \& Public Response/Smearing Release (Fig.~\ref{fig:tn_fig09}):} Real two-tree GEANT4 $24\times 24$ response matrices $R_{ij}$ and public Wiener-SVD~\cite{Tang:2017rob} additional smearing matrices $A_C$ (cross-checked against 4-iteration D'Agostini~\cite{DAgostini:1994fjx} unfolding strictly on MC) confirm that two-proton merging ($42.5\%$ in GEANT4) and nuclear reinteractions prevent stable unregularized inversion for $N_p \ge 2$ at every tested threshold ($125$--$250$~MeV). Releasing background-subtracted folded spectra $(D-B)$, full 10-source covariance, $R_{ij}$, and $A_C$ guarantees zero-unfolding-bias model testing.
+    \item \textbf{Joint 2D $(p_{T,\mu}, N_p)$ and $(p_{T,\mu}, N_{\mathrm{ch}})$ Forward-Folded Spectra (Figs.~\ref{fig:tn_fig10}--\ref{fig:tn_fig11}):} Across all seven models with full 10-source augmented covariance (including unitarity-conserving $\pm 10\%$ hadron reinteraction, angle-weighted 2p merging, and data-driven Michel $\pi^+$ mis-ID), GENIE~3.04 \texttt{G21\_11a} (SuSAv2) leads both $N_p$ ($\chi^2/\mathrm{dof} = \TnNpGtwentyoneChi{}$) and 24-cell $N_{\mathrm{ch}}$ ($\TnNchGtwentyoneChi{}$), closely followed by NEUT~5 ($N_p$: $\TnNpNeutChi{}$, $N_{\mathrm{ch}}$: $\TnNchNeutChi{}$ and leading 18-cell $N_{\mathrm{ch}}$ at $2.72$).
+    \item \textbf{Data-Driven Control Samples (Fig.~\ref{fig:tn_fig12}):} Proton-selected \nolinkurl{improved_nmichel} rates give $R_{\mathrm{Michel},p} = \TnMichelRatio \pm \TnMichelErr{}$ (driving correlated $\pi^+ \to p$ mis-ID subtraction across all 24 cells); the QE-like ($W_{\mathrm{exp}} < 1.4$~GeV, zero Michel) two-proton opening-angle sample yields small-to-wide double ratio $R_{<30^\circ/\ge 30^\circ} = \TnTwoPDR \pm \TnTwoPDRErr{}$, propagated into an angle-weighted $5.3\%$ unitarity-conserving $N \ge 2 \leftrightarrow N = 1$ merging systematic.
+    \item \textbf{Passive Nuclear Targets Including Water-Filled Playlist~1P (Fig.~\ref{fig:tn_fig13} and Table~\ref{tab:tn_targets}):} Using NIM~A~743 geometry (including half-inch Target~5 Fe/Pb and the $452$~kg fiducial $\mathrm{H}_2\mathrm{O}$ tank), US/DS CH plastic sideband subtraction, and per-target constrained fluxes, we measure $\mathrm{C/CH} = \TnRatioC \pm \TnRatioCErr{}$, $\mathrm{H}_2\mathrm{O/CH} = \TnRatioHtoO \pm \TnRatioHtoOErr{}$ (real water-filled \texttt{minervame1P}, verified \TnWaterOxyPurPct{}\% pure $Z=8$ oxygen), $\mathrm{Fe/CH} = \TnRatioFe \pm \TnRatioFeErr{}$, and $\mathrm{Pb/CH} = \TnRatioPb \pm \TnRatioPbErr{}$ (consistent with MINERvA $\mathrm{CCDIS}$ nuclear shadowing~\cite{Mousseau:2016snl,Tice:2014pgu,Kleykamp:2023dzn,Bercellie:2022xpm}).
+    \item \textbf{Compiled C++17 ROOT~6.32 + \texttt{MAT}/\texttt{MAT-MINERvA} Parity (Fig.~\ref{fig:tn_fig14}):} Native C++17 harvester linked against \nolinkurl{libMAT.so} and \nolinkurl{libMAT-MINERvA.so}~\cite{Messerly:2021mat} with \nolinkurl{-DHAVE_PLOTUTILS=1} and zero PyROOT~\cite{Brun:1997pa} matches the Python engine with exact $\max |\Delta| = 0$ across cutflows, 15 detector regions, and kinematic histograms, and enforces fail-closed blinding with exit code~2.
+\end{itemize}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.98\textwidth]{figures/tn_fig09_response_and_tp_stability.pdf}
+    \caption{(a)~Real GEANT4 $24\times 24$ response matrix $R_{ij}$ ($N_p$), (b)~exported Wiener-SVD additional smearing matrix $A_C$, and (c)~four-point unfolding-stability FOM across $T_p^{\min} \in \{125, 150, 200, 250\}$~MeV showing diagonal retention (left axis) and $N_p \ge 2$ statistical power $S/\sqrt{S+B}$ (right axis).}
+    \label{fig:tn_fig09}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.98\textwidth]{figures/tn_fig10_np_multiplicity_ratios.pdf}
+    \caption{Joint 2D $(p_{T,\mu}, N_p)$ forward-folded spectra ($N_p = 0, 1, 2, \ge 3$) compared against all seven models folded through the real GEANT4 $24\times 24$ response matrix, with mandatory Model/Data ratio panels and shaded 10-source systematic bands in every slice.}
+    \label{fig:tn_fig10}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.98\textwidth]{figures/tn_fig11_nch_multiplicity_and_syst_budget.pdf}
+    \caption{(a)~Joint 24-cell $(p_{T,\mu}, N_{\mathrm{ch}})$ forward-folded spectrum with Model/Data ratio panel and full systematic band. (b)~Complete 10-source RMS fractional uncertainty breakdown across the 24 cells for $N_p$ and $N_{\mathrm{ch}}$.}
+    \label{fig:tn_fig11}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.98\textwidth]{figures/tn_fig12_michel_and_2p_controls.pdf}
+    \caption{Data-driven control samples with Data/MC ratio panels: (a)~\nolinkurl{improved_nmichel} $\pi^+\to p$ misidentification calibration across 24 $(N_p, p_T)$ cells, and (b)~two-proton opening-angle ($\Delta\theta_{pp}$) vertex-merging control sample in the QE-like region ($W_{\mathrm{exp}} < 1.4$~GeV, zero Michel electrons).}
+    \label{fig:tn_fig12}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.98\textwidth]{figures/tn_fig13_nuclear_targets_ratios.pdf}
+    \caption{(a)~Absolute per-nucleon inclusive $d\sigma/dp_{T,\mu}$ for C, $\mathrm{H}_2\mathrm{O}$ (\texttt{minervame1P}), Fe, and Pb alongside active CH with $(A/\mathrm{CH})$ ratio panel. (b)~Integrated $(A/\mathrm{CH})$ ratios versus atomic mass $A$ overlaid against GENIE~2.12.6 and published MINERvA nuclear baselines.}
+    \label{fig:tn_fig13}
+\end{figure}
+
+\TableTnNuclearTargets
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.96\textwidth]{figures/tn_fig14_root6_mat_parity_and_nuiscomp.pdf}
+    \caption{(a)~Exact $\max |\Delta| = 0$ bin-by-bin parity between the compiled C++17 ROOT~6.32 + \texttt{MAT}/\texttt{MAT-MINERvA} harvester and ACDSO Python. (b)~Seven-model full-covariance $\chi^2/\mathrm{dof}$ summary comparing 1D $d\sigma/dp_{T,\mu}$ against our new real 2D $d^2\sigma/dp_{T,\mu}\,dp_{\parallel,\mu}$ benchmark.}
+    \label{fig:tn_fig14}
+\end{figure}
+\FloatBarrier
+
+% ============================================================================
+\section{Collaboration Discussion and Open Questions}\label{sec:discussion}
+% ============================================================================
+
+To guide collaboration review and determine the cleanest path from this Technical Note toward a publishable manuscript, we highlight four concrete discussion items for MINERvA co-spokespersons and working-group conveners:
+\begin{enumerate}
+    \item \textbf{Topic-Overlap \& Authorship Clearance:} Confirming scope boundaries relative to ongoing internal ME inclusive, multi-hadron, and nuclear-target analyses before initiating any arXiv or journal submission.
+    \item \textbf{Full-ME Exposure Expansion (\texttt{minervame1A}--\texttt{1P}):} Our 3D occupancy audit (Table~\ref{tab:tn_3d_roadmap}) shows that expanding from \texttt{minervame1A} to full ME FHC ($10.61\times 10^{20}$~POT, $\TnFullMEScale{}\times$) unlocks $>50$ events in \TnThreeDPzGtFiftyFull{}/72 cells of $(p_{T,\mu}, p_{\parallel,\mu}, N_p)$ and dramatically reduces statistical errors in the $N_p \ge 2$ and passive nuclear-target samples. We seek guidance on whether to target a single unified 1A--1P paper or separate CH-multiplicity and nuclear-target papers.
+    \item \textbf{Collaboration-Internal Inputs:} Should this proceed as a formal MINERvA collaboration analysis, swapping our transparent analytic MnvTune~v1 layer, unitarity $\pm 10\%$ reinteraction systematic, and NIM~A~743 target geometry for internal \texttt{MParamFiles}, \texttt{G4Reweight}, and as-built target surveys is straightforward inside the already-verified C++17 \texttt{MAT}/\texttt{MAT-MINERvA} harvester.
+    \item \textbf{Introduction \& Paper Framing:} Once the technical cross-checks in Sections~\ref{sec:inclusive}--\ref{sec:2d_3d} are approved, we will prepare the journal-ready manuscript framing (retaining v1 in the archive for comparison).
+\end{enumerate}
+
+\bibliographystyle{apsrev4-2}
+\bibliography{references}
+
+\end{document}
