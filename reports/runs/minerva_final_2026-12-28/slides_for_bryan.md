@@ -7,8 +7,8 @@
 - Real Fermilab Open Data sample: 33 DATA subruns (55,426 selected CH events, POT=1.383e+19) and 10 full MC subruns (1,864,934 reco / 5,441,363 Truth, POT=9.977e+19)
 - Verified MC provenance: GENIE 2.12.6 base (mc_cvweight_totalXsec=1.0, MnvTune v1 absent) with 100 real PPFX flux universes, 9 GENIE XSec knobs, 8 GENIE FSI knobs, and real Birks/Bethe-Bloch/MEU/Mass proton shifts
 - Gates 0 & 1: Gate 0 PASS | Gate 1 Inclusive d(sigma)/dp_T FAIL (abs chi2/dof=2.723, shape chi2/dof=3.463)
-- N_p: FAIL-CLOSED UNFOLDING (min_diag=0.000) -> Published folded (D-B) + public GEANT4 response + full cov (forward-folded GENIE 2.12 abs chi2/dof=0.78, shape=0.76)
-- N_ch: FAIL-CLOSED UNFOLDING (min_diag=0.046) -> Published folded (D-B) + public GEANT4 response + full cov (forward-folded GENIE 2.12 abs chi2/dof=2.24, shape=2.04)
+- N_p: FAIL-CLOSED UNFOLDING (min_diag=0.000) -> Published folded (D-B) + public GEANT4 response + full cov (forward-folded GENIE 2.12 abs chi2/dof=0.76, shape=0.74)
+- N_ch: FAIL-CLOSED UNFOLDING (min_diag=0.046) -> Published folded (D-B) + public GEANT4 response + full cov (forward-folded GENIE 2.12 abs chi2/dof=2.22, shape=2.03)
 - GitHub Repository: https://github.com/oyesanyf/acdso | Final Report: https://github.com/oyesanyf/acdso/blob/main/docs/minerva_final/README.md
 
 ## Slide 2. Plain-Language Analysis Goal & Observables
@@ -21,7 +21,7 @@
 ## Slide 3. Gate 1: Data vs. GENIE 2.12 E_nu & Constrained ME NuMI Flux
 
 - Selected CH Tracker sample: 55,426 Data events vs. 58,648 POT-scaled GENIE 2.12 MC events
-- Reconstructed neutrino energy E_nu_reco = E_mu + recoilE_SplineCorrected tracks the constrained ME NuMI flux peak (~5.85 GeV); stat-only chi2/dof = 22.22
+- Reconstructed neutrino energy E_nu_reco = E_mu + E_recoil (MasterAnaDev_recoil_E) tracks the constrained ME NuMI flux peak (~5.85 GeV); stat-only chi2/dof = 22.22
 - GENIE 2.12 base interaction channels (QE, 2p2h, RES, DIS, COH) are explicitly separated across all 12 ME neutrino energy bins with zero fabricated MC overlays
 
 ![Gate 1: Data vs. GENIE 2.12 E_nu & Constrained ME NuMI Flux](./figures/fig1_data_vs_genie_enu_and_flux.png)
@@ -45,8 +45,8 @@
 ## Slide 6. Pre-Unblinding MC Calibration: 2D (T, theta) Efficiency Maps, Proton PID Cut & 2-Proton Merging
 
 - Frozen Pass-1 pre-unblinding selection thresholds (70-110 deg polar blind zone excluded): T_p >= 150.0 MeV, T_pi >= 150.0 MeV, frozen calibration cut MasterAnaDev_proton_score1 >= 0.23 held fixed throughout production
-- Full-10-subrun post-freeze PID diagnostic optimum sits at 0.18 (eff=0.719, purity=0.530, eff x purity=0.381) on a flat plateau across 0.15-0.25 (both vertical markers shown below)
-- Two-proton vertex merging across 16,420 true 2p events: merged-to-1 = 42.4%, resolved-to-2 = 8.4% vs. opening angle
+- Full-10-subrun post-freeze PID diagnostic optimum sits at 0.15 (eff=0.738, purity=0.519, eff x purity=0.383) on a flat plateau across 0.15-0.25 (both vertical markers shown below)
+- Two-proton vertex merging across 16,431 true 2p events: merged-to-1 = 42.4%, resolved-to-2 = 8.4% vs. opening angle
 
 ![Pre-Unblinding MC Calibration: 2D (T, theta) Efficiency Maps, Proton PID Cut & 2-Proton Merging](./figures/fig4_efficiency_maps_pid_and_2p_merging.png)
 
@@ -61,18 +61,18 @@
 
 ## Slide 8. Multiplicity Results (N_p & N_ch) & Generator Model Comparisons
 
-- N_p: FAIL-CLOSED UNFOLDING (min_diag=0.000) -> Published folded (D-B) + public GEANT4 response + full cov (forward-folded GENIE 2.12 abs chi2/dof=0.78, shape=0.76)
-- N_ch: FAIL-CLOSED UNFOLDING (min_diag=0.046) -> Published folded (D-B) + public GEANT4 response + full cov (forward-folded GENIE 2.12 abs chi2/dof=2.24, shape=2.04)
-- Every model comparison evaluates correlated absolute AND Peelle-free shape-only chi^2 across GENIE 2.12 base plus real single-knob (MaRES, FrAbs_N, MFP_N, NormDISCC), 2p2h-enhanced, softened-FSI, and combined reweighted variants
+- N_p: FAIL-CLOSED UNFOLDING (min_diag=0.000) -> Published folded (D-B) + public GEANT4 response + full cov (forward-folded GENIE 2.12 abs chi2/dof=0.76, shape=0.74)
+- N_ch: FAIL-CLOSED UNFOLDING (min_diag=0.046) -> Published folded (D-B) + public GEANT4 response + full cov (forward-folded GENIE 2.12 abs chi2/dof=2.22, shape=2.03)
+- Every model comparison evaluates correlated absolute AND Peelle-free shape-only chi^2 across GENIE 2.12 base plus real active single-knob (MaRES, FrAbs_N, MFP_N, Rvn1pi, MaCCQE), 2p2h-enhanced, softened-FSI, and combined reweighted variants
 - Fail-closed governance enforced mechanically: channels passing Gate 2 publish unblinded differential cross sections + public A_C; channels failing even 18-cell Gate 2 stay strictly blinded on unfolding and publish background-subtracted folded (D - B) + public GEANT4 response + full covariance
 
 ![Multiplicity Results (N_p & N_ch) & Generator Model Comparisons](./figures/fig6_multiplicity_results_and_systematics.png)
 
 ## Slide 9. Full Real Multi-Universe Systematic Error Budget & Peelle-Free Shape-Only Invariance
 
-- N_p RMS fractional error across cells: Stat=30.7%, Flux=3.3%, MuonE=2.9%, Mass=1.4%, GENIE-XSec=11.0%, GENIE-FSI=9.6%, Birks/dEdx=11.3%, Trk/2p=1.1%, Total=36.1%
-- N_ch RMS fractional error across cells: Stat=6.8%, Flux=3.3%, MuonE=2.2%, Mass=1.4%, GENIE-XSec=10.0%, GENIE-FSI=3.6%, Birks/dEdx=0.3%, Trk/2p=1.7%, Total=13.5%
-- Flux covariance preserves the exact bin-to-bin shape correlations of 100 real PPFX universes (unconstrained RMS: N_p=8.6%, N_ch=7.7%), scaled cleanly to MINERvA's nu-e scattering constrained 3.3% ME flux uncertainty
+- N_p RMS fractional error across cells: Stat=30.7%, Flux=3.3%, MuonE=2.9%, Mass=1.4%, GENIE-XSec=11.3%, GENIE-FSI=9.7%, Birks/dEdx=21.6%, Trk/2p=1.1%, Total=40.6%
+- N_ch RMS fractional error across cells: Stat=6.8%, Flux=3.3%, MuonE=2.2%, Mass=1.4%, GENIE-XSec=10.3%, GENIE-FSI=4.0%, Birks/dEdx=0.5%, Trk/2p=1.7%, Total=13.8%
+- Flux covariance preserves the exact bin-to-bin shape correlations of 100 real PPFX universes (unconstrained RMS: N_p=9.2%, N_ch=8.4%), scaled cleanly to MINERvA's nu-e scattering constrained 3.3% ME flux uncertainty
 - All detector and physics sources propagated in full covariance: +/-1% muon energy scale, 1.4% CH target mass, 9 real GENIE XSec knobs, 8 real GENIE FSI knobs, real MasterAnaDev Birks/Bethe-Bloch/MEU/Mass proton shifts, and 2-proton tracking/merging uncertainty
 - Peelle-free area-normalized shape-only covariance projects out pure overall normalization shifts cleanly (exact Jacobian J = I - p w^T in (n-1)x(n-1) space)
 
@@ -80,16 +80,16 @@
 
 - High-statistics sample above published NukeCC1pip (W < 1.4 GeV): 10,047 Data events (18.7% of selected CH tracker events) vs. 12,366 POT-scaled GENIE 2.12 MC (Data/MC = 0.812)
 - GENIE 2.12 channel composition in 1.4 <= W_exp < 1.8 GeV: RES=45.6%, DIS=45.5%, QE=2.3%, 2p2h=4.7%
-- Real +/-1 sigma GENIE sensitivities (MaRES, MvRES, NormCCRES, Rvn1pi, Rvp1pi, NormDISCC, FrAbs_pi, MFP_pi) and folded N_p / N_ch multiplicity cross-checks quantified inside the 1.4-1.8 GeV window
+- Real +/-1 sigma GENIE sensitivities (MaRES, MvRES, NormCCRES, Rvn1pi, Rvp1pi, FrAbs_pi, MFP_pi; with NormDISCC noted identically 1.0 in GENIE 2.12.6 Open Data) and reco-space folded N_p / N_ch multiplicity cross-checks quantified inside the 1.4-1.8 GeV window
 
 ![Higher-Resonance Window (1.4 <= W_exp < 1.8 GeV) & Non-Resonant Sensitivities](./figures/fig7_higher_resonance_w14_18_analysis.png)
 
 ## Slide 11. Passive Nuclear Targets (Targets 1-5: C, Fe, Pb, Empty WaterTarget) & Published Baselines
 
 - Shared event loop (targets.py + C++ ROOT6 harvester): active Tracker_CH purity = 0.975; Playlist 1A WaterTarget empty-water config verified (purity = 0.000, trace tank-wall O_Z8 = 1.75%)
-- C: Data net=253 +/- 18, MC net=313, (A/CH)_Data/(A/CH)_MC = 0.858 +/- 0.082
-- Fe: Data net=3848 +/- 75, MC net=4318, (A/CH)_Data/(A/CH)_MC = 0.949 +/- 0.025
-- Pb: Data net=4099 +/- 80, MC net=4913, (A/CH)_Data/(A/CH)_MC = 0.888 +/- 0.023
+- C: Data net=253 +/- 18, MC net=313, (A/CH)_Data/(A/CH)_MC = 0.858 +/- 0.065
+- Fe: Data net=3848 +/- 75, MC net=4318, (A/CH)_Data/(A/CH)_MC = 0.949 +/- 0.020
+- Pb: Data net=4099 +/- 80, MC net=4913, (A/CH)_Data/(A/CH)_MC = 0.888 +/- 0.019
 - CH-sideband-subtracted (A/CH)_Data / (A/CH)_MC double ratios vs. p_T and W_exp are presented alongside compiled published MINERvA baselines (CCinc, CCDIS, CC0pi, NukeCC0pi_2D, NukeCC1pip, CCcoh)
 
 ![Passive Nuclear Targets (Targets 1-5: C, Fe, Pb, Empty WaterTarget) & Published Baselines](./figures/fig8_nuclear_targets_and_published_baselines.png)
