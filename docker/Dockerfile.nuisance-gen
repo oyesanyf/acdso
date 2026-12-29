@@ -1,0 +1,41 @@
+# ============================================================================
+# ACDSO NUISANCE + GENIE 3 (AR23 & G18_02a) + NuWro 21.09.2 + NEUT Container
+# ============================================================================
+# Layers directly on the official NUISANCEMC quarterly generator release image
+# (`nuisancemc/nuisance:Q2-2024`) and brings in the official pre-computed GENIE
+# 3.04.00 `G18_02a_00_000` cross-section splines from
+# `nuisancemc/genie:3.04.00-G1802a00000` so ACDSO can generate & fold real
+# flux-averaged neutrino events across GENIE 3 (AR23_20i_00_000 & G18_02a_00_000),
+# NuWro 21.09.2, and NEUT via NUISANCE (`nuiscomp`, `nuisflat`, `nuismin`).
+#
+# Build from repository root:
+#   docker build -f docker/Dockerfile.nuisance-gen -t acdso-nuisance-gen:latest .
+# ============================================================================
+
+FROM nuisancemc/genie:3.04.00-G1802a00000 AS genie_g18_splines
+
+FROM nuisancemc/nuisance:Q2-2024
+
+LABEL org.opencontainers.image.title="ACDSO NUISANCE + GENIE 3 + NuWro + NEUT Generator Container"
+LABEL org.opencontainers.image.source="https://github.com/oyesanyf/acdso"
+LABEL org.opencontainers.image.description="Official NUISANCE Q2-2024 with GENIE 3.04.00 (AR23_20i_00_000 + G18_02a_00_000 splines), NuWro 21.09.2, and NEUT for MINERvA flux-averaged predictions"
+
+# Bring in official pre-computed GENIE 3.04.00 G18_02a_00_000 splines alongside AR23_20i_00_000
+COPY --from=genie_g18_splines /opt/genie_xsec/3_04_00/G1802a00000 /opt/genie_xsec/3_04_00/G1802a00000
+
+# Record exact container & generator provenance manifest (POSIX bash — zero extra deps)
+RUN bash -lc 'set -e; \
+    ROOT_VER="$(root-config --version 2>/dev/null || echo unknown)"; \
+    NUIS_SHA="$(git -C /opt/nuisance-src rev-parse HEAD 2>/dev/null || echo unknown)"; \
+    NUIS_VER="$(tr -d "\r\n" < /opt/nuisance-src/VERSION 2>/dev/null || echo unknown)"; \
+    TUNES="$(ls -1 /opt/genie_xsec/3_04_00 2>/dev/null | sort | awk "BEGIN{printf \"[\"} NR>1{printf \", \"} {printf \"\\\"%s\\\"\", \$0} END{printf \"]\"}")"; \
+    printf "{\n  \"image_role\": \"acdso-nuisance-gen\",\n  \"base_image\": \"nuisancemc/nuisance:Q2-2024\",\n  \"extra_spline_image\": \"nuisancemc/genie:3.04.00-G1802a00000\",\n  \"root_version\": \"%s\",\n  \"nuisance_git_sha\": \"%s\",\n  \"nuisance_version\": \"%s\",\n  \"genie_version\": \"%s\",\n  \"genie_available_tunes\": %s,\n  \"nuwro_dir\": \"%s\",\n  \"neut_root\": \"%s\",\n  \"binaries\": {\n    \"nuiscomp\": \"%s\",\n    \"nuisflat\": \"%s\",\n    \"nuismin\": \"%s\",\n    \"PrepareGENIE\": \"%s\",\n    \"PrepareNuWroEvents\": \"%s\",\n    \"PrepareNEUT\": \"%s\",\n    \"gevgen\": \"%s\",\n    \"nuwro\": \"%s\",\n    \"neutroot2\": \"%s\"\n  }\n}\n" \
+      "${ROOT_VER}" "${NUIS_SHA}" "${NUIS_VER}" "${GENIE_VERSION}" "${TUNES}" "${NUWRO}" "${NEUT_ROOT}" \
+      "$(command -v nuiscomp || true)" "$(command -v nuisflat || true)" "$(command -v nuismin || true)" \
+      "$(command -v PrepareGENIE || true)" "$(command -v PrepareNuWroEvents || true)" "$(command -v PrepareNEUT || true)" \
+      "$(command -v gevgen || true)" "$(command -v nuwro || true)" "$(command -v neutroot2 || true)" \
+      > /opt/nuisance/acdso_nuisance_build_info.json; \
+    cat /opt/nuisance/acdso_nuisance_build_info.json'
+
+WORKDIR /work
+CMD ["bash"]
