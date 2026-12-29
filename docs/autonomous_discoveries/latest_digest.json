@@ -1,193 +1,62 @@
 {
-  "updated_at_utc": "2026-12-29T09:01:47.433714+00:00",
-  "latest_track": "fusion",
-  "latest_run_id": "fusion_strategy_20261229_090147_433",
-  "latest_title": "ACDSO Multi-Model LLM Fusion Scientific Strategy",
+  "updated_at_utc": "2026-12-29T09:01:53.363701+00:00",
+  "latest_track": "minerva",
+  "latest_run_id": "minervame1a_mc0_data20_20261229_090153_363",
+  "latest_title": "MINERvA minervame1A Analysis Milestone",
   "github_urls": {
     "repository": "https://github.com/oyesanyf/acdso",
     "publish_branch": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries",
     "main_branch": "https://github.com/oyesanyf/acdso/tree/main",
     "discovery_log": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/docs/autonomous_discoveries/DISCOVERY_LOG.md",
-    "report_tree": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261229_090147_433",
-    "report_readme": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261229_090147_433/README.md",
-    "report_summary_json": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261229_090147_433/summary.json",
-    "report_main_tree": "https://github.com/oyesanyf/acdso/tree/main/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261229_090147_433"
+    "report_tree": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries/reports/runs/autonomous_24x7/minerva/minervame1a_mc0_data20_20261229_090153_363",
+    "report_readme": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/minerva/minervame1a_mc0_data20_20261229_090153_363/README.md",
+    "report_summary_json": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/minerva/minervame1a_mc0_data20_20261229_090153_363/summary.json",
+    "report_main_tree": "https://github.com/oyesanyf/acdso/tree/main/reports/runs/autonomous_24x7/minerva/minervame1a_mc0_data20_20261229_090153_363"
   },
   "summary": {
-    "backend": "ollama_multi_model_fusion",
-    "participating_models": [
-      "qwen2.5:7b",
-      "glm4:9b"
-    ],
-    "agreement_score": 0.5751,
-    "quirks_diagnosed": 1,
-    "directives_posted": [],
-    "strategy": {
-      "domain": "both",
-      "questions": [
-        {
-          "rank": 1,
-          "domain": "astro",
-          "question": "Can the habitability of exoplanets with pre-main-sequence hot starts be accurately predicted based on their stellar evolution models?",
-          "rationale": "The recent paper discusses the impact of pre-main-sequence hot starts on exoplanet habitability, which is a critical aspect of understanding exoplanet environments. Falsifiable through comparison with observed exoplanet conditions.",
-          "falsifiable_check": "Compare predicted habitability with observed exoplanet conditions.",
-          "recommended_directive": {
-            "target_agent": "ACDSO Exoplanet Team",
-            "directive": "Run simulations of exoplanet habitability with pre-main-sequence hot starts",
-            "payload": {
-              "exoplanet_list": [
-                "TOI-2285",
-                "TOI-1234"
-              ],
-              "stellar_evolution_models": [
-                "MESA",
-                "STELLAR"
-              ]
-            }
-          }
-        },
-        {
-          "rank": 2,
-          "domain": "minerva",
-          "question": "How do transverse-mass distributions in $Λ(1405)$ decays help resolve the two-pole puzzle in particle physics?",
-          "rationale": "The paper suggests that transverse-mass distributions can provide insights into the nature of the $Λ(1405)$ resonance. This is crucial for understanding particle interactions.",
-          "falsifiable_check": "Analyze transverse-mass distributions from experimental data.",
-          "recommended_directive": {
-            "target_agent": "ACDSO Particle Physics Team",
-            "directive": "Analyze transverse-mass distributions from recent experiments",
-            "payload": {
-              "experiments": [
-                "LHCb",
-                "ALICE"
-              ],
-              "resonances": [
-                "Λ(1405)"
-              ]
-            }
-          }
-        },
-        {
-          "rank": 3,
-          "domain": "astro",
-          "question": "What is the impact of ocean condensation on the atmospheric composition and climate of exoplanets around low-mass stars?",
-          "rationale": "The paper explores the effects of ocean condensation on exoplanets, which is important for understanding atmospheric chemistry and climate. This can be tested by comparing models with observed exoplanet atmospheres.",
-          "falsifiable_check": "Compare model predictions with observed exoplanet atmospheres.",
-          "recommended_directive": {
-            "target_agent": "ACDSO Exoplanet Team",
-            "directive": "Run simulations of atmospheric composition and climate for exoplanets around low-mass stars",
-            "payload": {
-              "exoplanet_list": [
-                "TOI-2285",
-                "TOI-1234"
-              ],
-              "stellar_masses": [
-                0.1,
-                0.5
-              ]
-            }
-          }
-        },
-        {
-          "rank": 4,
-          "domain": "minerva",
-          "question": "How do proton-tagged $Z$ plus invisible searches at the LHC contribute to our understanding of dark matter candidates?",
-          "rationale": "This paper discusses searches for dark matter in the context of $Z$ plus invisible decays. This is a key area in particle physics for understanding dark matter properties.",
-          "falsifiable_check": "Analyze data from $Z$ plus invisible searches for dark matter candidates.",
-          "recommended_directive": {
-            "target_agent": "ACDSO Particle Physics Team",
-            "directive": "Analyze data from $Z$ plus invisible searches",
-            "payload": {
-              "experiments": [
-                "ATLAS",
-                "CMS"
-              ],
-              "searches": [
-                "dark matter"
-              ]
-            }
-          }
-        },
-        {
-          "rank": 5,
-          "domain": "astro",
-          "question": "How do the properties of the $Λ_c\\bar{N}$ system affect the formation and evolution of neutron stars?",
-          "rationale": "The paper studies the $Λ_c\\bar{N}$ system, which is relevant to neutron star physics. Understanding these properties can provide insights into neutron star structure and evolution.",
-          "falsifiable_check": "Compare model predictions with observed neutron star properties.",
-          "recommended_directive": {
-            "target_agent": "ACDSO Neutron Star Team",
-            "directive": "Run simulations of $Λ_c\\bar{N}$ system properties",
-            "payload": {
-              "neutron_star_properties": [
-                "mass",
-                "radius",
-                "magnetism"
-              ]
-            }
-          }
-        }
-      ],
-      "plain_language_briefing": "The next steps involve running simulations and analyses to test the predictions made in recent papers. For exoplanet studies, we will focus on habitability and atmospheric conditions. For particle physics, we will analyze data from recent experiments to understand dark matter and particle interactions."
+    "playlist": "minervame1A",
+    "mc_subruns": 0,
+    "data_subruns": 20,
+    "total_pot_data": 7.657772761433584e+18,
+    "total_pot_mc": 0.0,
+    "events_selected_total": 235219,
+    "w_window_1p4_to_1p8_gev_events": 0,
+    "tracker_ch_events": 0,
+    "passive_target_counts": {
+      "target_1_fe": 0,
+      "target_1_pb": 0,
+      "target_2_fe": 0,
+      "target_2_pb": 0,
+      "target_3_c": 0,
+      "target_3_fe": 0,
+      "target_3_pb": 0,
+      "target_4_pb": 0,
+      "target_5_fe": 0,
+      "target_5_pb": 0
     },
-    "quirk_diagnoses": [
-      {
-        "domain": "minerva",
-        "anomaly_summary": "MINERvA minervame1A milestone quirk: Gate 0 branch audit failed; Zero events in higher-resonance 1.4 <= W_exp < 1.8 GeV window",
-        "hypotheses": [
-          {
-            "hypothesis": "The empty WaterTarget_H2O condition might have affected the expected event distribution in the higher-resonance window.",
-            "classification": "calibration_or_software_artifact",
-            "likelihood": "high"
-          },
-          {
-            "hypothesis": "Incorrect W_exp reconstruction in the ana tuple for this playlist.",
-            "classification": "calibration_or_software_artifact",
-            "likelihood": "medium"
-          },
-          {
-            "hypothesis": "Calibration issue with the energy scale or reconstruction algorithms.",
-            "classification": "calibration_or_software_artifact",
-            "likelihood": "high"
-          },
-          {
-            "hypothesis": "Detector hardware quirk affecting the energy measurement or event detection.",
-            "classification": "detector_hardware_quirk",
-            "likelihood": "medium"
-          },
-          {
-            "hypothesis": "Data quality issue due to the WaterTarget_H2O being drained during minervame1A.",
-            "classification": "calibration_or_software_artifact",
-            "likelihood": "high"
-          },
-          {
-            "hypothesis": "Genuine physics signal, such as a resonance not previously identified.",
-            "classification": "genuine_physics_signal",
-            "likelihood": "low"
-          }
-        ],
-        "falsifiable_next_checks": [
-          "Verify the MC simulation and reweighting process for the higher-resonance window.",
-          "Check the event distribution in the same window from a previous playlist with a filled WaterTarget_H2O to compare.",
-          "Run a consistency check with the latest MC simulation and reweighting parameters.",
-          "Compare event counts in the 1.4 <= W_exp < 1.8 GeV window for minervame1A with later playlists (e.g., 1E/1F) where WaterTarget_H2O was filled.",
-          "Examine the W_exp reconstruction algorithm and compare it to known values for this energy range.",
-          "Verify the branch name used for W_exp in the minervame1A ana tuple against the expected branch name for this playlist version.",
-          "Verify the energy scale and reconstruction algorithms for the relevant time period.",
-          "Check for any known hardware issues or anomalies in the detector that could affect energy measurements.",
-          "Re-run the analysis with a different energy window to see if the anomaly persists.",
-          "Compare the results with other playlists that used the WaterTarget_H2O filled condition."
-        ],
-        "affected_gates": [
-          "Gate 0"
-        ],
-        "requires_human_review": true,
-        "overrides_gates": false,
-        "overrides_blinding": false
-      }
-    ],
-    "human_oversight": {
-      "overrides_gates": false,
-      "overrides_blinding": false,
-      "requires_human_review": true
+    "passive_target_to_ch_ratios": {
+      "target_1_fe": 0.0,
+      "target_1_pb": 0.0,
+      "target_2_fe": 0.0,
+      "target_2_pb": 0.0,
+      "target_3_c": 0.0,
+      "target_3_fe": 0.0,
+      "target_3_pb": 0.0,
+      "target_4_pb": 0.0,
+      "target_5_fe": 0.0,
+      "target_5_pb": 0.0
+    },
+    "target1_sideband_subtracted": 0.0,
+    "gate0_pass": false,
+    "gate1_pass": false,
+    "gate2_pass": false,
+    "unblinded": false,
+    "fail_closed_blinding_verified": true,
+    "gate1_metrics": {
+      "status": "awaiting_inclusive_spectrum"
+    },
+    "gate2_metrics": {
+      "status": "awaiting_geant4_response_matrix"
     }
   }
 }
