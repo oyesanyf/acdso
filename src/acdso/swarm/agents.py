@@ -1155,25 +1155,68 @@ class AstroHunterAgent(BaseSwarmAgent):
                 download_dir=self.config.local_root / "fits_cache",
             )
             detrended = _call_with_accepted_kwargs(astro_mod.detrend_lightcurve, lc)
-            bls = _call_with_accepted_kwargs(astro_mod.search_transits_bls, detrended)
+            det_lc = getattr(detrended, "lightcurve", detrended)
+            if hasattr(det_lc, "time") and hasattr(det_lc, "flux"):
+                bls_raw = _call_with_accepted_kwargs(
+                    astro_mod.search_transits_bls,
+                    det_lc.time,
+                    det_lc.flux,
+                    flux_err=getattr(det_lc, "flux_err", None),
+                    centroid_x=getattr(det_lc, "centroid_x", None),
+                    centroid_y=getattr(det_lc, "centroid_y", None),
+                )
+            else:
+                bls_raw = _call_with_accepted_kwargs(astro_mod.search_transits_bls, detrended)
+
+            bls: Any = bls_raw
+            if isinstance(bls_raw, tuple) and len(bls_raw) >= 1:
+                first_el = bls_raw[0]
+                if isinstance(first_el, (list, tuple)):
+                    if len(first_el) > 0:
+                        bls = first_el[0]
+                    elif len(bls_raw) >= 2:
+                        bls = bls_raw[1]
+                else:
+                    bls = first_el
+
             saved_fits = _extract_attr_or_key(lc, "fits_path", "raw_fits_path", "local_path")
+            if saved_fits is None:
+                lc_meta = getattr(lc, "metadata", None)
+                if isinstance(lc_meta, Mapping):
+                    saved_fits = lc_meta.get("source_file")
+                    if saved_fits is None:
+                        src_list = lc_meta.get("source_files")
+                        if isinstance(src_list, (list, tuple)) and src_list:
+                            saved_fits = src_list[0]
+
+            lc_sectors = getattr(lc, "sectors", None)
+            if isinstance(lc_sectors, (list, tuple)) and lc_sectors:
+                resolved_sector = int(lc_sectors[0])
+            else:
+                resolved_sector = int(_extract_attr_or_key(lc, "sector", default=sector) or sector)
+
+            depth_ppm_val = _safe_float(_extract_attr_or_key(bls, "depth_ppm"))
+            if depth_ppm_val is None:
+                depth_frac = _safe_float(_extract_attr_or_key(bls, "depth", "best_depth"))
+                if depth_frac is not None:
+                    depth_ppm_val = depth_frac * 1e6
 
             packet: Dict[str, Any] = {
                 "astro_queue_id": item_id,
                 "tic_id": tic_id,
                 "target_name": target_name,
-                "sector": int(_extract_attr_or_key(lc, "sector", default=sector) or sector),
-                "period_days": _safe_float(_extract_attr_or_key(bls, "period_days", "period")),
-                "t0_btjd": _safe_float(_extract_attr_or_key(bls, "t0_btjd", "t0", "transit_time")),
-                "duration_days": _safe_float(_extract_attr_or_key(bls, "duration_days", "duration")),
-                "depth_ppm": _safe_float(_extract_attr_or_key(bls, "depth_ppm")),
+                "sector": resolved_sector,
+                "period_days": _safe_float(_extract_attr_or_key(bls, "period_days", "period", "best_period")),
+                "t0_btjd": _safe_float(_extract_attr_or_key(bls, "t0_btjd", "t0", "transit_time", "best_t0")),
+                "duration_days": _safe_float(_extract_attr_or_key(bls, "duration_days", "duration", "best_duration")),
+                "depth_ppm": depth_ppm_val,
                 "snr": _safe_float(_extract_attr_or_key(bls, "snr")),
                 "spn": _safe_float(_extract_attr_or_key(bls, "spn", "snr")),
-                "sde": _safe_float(_extract_attr_or_key(bls, "sde")),
+                "sde": _safe_float(_extract_attr_or_key(bls, "sde", "best_sde")),
                 "n_transits": int(_extract_attr_or_key(bls, "n_transits", default=0) or 0),
                 "odd_even_sigma": _safe_float(_extract_attr_or_key(bls, "odd_even_sigma")),
                 "secondary_snr": _safe_float(_extract_attr_or_key(bls, "secondary_snr")),
-                "centroid_sigma": _safe_float(_extract_attr_or_key(bls, "centroid_sigma")),
+                "centroid_sigma": _safe_float(_extract_attr_or_key(bls, "centroid_sigma", "centroid_offset_sigma")),
                 "raw_fits_path": str(saved_fits) if saved_fits is not None else raw_path_str,
                 "source_engine": "acdso.astro",
             }
