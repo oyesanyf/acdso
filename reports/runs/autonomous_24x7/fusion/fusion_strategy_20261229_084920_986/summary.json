@@ -1,0 +1,149 @@
+{
+  "run_id": "fusion_strategy_20261229_084920_986",
+  "track": "fusion",
+  "title": "ACDSO Multi-Model LLM Fusion Scientific Strategy",
+  "published_at_utc": "2026-12-29T08:49:20.986762+00:00",
+  "local_report_dir": "C:\\dataset\\acdso_24x7\\reports\\fusion\\fusion_strategy_20261229_084920_986",
+  "repo_report_rel": "reports/runs/autonomous_24x7/fusion/fusion_strategy_20261229_084920_986",
+  "github_urls": {
+    "repository": "https://github.com/oyesanyf/acdso",
+    "publish_branch": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries",
+    "main_branch": "https://github.com/oyesanyf/acdso/tree/main",
+    "discovery_log": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/docs/autonomous_discoveries/DISCOVERY_LOG.md",
+    "report_tree": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261229_084920_986",
+    "report_readme": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261229_084920_986/README.md",
+    "report_summary_json": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261229_084920_986/summary.json",
+    "report_main_tree": "https://github.com/oyesanyf/acdso/tree/main/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261229_084920_986"
+  },
+  "figures": [],
+  "data": {
+    "backend": "ollama_multi_model_fusion",
+    "participating_models": [
+      "qwen2.5:7b",
+      "gemma2:9b",
+      "glm4:9b"
+    ],
+    "agreement_score": 0.5913,
+    "quirks_diagnosed": 1,
+    "directives_posted": [],
+    "strategy": {
+      "domain": "both",
+      "questions": [
+        {
+          "rank": 1,
+          "domain": "astro",
+          "question": "Can the habitability of exoplanets with pre-main-sequence hot starts be accurately predicted based on their stellar evolution models?",
+          "rationale": "The paper 'Evolutionary habitable-zone histories of known exoplanets: pre-main-sequence hot starts and ocean condensation around low-mass stars' suggests that the initial conditions of a planet's host star can significantly affect its habitability. Further research could provide more robust models for predicting habitability.",
+          "falsifiable_check": "By comparing predicted habitability with observational data from newly discovered exoplanets with pre-main-sequence hot starts.",
+          "recommended_directive": {
+            "target_agent": "ACDSO Exoplanet Team",
+            "directive": "Conduct a survey of exoplanets with pre-main-sequence hot starts and compare their observed conditions with the predictions from stellar evolution models.",
+            "payload": {
+              "exoplanet_criteria": {
+                "host_star_type": "M dwarfs",
+                "stellar_age_range": "0.1 - 1 Gyr",
+                "exoplanet_radius_range": "0.5 - 2 R_⊕",
+                "exoplanet_temperature_range": "200 - 400 K"
+              }
+            }
+          }
+        },
+        {
+          "rank": 2,
+          "domain": "astro",
+          "question": "How do the orbital dynamics of exoplanets in the radius valley behave compared to those in the habitable zone?",
+          "rationale": "The paper 'The CARMENES search for exoplanets around M dwarfs. Two planets orbiting the M dwarf TOI-2285 that probe the radius valley' highlights the unique characteristics of planets in the radius valley. Understanding their orbital dynamics could provide insights into the formation and evolution of these planets.",
+          "falsifiable_check": "By analyzing the orbital stability and resonances of exoplanets in the radius valley and comparing them with those in the habitable zone.",
+          "recommended_directive": {
+            "target_agent": "ACDSO Exoplanet Team",
+            "directive": "Perform orbital dynamics simulations for exoplanets in the radius valley and compare their behavior with those in the habitable zone.",
+            "payload": {
+              "exoplanet_criteria": {
+                "host_star_type": "M dwarfs",
+                "exoplanet_radius_range": "1.2 - 1.8 R_⊕",
+                "exoplanet_mass_range": "0.5 - 1.5 M_⊕"
+              }
+            }
+          }
+        },
+        {
+          "rank": 3,
+          "domain": "minerva",
+          "question": "Can the $Λ(1405)$ resonance be resolved by analyzing the transverse-mass distributions in $Λ_c\\bar{N}$ systems?",
+          "rationale": "The paper 'Resolving the Two-Pole Puzzle through Transverse-Mass Distributions: The Case of $Λ(1405)$' suggests that the $Λ(1405)$ resonance might be a two-pole structure. Further analysis could confirm or refute this hypothesis.",
+          "falsifiable_check": "By measuring the transverse-mass distributions in $Λ_c\\bar{N}$ systems and comparing them with theoretical predictions.",
+          "recommended_directive": {
+            "target_agent": "ACDSO Particle Physics Team",
+            "directive": "Analyze the transverse-mass distributions in $Λ_c\\bar{N}$ systems to test the two-pole structure of the $Λ(1405)$ resonance.",
+            "payload": {
+              "particle_systems": [
+                "Λ_c\\bar{N}"
+              ],
+              "analysis_type": "transverse-mass distribution"
+            }
+          }
+        },
+        {
+          "rank": 4,
+          "domain": "minerva",
+          "question": "What is the impact of proton tagging on the reconstruction of recoil mass in $Z$ plus invisible searches at the LHC?",
+          "rationale": "The paper 'Resonance and Recoil Mass Reconstruction in Proton-Tagged $Z$ plus Invisible Searches at the LHC' suggests that proton tagging could improve the accuracy of recoil mass reconstruction. Further studies could validate this claim.",
+          "falsifiable_check": "By comparing the recoil mass reconstruction accuracy with and without proton tagging in simulated $Z$ plus invisible searches.",
+          "recommended_directive": {
+            "target_agent": "ACDSO Particle Physics Team",
+            "directive": "Simulate $Z$ plus invisible searches with and without proton tagging to assess the impact on recoil mass reconstruction accuracy.",
+            "payload": {
+              "simulation_type": "Z plus invisible searches",
+              "tagging_method": "proton tagging"
+            }
+          }
+        },
+        {
+          "rank": 5,
+          "domain": "minerva",
+          "question": "How do the physics performance studies in fixed-target Xe+W collisions at $\\sqrt{s_\\mathrm{NN}}=2.87$ GeV compare to those in other collision systems?",
+          "rationale": "The paper 'MPD physics performance studies in the fixed-target Xe+W collisions at $\\sqrt{s_\\mathrm{NN}}=2.87$ GeV' provides insights into the performance of the fixed-target Xe+W collisions. Comparing these results with other collision systems could provide a broader understanding of the physics involved.",
+          "falsifiable_check": "By comparing the physics performance metrics of fixed-target Xe+W collisions at $\\sqrt{s_\\mathrm{NN}}=2.87$ GeV with those in proton-proton and heavy-ion collisions.",
+          "recommended_directive": {
+            "target_agent": "ACDSO Particle Physics Team",
+            "directive": "Conduct a comparative study of physics performance metrics between fixed-target Xe+W collisions at $\\sqrt{s_\\mathrm{NN}}=2.87$ GeV and other collision systems.",
+            "payload": {
+              "collision_systems": [
+                "proton-proton collisions"
+              ]
+            }
+          }
+        }
+      ],
+      "plain_language_briefing": "This proposal focuses on understanding the habitability of exoplanets with pre-main-sequence hot starts, the orbital dynamics of exoplanets in the radius valley, the resolution of the $Λ(1405)$ resonance, the impact of proton tagging on recoil mass reconstruction, and the comparison of physics performance in fixed-target Xe+W collisions with other collision systems. These questions are aligned with recent research findings and aim to provide deeper insights into both astrophysics and particle physics."
+    },
+    "quirk_diagnoses": [
+      {
+        "domain": "minerva",
+        "anomaly_summary": "MINERvA minervame1A milestone quirk: Gate 0 branch audit failed; Zero events in higher-resonance 1.4 <= W_exp < 1.8 GeV window",
+        "hypotheses": [
+          {
+            "hypothesis": "Blended background eclipsing binary (BEB) producing odd/even depth asymmetry or photocenter centroid shift.",
+            "classification": "astrophysical_false_positive",
+            "likelihood": "high"
+          }
+        ],
+        "falsifiable_next_checks": [
+          "Inspect in-transit vs out-of-transit difference image centroid and odd/even depth sigma at 2x orbital period."
+        ],
+        "affected_gates": [
+          "Gate 1",
+          "Gate 2"
+        ],
+        "requires_human_review": true,
+        "overrides_gates": false,
+        "overrides_blinding": false
+      }
+    ],
+    "human_oversight": {
+      "overrides_gates": false,
+      "overrides_blinding": false,
+      "requires_human_review": true
+    }
+  }
+}
