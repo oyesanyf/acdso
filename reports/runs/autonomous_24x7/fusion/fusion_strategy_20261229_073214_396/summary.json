@@ -1,0 +1,91 @@
+{
+  "run_id": "fusion_strategy_20261229_073214_396",
+  "track": "fusion",
+  "title": "ACDSO Multi-Model LLM Fusion Scientific Strategy",
+  "published_at_utc": "2026-12-29T07:32:14.396554+00:00",
+  "local_report_dir": "C:\\dataset\\acdso_24x7\\reports\\fusion\\fusion_strategy_20261229_073214_396",
+  "repo_report_rel": "reports/runs/autonomous_24x7/fusion/fusion_strategy_20261229_073214_396",
+  "github_urls": {
+    "repository": "https://github.com/oyesanyf/acdso",
+    "publish_branch": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries",
+    "main_branch": "https://github.com/oyesanyf/acdso/tree/main",
+    "discovery_log": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/docs/autonomous_discoveries/DISCOVERY_LOG.md",
+    "report_tree": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261229_073214_396",
+    "report_readme": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261229_073214_396/README.md",
+    "report_summary_json": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261229_073214_396/summary.json",
+    "report_main_tree": "https://github.com/oyesanyf/acdso/tree/main/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261229_073214_396"
+  },
+  "figures": [],
+  "data": {
+    "backend": "ollama_multi_model_fusion",
+    "participating_models": [
+      "qwen2.5:7b",
+      "gemma2:9b",
+      "glm4:9b"
+    ],
+    "agreement_score": 0.4426,
+    "quirks_diagnosed": 1,
+    "directives_posted": [],
+    "strategy": {
+      "domain": "both",
+      "questions": [
+        {
+          "rank": 1,
+          "domain": "astro",
+          "question": "What is the distribution of planetary system architectures (number of planets, orbital periods, eccentricities) in the next TESS sector (sector 2)?",
+          "rationale": "Understanding the diversity of planetary systems is crucial for understanding planet formation and evolution. Sector 2 offers a fresh sample of stars and potential exoplanets.",
+          "falsifiable_check": "Observational data from TESS will reveal the distribution of planetary systems in sector 2, allowing for comparison with existing data and theoretical models.",
+          "recommended_directive": {
+            "target_agent": "TESS_Operations",
+            "directive": "Prioritize observation of sector 2 for exoplanet detection and characterization.",
+            "payload": {}
+          }
+        },
+        {
+          "rank": 2,
+          "domain": "minerva",
+          "question": "Will the Minerva instrument detect any periodic signals from the 15,259 selected events in the recent milestone?",
+          "rationale": "The current data from Minerva has not yet been analyzed for periodic signals, which could indicate the presence of exoplanets or other astrophysical phenomena.",
+          "falsifiable_check": "Detection of at least one periodic signal from the selected events.",
+          "recommended_directive": {
+            "target_agent": "Minerva",
+            "directive": "Analyze selected events for periodic signals",
+            "payload": {
+              "events": 15259,
+              "analysis_type": "periodic signal detection"
+            }
+          }
+        }
+      ],
+      "plain_language_briefing": "The next steps involve monitoring TESS Sector 2 for exoplanet candidates and analyzing Minerva data for periodic signals. These steps will help us understand the diversity of exoplanets and their formation processes."
+    },
+    "quirk_diagnoses": [
+      {
+        "domain": "minerva",
+        "anomaly_summary": "MINERvA minervame1A milestone quirk: Gate 0 branch audit failed; Zero events in higher-resonance 1.4 <= W_exp < 1.8 GeV window",
+        "hypotheses": [
+          {
+            "hypothesis": "Blended background eclipsing binary (BEB) producing odd/even depth asymmetry or photocenter centroid shift.",
+            "classification": "astrophysical_false_positive",
+            "likelihood": "high"
+          }
+        ],
+        "falsifiable_next_checks": [
+          "Inspect in-transit vs out-of-transit difference image centroid and odd/even depth sigma at 2x orbital period."
+        ],
+        "affected_gates": [
+          "Gate 1",
+          "Gate 2"
+        ],
+        "requires_human_review": true,
+        "overrides_gates": false,
+        "overrides_blinding": false
+      }
+    ],
+    "human_oversight": {
+      "overrides_gates": false,
+      "overrides_blinding": false,
+      "requires_human_review": true
+    }
+  }
+}
