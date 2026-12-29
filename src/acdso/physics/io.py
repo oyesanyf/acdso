@@ -70,7 +70,8 @@ def _normalize_df_endianness(df: pd.DataFrame) -> pd.DataFrame:
         bo = getattr(dt, "byteorder", "=")
         new_bo_fn = getattr(dt, "newbyteorder", None)
         if callable(new_bo_fn) and ((bo == ">" and sys.byteorder == "little") or (bo == "<" and sys.byteorder == "big")):
-            out[col] = out[col].to_numpy().astype(new_bo_fn("="))
+            native_dtype: Any = new_bo_fn("=")
+            out[col] = out[col].to_numpy().astype(native_dtype)
     return out
 
 
@@ -234,7 +235,7 @@ def _read_fits_stdlib(path: Path, hdu_index: Optional[int] = None) -> pd.DataFra
         n1 = int(hdr.get("NAXIS1", 1))
         n2 = int(hdr.get("NAXIS2", 1))
         mat = arr.reshape((n2, n1))
-        return pd.DataFrame(mat, columns=[f"pix_{c}" for c in range(n1)])
+        return pd.DataFrame(mat, columns=pd.Index([f"pix_{c}" for c in range(n1)]))
     return pd.DataFrame({"value": arr})
 
 
@@ -405,7 +406,7 @@ def load_hdf5_table(filepath: Union[str, Path], *, key: Optional[str] = None) ->
                 if arr.dtype.names:
                     return _normalize_df_endianness(pd.DataFrame({name: arr[name] for name in arr.dtype.names}))
                 if arr.ndim == 2:
-                    return pd.DataFrame(arr, columns=[f"col_{i}" for i in range(arr.shape[1])])
+                    return pd.DataFrame(arr, columns=pd.Index([f"col_{i}" for i in range(arr.shape[1])]))
                 return pd.DataFrame({key.strip("/"): arr.ravel()})
             # Collect 1D equal-length datasets or first structured/2D dataset
             one_d: Dict[str, np.ndarray[Any, Any]] = {}
@@ -420,7 +421,7 @@ def load_hdf5_table(filepath: Union[str, Path], *, key: Optional[str] = None) ->
                     elif arr.ndim == 1:
                         one_d[name] = arr
                     elif arr.ndim == 2 and first_2d is None:
-                        first_2d = pd.DataFrame(arr, columns=[f"{name}_{i}" for i in range(arr.shape[1])])
+                        first_2d = pd.DataFrame(arr, columns=pd.Index([f"{name}_{i}" for i in range(arr.shape[1])]))
 
             hf.visititems(_visit)
             if one_d:

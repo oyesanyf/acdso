@@ -93,7 +93,6 @@ def test_extract_ppfx_universe_ratios_and_sentinel_guard() -> None:
     assert np.allclose(r7[0], [1.07, 0.93, 1.02], rtol=1e-5)
     assert np.allclose(r7[1], [0.96, 1.08, 1.00], rtol=1e-5)
 
-
 def test_split_half_parity_bit_synchronized_across_trees() -> None:
     e_vals = np.array([3.51234, 6.24567, 4.90123, 8.11111], dtype=np.float64)
     vtx_vals = np.array(
@@ -139,6 +138,8 @@ def test_extract_reco_tracks_masteranadev_primary_secondary_blind_and_birks() ->
     assert nom["backend"] == "masteranadev_dedicated_tracks"
     assert nom["n_reco_protons"].tolist() == [2, 0, 1]
     assert nom["n_reco_charged_hadrons"].tolist() == [2, 1, 1]
+    # Unit vectors derived from theta_fromdEdx when Px/Py/Pz_fromdEdx are absent
+    assert np.allclose(nom["prong_unit_vec"][:, 2], np.cos(np.radians([25.0, 20.0, 30.0, 20.0])))
 
     birks = extract_reco_tracks_masteranadev(
         chunk, proton_ke_min_mev=100.0, pion_ke_min_mev=65.0, proton_score_cut=0.20, shift_mode="birks", return_vectors=False
@@ -421,6 +422,8 @@ def test_streaming_accumulators_empty_and_zero_weight_edge_cases() -> None:
     assert fin["data_counts"] == [0.0, 0.0]
 
     eff = StreamingEfficiencyAndPidAccumulator()
+    eff = StreamingEfficiencyAndPidAccumulator()
+    assert float(eff.pid_edges[24]) == 0.6
     eff_fin = eff.finalize()
     assert eff_fin["two_proton_vertex_merging"]["n_true_two_proton_events"] == 0.0
 
@@ -520,6 +523,16 @@ def test_final_slides_deck_has_exactly_12_declarative_slides(tmp_path: Path) -> 
     assert "`cc0pi, cccoh, ccdis, ccinc, nukecc0pi_2d, nukecc1pip`" in readme_text
     assert "channels_dir" not in readme_text and "mc_predictions" not in readme_text
     assert "## 8. Pilot Scope & Publication Roadmap" in readme_text
+
+    # Verify Slide 5 has no self-contradictory phrasing when Gate 1 fails vs untuned GENIE 2.12.6
+    import copy
+
+    dummy_fail_g1 = copy.deepcopy(dummy_fin)
+    dummy_fail_g1["gate1"]["reference_comparison"]["gate1_verdict"]["passed"] = False  # type: ignore[index]
+    slides_fail = mod._final_slides_spec(tmp_path, dummy_fail_g1)
+    slide5_text = slides_fail[4][0] + "\n" + "\n".join(slides_fail[4][1])
+    assert "FAIL vs. untuned GENIE" in slide5_text
+    assert "FAIL — Inclusive Data" not in slide5_text and "reproduces GENIE" not in slide5_text
 
 
 def test_truth_hadrons_rotate_detector_to_beam_frame() -> None:
@@ -664,5 +677,4 @@ def test_folded_covariance_signal_plus_background_same_sign_and_unity_genie_skip
     assert mu_rms == pytest.approx(0.35, rel=1e-6)
     # Unity NormDISCC must NOT appear as a fake duplicate comparison model
     assert "GENIE_NormDISCC_plus1sig" not in res["folded_spectrum"]["forward_folded_model_comparisons"]
-
 

@@ -13434,11 +13434,11 @@
         ]
       }
     },
-    "water_target_h2o_mc_events": 14.463270860815038,
+    "water_target_h2o_mc_events": 0.0,
     "water_target_o8_fraction": 0.017521713788247423,
     "water_target_purity": 0.0,
     "water_target_empty_in_mc": true,
-    "water_target_note": "Playlist 1A MC WaterTarget_H2O (5170 <= vtx_z <= 5420 mm) confirms empty-water configuration (region_purity=0.000, trace mc_targetZ==8=14.5/825.4 = 1.75% from surrounding tank walls/epoxy).",
+    "water_target_note": "Playlist 1A MC WaterTarget_H2O (5170 <= true_vtx_z <= 5420 mm) has 0.0 true mc_targetZ == 8 H2O signal events (empty-water target configuration; region_purity=0.000, 14.5 reconstructed-vertex mc_targetZ == 8 events in [5170, 5420] mm are trace adjacent-material/Mylar/air bleed-through background).",
     "bleed_through_diagnostics": {
       "n_events": 1194147,
       "region_order": [
@@ -13912,7 +13912,11 @@
           }
         }
       }
-    }
+    },
+    "water_target_true_h2o_mc_events": 0.0,
+    "water_target_reco_z8_mc_events": 14.463270860815038,
+    "water_target_z8_bleed_through_mc_events": 14.463270860815038,
+    "water_target_reco_total_mc_events": 825.4484142136931
   },
   "published_nuclear_suite": {
     "channels_dir": "C:\\dataset\\minerva\\channels",
@@ -15269,5 +15273,2338 @@
     "fig7_higher_resonance_w14_18_analysis": "D:\\harfile\\acdso\\docs\\minerva_final\\figures\\fig7_higher_resonance_w14_18_analysis.png",
     "fig8_nuclear_targets_and_published_baselines": "D:\\harfile\\acdso\\docs\\minerva_final\\figures\\fig8_nuclear_targets_and_published_baselines.png"
   },
-  "results_json_path": "D:\\harfile\\acdso\\docs\\minerva_final\\minerva_final_results.json"
+  "results_json_path": "D:\\harfile\\acdso\\docs\\minerva_final\\minerva_final_results.json",
+  "gate0_collaboration_overlap": {
+    "gate": "Gate 0 \u2014 Collaboration Overlap & Topic Clearance",
+    "human_action_required": true,
+    "status": "PENDING_HUMAN_CONFIRMATION",
+    "technical_readiness_verified": true,
+    "contacts": [
+      "Bryan Ramson (Fermilab / MINERvA)",
+      "MINERvA Spokespersons & Analysis Coordinators"
+    ],
+    "rationale": "All technical Gate 0 ROOT branch audits, dimensional contracts, and OpenData streaming checks pass on real Playlist 1A files. Formal physics-topic clearance and non-overlap confirmation within the MINERvA collaboration remain a human action item.",
+    "collaboration_gaps": [
+      "Human confirmation with Bryan Ramson / MINERvA spokespersons that ME nu_mu CC hadron multiplicity (N_p, N_ch) does not overlap active internal PhD/collaboration analyses."
+    ]
+  },
+  "part_b_gap_closures": {
+    "playlist_coverage_and_water": {
+      "status": "computed_real_data",
+      "timestamp_utc": "2026-12-29T03:06:44.681599+00:00",
+      "local_coverage": {
+        "opendata_dir": "C:\\dataset\\minerva\\opendata_root",
+        "data_files_on_disk": 36,
+        "mc_files_on_disk": 11,
+        "manifest_data_pulled": 33,
+        "manifest_data_empty_subruns": 2,
+        "manifest_mc_pulled": 10,
+        "manifest_data_pot_used": 1.383032624095273e+19,
+        "manifest_mc_pot_used": 9.97693011809785e+19,
+        "data_coverage_fraction": 0.1422924901185771,
+        "mc_coverage_fraction": 0.2682926829268293
+      },
+      "playlist_totals": {
+        "data_playlist_path": "C:\\dataset\\minerva\\catalog\\tutorial_ref\\playlists\\MAD_minervame1A_DATA_xrd.txt",
+        "mc_playlist_path": "C:\\dataset\\minerva\\catalog\\tutorial_ref\\playlists\\MAD_minervame1A_MC_xrd.txt",
+        "total_data_uris": 253,
+        "total_mc_uris": 41,
+        "estimated_full_branch_filtered_mc_gb": 200.08,
+        "estimated_full_branch_filtered_data_gb": 4.6
+      },
+      "disk_budget": {
+        "free_disk_bytes": 274535936000,
+        "free_disk_gb": 274.54,
+        "min_free_bytes_required": 21474836480,
+        "max_bytes_budget": 4294967296
+      },
+      "remote_xrootd_probe": {
+        "reachable": true,
+        "playlists": {
+          "1A": {
+            "data_file_count": 253,
+            "mc_file_count": 41,
+            "data_sample_uri": "root://fndcadoor.fnal.gov:1095/pnfs/fnal.gov/usr/minerva/persistent/OpenData/MediumEnergy_FHC/Data/Playlist1A/MasterAnaDev_data_AnaTuple_run00006038_Playlist.root",
+            "mc_sample_uri": "root://fndcadoor.fnal.gov:1095/pnfs/fnal.gov/usr/minerva/persistent/OpenData/MediumEnergy_FHC/MC/StandardMC/Playlist1A/MasterAnaDev_mc_AnaTuple_run00110000_Playlist.root",
+            "water_probe_entries": 20000,
+            "water_z_window_entries": 12,
+            "water_z8_entries": 0,
+            "water_filled_detected": false
+          },
+          "1B": {
+            "data_file_count": 47,
+            "mc_file_count": 11,
+            "data_sample_uri": "root://fndcadoor.fnal.gov:1095/pnfs/fnal.gov/usr/minerva/persistent/OpenData/MediumEnergy_FHC/Data/Playlist1B/MasterAnaDev_data_AnaTuple_run00010068_Playlist.root",
+            "mc_sample_uri": "root://fndcadoor.fnal.gov:1095/pnfs/fnal.gov/usr/minerva/persistent/OpenData/MediumEnergy_FHC/MC/StandardMC/Playlist1B/MasterAnaDev_mc_AnaTuple_run00111000_Playlist.root",
+            "water_probe_entries": 20000,
+            "water_z_window_entries": 27,
+            "water_z8_entries": 0,
+            "water_filled_detected": false
+          },
+          "1C": {
+            "data_file_count": 102,
+            "mc_file_count": 21,
+            "data_sample_uri": "root://fndcadoor.fnal.gov:1095/pnfs/fnal.gov/usr/minerva/persistent/OpenData/MediumEnergy_FHC/Data/Playlist1C/MasterAnaDev_data_AnaTuple_run00010129_Playlist.root",
+            "mc_sample_uri": "root://fndcadoor.fnal.gov:1095/pnfs/fnal.gov/usr/minerva/persistent/OpenData/MediumEnergy_FHC/MC/StandardMC/Playlist1C/MasterAnaDev_mc_AnaTuple_run00111030_Playlist.root",
+            "water_probe_entries": 20000,
+            "water_z_window_entries": 10,
+            "water_z8_entries": 0,
+            "water_filled_detected": false
+          },
+          "1D": {
+            "data_file_count": 283,
+            "mc_file_count": 61,
+            "data_sample_uri": "root://fndcadoor.fnal.gov:1095/pnfs/fnal.gov/usr/minerva/persistent/OpenData/MediumEnergy_FHC/Data/Playlist1D/MasterAnaDev_data_AnaTuple_run00010255_Playlist.root",
+            "mc_sample_uri": "root://fndcadoor.fnal.gov:1095/pnfs/fnal.gov/usr/minerva/persistent/OpenData/MediumEnergy_FHC/MC/StandardMC/Playlist1D/MasterAnaDev_mc_AnaTuple_run00111100_Playlist.root",
+            "water_probe_entries": 20000,
+            "water_z_window_entries": 16,
+            "water_z8_entries": 0,
+            "water_filled_detected": false
+          },
+          "1E": {
+            "data_file_count": 219,
+            "mc_file_count": 51,
+            "data_sample_uri": "root://fndcadoor.fnal.gov:1095/pnfs/fnal.gov/usr/minerva/persistent/OpenData/MediumEnergy_FHC/Data/Playlist1E/MasterAnaDev_data_AnaTuple_run00016003_Playlist.root",
+            "mc_sample_uri": "root://fndcadoor.fnal.gov:1095/pnfs/fnal.gov/usr/minerva/persistent/OpenData/MediumEnergy_FHC/MC/StandardMC/Playlist1E/MasterAnaDev_mc_AnaTuple_run00111325_Playlist.root",
+            "water_probe_entries": 20000,
+            "water_z_window_entries": 16,
+            "water_z8_entries": 0,
+            "water_filled_detected": false
+          },
+          "1F": {
+            "data_file_count": 260,
+            "mc_file_count": 71,
+            "data_sample_uri": "root://fndcadoor.fnal.gov:1095/pnfs/fnal.gov/usr/minerva/persistent/OpenData/MediumEnergy_FHC/Data/Playlist1F/MasterAnaDev_data_AnaTuple_run00016523_Playlist.root",
+            "mc_sample_uri": "root://fndcadoor.fnal.gov:1095/pnfs/fnal.gov/usr/minerva/persistent/OpenData/MediumEnergy_FHC/MC/StandardMC/Playlist1F/MasterAnaDev_mc_AnaTuple_run00111490_Playlist.root",
+            "water_probe_entries": 20000,
+            "water_z_window_entries": 11,
+            "water_z8_entries": 0,
+            "water_filled_detected": false
+          },
+          "1G": {
+            "data_file_count": 233,
+            "mc_file_count": 61,
+            "data_sample_uri": "root://fndcadoor.fnal.gov:1095/pnfs/fnal.gov/usr/minerva/persistent/OpenData/MediumEnergy_FHC/Data/Playlist1G/MasterAnaDev_data_AnaTuple_run00018668_Playlist.root",
+            "mc_sample_uri": "root://fndcadoor.fnal.gov:1095/pnfs/fnal.gov/usr/minerva/persistent/OpenData/MediumEnergy_FHC/MC/StandardMC/Playlist1G/MasterAnaDev_mc_AnaTuple_run00110150_Playlist.root",
+            "water_probe_entries": 20000,
+            "water_z_window_entries": 14,
+            "water_z8_entries": 0,
+            "water_filled_detected": false
+          },
+          "1L": {
+            "data_file_count": 15,
+            "mc_file_count": 6,
+            "data_sample_uri": "root://fndcadoor.fnal.gov:1095/pnfs/fnal.gov/usr/minerva/persistent/OpenData/MediumEnergy_FHC/Data/Playlist1L/MasterAnaDev_data_AnaTuple_run00019168_Playlist.root",
+            "mc_sample_uri": "root://fndcadoor.fnal.gov:1095/pnfs/fnal.gov/usr/minerva/persistent/OpenData/MediumEnergy_FHC/MC/StandardMC/Playlist1L/MasterAnaDev_mc_AnaTuple_run00113000_Playlist.root",
+            "water_probe_entries": 20000,
+            "water_z_window_entries": 69,
+            "water_z8_entries": 49,
+            "water_filled_detected": true
+          },
+          "1M": {
+            "data_file_count": 202,
+            "mc_file_count": 98,
+            "data_sample_uri": "root://fndcadoor.fnal.gov:1095/pnfs/fnal.gov/usr/minerva/persistent/OpenData/MediumEnergy_FHC/Data/Playlist1M/MasterAnaDev_data_AnaTuple_run00019186_Playlist.root",
+            "mc_sample_uri": "root://fndcadoor.fnal.gov:1095/pnfs/fnal.gov/usr/minerva/persistent/OpenData/MediumEnergy_FHC/MC/StandardMC/Playlist1M/MasterAnaDev_mc_AnaTuple_run00113020_Playlist.root",
+            "water_probe_entries": 20000,
+            "water_z_window_entries": 87,
+            "water_z8_entries": 58,
+            "water_filled_detected": true
+          },
+          "1N": {
+            "data_file_count": 138,
+            "mc_file_count": 31,
+            "data_sample_uri": "root://fndcadoor.fnal.gov:1095/pnfs/fnal.gov/usr/minerva/persistent/OpenData/MediumEnergy_FHC/Data/Playlist1N/MasterAnaDev_data_AnaTuple_run00020328_Playlist.root",
+            "mc_sample_uri": "root://fndcadoor.fnal.gov:1095/pnfs/fnal.gov/usr/minerva/persistent/OpenData/MediumEnergy_FHC/MC/StandardMC/Playlist1N/MasterAnaDev_mc_AnaTuple_run00113270_Playlist.root",
+            "water_probe_entries": 20000,
+            "water_z_window_entries": 77,
+            "water_z8_entries": 53,
+            "water_filled_detected": true
+          },
+          "1O": {
+            "data_file_count": 26,
+            "mc_file_count": 16,
+            "data_sample_uri": "root://fndcadoor.fnal.gov:1095/pnfs/fnal.gov/usr/minerva/persistent/OpenData/MediumEnergy_FHC/Data/Playlist1O/MasterAnaDev_data_AnaTuple_run00020619_Playlist.root",
+            "mc_sample_uri": "root://fndcadoor.fnal.gov:1095/pnfs/fnal.gov/usr/minerva/persistent/OpenData/MediumEnergy_FHC/MC/StandardMC/Playlist1O/MasterAnaDev_mc_AnaTuple_run00113375_Playlist.root",
+            "water_probe_entries": 20000,
+            "water_z_window_entries": 81,
+            "water_z8_entries": 64,
+            "water_filled_detected": true
+          },
+          "1P": {
+            "data_file_count": 40,
+            "mc_file_count": 21,
+            "data_sample_uri": "root://fndcadoor.fnal.gov:1095/pnfs/fnal.gov/usr/minerva/persistent/OpenData/MediumEnergy_FHC/Data/Playlist1P/MasterAnaDev_data_AnaTuple_run00020800_Playlist.root",
+            "mc_sample_uri": "root://fndcadoor.fnal.gov:1095/pnfs/fnal.gov/usr/minerva/persistent/OpenData/MediumEnergy_FHC/MC/StandardMC/Playlist1P/MasterAnaDev_mc_AnaTuple_run00112000_Playlist.root",
+            "water_probe_entries": 20000,
+            "water_z_window_entries": 78,
+            "water_z8_entries": 62,
+            "water_filled_detected": true
+          }
+        },
+        "errors": [],
+        "transport_backend": "docker:acdso-xrootd-worker:latest"
+      },
+      "water_playlist_assessment": {
+        "playlist_1a_water_filled": false,
+        "checked_me_playlists": [
+          "1A",
+          "1B",
+          "1C",
+          "1D",
+          "1E",
+          "1F",
+          "1G",
+          "1L",
+          "1M",
+          "1N",
+          "1O",
+          "1P"
+        ],
+        "water_empty_playlists_verified": [
+          "1A",
+          "1B",
+          "1C",
+          "1D",
+          "1E",
+          "1F",
+          "1G"
+        ],
+        "water_filled_playlists_verified": [
+          "1L",
+          "1M",
+          "1N",
+          "1O",
+          "1P"
+        ],
+        "note": "Empirically verified via Fermilab OpenData XRootD: Playlists 1A-1G have 0 mc_targetZ==8 events in [5170, 5420] mm, while Playlists 1L-1P contain genuine water-filled H2O interactions."
+      },
+      "bounded_expansion": {
+        "attempted": false,
+        "requested_new_data": 0,
+        "requested_new_mc": 0,
+        "reason": "probe_only",
+        "pulled_data_files": [],
+        "pulled_mc_files": []
+      },
+      "evidence": {
+        "xrootd_reachable": true,
+        "playlist_1a_remote_data": 253,
+        "playlist_1a_remote_mc": 41,
+        "water_filled_playlists": [
+          "1L",
+          "1M",
+          "1N",
+          "1O",
+          "1P"
+        ]
+      },
+      "collaboration_gaps": [
+        "Playlist 1A local subset covers 36 DATA files on disk (33 non-empty + 2 empty in manifest, POT=1.3830e+19) out of 253 playlist URIs, and 11 MC files on disk (10 in manifest, POT=9.9769e+19) out of 41 playlist URIs (full 41-MC branch-filtered cache requires ~200.1 GB).",
+        "Playlist 1A is an empty-water target configuration (zero genuine H2O Z=8 target signal in 5170 <= vtx_z <= 5420 mm). Water-filled Medium-Energy FHC playlists on Fermilab OpenData are Playlists 1L-1P (whereas 1A-1G are water-empty)."
+      ]
+    },
+    "external_generator_suite": {
+      "status": "computed_public_tools",
+      "timestamp_utc": "2026-12-29T03:06:45.462638+00:00",
+      "flux_comparison": {
+        "constrained_flux_path": "C:\\dataset\\minerva\\flux\\MINERvA_ME_NuMu_Flux_Nuclear_Targets_Constrained.root",
+        "constrained_keys": [
+          "flux_carbon",
+          "flux_ch",
+          "flux_iron",
+          "flux_lead",
+          "flux_water"
+        ],
+        "unconstrained_flux_path": "C:\\dataset\\minerva\\flux\\MINERvA_ME_Flux_No_Constraint.root",
+        "unconstrained_present": true,
+        "ch_integrated_flux_cm2_per_pot": 6.256193869372336e-08,
+        "ch_mean_energy_gev": 5.957124650996803,
+        "unconstrained_integrated_flux_cm2_per_pot": 6.913562227803805e-08,
+        "constrained_over_unconstrained_ratio": 0.9049161146206547
+      },
+      "nuisance_channel_inventory": {
+        "CC0pi": {
+          "file_count": 26,
+          "sample_files": [
+            "CC0pi_STV\\MINERvA_1805.05486.root",
+            "CC0pi_STV\\MINERvA_DataRelease_Updated.root",
+            "MINERvA_CC0pi_nue_Data_ARX1509_05729.root",
+            "MINERvA_CC0pi_nue_Q2Ratio_cov.txt",
+            "MINERvA_CC0pi_nue_Q2Ratio_data.txt",
+            "proton_2014\\muon_Q2QE_nu_data.txt",
+            "proton_2014\\proton_Q2QE_nu_covar.txt",
+            "proton_2014\\proton_Q2QE_nu_covar_shape.txt"
+          ]
+        },
+        "CC0pi_1D": {
+          "file_count": 13,
+          "sample_files": [
+            "FixedBinWidthPub\\cov_enuqe_qelike.root",
+            "FixedBinWidthPub\\cov_enuqe_qelike.txt",
+            "FixedBinWidthPub\\cov_ptmu_qelike.root",
+            "FixedBinWidthPub\\cov_ptmu_qelike.txt",
+            "FixedBinWidthPub\\cov_pzmu_qelike.root",
+            "FixedBinWidthPub\\cov_pzmu_qelike.txt",
+            "FixedBinWidthPub\\cov_q2qe_qelike.root",
+            "FixedBinWidthPub\\cov_q2qe_qelike.txt"
+          ]
+        },
+        "CC0pi_2D": {
+          "file_count": 3,
+          "sample_files": [
+            "cov_ptpl_2D_qelike.root",
+            "minerva_cc0pi_ME_ptpz.root",
+            "README.txt"
+          ]
+        },
+        "CC0pi_2D_antinu": {
+          "file_count": 12,
+          "sample_files": [
+            "cross_sections_enu_qsq_lowangleqelike_minerva_2d.csv",
+            "cross_sections_enu_qsq_lowangleqelike_minerva_covariance.csv",
+            "cross_sections_enuqe_lowangleqelike_minerva_intqsq_bins_1d.csv",
+            "cross_sections_enuqe_qsq_lowangleqelike_minerva_2d.csv",
+            "cross_sections_enuqe_qsq_lowangleqelike_minerva_covariance.csv",
+            "cross_sections_muonpt_lowangleqelike_minerva_intmuonpz_bins_1d.csv",
+            "cross_sections_muonpz_lowangleqelike_minerva_intmuonpt_bins_1d.csv",
+            "cross_sections_muonpz_muonpt_lowangleqelike_minerva_2d.csv"
+          ]
+        },
+        "CC0pi_3D": {
+          "file_count": 7,
+          "sample_files": [
+            "data_ptpzsumtp_1D.root",
+            "data_q0qeemusumtp_1D.root",
+            "dataFromPaper\\MINERvA_TripleDiffQELike_ptpzsumtp.root",
+            "dataFromPaper\\MINERvA_TripleDiffQELike_q0qeemusumtp.root",
+            "dataFromPaper\\README",
+            "make1D_ptpzsumtp.py",
+            "make1D_q0qeemusumtp.py"
+          ]
+        },
+        "CC1pi0": {
+          "file_count": 84,
+          "sample_files": [
+            "2015\\ccpi0_ppi0.csv",
+            "2015\\ccpi0_th.csv",
+            "2016\\anu-cc1pi0-correlation-enu.csv",
+            "2016\\anu-cc1pi0-correlation-muon-angle.csv",
+            "2016\\anu-cc1pi0-correlation-muon-momentum.csv",
+            "2016\\anu-cc1pi0-correlation-pion-angle.csv",
+            "2016\\anu-cc1pi0-correlation-pion-kinetic-energy.csv",
+            "2016\\anu-cc1pi0-correlation-q2.csv"
+          ]
+        },
+        "CC1pi0Np": {
+          "file_count": 1,
+          "sample_files": [
+            "SupplementalMaterial2.root"
+          ]
+        },
+        "CC1pim": {
+          "file_count": 22,
+          "sample_files": [
+            "correlation_enu.csv",
+            "correlation_kinetic.csv",
+            "correlation_mmom.csv",
+            "correlation_mutheta.csv",
+            "correlation_q2.csv",
+            "correlation_theta.csv",
+            "dump_minerva_cc1pim.C",
+            "error_enu.csv"
+          ]
+        },
+        "CC1pip": {
+          "file_count": 47,
+          "sample_files": [
+            "070717\\cc1pip_updated_1DEnu_data.txt",
+            "070717\\cc1pip_updated_1DEnu_ratecov.txt",
+            "070717\\cc1pip_updated_1DEnu_shapecov.txt",
+            "070717\\cc1pip_updated_1Dpmu_data.txt",
+            "070717\\cc1pip_updated_1Dpmu_ratecov.txt",
+            "070717\\cc1pip_updated_1Dpmu_shapecov.txt",
+            "070717\\cc1pip_updated_1DQ2_data.txt",
+            "070717\\cc1pip_updated_1DQ2_ratecov.txt"
+          ]
+        },
+        "CCcoh": {
+          "file_count": 37,
+          "sample_files": [
+            "Enu_nu_cov.csv",
+            "Enu_nu_data.csv",
+            "Enu_nubar_cov.csv",
+            "Enu_nubar_data.csv",
+            "Epi_antinu_XSec.csv",
+            "Epi_nu_cov.csv",
+            "Epi_nu_data.csv",
+            "Epi_nubar_cov.csv"
+          ]
+        },
+        "CCDIS": {
+          "file_count": 18,
+          "sample_files": [
+            "CCDIS_C12_CH_ratio_Enu_data.csv",
+            "CCDIS_C12_CH_ratio_Enu_stat.csv",
+            "CCDIS_C12_CH_ratio_Enu_syst.csv",
+            "CCDIS_C12_CH_ratio_x_data.csv",
+            "CCDIS_C12_CH_ratio_x_stat.csv",
+            "CCDIS_C12_CH_ratio_x_syst.csv",
+            "CCDIS_Fe56_CH_ratio_Enu_data.csv",
+            "CCDIS_Fe56_CH_ratio_Enu_stat.csv"
+          ]
+        },
+        "CCEavq3": {
+          "file_count": 6,
+          "sample_files": [
+            "cholesky.txt",
+            "covar_2D.txt",
+            "data_2D.txt",
+            "flux.txt",
+            "map_2D.txt",
+            "ordering_2D.txt"
+          ]
+        },
+        "CCinc": {
+          "file_count": 17,
+          "sample_files": [
+            "CCinc_C12_CH_ratio_Enu_covar.csv",
+            "CCinc_C12_CH_ratio_Enu_data.csv",
+            "CCinc_C12_CH_ratio_x_covar.csv",
+            "CCinc_C12_CH_ratio_x_data.csv",
+            "CCinc_C12_x_smear.csv",
+            "CCinc_CH_x_smear.csv",
+            "CCinc_Fe56_CH_ratio_Enu_covar.csv",
+            "CCinc_Fe56_CH_ratio_Enu_data.csv"
+          ]
+        },
+        "CCNpip": {
+          "file_count": 68,
+          "sample_files": [
+            "2015\\convert_MINERvA.py",
+            "2015\\MINERvA_CCNpi_th.txt",
+            "2015\\MINERvA_CCNpi_th_20deg.txt",
+            "2015\\MINERvA_CCNpi_th_20deg_cov.txt",
+            "2015\\MINERvA_CCNpi_th_20deg_cov.txt.bak",
+            "2015\\MINERvA_CCNpi_th_20deg_shape.txt",
+            "2015\\MINERvA_CCNpi_th_20deg_shape_cov.txt",
+            "2015\\MINERvA_CCNpi_th_20deg_shape_cov.txt.bak"
+          ]
+        },
+        "CCQE": {
+          "file_count": 35,
+          "sample_files": [
+            "20deg_Q2QE_joint_covar.txt",
+            "20deg_Q2QE_joint_covar_fluxfix.txt",
+            "20deg_Q2QE_joint_data.txt",
+            "20deg_Q2QE_joint_data_fluxfix.txt",
+            "20deg_Q2QE_numu_covar.txt",
+            "20deg_Q2QE_numu_covar_fluxfix.txt",
+            "20deg_Q2QE_numu_covar_SHAPE-extracted.txt",
+            "20deg_Q2QE_numu_data.txt"
+          ]
+        },
+        "NukeCC0pi_2D": {
+          "file_count": 2,
+          "sample_files": [
+            "nuke_cc0pi_2d.root",
+            "README.txt"
+          ]
+        },
+        "NukeCC1pip": {
+          "file_count": 163,
+          "sample_files": [
+            "MakeTextFiles.py",
+            "NukeCC1pip_C_plmu.txt",
+            "NukeCC1pip_C_plmu_cov_stat.txt",
+            "NukeCC1pip_C_plmu_cov_syst.txt",
+            "NukeCC1pip_C_plmu_cov_total.txt",
+            "NukeCC1pip_C_pmu.txt",
+            "NukeCC1pip_C_pmu_cov_stat.txt",
+            "NukeCC1pip_C_pmu_cov_syst.txt"
+          ]
+        }
+      },
+      "observable_grid_compatibility": [
+        {
+          "dataset": "NukeCC1pip/NukeCC1pip_CH_ptmu.txt",
+          "observable": "1D exclusive CC1pi+ dsigma/dp_T (W_exp < 1.4 GeV)",
+          "n_bins": 8,
+          "edges": [
+            0.0,
+            0.15,
+            0.3,
+            0.45,
+            0.6,
+            0.75,
+            0.9,
+            1.25,
+            2.5
+          ],
+          "compatible_with_multiplicity_grid": false,
+          "reason": "1D exclusive 1pi+ p_T_mu (8 bins up to 4.5 GeV/c, W_exp < 1.4 GeV) != 2D inclusive (N, p_T_mu) multiplicity (24/18 cells, p_T <= 2.5 GeV/c)."
+        },
+        {
+          "dataset": "CCinc/CCinc_Fe56_CH_ratio_x_data.csv",
+          "observable": "1D inclusive CC Fe/CH ratio vs Bjorken-x",
+          "n_bins": 6,
+          "compatible_with_multiplicity_grid": false,
+          "reason": "Published CCinc observable (1D inclusive CC Fe/CH ratio vs Bjorken-x) is not a 2D (N_p/N_ch, p_T_mu) multiplicity spectrum."
+        },
+        {
+          "dataset": "CCDIS/CCDIS_Fe56_CH_ratio_x_data.csv",
+          "observable": "1D CCDIS Fe/CH ratio vs Bjorken-x",
+          "n_bins": 5,
+          "compatible_with_multiplicity_grid": false,
+          "reason": "Published CCDIS observable (1D CCDIS Fe/CH ratio vs Bjorken-x) is not a 2D (N_p/N_ch, p_T_mu) multiplicity spectrum."
+        },
+        {
+          "dataset": "CC0pi/Q2_TgtRatio_Fe_data.txt",
+          "observable": "1D CC0pi Fe/CH ratio vs Q^2_QE",
+          "n_bins": 5,
+          "compatible_with_multiplicity_grid": false,
+          "reason": "Published CC0pi observable (1D CC0pi Fe/CH ratio vs Q^2_QE) is not a 2D (N_p/N_ch, p_T_mu) multiplicity spectrum."
+        },
+        {
+          "dataset": "CC1pip/ccpip_Tpi.csv",
+          "observable": "1D LE CC1pi+ dsigma/dT_pi",
+          "n_bins": 7,
+          "compatible_with_multiplicity_grid": false,
+          "reason": "Published CC1pip observable (1D LE CC1pi+ dsigma/dT_pi) is not a 2D (N_p/N_ch, p_T_mu) multiplicity spectrum."
+        },
+        {
+          "dataset": "CCcoh/Epi_nu_data.csv",
+          "observable": "1D coherent pi+ dsigma/dE_pi",
+          "n_bins": 9,
+          "compatible_with_multiplicity_grid": false,
+          "reason": "Published CCcoh observable (1D coherent pi+ dsigma/dE_pi) is not a 2D (N_p/N_ch, p_T_mu) multiplicity spectrum."
+        },
+        {
+          "dataset": "NukeCC0pi_2D/nuke_cc0pi_2d.root",
+          "observable": "2D CC0pi (p_T, p_||) nuclear targets",
+          "root_keys_sample": [
+            "absolute_xsec_ch;1",
+            "absolute_xsec_ch_carbon_flux;1",
+            "absolute_xsec_ch_water_flux;1",
+            "absolute_xsec_ch_iron_flux;1",
+            "absolute_xsec_ch_lead_flux;1",
+            "absolute_xsec_carbon;1",
+            "absolute_xsec_water;1",
+            "absolute_xsec_iron;1"
+          ],
+          "compatible_with_multiplicity_grid": false,
+          "reason": "ROOT release '2D CC0pi (p_T, p_||) nuclear targets' uses non-multiplicity kinematics; cannot apply (N, p_T) R/A_C directly."
+        },
+        {
+          "dataset": "CC1pi0Np/SupplementalMaterial2.root",
+          "observable": "1D CC1pi0Np TKI (p_n, delta_alpha_T, delta_pTT)",
+          "root_keys_sample": [
+            "readme_only;1",
+            "neutronmomentum;1",
+            "dalphat;1",
+            "dpTT;1"
+          ],
+          "compatible_with_multiplicity_grid": false,
+          "reason": "ROOT release '1D CC1pi0Np TKI (p_n, delta_alpha_T, delta_pTT)' uses non-multiplicity kinematics; cannot apply (N, p_T) R/A_C directly."
+        },
+        {
+          "dataset": "CC0pi_2D/minerva_cc0pi_ME_ptpz.root",
+          "observable": "2D ME CC0pi (p_T, p_||) on CH",
+          "root_keys_sample": [
+            "minerva_cc0pi_ME_ptpz_data;1"
+          ],
+          "compatible_with_multiplicity_grid": false,
+          "reason": "ROOT release '2D ME CC0pi (p_T, p_||) on CH' uses non-multiplicity kinematics; cannot apply (N, p_T) R/A_C directly."
+        }
+      ],
+      "public_matrix_evaluation": {
+        "response_matrix_applied": true,
+        "smearing_matrix_ac_applied": false,
+        "n_cells": 24,
+        "compatible_models_evaluated": {},
+        "observed_summary_genie_comparisons": {
+          "GENIE_2_12_base": {
+            "n_bins": 24,
+            "absolute": {
+              "chi2": 18.3332235050486,
+              "dof": 24,
+              "reduced_chi2": 0.7638843127103584,
+              "p_value": 0.7865510659172692,
+              "shape_only": false
+            },
+            "shape_only": {
+              "chi2": 17.071362998243718,
+              "dof": 23,
+              "reduced_chi2": 0.7422331738366834,
+              "p_value": 0.8057349338089137,
+              "shape_only": true
+            },
+            "diagonal_pulls": [
+              -1.5679584114137874,
+              -0.99888482698865,
+              -0.48787487505676114,
+              -0.3693531194987692,
+              -0.01714899270820314,
+              0.08120596763567282,
+              -1.5925650451378246,
+              -1.2908373946315426,
+              -0.9960407753420069,
+              -0.546167201580598,
+              0.060241091057863995,
+              0.21742261918306816,
+              -0.6213351358110736,
+              -1.422478785402351,
+              -0.6696943193578911,
+              -0.6060517394575693,
+              0.04492862526026697,
+              0.5448207897490056,
+              0.21201803467477753,
+              -0.41046404564224026,
+              -0.09462442427557867,
+              -1.1850388797782119,
+              -0.1982977862198497,
+              0.35638915289693135
+            ],
+            "max_abs_pull": 1.5925650451378246,
+            "covariance_rank": 24,
+            "covariance_condition_number": 5997824.118182811,
+            "covariance_min_rel_eigenvalue": 3.4660897637308635e-07,
+            "is_psd": true
+          },
+          "GENIE_MaRES_plus1sig": {
+            "n_bins": 24,
+            "absolute": {
+              "chi2": 18.10840728582224,
+              "dof": 24,
+              "reduced_chi2": 0.7545169702425932,
+              "p_value": 0.7977180939372006,
+              "shape_only": false
+            },
+            "shape_only": {
+              "chi2": 14.305475723967772,
+              "dof": 23,
+              "reduced_chi2": 0.6219772053899032,
+              "p_value": 0.9177885837882408,
+              "shape_only": true
+            },
+            "diagonal_pulls": [
+              -1.7148704093067073,
+              -1.284349407950123,
+              -0.8817612607369284,
+              -0.8723486836902129,
+              -0.6334653341002671,
+              -0.625556474163308,
+              -1.7381211453777752,
+              -1.5736718019666056,
+              -1.3955698095776023,
+              -1.0714721324799998,
+              -0.5914175193476173,
+              -0.47734310672634384,
+              -0.7087975883107436,
+              -1.6006501939354836,
+              -0.922418260680477,
+              -0.9774403905622558,
+              -0.4665677934920185,
+              0.12157990447465795,
+              0.19219400310022564,
+              -0.4866420814993436,
+              -0.18927102972763682,
+              -1.3900321026052855,
+              -0.4733626714607602,
+              0.16371787687045058
+            ],
+            "max_abs_pull": 1.7381211453777752,
+            "covariance_rank": 24,
+            "covariance_condition_number": 5997824.118182811,
+            "covariance_min_rel_eigenvalue": 3.4660897637308635e-07,
+            "is_psd": true
+          },
+          "GENIE_FrAbsN_minus1sig": {
+            "n_bins": 24,
+            "absolute": {
+              "chi2": 19.28317926926073,
+              "dof": 24,
+              "reduced_chi2": 0.8034658028858638,
+              "p_value": 0.7367236201562334,
+              "shape_only": false
+            },
+            "shape_only": {
+              "chi2": 17.94128719898373,
+              "dof": 23,
+              "reduced_chi2": 0.7800559651732056,
+              "p_value": 0.7606662252146805,
+              "shape_only": true
+            },
+            "diagonal_pulls": [
+              -1.5517890582237324,
+              -0.9738018779725242,
+              -0.46029582676390407,
+              -0.3528574933906795,
+              -0.014075051971051293,
+              0.08327396945556367,
+              -1.6651901638333708,
+              -1.3521420965736288,
+              -1.0504417947447213,
+              -0.5854602064418508,
+              0.043929827355057155,
+              0.21426737213816338,
+              -0.6593516151202076,
+              -1.4628281261694678,
+              -0.7025932782305122,
+              -0.627582875820447,
+              0.04173546660632523,
+              0.5502138209999616,
+              0.20280430280061434,
+              -0.4268717952548126,
+              -0.10710111630249904,
+              -1.1964079682999456,
+              -0.19357711216213125,
+              0.3625138738785053
+            ],
+            "max_abs_pull": 1.6651901638333708,
+            "covariance_rank": 24,
+            "covariance_condition_number": 5997824.118182811,
+            "covariance_min_rel_eigenvalue": 3.4660897637308635e-07,
+            "is_psd": true
+          },
+          "GENIE_MFPN_plus1sig": {
+            "n_bins": 24,
+            "absolute": {
+              "chi2": 19.62487806005115,
+              "dof": 24,
+              "reduced_chi2": 0.8177032525021312,
+              "p_value": 0.717896155854542,
+              "shape_only": false
+            },
+            "shape_only": {
+              "chi2": 17.910299076609085,
+              "dof": 23,
+              "reduced_chi2": 0.7787086555047429,
+              "p_value": 0.7623365865877905,
+              "shape_only": true
+            },
+            "diagonal_pulls": [
+              -1.66142516169119,
+              -1.0890242617373787,
+              -0.5575282560744399,
+              -0.4330099895556781,
+              -0.07459646774999115,
+              0.022749771822810304,
+              -1.7911330406985173,
+              -1.4661661353716087,
+              -1.1471270055813967,
+              -0.66678061099566,
+              -0.024101754096248162,
+              0.15216465072622073,
+              -0.7268722580394363,
+              -1.5339957851002568,
+              -0.7595982724447132,
+              -0.6813152903071342,
+              -0.008632708660227703,
+              0.513916793820563,
+              0.18885163101332839,
+              -0.450308070335534,
+              -0.12632813042769386,
+              -1.2265475045404965,
+              -0.21981293740739735,
+              0.3446169866612676
+            ],
+            "max_abs_pull": 1.7911330406985173,
+            "covariance_rank": 24,
+            "covariance_condition_number": 5997824.118182811,
+            "covariance_min_rel_eigenvalue": 3.4660897637308635e-07,
+            "is_psd": true
+          },
+          "GENIE_Rvn1pi_plus1sig": {
+            "n_bins": 24,
+            "absolute": {
+              "chi2": 18.456155833009618,
+              "dof": 24,
+              "reduced_chi2": 0.7690064930420674,
+              "p_value": 0.7803365803249389,
+              "shape_only": false
+            },
+            "shape_only": {
+              "chi2": 15.698373688622812,
+              "dof": 23,
+              "reduced_chi2": 0.6825379864618614,
+              "p_value": 0.867873615397508,
+              "shape_only": true
+            },
+            "diagonal_pulls": [
+              -1.6933523179940708,
+              -1.2464553002643497,
+              -0.819609855123518,
+              -0.7609893593297044,
+              -0.40668914500895137,
+              -0.29213209118328176,
+              -1.673154693835851,
+              -1.4525312630399914,
+              -1.2070138516269198,
+              -0.8017803915445072,
+              -0.22618238565244925,
+              -0.07043387253101825,
+              -0.6697846181681257,
+              -1.5218743017707508,
+              -0.7961937390472469,
+              -0.7687358690192274,
+              -0.13174318475994024,
+              0.4080115782247613,
+              0.20011782815137252,
+              -0.4471739315525615,
+              -0.14031026404071456,
+              -1.2716065943584853,
+              -0.2716203129861088,
+              0.31315771371223444
+            ],
+            "max_abs_pull": 1.6933523179940708,
+            "covariance_rank": 24,
+            "covariance_condition_number": 5997824.118182811,
+            "covariance_min_rel_eigenvalue": 3.4660897637308635e-07,
+            "is_psd": true
+          },
+          "GENIE_MaCCQE_plus1sig": {
+            "n_bins": 24,
+            "absolute": {
+              "chi2": 16.89428005108407,
+              "dof": 24,
+              "reduced_chi2": 0.7039283354618363,
+              "p_value": 0.8531358182183054,
+              "shape_only": false
+            },
+            "shape_only": {
+              "chi2": 14.64327283464222,
+              "dof": 23,
+              "reduced_chi2": 0.6366640362887922,
+              "p_value": 0.9069614387109527,
+              "shape_only": true
+            },
+            "diagonal_pulls": [
+              -1.6611003540783666,
+              -1.2103756042722755,
+              -0.7523442756164677,
+              -0.6458878450711419,
+              -0.2913512625387569,
+              -0.20521152596270834,
+              -1.6152399364688224,
+              -1.3625277941297587,
+              -1.1522859696918213,
+              -0.8043208330142632,
+              -0.23656477145642,
+              -0.06668975606037497,
+              -0.637534659504613,
+              -1.456317668000337,
+              -0.7477390740416551,
+              -0.7451713680238847,
+              -0.14560280146879942,
+              0.3931602877454391,
+              0.21171879969699747,
+              -0.4237358290118115,
+              -0.12403516687122272,
+              -1.2529760183064111,
+              -0.2778954109067129,
+              0.293123950883972
+            ],
+            "max_abs_pull": 1.6611003540783666,
+            "covariance_rank": 24,
+            "covariance_condition_number": 5997824.118182811,
+            "covariance_min_rel_eigenvalue": 3.4660897637308635e-07,
+            "is_psd": true
+          },
+          "GENIE_2p2h_enhanced": {
+            "n_bins": 24,
+            "absolute": {
+              "chi2": 20.260416269749935,
+              "dof": 24,
+              "reduced_chi2": 0.8441840112395806,
+              "p_value": 0.6818745242288569,
+              "shape_only": false
+            },
+            "shape_only": {
+              "chi2": 19.424828928965056,
+              "dof": 23,
+              "reduced_chi2": 0.8445577795202198,
+              "p_value": 0.6763105320742182,
+              "shape_only": true
+            },
+            "diagonal_pulls": [
+              -1.4720764471103847,
+              -0.8641617849798675,
+              -0.3413861364136757,
+              -0.21476832051328473,
+              0.13258782354505594,
+              0.24049395564153406,
+              -1.7348981814588698,
+              -1.3507863338148236,
+              -0.9919013741535079,
+              -0.5002523856882466,
+              0.10532499496466112,
+              0.2538095320929589,
+              -0.8724721149313743,
+              -1.776337323166067,
+              -0.9487750401761452,
+              -0.8572844392777772,
+              -0.15778403860105686,
+              0.39811077697966213,
+              0.05879919999084937,
+              -0.5465433654680183,
+              -0.24237679803735449,
+              -1.4042477467117505,
+              -0.3992357031995639,
+              0.229696081571535
+            ],
+            "max_abs_pull": 1.776337323166067,
+            "covariance_rank": 24,
+            "covariance_condition_number": 5997824.118182811,
+            "covariance_min_rel_eigenvalue": 3.4660897637308635e-07,
+            "is_psd": true
+          },
+          "GENIE_FSI_softened": {
+            "n_bins": 24,
+            "absolute": {
+              "chi2": 18.813170558328007,
+              "dof": 24,
+              "reduced_chi2": 0.7838821065970003,
+              "p_value": 0.7618784572641161,
+              "shape_only": false
+            },
+            "shape_only": {
+              "chi2": 16.633962212480714,
+              "dof": 23,
+              "reduced_chi2": 0.7232157483687267,
+              "p_value": 0.8268184711626336,
+              "shape_only": true
+            },
+            "diagonal_pulls": [
+              -2.026591946157849,
+              -1.4117405932210898,
+              -0.818741259101372,
+              -0.6055285868799806,
+              -0.17367030064737002,
+              -0.08344989576398962,
+              -1.625552417049967,
+              -1.32250092918938,
+              -1.0209027710562688,
+              -0.5697450279463843,
+              0.03706283288216962,
+              0.16649316123694707,
+              -0.5579589272381137,
+              -1.3060328847664167,
+              -0.5739889682735255,
+              -0.5109665325397161,
+              0.1291810863726284,
+              0.5918753680371438,
+              0.2736352253594622,
+              -0.3513802752545978,
+              -0.03796201438890611,
+              -1.096934940032854,
+              -0.11644144618805115,
+              0.40728556162023266
+            ],
+            "max_abs_pull": 2.026591946157849,
+            "covariance_rank": 24,
+            "covariance_condition_number": 5997824.118182811,
+            "covariance_min_rel_eigenvalue": 3.4660897637308635e-07,
+            "is_psd": true
+          },
+          "GENIE_MaRES_FrAbsN_2p2h": {
+            "n_bins": 24,
+            "absolute": {
+              "chi2": 19.73595870733057,
+              "dof": 24,
+              "reduced_chi2": 0.8223316128054404,
+              "p_value": 0.71168823441856,
+              "shape_only": false
+            },
+            "shape_only": {
+              "chi2": 15.49875408102001,
+              "dof": 23,
+              "reduced_chi2": 0.6738588730878265,
+              "p_value": 0.8758724404335412,
+              "shape_only": true
+            },
+            "diagonal_pulls": [
+              -1.8253378183861284,
+              -1.3537431146875396,
+              -0.9212230181987291,
+              -0.8931674372833542,
+              -0.6410612528397098,
+              -0.6291858102202704,
+              -1.9733419269348025,
+              -1.749847975680134,
+              -1.5273975504392063,
+              -1.1538184329633836,
+              -0.6215592660342433,
+              -0.4860477376535761,
+              -0.8346723220518593,
+              -1.7145257841295196,
+              -1.0046626263350913,
+              -1.0263803812462378,
+              -0.47574337815301065,
+              0.12748273008912867,
+              0.16472164765615396,
+              -0.522757015514017,
+              -0.21675932813429497,
+              -1.4127007796842204,
+              -0.46788149827245784,
+              0.17205049837547473
+            ],
+            "max_abs_pull": 1.9733419269348025,
+            "covariance_rank": 24,
+            "covariance_condition_number": 5997824.118182811,
+            "covariance_min_rel_eigenvalue": 3.4660897637308635e-07,
+            "is_psd": true
+          }
+        }
+      },
+      "published_1pip_vs_genie_2_12_crosscheck": {
+        "reference_name": "NukeCC1pip_CH_ptmu",
+        "w_exp_max_gev": 1.4,
+        "michel_tag_applied": true,
+        "data_counts": [
+          152.0,
+          417.0,
+          639.0,
+          679.0,
+          561.0,
+          389.0,
+          552.0,
+          211.0
+        ],
+        "mc_counts_pot_scaled": [
+          158.60963611401255,
+          473.20013652727783,
+          716.178898701823,
+          721.8603405997397,
+          596.9246196287063,
+          450.1411675825468,
+          512.3108494919807,
+          206.89207943198392
+        ],
+        "measured_1pip_xsec": [
+          4.827091988046581e-40,
+          6.818101874871476e-40,
+          7.68600527045435e-40,
+          1.5173385761152994e-39,
+          1.4739586497453334e-39,
+          3.6114119930658374e-40,
+          1.6500679006280636e-39,
+          1.1934440087510625e-40
+        ],
+        "mc_1pip_xsec": [
+          5.802125968136457e-40,
+          1.5406175882946553e-39,
+          2.065574405183231e-39,
+          2.280749281549168e-39,
+          2.219341609887774e-39,
+          1.8653193444062413e-39,
+          1.1516330646379305e-39,
+          1.0382910643318084e-40
+        ],
+        "published_1pip_xsec": [
+          6.4646e-40,
+          2.21206e-39,
+          3.42109e-39,
+          3.54567e-39,
+          2.72836e-39,
+          1.66526e-39,
+          5.591e-40,
+          1.999e-41
+        ],
+        "published_1pip_err": [
+          4.423e-41,
+          1.4195e-40,
+          2.4061e-40,
+          3.0807e-40,
+          2.7816e-40,
+          2.0009e-40,
+          9.731e-41,
+          5.98e-42
+        ],
+        "chi2_summary": {
+          "n_bins": 8,
+          "absolute": {
+            "chi2": 1068.0601761409275,
+            "dof": 8,
+            "reduced_chi2": 133.50752201761594,
+            "p_value": 3.024596914363306e-225,
+            "shape_only": false
+          },
+          "shape_only": {
+            "chi2": 2359.2391561234026,
+            "dof": 7,
+            "reduced_chi2": 337.0341651604861,
+            "p_value": 0.0,
+            "shape_only": true
+          },
+          "diagonal_pulls": [
+            3.702250926817219,
+            10.780309741452035,
+            11.024090866125187,
+            6.5839550797514965,
+            4.509526007881204,
+            6.51767071608776,
+            -11.211167432757732,
+            -16.61732971413292
+          ],
+          "max_abs_pull": 16.61732971413292,
+          "covariance_rank": 8,
+          "covariance_condition_number": 12419.977550879057,
+          "covariance_min_rel_eigenvalue": 0.0002168951550332571,
+          "is_psd": true
+        }
+      },
+      "generator_availability": {
+        "GENIE_2_12_6_base": {
+          "available": true,
+          "source": "Fermilab OpenData Playlist 1A MC + truth_genie_wgt_* reweights",
+          "pot_scale_applied": 0.13862306418148546
+        },
+        "MnvTune_v1": {
+          "available": false,
+          "source": "collaboration_gated_or_absent_in_opendata_playlist1a",
+          "reason": "Playlist 1A OpenData MC carries mc_cvweight_totalXsec == 1.0 (no RPA/2p2h/non-res-pi CV tune weights)."
+        },
+        "GENIE_3": {
+          "available": false,
+          "source": "external_generator_not_present_locally",
+          "bridge_reference": "Sibling branch feat/root6-mat-nuisance-docker (src/acdso/physics/nuisance_bridge.py + docker/Dockerfile.minerva-mat)"
+        },
+        "NuWro": {
+          "available": false,
+          "source": "external_generator_not_present_locally",
+          "bridge_reference": "Sibling branch feat/root6-mat-nuisance-docker (src/acdso/physics/nuisance_bridge.py + docker/Dockerfile.minerva-mat)"
+        },
+        "GiBUU": {
+          "available": false,
+          "source": "external_generator_not_present_locally",
+          "bridge_reference": "Sibling branch feat/root6-mat-nuisance-docker (src/acdso/physics/nuisance_bridge.py + docker/Dockerfile.minerva-mat)"
+        },
+        "NEUT": {
+          "available": false,
+          "source": "external_generator_not_present_locally",
+          "bridge_reference": "Sibling branch feat/root6-mat-nuisance-docker (src/acdso/physics/nuisance_bridge.py + docker/Dockerfile.minerva-mat)"
+        }
+      },
+      "evidence": {
+        "n_channel_families": 17,
+        "total_channel_files": 561,
+        "response_matrix_applied": true,
+        "smearing_matrix_ac_applied": false,
+        "mnvtune_v1_present": false
+      },
+      "collaboration_gaps": [
+        "MnvTune v1 central-value weights (RPA, low-q3 2p2h enhancement, non-resonant pion suppression) are absent in Fermilab OpenData Playlist 1A tuples.",
+        "External generator event tuples (GENIE 3, NuWro, GiBUU, NEUT) are not present locally; NUISANCE container execution is handled by sibling branch feat/root6-mat-nuisance-docker.",
+        "Published NUISANCE tables in C:\\dataset\\minerva\\channels\\ cover 1D/2D inclusive, CC0pi, CC1pi+, CCDIS, CCcoh, and TKI observables rather than (N_p/N_ch, p_T) multiplicity; public R/A_C cannot be applied across mismatched observables."
+      ]
+    },
+    "michel_and_highw_sideband": {
+      "status": "computed_real_data",
+      "timestamp_utc": "2026-12-29T03:09:23.522568+00:00",
+      "pot": {
+        "data_POT_Used": 1.3830326240952734e+19,
+        "mc_POT_Used": 9.97693011809785e+19,
+        "pot_scale": 0.13862306418148546
+      },
+      "michel_study": {
+        "categories": {
+          "0_michel": {
+            "data_counts": 41446.0,
+            "data_fraction": 0.7477718038465702,
+            "mc_pot_scaled": 44362.48686496694,
+            "mc_fraction": 0.7516268969608992,
+            "data_over_mc_ratio": 0.9342578139533902,
+            "data_over_mc_err": 0.004883679663924464,
+            "pion_score1_valid_counts_data": [
+              7719.0,
+              3464.0,
+              2955.0,
+              5005.0,
+              2939.0
+            ],
+            "pion_score1_valid_counts_mc_pot": [
+              8649.071781854085,
+              3461.5642620191993,
+              3145.8962846778554,
+              5387.398625825332,
+              3166.2517157162793
+            ],
+            "pion_score1_sentinel_data": 19364.0,
+            "pion_score1_sentinel_mc_pot": 20552.304194874177
+          },
+          "1_michel": {
+            "data_counts": 9296.0,
+            "data_fraction": 0.16771912099014902,
+            "mc_pot_scaled": 9840.721184028065,
+            "mc_fraction": 0.1667298488004616,
+            "data_over_mc_ratio": 0.9446462130324176,
+            "data_over_mc_err": 0.01045791631399063,
+            "pion_score1_valid_counts_data": [
+              1419.0,
+              854.0,
+              825.0,
+              1499.0,
+              1213.0
+            ],
+            "pion_score1_valid_counts_mc_pot": [
+              1487.041296139281,
+              836.4468073671804,
+              850.3276084201341,
+              1671.0978809985163,
+              1315.626021627405
+            ],
+            "pion_score1_sentinel_data": 3486.0,
+            "pion_score1_sentinel_mc_pot": 3680.181569475545
+          },
+          "ge2_michel": {
+            "data_counts": 4684.0,
+            "data_fraction": 0.08450907516328077,
+            "mc_pot_scaled": 4818.744257848453,
+            "mc_fraction": 0.08164325423863912,
+            "data_over_mc_ratio": 0.9720374747780004,
+            "data_over_mc_err": 0.01524330440300858,
+            "pion_score1_valid_counts_data": [
+              835.0,
+              581.0,
+              485.0,
+              898.0,
+              647.0
+            ],
+            "pion_score1_valid_counts_mc_pot": [
+              875.6740083372299,
+              568.288153477309,
+              507.8515522368298,
+              945.5004345048819,
+              718.5952762875481
+            ],
+            "pion_score1_sentinel_data": 1238.0,
+            "pion_score1_sentinel_mc_pot": 1202.8348330046535
+          }
+        },
+        "spectra": {
+          "pt_edges_gev_c": [
+            0.0,
+            0.25,
+            0.4,
+            0.55,
+            0.85,
+            1.25,
+            2.5
+          ],
+          "w_exp_edges_gev": [
+            0.6,
+            1.0,
+            1.2,
+            1.4,
+            1.6,
+            1.8,
+            2.2,
+            3.0,
+            4.5
+          ],
+          "recoil_e_edges_gev": [
+            0.0,
+            0.2,
+            0.4,
+            0.6,
+            0.8,
+            1.0,
+            1.5,
+            2.0,
+            3.0,
+            5.0
+          ],
+          "pion_score1_edges": [
+            0.0,
+            0.2,
+            0.4,
+            0.6,
+            0.8,
+            1.0
+          ],
+          "data_by_cat_vs_pt": [
+            [
+              2824.0,
+              5435.0,
+              7534.0,
+              13533.0,
+              8197.0,
+              3429.0
+            ],
+            [
+              595.0,
+              1025.0,
+              1479.0,
+              2854.0,
+              2003.0,
+              1142.0
+            ],
+            [
+              272.0,
+              478.0,
+              683.0,
+              1338.0,
+              1049.0,
+              684.0
+            ]
+          ],
+          "mc_pot_by_cat_vs_pt": [
+            [
+              3594.1743107306424,
+              6253.387484898102,
+              8122.50472499221,
+              14193.320793904055,
+              8268.52121079724,
+              3390.1389101389263
+            ],
+            [
+              604.6036375886329,
+              1135.6557101486198,
+              1622.0960523894696,
+              3199.414781509193,
+              1998.502981497724,
+              1092.6060722091868
+            ],
+            [
+              276.1265221089081,
+              527.3109483895953,
+              763.9127828236234,
+              1436.3292807774608,
+              972.9020716751581,
+              684.4814106351591
+            ]
+          ],
+          "data_by_cat_vs_wexp": [
+            [
+              4721.0,
+              6682.0,
+              5564.0,
+              4218.0,
+              3441.0,
+              5748.0,
+              6246.0,
+              3108.0
+            ],
+            [
+              380.0,
+              990.0,
+              1095.0,
+              855.0,
+              833.0,
+              1485.0,
+              1911.0,
+              1036.0
+            ],
+            [
+              148.0,
+              465.0,
+              471.0,
+              367.0,
+              333.0,
+              659.0,
+              925.0,
+              656.0
+            ]
+          ],
+          "mc_pot_by_cat_vs_wexp": [
+            [
+              5024.535287387034,
+              5972.401670393512,
+              6266.313284065294,
+              5342.751436970043,
+              4320.367051230585,
+              6093.72645542273,
+              6503.722954600823,
+              2994.154819499234
+            ],
+            [
+              391.143660915397,
+              1012.1772989775079,
+              1253.018823597675,
+              1021.9961817408988,
+              918.4246262217043,
+              1560.8587402026874,
+              1943.9162457516195,
+              1065.7193603519195
+            ],
+            [
+              117.40523173227425,
+              478.5832523994839,
+              538.7867410726581,
+              394.6587950037644,
+              367.74530339458795,
+              667.4618929819187,
+              968.678759291365,
+              684.0720079011518
+            ]
+          ],
+          "data_by_cat_vs_recoil_e": [
+            [
+              3620.0,
+              4721.0,
+              4197.0,
+              3253.0,
+              2693.0,
+              4958.0,
+              3652.0,
+              5216.0,
+              4725.0
+            ],
+            [
+              279.0,
+              629.0,
+              659.0,
+              594.0,
+              537.0,
+              1099.0,
+              861.0,
+              1436.0,
+              1488.0
+            ],
+            [
+              65.0,
+              345.0,
+              330.0,
+              234.0,
+              197.0,
+              446.0,
+              376.0,
+              615.0,
+              716.0
+            ]
+          ],
+          "mc_pot_by_cat_vs_recoil_e": [
+            [
+              4160.299727912014,
+              4158.973747797927,
+              4316.868400860656,
+              3814.6774213328104,
+              3215.4665441001266,
+              5839.390193262285,
+              4030.8352658349413,
+              5411.84044863892,
+              4975.980330501502
+            ],
+            [
+              258.46011595179925,
+              671.6536267159952,
+              782.0871410863915,
+              697.389570396351,
+              615.352552283856,
+              1185.8863047176096,
+              952.2636210458072,
+              1475.5066585945274,
+              1491.3829719073576
+            ],
+            [
+              50.924396776771744,
+              353.4179081808168,
+              357.5026539191578,
+              271.31502853307956,
+              241.10228829343689,
+              470.7527147552646,
+              383.01999419081096,
+              652.5138293776339,
+              726.1260387568584
+            ]
+          ]
+        },
+        "michel_ge1_fraction_data": 0.2522281961534298,
+        "michel_ge1_fraction_mc": 0.24837310303910073,
+        "data_over_mc_michel_ratio": 1.0155213791958873,
+        "data_over_mc_michel_ratio_err": 0.007905182007701768,
+        "mc_true_pion_michel_tag_efficiency": 0.3196759726103902,
+        "mc_michel_tag_true_pion_purity": 0.9514726469862124,
+        "mc_0michel_residual_pion_contamination": 0.6691205562831589,
+        "data_constrained_0michel_pion_contamination": 0.6795062301649929
+      },
+      "high_w_sideband": {
+        "window_gev": [
+          1.4,
+          1.8
+        ],
+        "signal_w_max_gev": 1.4,
+        "data_sideband_events": 10047.0,
+        "mc_sideband_events_pot_scaled": 12365.943394561582,
+        "data_sideband_0michel": 7659.0,
+        "data_sideband_ge1michel": 2388.0,
+        "mc_sideband_0michel_pot": 9663.118488200626,
+        "mc_sideband_ge1michel_pot": 2702.8249063609537,
+        "alpha_high_W": 0.8124733940168746,
+        "alpha_high_W_stat_err": 0.008546854683985432,
+        "alpha_high_W_genie_syst_err": 0.1360475356965604,
+        "alpha_high_W_total_err": 0.13631573898158655,
+        "alpha_high_W_by_pt": [
+          0.5678356254695824,
+          0.694615086964155,
+          0.7711464448230044,
+          0.861640659088922,
+          0.916755304122556,
+          0.9633529772244082
+        ],
+        "alpha_high_W_by_pt_err": [
+          0.024767632142420695,
+          0.020737400606960877,
+          0.018817031036020938,
+          0.01506496263440734,
+          0.02100464962348136,
+          0.04365509056542817
+        ],
+        "genie_res_dis_fsi_knob_shifts": {
+          "MaRES": {
+            "rel_up": 0.11024306528453408,
+            "rel_dn": -0.1039384817308781,
+            "rms_rel": 0.10713715841819335
+          },
+          "MvRES": {
+            "rel_up": 0.056675824725792634,
+            "rel_dn": -0.04891579384052644,
+            "rms_rel": 0.0529381903515678
+          },
+          "NormCCRES": {
+            "rel_up": 0.09129142139638452,
+            "rel_dn": -0.09129142139638517,
+            "rms_rel": 0.09129142139638484
+          },
+          "NormDISCC": {
+            "rel_up": 0.0,
+            "rel_dn": 0.0,
+            "rms_rel": 0.0
+          },
+          "Rvn1pi": {
+            "rel_up": 0.06853786025616435,
+            "rel_dn": -0.06853786025616468,
+            "rms_rel": 0.06853786025616451
+          },
+          "Rvp1pi": {
+            "rel_up": 0.015352926113252865,
+            "rel_dn": -0.015352926113252702,
+            "rms_rel": 0.015352926113252783
+          },
+          "FrAbs_pi": {
+            "rel_up": 0.0003848320986676582,
+            "rel_dn": -0.00037415972382208267,
+            "rms_rel": 0.00037953342612711427
+          },
+          "FrInel_pi": {
+            "rel_up": -0.002413059719358719,
+            "rel_dn": 0.0025997027882128025,
+            "rms_rel": 0.0025081179992409645
+          },
+          "MFP_pi": {
+            "rel_up": 0.022358110853261254,
+            "rel_dn": -0.021659214766261824,
+            "rms_rel": 0.022011436859253112
+          }
+        },
+        "signal_region_projection": {
+          "data_w_lt_1p4_events": 20848.0,
+          "mc_w_lt_1p4_unconstrained_pot": 21355.33857096347,
+          "mc_w_lt_1p4_qe_2p2h_pot": 9768.38622744013,
+          "mc_w_lt_1p4_res_dis_bkg_unconstrained_pot": 11586.952343523331,
+          "mc_w_lt_1p4_res_dis_bkg_constrained_pot": 9414.09049685418,
+          "mc_w_lt_1p4_res_dis_bkg_constrained_err": 1579.815022607177,
+          "mc_w_lt_1p4_total_constrained_pot": 19182.476724294313,
+          "data_over_mc_unconstrained": 0.9762430097149903,
+          "data_over_mc_constrained": 1.0868252467939308,
+          "pt_edges_gev_c": [
+            0.0,
+            0.25,
+            0.4,
+            0.55,
+            0.85,
+            1.25,
+            2.5
+          ],
+          "data_w_lt_1p4_by_pt": [
+            1988.0,
+            3442.0,
+            4365.0,
+            6673.0,
+            3507.0,
+            849.0
+          ],
+          "mc_w_lt_1p4_res_dis_constrained_by_pt": [
+            1047.9306977865633,
+            1480.6729477494628,
+            1741.0093761020935,
+            2805.4782309608217,
+            1709.398005111898,
+            601.0857811868075
+          ]
+        }
+      },
+      "evidence": {
+        "data_total_selected": 55426.0,
+        "mc_total_selected_pot_scaled": 59021.95230684346,
+        "alpha_high_W": 0.8124733940168746,
+        "data_over_mc_michel_ratio": 1.0155213791958873
+      },
+      "collaboration_gaps": [
+        "Full collaboration-level Michel timing/fiducial-cut systematic universes (MichelEfficiencyUniverse in MAT-MINERvA) require internal MParamFiles."
+      ]
+    },
+    "two_proton_merging_control": {
+      "status": "computed_real_data",
+      "timestamp_utc": "2026-12-29T03:12:10.660617+00:00",
+      "pot": {
+        "data_POT_Used": 1.3830326240952734e+19,
+        "mc_POT_Used": 9.97693011809785e+19,
+        "pot_scale": 0.13862306418148546
+      },
+      "control_region_definition": {
+        "selection": "Tracker_CH inclusive + improved_nmichel == 0 + W_exp < 1.4 GeV",
+        "proton_ke_min_mev": 125.0,
+        "proton_score_cut": 0.2,
+        "blind_polar_deg": [
+          70.0,
+          110.0
+        ]
+      },
+      "two_proton_pair_control": {
+        "angle_edges_deg": [
+          0.0,
+          15.0,
+          30.0,
+          45.0,
+          60.0,
+          90.0,
+          135.0,
+          180.0
+        ],
+        "data_counts": [
+          3.0,
+          7.0,
+          8.0,
+          9.0,
+          14.0,
+          9.0,
+          6.0
+        ],
+        "mc_counts_pot_scaled": [
+          1.5864898665445433,
+          6.179335386483161,
+          9.912857420186574,
+          7.554607503117748,
+          14.254682004025383,
+          10.619812020892141,
+          5.909254926057231
+        ],
+        "data_over_mc_ratio": [
+          1.890967010419143,
+          1.1328079092958738,
+          0.8070326910693555,
+          1.1913259552247746,
+          0.9821334489290281,
+          0.8474726277917615,
+          1.0153564324230833
+        ],
+        "data_over_mc_err": [
+          1.2272244736881885,
+          0.4605463345342702,
+          0.3008467610794857,
+          0.4272252435661932,
+          0.27974406025364446,
+          0.29814675654165274,
+          0.4422748344203811
+        ],
+        "small_angle_lt30_fraction_data": 0.17857142857142858,
+        "small_angle_lt30_fraction_mc": 0.13863326898408088,
+        "small_to_wide_double_ratio": 1.3507121237895345,
+        "small_to_wide_double_ratio_err": 0.70345174661876,
+        "ke_edges_mev": [
+          125.0,
+          200.0,
+          300.0,
+          450.0,
+          700.0,
+          1200.0
+        ],
+        "lead_proton_ke_data": [
+          8.0,
+          20.0,
+          19.0,
+          8.0,
+          1.0
+        ],
+        "lead_proton_ke_mc_pot": [
+          11.271977490788514,
+          23.245782706711953,
+          16.32820226706572,
+          4.734094714378904,
+          0.4369819483616989
+        ],
+        "sub_proton_ke_data": [
+          28.0,
+          22.0,
+          5.0,
+          1.0,
+          0.0
+        ],
+        "sub_proton_ke_mc_pot": [
+          32.037812876787996,
+          18.685417068082227,
+          4.317603887170496,
+          0.9762052952660695,
+          0.0
+        ]
+      },
+      "track_multiplicity_control": {
+        "vertex_track_multiplicity_labels": [
+          "1",
+          "2",
+          "3",
+          ">=4"
+        ],
+        "vertex_track_multiplicity_data": [
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "vertex_track_multiplicity_mc_pot": [
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "vertex_track_multiplicity_sentinel_data": 17238.0,
+        "vertex_track_multiplicity_sentinel_mc_pot": 17505.83327354238,
+        "anchored_short_trk_labels": [
+          "0",
+          "1",
+          "2",
+          ">=3"
+        ],
+        "anchored_short_trk_data": [
+          12782.0,
+          4282.0,
+          171.0,
+          3.0
+        ],
+        "anchored_short_trk_mc_pot": [
+          13531.810911748107,
+          3865.2824947912923,
+          107.17634185494943,
+          1.563525147991563
+        ],
+        "anchored_long_trk_labels": [
+          "0",
+          "1",
+          "2",
+          ">=3"
+        ],
+        "anchored_long_trk_data": [
+          12931.0,
+          4053.0,
+          239.0,
+          15.0
+        ],
+        "anchored_long_trk_mc_pot": [
+          12689.119536782537,
+          4517.801896517505,
+          291.66512020258307,
+          7.246720039704673
+        ],
+        "n_prongs_labels": [
+          "1",
+          "2",
+          "3",
+          ">=4"
+        ],
+        "n_prongs_data": [
+          8735.0,
+          7835.0,
+          632.0,
+          36.0
+        ],
+        "n_prongs_mc_pot": [
+          8981.979053300971,
+          7869.683007974487,
+          625.8144991366773,
+          28.35671313025593
+        ]
+      },
+      "mc_truth_two_proton_merging": {
+        "n_true_two_proton_events": 21956.836810187135,
+        "merged_to_1_fraction": 0.42367300712710715,
+        "resolved_to_2_fraction": 0.07357041062576064,
+        "merged_to_1_by_true_angle": [
+          0.3654404436719027,
+          0.3776712912064664,
+          0.4117488407076704,
+          0.40000792172250993,
+          0.42965904853898845,
+          0.43850130845813734,
+          0.49832788320015
+        ]
+      },
+      "phase_space_coverage": {
+        "w_exp": {
+          "edges": [
+            0.6,
+            1.0,
+            1.2,
+            1.4,
+            1.6,
+            1.8,
+            2.2,
+            3.0,
+            4.5
+          ],
+          "data": [
+            5249.0,
+            8137.0,
+            7130.0,
+            5440.0,
+            4607.0,
+            7892.0,
+            9082.0,
+            4800.0
+          ],
+          "mc_pot": [
+            5533.084180034698,
+            7463.162221770497,
+            8058.118848735635,
+            6759.406413714706,
+            5606.536980846879,
+            8322.047088607338,
+            9416.317959643815,
+            4743.946187752309
+          ]
+        },
+        "p_t": {
+          "edges": [
+            0.0,
+            0.25,
+            0.4,
+            0.55,
+            0.85,
+            1.25,
+            2.5
+          ],
+          "data": [
+            3691.0,
+            6938.0,
+            9696.0,
+            17725.0,
+            11249.0,
+            5255.0
+          ],
+          "mc_pot": [
+            4474.904470428184,
+            7916.354143436322,
+            10508.51356020531,
+            18829.064856190707,
+            11239.92626397012,
+            5167.226392983274
+          ]
+        },
+        "q2": {
+          "edges": [
+            0.0,
+            0.25,
+            0.5,
+            0.8,
+            1.2,
+            2.0,
+            5.0
+          ],
+          "data": [
+            12885.0,
+            11007.0,
+            8794.0,
+            7182.0,
+            7159.0,
+            5700.0
+          ],
+          "mc_pot": [
+            14838.208736732597,
+            11541.781265383794,
+            9354.756472076679,
+            7638.108242549339,
+            7270.573974412263,
+            5660.499721365583
+          ]
+        },
+        "lead_proton_theta": {
+          "edges": [
+            0.0,
+            20.0,
+            40.0,
+            55.0,
+            70.0,
+            110.0,
+            130.0,
+            150.0,
+            180.0
+          ],
+          "data": [
+            4092.0,
+            5921.0,
+            3430.0,
+            2002.0,
+            0.0,
+            90.0,
+            102.0,
+            68.0
+          ],
+          "mc_pot": [
+            4636.312824336816,
+            6355.43599880398,
+            3672.416035582115,
+            1891.8016955564685,
+            0.0,
+            143.84691354236858,
+            170.09885753001984,
+            75.61236934685704
+          ]
+        },
+        "mc_true_protons_blind_zone_fraction": 0.1266973392674644
+      },
+      "evidence": {
+        "data_2p_pairs": 56.0,
+        "mc_2p_pairs_pot": 56.01703912730678,
+        "mc_2p_merging_fraction": 0.42367300712710715
+      },
+      "collaboration_gaps": [
+        "GEANT4 hadron reinteraction systematic weights (GeantHadronUniverse / MnvHadronReweight in MAT-MINERvA) are absent in OpenData tuples and require collaboration-internal reweighting.",
+        "Internal MAT tracking & vertex-merging efficiency correction tables (MParamFiles) are collaboration-gated; OpenData allows Data/MC control-sample validation only."
+      ]
+    },
+    "passive_nuclear_target_xsec_prep": {
+      "status": "computed_real_data",
+      "timestamp_utc": "2026-12-29T03:12:10.723008+00:00",
+      "per_target_geometry_and_T_A": {
+        "target_1_fe": {
+          "material": "Fe",
+          "fiducial_area_cm2": 15310.75,
+          "nominal_thickness_cm": 2.54,
+          "density_g_cm3": 7.874,
+          "areal_density_g_cm2": 19.999959999999998,
+          "fiducial_mass_kg": 306.21438757,
+          "fiducial_nucleons_T_A": 1.8440661446837342e+29,
+          "data_net_yield": 1381.604361241437,
+          "data_net_err": 45.42147529457869,
+          "mc_net_yield_pot_scaled": 1586.100428310945,
+          "data_yield_per_1e29_nucleons": 749.2162714577618
+        },
+        "target_1_pb": {
+          "material": "Pb",
+          "fiducial_area_cm2": 8340.75,
+          "nominal_thickness_cm": 2.54,
+          "density_g_cm3": 11.34,
+          "areal_density_g_cm2": 28.8036,
+          "fiducial_mass_kg": 240.2436267,
+          "fiducial_nucleons_T_A": 1.4467809366802942e+29,
+          "data_net_yield": 1103.113067711863,
+          "data_net_err": 39.20807933501282,
+          "mc_net_yield_pot_scaled": 1295.1303523497497,
+          "data_yield_per_1e29_nucleons": 762.4603281288782
+        },
+        "target_2_fe": {
+          "material": "Fe",
+          "fiducial_area_cm2": 15310.75,
+          "nominal_thickness_cm": 2.54,
+          "density_g_cm3": 7.874,
+          "areal_density_g_cm2": 19.999959999999998,
+          "fiducial_mass_kg": 306.21438757,
+          "fiducial_nucleons_T_A": 1.8440661446837342e+29,
+          "data_net_yield": 1349.6221734146407,
+          "data_net_err": 42.63232771789305,
+          "mc_net_yield_pot_scaled": 1547.0425574519588,
+          "data_yield_per_1e29_nucleons": 731.8729739198736
+        },
+        "target_2_pb": {
+          "material": "Pb",
+          "fiducial_area_cm2": 8340.75,
+          "nominal_thickness_cm": 2.54,
+          "density_g_cm3": 11.34,
+          "areal_density_g_cm2": 28.8036,
+          "fiducial_mass_kg": 240.2436267,
+          "fiducial_nucleons_T_A": 1.4467809366802942e+29,
+          "data_net_yield": 1128.351093481516,
+          "data_net_err": 38.984384883639486,
+          "mc_net_yield_pot_scaled": 1448.9603894966622,
+          "data_yield_per_1e29_nucleons": 779.9045901659235
+        },
+        "target_3_c": {
+          "material": "C",
+          "fiducial_area_cm2": 11763.0,
+          "nominal_thickness_cm": 7.62,
+          "density_g_cm3": 1.75,
+          "areal_density_g_cm2": 13.335,
+          "fiducial_mass_kg": 156.85960500000002,
+          "fiducial_nucleons_T_A": 9.446306208679999e+28,
+          "data_net_yield": 252.67502449450274,
+          "data_net_err": 18.083068039621175,
+          "mc_net_yield_pot_scaled": 313.4601828529397,
+          "data_yield_per_1e29_nucleons": 267.4855323473691
+        },
+        "target_3_fe": {
+          "material": "Fe",
+          "fiducial_area_cm2": 7790.75,
+          "nominal_thickness_cm": 2.54,
+          "density_g_cm3": 7.874,
+          "areal_density_g_cm2": 19.999959999999998,
+          "fiducial_mass_kg": 155.81468837,
+          "fiducial_nucleons_T_A": 9.383379858396749e+28,
+          "data_net_yield": 116.13316775305887,
+          "data_net_err": 14.439880928887366,
+          "mc_net_yield_pot_scaled": 180.44005761579234,
+          "data_yield_per_1e29_nucleons": 123.76475162000045
+        },
+        "target_3_pb": {
+          "material": "Pb",
+          "fiducial_area_cm2": 3601.75,
+          "nominal_thickness_cm": 2.54,
+          "density_g_cm3": 11.34,
+          "areal_density_g_cm2": 28.8036,
+          "fiducial_mass_kg": 103.74336629999999,
+          "fiducial_nucleons_T_A": 6.247571547748403e+28,
+          "data_net_yield": 51.69246530636464,
+          "data_net_err": 10.627099791366673,
+          "mc_net_yield_pot_scaled": 87.14894423459978,
+          "data_yield_per_1e29_nucleons": 82.74009334874182
+        },
+        "water_target": {
+          "material": "H2O",
+          "fiducial_area_cm2": 24501.25,
+          "nominal_thickness_cm": 0.0,
+          "density_g_cm3": 1.0,
+          "areal_density_g_cm2": 0.0,
+          "fiducial_mass_kg": 0.0,
+          "fiducial_nucleons_T_A": 0.0,
+          "data_net_yield": 67.0973707995706,
+          "data_net_err": 13.515066139858282,
+          "mc_net_yield_pot_scaled": 9.858988147690424,
+          "data_yield_per_1e29_nucleons": null
+        },
+        "target_4_pb": {
+          "material": "Pb",
+          "fiducial_area_cm2": 24501.25,
+          "nominal_thickness_cm": 0.8,
+          "density_g_cm3": 11.34,
+          "areal_density_g_cm2": 9.072000000000001,
+          "fiducial_mass_kg": 222.27534000000003,
+          "fiducial_nucleons_T_A": 1.3385733849568585e+29,
+          "data_net_yield": 1161.0649013581042,
+          "data_net_err": 46.21829174344767,
+          "mc_net_yield_pot_scaled": 1304.8943494777577,
+          "data_yield_per_1e29_nucleons": 867.389800519248
+        },
+        "target_5_fe": {
+          "material": "Fe",
+          "fiducial_area_cm2": 15310.75,
+          "nominal_thickness_cm": 2.54,
+          "density_g_cm3": 7.874,
+          "areal_density_g_cm2": 19.999959999999998,
+          "fiducial_mass_kg": 306.21438757,
+          "fiducial_nucleons_T_A": 1.8440661446837342e+29,
+          "data_net_yield": 1000.4529442896586,
+          "data_net_err": 39.33534414729535,
+          "mc_net_yield_pot_scaled": 1004.8550779188264,
+          "data_yield_per_1e29_nucleons": 542.525520125115
+        },
+        "target_5_pb": {
+          "material": "Pb",
+          "fiducial_area_cm2": 8340.75,
+          "nominal_thickness_cm": 2.54,
+          "density_g_cm3": 11.34,
+          "areal_density_g_cm2": 28.8036,
+          "fiducial_mass_kg": 240.2436267,
+          "fiducial_nucleons_T_A": 1.4467809366802942e+29,
+          "data_net_yield": 654.9289256912327,
+          "data_net_err": 32.516206756144165,
+          "mc_net_yield_pot_scaled": 776.9817876938206,
+          "data_yield_per_1e29_nucleons": 452.6800907357802
+        }
+      },
+      "per_target_flux_reweighting": {
+        "CH": {
+          "histogram_key": "flux_ch;1",
+          "integrated_flux_cm2_per_pot": 6.256193869372336e-08,
+          "mean_energy_gev": 5.957124650996803,
+          "ratio_to_ch_integrated": 1.0
+        },
+        "C": {
+          "histogram_key": "flux_carbon;1",
+          "integrated_flux_cm2_per_pot": 6.331580956793595e-08,
+          "mean_energy_gev": 5.996261142006877,
+          "ratio_to_ch_integrated": 1.0120499922149668,
+          "bin_by_bin_ratio_min": 0.28487327450930844,
+          "bin_by_bin_ratio_max": 1.201485193577874
+        },
+        "Fe": {
+          "histogram_key": "flux_iron;1",
+          "integrated_flux_cm2_per_pot": 6.090161546261904e-08,
+          "mean_energy_gev": 5.9152519206007526,
+          "ratio_to_ch_integrated": 0.9734611288305409,
+          "bin_by_bin_ratio_min": 0.7766027633835719,
+          "bin_by_bin_ratio_max": 1.0392247458435828
+        },
+        "Pb": {
+          "histogram_key": "flux_lead;1",
+          "integrated_flux_cm2_per_pot": 6.219993232212417e-08,
+          "mean_energy_gev": 5.950234406583765,
+          "ratio_to_ch_integrated": 0.9942136324551671,
+          "bin_by_bin_ratio_min": 0.9260324408065167,
+          "bin_by_bin_ratio_max": 2.525676598063789
+        },
+        "H2O": {
+          "histogram_key": "flux_water;1",
+          "integrated_flux_cm2_per_pot": 6.285715097890574e-08,
+          "mean_energy_gev": 5.9445637163249625,
+          "ratio_to_ch_integrated": 1.0047187202210535,
+          "bin_by_bin_ratio_min": 0.8742278582018406,
+          "bin_by_bin_ratio_max": 6.762535122104325
+        }
+      },
+      "flux_reweighted_material_summary": {
+        "C": {
+          "data_net_yield": 252.67502449450274,
+          "data_net_err": 18.083068039621175,
+          "mc_net_yield_pot_scaled": 313.4601828529397,
+          "fiducial_nucleons_T_A": 9.446306208679999e+28,
+          "tracker_ch_nucleons_T_CH": 3.23e+30,
+          "flux_ratio_phi_A_over_phi_CH": 1.0120499922149668,
+          "raw_double_ratio_A_CH_data_over_mc": 0.8583807454161844,
+          "raw_double_ratio_err": 0.06471091460919591,
+          "prelim_flux_nucleon_norm_sigma_A_over_CH_uncorrected_eff": 0.15402361635533568,
+          "prelim_flux_nucleon_norm_err": 0.011042329467682362,
+          "mc_tracker_ch_pot_scaled": 59021.95230684343
+        },
+        "Fe": {
+          "data_net_yield": 3847.812646698795,
+          "data_net_err": 75.07599646363984,
+          "mc_net_yield_pot_scaled": 4318.438121297522,
+          "fiducial_nucleons_T_A": 6.470536419890877e+29,
+          "tracker_ch_nucleons_T_CH": 3.23e+30,
+          "flux_ratio_phi_A_over_phi_CH": 0.9734611288305409,
+          "raw_double_ratio_A_CH_data_over_mc": 0.9488274709511669,
+          "raw_double_ratio_err": 0.019992406725558194,
+          "prelim_flux_nucleon_norm_sigma_A_over_CH_uncorrected_eff": 0.3559950851490301,
+          "prelim_flux_nucleon_norm_err": 0.0071086310692766285,
+          "mc_tracker_ch_pot_scaled": 59021.95230684343
+        },
+        "Pb": {
+          "data_net_yield": 4099.15045354908,
+          "data_net_err": 79.77107993103029,
+          "mc_net_yield_pot_scaled": 4913.11582325259,
+          "fiducial_nucleons_T_A": 6.3036733497725815e+29,
+          "tracker_ch_nucleons_T_CH": 3.23e+30,
+          "flux_ratio_phi_A_over_phi_CH": 0.9942136324551671,
+          "raw_double_ratio_A_CH_data_over_mc": 0.888457974389733,
+          "raw_double_ratio_err": 0.018601103090547605,
+          "prelim_flux_nucleon_norm_sigma_A_over_CH_uncorrected_eff": 0.38116185295328353,
+          "prelim_flux_nucleon_norm_err": 0.007592194741858656,
+          "mc_tracker_ch_pot_scaled": 59021.95230684343
+        }
+      },
+      "vertex_migration_unfolding_prep": {
+        "matrix_present": true,
+        "n_regions": 15,
+        "condition_number_passive_submatrix": 15.268910131925232,
+        "passive_target_purities": {
+          "Target1_Fe": 0.9226451173940585,
+          "Target1_Pb": 0.9383661858903566,
+          "Target2_Fe": 0.9150700653152519,
+          "Target2_Pb": 0.9337791892725515,
+          "Target3_C": 0.7840967018968125,
+          "Target3_Fe": 0.8441898008233288,
+          "Target3_Pb": 0.8368026513808081,
+          "WaterTarget_H2O": 0.0,
+          "Target4_Pb": 0.8232755658886317,
+          "Target5_Fe": 0.8660796330934211,
+          "Target5_Pb": 0.8909239260034323
+        },
+        "passive_target_ch_bleed_fractions": {
+          "Target1_Fe": 0.06007664588328537,
+          "Target1_Pb": 0.04419736274971317,
+          "Target2_Fe": 0.059635658108964505,
+          "Target2_Pb": 0.042689900417627706,
+          "Target3_C": 0.1548372135141271,
+          "Target3_Fe": 0.11062879848093488,
+          "Target3_Pb": 0.11359021393735412,
+          "WaterTarget_H2O": 0.7252867364845029,
+          "Target4_Pb": 0.14034837861294083,
+          "Target5_Fe": 0.10040593042391441,
+          "Target5_Pb": 0.08081001700393044
+        },
+        "passive_submatrix_regions": [
+          "Tracker_CH",
+          "Target1_Fe",
+          "Target1_Pb",
+          "Target2_Fe",
+          "Target2_Pb",
+          "Target3_C",
+          "Target3_Fe",
+          "Target3_Pb",
+          "Target4_Pb",
+          "Target5_Fe",
+          "Target5_Pb",
+          "PlasticSideband_US",
+          "PlasticSideband_DS"
+        ],
+        "singular_values_passive_submatrix": [
+          1.4937492624283935,
+          0.9778012044176198,
+          0.8732981472952143,
+          0.7092112144963594,
+          0.6957932592550911,
+          0.68618950705421,
+          0.6820006858880937,
+          0.6742267100145305,
+          0.6404795025059056,
+          0.5366383311983595,
+          0.1910963608703723,
+          0.16262831458657992,
+          0.09782946192768305
+        ]
+      },
+      "evidence": {
+        "targets_with_flux_reweighting": [
+          "C",
+          "CH",
+          "Fe",
+          "H2O",
+          "Pb"
+        ],
+        "passive_submatrix_condition_number": 15.268910131925232
+      },
+      "collaboration_gaps": [
+        "Exact as-built target mass/thickness/impurity survey tables (MINERvA TargetUtils / MParamFiles) are collaboration-internal; T_A above uses published nominal geometry (850 mm apothem, 25 mm seams).",
+        "Target-by-target efficiency/acceptance unfolding maps for Targets 1-5 and internal vertex-migration correction files are collaboration-gated; preliminary nucleon-normalized ratios are explicitly marked uncorrected for target efficiency."
+      ]
+    }
+  },
+  "cpp_root6_parity": {
+    "present": true,
+    "source_report_path": "C:\\Users\\oyesanyf\\.gemini\\antigravity\\worktrees\\a30221f1-2b3b-45c4-aa61-78124624366b\\subagent-Gap-Closure-Team-teamwork-f9f1ef32\\reports\\runs\\cpp_root6_parity.json",
+    "schema_version": "1.0",
+    "timestamp_utc": "2026-12-29T02:48:48.109610+00:00",
+    "elapsed_seconds": 31.072,
+    "all_passed": true,
+    "docker_build": {
+      "docker_image": "rootproject/root:6.32.04-ubuntu24.04",
+      "build_mode": "cmake",
+      "cxx_standard": "C++17",
+      "implicit_mt_enabled": true,
+      "root_version": "6.32.04",
+      "have_plotutils": 0,
+      "plotutils_mat_enabled": false,
+      "plotutils_note": "HAVE_PLOTUTILS=0 under stock Linux rootproject/root container (standalone C++17 ROOT6 parity mode). Full -DHAVE_PLOTUTILS=1 MAT/MAT-MINERvA MnvH1D/MnvH2D and NUISANCE Docker integration are handled on sibling branch feat/root6-mat-nuisance-docker (docker/Dockerfile.minerva-mat, src/acdso/physics/root6_bridge.py, src/acdso/physics/nuisance_bridge.py).",
+      "zero_pyroot_audit": {
+        "zero_pyroot_verified": true,
+        "cpp_violations": [],
+        "python_import_violations": [],
+        "checked_cpp_dir": "C:\\Users\\oyesanyf\\.gemini\\antigravity\\worktrees\\a30221f1-2b3b-45c4-aa61-78124624366b\\subagent-Gap-Closure-Team-teamwork-f9f1ef32\\cpp\\root6_minerva_harvester",
+        "checked_python_files": 18
+      }
+    },
+    "inputs": {
+      "region_mode": "tracker_ch",
+      "max_events": -1,
+      "data": {
+        "source_file": "C:\\dataset\\minerva\\opendata_root\\MasterAnaDev_data_AnaTuple_run00010066_Playlist.root",
+        "source_classname": "TTree",
+        "staged_to_ttree": false,
+        "docker_mount": "data",
+        "docker_path": "/data/MasterAnaDev_data_AnaTuple_run00010066_Playlist.root"
+      },
+      "mc": {
+        "source_file": "C:\\dataset\\minerva\\opendata_root\\MasterAnaDev_mc_AnaTuple_run00110040_Playlist.root",
+        "source_classname": "ROOT::RNTuple",
+        "staged_to_ttree": true,
+        "staged_file": "C:\\Users\\oyesanyf\\AppData\\Local\\Temp\\acdso_root6_parity_1c0paeaa\\staging\\MasterAnaDev_mc_AnaTuple_run00110040_Playlist_ttree.root",
+        "docker_mount": "staging",
+        "docker_path": "/staging/MasterAnaDev_mc_AnaTuple_run00110040_Playlist_ttree.root",
+        "reason": "Input ROOT file uses uproot ROOT::RNTuple v1.0; staged losslessly to TTree for ROOT 6.32 TChain"
+      }
+    },
+    "data_parity": {
+      "file": "MasterAnaDev_data_AnaTuple_run00010066_Playlist.root",
+      "sample_kind": "DATA",
+      "all_passed": true,
+      "max_abs_diff": 0,
+      "meta_pot_passed": true,
+      "governance_passed": true,
+      "sections_passed": {
+        "cutflow": true,
+        "inclusive_pt_counts": true,
+        "enu_spectrum_gev": true,
+        "detector_region_census": true,
+        "w_exp_regions": true,
+        "michel_diagnostics": true
+      },
+      "cutflow": {
+        "total_events": 6304,
+        "after_fiducial_z": 2658,
+        "after_hex_apothem": 1656,
+        "after_minos_match": 913,
+        "after_negative_charge_numu": 874,
+        "after_deadtime_le_1": 860,
+        "after_muon_theta_lt_20deg": 844,
+        "after_muon_pz_1p5_to_60gev": 843
+      },
+      "w_exp_regions": {
+        "n_valid_w_events": 815,
+        "delta_region_lt_1p4_gev": 309,
+        "higher_res_region_1p4_to_1p8_gev": 158,
+        "sis_dis_region_ge_1p8_gev": 348
+      },
+      "michel_diagnostics": {
+        "events_with_michel_ge_1": 222
+      },
+      "truth_tree_summary": {
+        "truth_tree_present": false,
+        "n_truth_entries": 0,
+        "n_truth_signal": 0
+      },
+      "response_24x24_n_migration_entries": 0
+    },
+    "mc_parity": {
+      "file": "MasterAnaDev_mc_AnaTuple_run00110040_Playlist.root",
+      "sample_kind": "MC",
+      "all_passed": true,
+      "max_abs_diff": 0,
+      "meta_pot_passed": true,
+      "governance_passed": true,
+      "sections_passed": {
+        "cutflow": true,
+        "inclusive_pt_counts": true,
+        "enu_spectrum_gev": true,
+        "detector_region_census": true,
+        "w_exp_regions": true,
+        "michel_diagnostics": true
+      },
+      "cutflow": {
+        "total_events": 100000,
+        "after_fiducial_z": 67769,
+        "after_hex_apothem": 43020,
+        "after_minos_match": 25869,
+        "after_negative_charge_numu": 24214,
+        "after_deadtime_le_1": 23894,
+        "after_muon_theta_lt_20deg": 23443,
+        "after_muon_pz_1p5_to_60gev": 23368
+      },
+      "w_exp_regions": {
+        "n_valid_w_events": 22768,
+        "delta_region_lt_1p4_gev": 8763,
+        "higher_res_region_1p4_to_1p8_gev": 4999,
+        "sis_dis_region_ge_1p8_gev": 9006
+      },
+      "michel_diagnostics": {
+        "events_with_michel_ge_1": 5631
+      },
+      "truth_tree_summary": {
+        "truth_tree_present": true,
+        "n_truth_entries": 292473,
+        "n_truth_signal": 35002
+      },
+      "response_24x24_n_migration_entries": 22380
+    },
+    "handoff_note": "Standalone stock Linux rootproject/root C++17 parity compiled with HAVE_PLOTUTILS=0 (zero PyROOT, max_abs_diff=0). Full -DHAVE_PLOTUTILS=1 MAT/MAT-MINERvA MnvH1D/MnvH2D and NUISANCE Docker bridges live on sibling branch feat/root6-mat-nuisance-docker (docker/Dockerfile.minerva-mat, src/acdso/physics/root6_bridge.py, src/acdso/physics/nuisance_bridge.py)."
+  }
 }

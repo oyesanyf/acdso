@@ -589,6 +589,46 @@ class TestGate1NuclearBaselinesAndGate2Closure:
         assert shared["bleed_through_diagnostics"] is not None
         json.dumps(shared, allow_nan=False)
 
+    def test_water_target_distinguishes_trace_bleed_through_from_filled_h2o(self):
+        # Empty-water Playlist 1A configuration: trace Z=8 originates outside [5170, 5420] mm
+        # (e.g. tank skin / Mylar at 5162 and 5448 mm) and smears into reco [5170, 5420] mm.
+        n_ev = 40
+        base_kin = {
+            "n_events": n_ev,
+            "is_minos_match": np.ones(n_ev, dtype=bool),
+            "muon_qp": np.full(n_ev, -0.2, dtype=np.float64),
+            "deadtime": np.zeros(n_ev, dtype=np.float64),
+            "theta_mu_deg": np.full(n_ev, 8.0, dtype=np.float64),
+            "p_z_gev": np.full(n_ev, 4.0, dtype=np.float64),
+            "vx": np.zeros(n_ev, dtype=np.float64),
+            "vy": np.zeros(n_ev, dtype=np.float64),
+            "vz": np.concatenate([np.full(38, 6500.0), np.array([5250.0, 5350.0])]),
+            "mc_vtx_x": np.zeros(n_ev, dtype=np.float64),
+            "mc_vtx_y": np.zeros(n_ev, dtype=np.float64),
+            "mc_vtx_z": np.concatenate([np.full(38, 6500.0), np.array([5162.2, 5447.8])]),
+            "has_true_vtx": True,
+            "mc_target_z": np.concatenate([np.full(38, 6.0), np.array([8.0, 8.0])]),
+            "base_weight": np.ones(n_ev, dtype=np.float64),
+        }
+        res_empty = run_shared_nuclear_target_loop([], [base_kin], pot_scale=1.0, region_mode="all")
+        assert res_empty["water_target_reco_z8_mc_events"] == pytest.approx(2.0)
+        assert res_empty["water_target_z8_bleed_through_mc_events"] == pytest.approx(2.0)
+        assert res_empty["water_target_true_h2o_mc_events"] == pytest.approx(0.0)
+        assert res_empty["water_target_o8_fraction"] > 0.0
+        assert res_empty["water_target_o8_fraction"] == pytest.approx(
+            2.0 / res_empty["water_target_reco_total_mc_events"]
+        )
+        assert res_empty["water_target_empty_in_mc"] is True
+
+        # Filled-water 1C-1P configuration: genuine Z=8 interactions inside true [5170, 5420] mm.
+        filled_kin = dict(base_kin)
+        filled_kin["vz"] = np.concatenate([np.full(20, 6500.0), np.full(20, 5300.0)])
+        filled_kin["mc_vtx_z"] = np.concatenate([np.full(20, 6500.0), np.full(20, 5300.0)])
+        filled_kin["mc_target_z"] = np.concatenate([np.full(20, 6.0), np.full(20, 8.0)])
+        res_filled = run_shared_nuclear_target_loop([], [filled_kin], pot_scale=1.0, region_mode="all")
+        assert res_filled["water_target_true_h2o_mc_events"] == pytest.approx(20.0)
+        assert res_filled["water_target_empty_in_mc"] is False
+
     def test_real_geant4_24x24_gate2_closure_and_fail_closed_blinding(self, tmp_path: Path):
         truth_mc, reco_mc = _make_synthetic_two_tree_mc(1600, seed=101)
         g4 = build_real_geant4_response_from_chunks([truth_mc], [reco_mc])
@@ -892,6 +932,8 @@ def test_real_minerva_phase2_integration_when_mc_present(tmp_path: Path):
     assert np_diag["by_multiplicity"]["0"]["min_diagonal_fraction"] > 0.40
     assert res["gate2"]["details"]["merged_report"]["stability_diagnostics"]["condition_number"] < 1e4
     assert res["shared_nuclear_targets"]["water_target_empty_in_mc"] is True
+    assert res["shared_nuclear_targets"]["water_target_true_h2o_mc_events"] == 0.0
+    assert res["shared_nuclear_targets"]["water_target_reco_z8_mc_events"] >= 0.0
     assert res["geant4_diagnostics"]["efficiency_contract_N_p"]["valid"] is True
     assert res["geant4_diagnostics"]["wiener_svd_24x24_crosscheck_N_ch"] is not None
     assert len(res["gate1"]["observables"]) == 6

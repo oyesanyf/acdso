@@ -113,6 +113,17 @@ from acdso.physics.minerva_full_paper import (
     run_proton_threshold_sensitivity,
     run_two_proton_merging_control,
 )
+from acdso.physics.minerva_partb import (
+    DEFAULT_DOCKER_XROOTD_IMAGE,
+    ME_WATER_CHECK_PLAYLISTS,
+    PUBLISHED_TARGET_GEOMETRY,
+    compute_passive_nuclear_target_xsec_prep,
+    evaluate_external_generator_suite,
+    gate0_collaboration_overlap_record,
+    probe_playlist_coverage_and_water_playlists,
+    run_data_driven_michel_and_highw_sideband,
+    run_two_proton_merging_control_sample,
+)
 from acdso.physics.minerva_phase2 import (
     DANS_INCLUSIVE_PT_BINS,
     DEFAULT_RECO_STREAM_BRANCHES,
@@ -484,4 +495,14 @@ __all__ = [
     "compute_absolute_nuclear_target_xsecs",
     "run_live_root6_mat_docker_parity",
     "export_hepdata_release",
+    # MINERvA Complementary Part B Gap-Closure Engine
+    "DEFAULT_DOCKER_XROOTD_IMAGE",
+    "ME_WATER_CHECK_PLAYLISTS",
+    "PUBLISHED_TARGET_GEOMETRY",
+    "probe_playlist_coverage_and_water_playlists",
+    "evaluate_external_generator_suite",
+    "run_data_driven_michel_and_highw_sideband",
+    "run_two_proton_merging_control_sample",
+    "compute_passive_nuclear_target_xsec_prep",
+    "gate0_collaboration_overlap_record",
 ]
