@@ -1,188 +1,62 @@
 {
-  "updated_at_utc": "2026-12-29T07:42:43.266241+00:00",
-  "latest_track": "fusion",
-  "latest_run_id": "fusion_strategy_20261229_074243_266",
-  "latest_title": "ACDSO Multi-Model LLM Fusion Scientific Strategy",
+  "updated_at_utc": "2026-12-29T07:42:49.108989+00:00",
+  "latest_track": "minerva",
+  "latest_run_id": "minervame1a_mc0_data5_20261229_074249_108",
+  "latest_title": "MINERvA minervame1A Analysis Milestone",
   "github_urls": {
     "repository": "https://github.com/oyesanyf/acdso",
     "publish_branch": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries",
     "main_branch": "https://github.com/oyesanyf/acdso/tree/main",
     "discovery_log": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/docs/autonomous_discoveries/DISCOVERY_LOG.md",
-    "report_tree": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261229_074243_266",
-    "report_readme": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261229_074243_266/README.md",
-    "report_summary_json": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261229_074243_266/summary.json",
-    "report_main_tree": "https://github.com/oyesanyf/acdso/tree/main/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261229_074243_266"
+    "report_tree": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries/reports/runs/autonomous_24x7/minerva/minervame1a_mc0_data5_20261229_074249_108",
+    "report_readme": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/minerva/minervame1a_mc0_data5_20261229_074249_108/README.md",
+    "report_summary_json": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/minerva/minervame1a_mc0_data5_20261229_074249_108/summary.json",
+    "report_main_tree": "https://github.com/oyesanyf/acdso/tree/main/reports/runs/autonomous_24x7/minerva/minervame1a_mc0_data5_20261229_074249_108"
   },
   "summary": {
-    "backend": "deterministic_fallback",
-    "participating_models": [],
-    "agreement_score": 1.0,
-    "quirks_diagnosed": 2,
-    "directives_posted": [
-      {
-        "directive_id": 1,
-        "target_agent": "minerva_physicist",
-        "directive": "analyze_milestone"
-      },
-      {
-        "directive_id": 2,
-        "target_agent": "minerva_harvester",
-        "directive": "queue_playlist"
-      },
-      {
-        "directive_id": 3,
-        "target_agent": "astro_hunter",
-        "directive": "focus_sector"
-      }
-    ],
-    "strategy": {
-      "domain": "both",
-      "questions": [
-        {
-          "rank": 1,
-          "domain": "minerva",
-          "question": "Does proton-multiplicity migration in the higher-resonance window (1.4 <= W_exp < 1.8 GeV) remain stable across Wiener-SVD (+A_C) and D'Agostini unfolding as Playlist 1A-1B MC statistics accumulate?",
-          "rationale": "Current MC POT=0.000e+00, DATA POT=1.133e+18; checking W-window closure while blinded protects Gate 2 before any data unblinding.",
-          "falsifiable_check": "Run split-half closure & alternate FSI reweight chi2/ndf < 1.5.",
-          "recommended_directive": {
-            "target_agent": "minerva_physicist",
-            "directive": "analyze_milestone",
-            "payload": {
-              "playlist": "minervame1A",
-              "focus": "w_window_1p4_1p8_closure"
-            }
-          }
-        },
-        {
-          "rank": 2,
-          "domain": "minerva",
-          "question": "Are passive nuclear Targets 1-5 (Fe, Pb, C) plastic-sideband subtraction scale factors consistent between upstream and downstream CH scintillator planes?",
-          "rationale": "Nuclear-target bleed-through systematics dominate A-dependence ratios.",
-          "falsifiable_check": "Compare US vs DS plastic sideband normalization across Targets 1-5.",
-          "recommended_directive": {
-            "target_agent": "minerva_harvester",
-            "directive": "queue_playlist",
-            "payload": {
-              "playlist": "minervame1B",
-              "stream_type": "MC",
-              "max_subruns": 10
-            }
-          }
-        },
-        {
-          "rank": 3,
-          "domain": "astro",
-          "question": "Which bright (Tmag < 12.5) M- and K-dwarf targets in TESS Sector 2 exhibit multi-transit signals passing Gate 0-2 odd/even and centroid vetting?",
-          "rationale": "Audited 4 candidates so far; prioritizing bright red/orange dwarfs maximizes transit depth SNR and suppresses blended eclipsing binaries.",
-          "falsifiable_check": "Require SNR >= 7.1, SDE >= 6.5, odd/even < 3 sigma, centroid < 3 sigma.",
-          "recommended_directive": {
-            "target_agent": "astro_hunter",
-            "directive": "focus_sector",
-            "payload": {
-              "sector": 2,
-              "tmag_max": 12.5
-            }
-          }
-        }
-      ],
-      "plain_language_briefing": "Prioritizing blinded MINERvA 1.4-1.8 GeV higher-resonance unfolding closure, passive nuclear target sideband verification, and bright TESS multi-transit vetting."
+    "playlist": "minervame1A",
+    "mc_subruns": 0,
+    "data_subruns": 5,
+    "total_pot_data": 1.8419545119237898e+18,
+    "total_pot_mc": 0.0,
+    "events_selected_total": 57723,
+    "w_window_1p4_to_1p8_gev_events": 0,
+    "tracker_ch_events": 0,
+    "passive_target_counts": {
+      "target_1_fe": 0,
+      "target_1_pb": 0,
+      "target_2_fe": 0,
+      "target_2_pb": 0,
+      "target_3_c": 0,
+      "target_3_fe": 0,
+      "target_3_pb": 0,
+      "target_4_pb": 0,
+      "target_5_fe": 0,
+      "target_5_pb": 0
     },
-    "quirk_diagnoses": [
-      {
-        "domain": "minerva",
-        "anomaly_summary": "MINERvA minervame1A milestone quirk: Gate 0 branch audit failed; Zero events in higher-resonance 1.4 <= W_exp < 1.8 GeV window",
-        "hypotheses": [
-          {
-            "hypothesis": "The empty WaterTarget_H2O condition in minervame1A playlist may have affected the expected event distribution.",
-            "classification": "calibration_or_software_artifact",
-            "likelihood": "medium"
-          },
-          {
-            "hypothesis": "There might be a software artifact or bug in the event selection logic for this specific gate.",
-            "classification": "calibration_or_software_artifact",
-            "likelihood": "high"
-          },
-          {
-            "hypothesis": "The physics model or reweighting factors used might not be appropriate for this dataset.",
-            "classification": "calibration_or_software_artifact",
-            "likelihood": "medium"
-          },
-          {
-            "hypothesis": "Empty WaterTarget_H2O in minervame1A playlist leading to insufficient interaction events in the 1.4 <= W_exp < 1.8 GeV window.",
-            "classification": "calibration_or_software_artifact",
-            "likelihood": "high"
-          },
-          {
-            "hypothesis": "Gate 0 branch definition in minervame1A playlist is incorrectly configured, excluding events in the 1.4 <= W_exp < 1.8 GeV window.",
-            "classification": "calibration_or_software_artifact",
-            "likelihood": "medium"
-          },
-          {
-            "hypothesis": "Calibration issue: The zero events in the 1.4 <= W_exp < 1.8 GeV window could be due to an incorrect calibration of the energy measurement.",
-            "classification": "calibration_or_software_artifact",
-            "likelihood": "high"
-          },
-          {
-            "hypothesis": "Software artifact: There might be a bug in the event selection or analysis software that is causing the events to be incorrectly filtered out.",
-            "classification": "calibration_or_software_artifact",
-            "likelihood": "medium"
-          },
-          {
-            "hypothesis": "Detector hardware quirk: The zero events could be indicative of a hardware issue within the detector that affects the energy measurement.",
-            "classification": "detector_hardware_quirk",
-            "likelihood": "medium"
-          },
-          {
-            "hypothesis": "Genuine physics signal: The zero events could be a genuine physics signal, but it requires further investigation to confirm.",
-            "classification": "genuine_physics_signal",
-            "likelihood": "low"
-          }
-        ],
-        "falsifiable_next_checks": [
-          "Re-run the analysis with a different version of the MnvTune-v1/2p2h/RPA reweighting to see if the event count changes.",
-          "Compare the event distribution in minervame1A with the previous playlist (e.g., minervame1E) to identify any discrepancies.",
-          "Check the software logs for any recent changes or issues that might affect the event selection.",
-          "Compare event distributions in the 1.4 <= W_exp < 1.8 GeV window for minervame1A playlist with later playlists (e.g., minervame1E/1F) where WaterTarget_H2O is filled.",
-          "Review the Gate 0 branch definition in minervame1A playlist and compare it to Gate 0 definitions in playlists with filled WaterTarget_H2O.",
-          "Examine the MC simulation used for minervame1A playlist and verify the expected event distribution in the 1.4 <= W_exp < 1.8 GeV window.",
-          "Re-run the analysis with a different calibration routine to check for calibration issues.",
-          "Check the software code for potential bugs that could be filtering out the events.",
-          "Perform a hardware check on the detector components involved in the energy measurement.",
-          "Compare the results with a different analysis or with a control dataset to rule out a genuine physics signal."
-        ],
-        "affected_gates": [
-          "Gate 0"
-        ],
-        "requires_human_review": true,
-        "overrides_gates": false,
-        "overrides_blinding": false
-      },
-      {
-        "domain": "astro",
-        "anomaly_summary": "TIC 261136679 (Pi Mensae, sector 1) passed Gate 0 (SNR=62.27502828273223, P=6.268197524822007d) but failed adversarial vetting: gate1:odd_even_depth_mismatch",
-        "hypotheses": [
-          {
-            "hypothesis": "Blended background eclipsing binary (BEB) producing odd/even depth asymmetry or photocenter centroid shift.",
-            "classification": "astrophysical_false_positive",
-            "likelihood": "high"
-          }
-        ],
-        "falsifiable_next_checks": [
-          "Inspect in-transit vs out-of-transit difference image centroid and odd/even depth sigma at 2x orbital period."
-        ],
-        "affected_gates": [
-          "Gate 1",
-          "Gate 2"
-        ],
-        "requires_human_review": true,
-        "overrides_gates": false,
-        "overrides_blinding": false
-      }
-    ],
-    "human_oversight": {
-      "overrides_gates": false,
-      "overrides_blinding": false,
-      "requires_human_review": true
+    "passive_target_to_ch_ratios": {
+      "target_1_fe": 0.0,
+      "target_1_pb": 0.0,
+      "target_2_fe": 0.0,
+      "target_2_pb": 0.0,
+      "target_3_c": 0.0,
+      "target_3_fe": 0.0,
+      "target_3_pb": 0.0,
+      "target_4_pb": 0.0,
+      "target_5_fe": 0.0,
+      "target_5_pb": 0.0
+    },
+    "target1_sideband_subtracted": 0.0,
+    "gate0_pass": false,
+    "gate1_pass": false,
+    "gate2_pass": false,
+    "unblinded": false,
+    "fail_closed_blinding_verified": true,
+    "gate1_metrics": {
+      "status": "awaiting_inclusive_spectrum"
+    },
+    "gate2_metrics": {
+      "status": "awaiting_geant4_response_matrix"
     }
   }
 }
