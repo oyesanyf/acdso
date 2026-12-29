@@ -1,0 +1,35 @@
+# ============================================================================
+# ACDSO MINERvA Internal Tech Note & 16:9 Beamer Slides Compiler Container
+# ============================================================================
+# Built on acdso-revtex:latest, adding Beamer, PGF/TikZ, translator, colortbl,
+# geometry, fancyhdr, and table/layout packages for compiling both:
+#   - technote/minerva_multiplicity_technote.tex -> minerva_multiplicity_technote.pdf
+#   - technote/minerva_collaboration_slides.tex  -> minerva_collaboration_slides.pdf
+#
+# Build:
+#   docker build -f docker/Dockerfile.technote -t acdso-technote:latest .
+# ============================================================================
+
+FROM acdso-revtex:latest
+
+LABEL org.opencontainers.image.title="ACDSO MINERvA Tech Note & Beamer Slides Compiler"
+LABEL org.opencontainers.image.source="https://github.com/oyesanyf/acdso"
+
+RUN tlmgr update --self \
+    && tlmgr install \
+        beamer \
+        pgf \
+        translator \
+        xcolor \
+        colortbl \
+        multirow \
+        geometry \
+        fancyhdr \
+        titlesec \
+        parskip \
+        appendix \
+        setspace \
+    && fmtutil-sys --all >/dev/null 2>&1 || true
+
+WORKDIR /work
+CMD ["bash"]
