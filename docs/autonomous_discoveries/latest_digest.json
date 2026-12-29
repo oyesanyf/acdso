@@ -1,62 +1,165 @@
 {
-  "updated_at_utc": "2026-12-29T08:16:55.507526+00:00",
-  "latest_track": "minerva",
-  "latest_run_id": "minervame1a_mc0_data9_20261229_081655_507",
-  "latest_title": "MINERvA minervame1A Analysis Milestone",
+  "updated_at_utc": "2026-12-29T08:24:25.593993+00:00",
+  "latest_track": "fusion",
+  "latest_run_id": "fusion_strategy_20261229_082425_593",
+  "latest_title": "ACDSO Multi-Model LLM Fusion Scientific Strategy",
   "github_urls": {
     "repository": "https://github.com/oyesanyf/acdso",
     "publish_branch": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries",
     "main_branch": "https://github.com/oyesanyf/acdso/tree/main",
     "discovery_log": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/docs/autonomous_discoveries/DISCOVERY_LOG.md",
-    "report_tree": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries/reports/runs/autonomous_24x7/minerva/minervame1a_mc0_data9_20261229_081655_507",
-    "report_readme": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/minerva/minervame1a_mc0_data9_20261229_081655_507/README.md",
-    "report_summary_json": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/minerva/minervame1a_mc0_data9_20261229_081655_507/summary.json",
-    "report_main_tree": "https://github.com/oyesanyf/acdso/tree/main/reports/runs/autonomous_24x7/minerva/minervame1a_mc0_data9_20261229_081655_507"
+    "report_tree": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261229_082425_593",
+    "report_readme": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261229_082425_593/README.md",
+    "report_summary_json": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261229_082425_593/summary.json",
+    "report_main_tree": "https://github.com/oyesanyf/acdso/tree/main/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261229_082425_593"
   },
   "summary": {
-    "playlist": "minervame1A",
-    "mc_subruns": 0,
-    "data_subruns": 9,
-    "total_pot_data": 4.26957058771801e+18,
-    "total_pot_mc": 0.0,
-    "events_selected_total": 133976,
-    "w_window_1p4_to_1p8_gev_events": 0,
-    "tracker_ch_events": 0,
-    "passive_target_counts": {
-      "target_1_fe": 0,
-      "target_1_pb": 0,
-      "target_2_fe": 0,
-      "target_2_pb": 0,
-      "target_3_c": 0,
-      "target_3_fe": 0,
-      "target_3_pb": 0,
-      "target_4_pb": 0,
-      "target_5_fe": 0,
-      "target_5_pb": 0
+    "backend": "ollama_multi_model_fusion",
+    "participating_models": [
+      "qwen2.5:7b",
+      "gemma2:9b",
+      "glm4:9b"
+    ],
+    "agreement_score": 0.6025,
+    "quirks_diagnosed": 2,
+    "directives_posted": [],
+    "strategy": {
+      "domain": "both",
+      "questions": [
+        {
+          "rank": 1,
+          "domain": "astro",
+          "question": "Can the habitable zone of known exoplanets around low-mass stars be accurately predicted by accounting for pre-main-sequence hot starts and ocean condensation?",
+          "rationale": "This question directly addresses the habitability of exoplanets, which is a critical area of exoplanet research. It builds on the recent work by incorporating new factors that could significantly affect the habitable zone.",
+          "falsifiable_check": "By comparing the predicted habitable zones with observational data from upcoming TESS sectors, we can test the accuracy of the model.",
+          "recommended_directive": {
+            "target_agent": "ACDSO TESS Team",
+            "directive": "Analyze the habitable zones of exoplanets in the upcoming TESS sector 2, comparing them with the predictions from the model in arXiv:2612.44621v1.",
+            "payload": {
+              "sector": 2,
+              "model_arxiv_id": "2612.44621v1"
+            }
+          }
+        },
+        {
+          "rank": 2,
+          "domain": "minerva",
+          "question": "How do transverse-mass distributions resolve the two-pole puzzle in the case of the $Λ(1405)$ particle?",
+          "rationale": "This question is directly relevant to the ongoing research in particle physics, specifically addressing the $Λ(1405)$ particle, which has been a subject of debate.",
+          "falsifiable_check": "By analyzing the transverse-mass distributions from the latest proton-tagged $Z$ plus invisible searches, we can determine if the two-pole puzzle is resolved.",
+          "recommended_directive": {
+            "target_agent": "ACDSO Minerva Team",
+            "directive": "Analyze the transverse-mass distributions from the latest proton-tagged $Z$ plus invisible searches to resolve the two-pole puzzle for the $Λ(1405)$ particle.",
+            "payload": {
+              "search_type": "proton-tagged Z plus invisible",
+              "arxiv_id": "2612.44487v1"
+            }
+          }
+        },
+        {
+          "rank": 3,
+          "domain": "astro",
+          "question": "What are the implications of circular orbit reversals in a corotating dipole field for exoplanet dynamics?",
+          "rationale": "This question explores a unique aspect of exoplanet dynamics that could have significant implications for the stability and evolution of exoplanetary systems.",
+          "falsifiable_check": "By simulating the effects of circular orbit reversals in a corotating dipole field, we can test the theoretical predictions against potential observational evidence.",
+          "recommended_directive": {
+            "target_agent": "ACDSO Exoplanet Dynamics Team",
+            "directive": "Simulate the effects of circular orbit reversals in a corotating dipole field and compare the results with observed exoplanet systems.",
+            "payload": {
+              "field_type": "corotating dipole",
+              "arxiv_id": "2612.44263v1"
+            }
+          }
+        },
+        {
+          "rank": 4,
+          "domain": "minerva",
+          "question": "How does the $Λ_c\\bar{N}$ system behave in a chiral quark model, and what are the implications for hadron physics?",
+          "rationale": "This question addresses the behavior of a specific hadron system, which is crucial for understanding the fundamental forces in particle physics.",
+          "falsifiable_check": "By studying the $Λ_c\\bar{N}$ system in a chiral quark model, we can test the model's predictions against experimental data.",
+          "recommended_directive": {
+            "target_agent": "ACDSO Hadron Physics Team",
+            "directive": "Study the $Λ_c\\bar{N}$ system in a chiral quark model and compare the results with experimental data.",
+            "payload": {
+              "model_type": "chiral quark",
+              "arxiv_id": "2612.44123v1"
+            }
+          }
+        },
+        {
+          "rank": 5,
+          "domain": "astro",
+          "question": "What are the characteristics of planets orbiting M dwarfs that probe the radius valley, and how do they compare to theoretical predictions?",
+          "rationale": "This question focuses on a specific type of exoplanet that is of particular interest due to the radius valley, a region where few planets are found.",
+          "falsifiable_check": "By analyzing the characteristics of the newly discovered planets around M dwarfs, we can test the theoretical predictions of the radius valley.",
+          "recommended_directive": {
+            "target_agent": "ACDSO Exoplanet Team",
+            "directive": "Analyze the characteristics of the newly discovered planets around M dwarfs, comparing them with theoretical predictions of the radius valley.",
+            "payload": {
+              "star_type": "M dwarf",
+              "arxiv_id": "2612.42151v1"
+            }
+          }
+        }
+      ],
+      "plain_language_briefing": "The next steps in our research will focus on understanding the habitable zones of exoplanets, resolving puzzles in particle physics, studying exoplanet dynamics, exploring hadron systems, and analyzing newly discovered exoplanets. These questions are designed to be testable and will provide valuable insights into both exoplanet science and particle physics."
     },
-    "passive_target_to_ch_ratios": {
-      "target_1_fe": 0.0,
-      "target_1_pb": 0.0,
-      "target_2_fe": 0.0,
-      "target_2_pb": 0.0,
-      "target_3_c": 0.0,
-      "target_3_fe": 0.0,
-      "target_3_pb": 0.0,
-      "target_4_pb": 0.0,
-      "target_5_fe": 0.0,
-      "target_5_pb": 0.0
-    },
-    "target1_sideband_subtracted": 0.0,
-    "gate0_pass": false,
-    "gate1_pass": false,
-    "gate2_pass": false,
-    "unblinded": false,
-    "fail_closed_blinding_verified": true,
-    "gate1_metrics": {
-      "status": "awaiting_inclusive_spectrum"
-    },
-    "gate2_metrics": {
-      "status": "awaiting_geant4_response_matrix"
+    "quirk_diagnoses": [
+      {
+        "domain": "minerva",
+        "anomaly_summary": "MINERvA minervame1A milestone quirk: Gate 0 branch audit failed; Zero events in higher-resonance 1.4 <= W_exp < 1.8 GeV window",
+        "hypotheses": [
+          {
+            "hypothesis": "Empty WaterTarget_H2O in minervame1A playlist leading to reduced interaction rate in the higher-resonance window.",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "high"
+          },
+          {
+            "hypothesis": "GENIE anatuples with mc_cvweight_totalXsec == 1.0 not properly reweighted for MnvTune-v1/2p2h/RPA, leading to underestimation of events in the higher-resonance window.",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "medium"
+          }
+        ],
+        "falsifiable_next_checks": [
+          "Compare event distributions in the 1.4 <= W_exp < 1.8 GeV window for minervame1A with later playlists (e.g., 1E/1F) where WaterTarget_H2O was filled.",
+          "Re-analyze minervame1A data with explicit MnvTune-v1/2p2h/RPA reweighting applied to GENIE anatuples and compare event distributions in the 1.4 <= W_exp < 1.8 GeV window to the original analysis.",
+          "Examine the MC simulation used for minervame1A to ensure it accurately reflects the empty WaterTarget_H2O condition and the corresponding interaction rates.",
+          "Compare the observed event rates in the 1.4 <= W_exp < 1.8 GeV window with expected background rates.",
+          "Perform a detailed examination of the MC simulation to ensure it accurately represents the conditions under which the anomaly occurred."
+        ],
+        "affected_gates": [
+          "Gate 0"
+        ],
+        "requires_human_review": true,
+        "overrides_gates": false,
+        "overrides_blinding": false
+      },
+      {
+        "domain": "astro",
+        "anomaly_summary": "TIC 209393544 (TIC 209393544, sector 1) passed Gate 0 (SNR=307.23603606767176, P=0.8410976241945363d) but failed adversarial vetting: gate1:secondary_eclipse_detected, gate2:centroid_shift_exceeds_3sigma",
+        "hypotheses": [
+          {
+            "hypothesis": "Blended background eclipsing binary (BEB) producing odd/even depth asymmetry or photocenter centroid shift.",
+            "classification": "astrophysical_false_positive",
+            "likelihood": "high"
+          }
+        ],
+        "falsifiable_next_checks": [
+          "Inspect in-transit vs out-of-transit difference image centroid and odd/even depth sigma at 2x orbital period."
+        ],
+        "affected_gates": [
+          "Gate 1",
+          "Gate 2"
+        ],
+        "requires_human_review": true,
+        "overrides_gates": false,
+        "overrides_blinding": false
+      }
+    ],
+    "human_oversight": {
+      "overrides_gates": false,
+      "overrides_blinding": false,
+      "requires_human_review": true
     }
   }
 }
