@@ -1,62 +1,132 @@
 {
-  "updated_at_utc": "2026-12-29T08:38:55.903567+00:00",
-  "latest_track": "minerva",
-  "latest_run_id": "minervame1a_mc0_data13_20261229_083855_903",
-  "latest_title": "MINERvA minervame1A Analysis Milestone",
+  "updated_at_utc": "2026-12-29T08:41:26.619392+00:00",
+  "latest_track": "fusion",
+  "latest_run_id": "fusion_strategy_20261229_084126_619",
+  "latest_title": "ACDSO Multi-Model LLM Fusion Scientific Strategy",
   "github_urls": {
     "repository": "https://github.com/oyesanyf/acdso",
     "publish_branch": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries",
     "main_branch": "https://github.com/oyesanyf/acdso/tree/main",
     "discovery_log": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/docs/autonomous_discoveries/DISCOVERY_LOG.md",
-    "report_tree": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries/reports/runs/autonomous_24x7/minerva/minervame1a_mc0_data13_20261229_083855_903",
-    "report_readme": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/minerva/minervame1a_mc0_data13_20261229_083855_903/README.md",
-    "report_summary_json": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/minerva/minervame1a_mc0_data13_20261229_083855_903/summary.json",
-    "report_main_tree": "https://github.com/oyesanyf/acdso/tree/main/reports/runs/autonomous_24x7/minerva/minervame1a_mc0_data13_20261229_083855_903"
+    "report_tree": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261229_084126_619",
+    "report_readme": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261229_084126_619/README.md",
+    "report_summary_json": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261229_084126_619/summary.json",
+    "report_main_tree": "https://github.com/oyesanyf/acdso/tree/main/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261229_084126_619"
   },
   "summary": {
-    "playlist": "minervame1A",
-    "mc_subruns": 0,
-    "data_subruns": 13,
-    "total_pot_data": 5.161963990244704e+18,
-    "total_pot_mc": 0.0,
-    "events_selected_total": 161840,
-    "w_window_1p4_to_1p8_gev_events": 0,
-    "tracker_ch_events": 0,
-    "passive_target_counts": {
-      "target_1_fe": 0,
-      "target_1_pb": 0,
-      "target_2_fe": 0,
-      "target_2_pb": 0,
-      "target_3_c": 0,
-      "target_3_fe": 0,
-      "target_3_pb": 0,
-      "target_4_pb": 0,
-      "target_5_fe": 0,
-      "target_5_pb": 0
+    "backend": "ollama_multi_model_fusion",
+    "participating_models": [
+      "qwen2.5:7b",
+      "gemma2:9b",
+      "glm4:9b"
+    ],
+    "agreement_score": 0.4788,
+    "quirks_diagnosed": 1,
+    "directives_posted": [],
+    "strategy": {
+      "domain": "both",
+      "questions": [
+        {
+          "rank": 1,
+          "domain": "astro",
+          "question": "Can the habitable zone of known exoplanets around low-mass stars be accurately predicted using pre-main-sequence hot starts and ocean condensation models?",
+          "rationale": "The recent paper by 2612.44621v1 discusses the evolution of habitable zones for exoplanets, which is crucial for understanding the potential for life. Falsifiable by comparing model predictions with observational data.",
+          "falsifiable_check": "Compare model predictions with observational data from exoplanet surveys.",
+          "recommended_directive": {
+            "target_agent": "TESS",
+            "directive": "Observe exoplanets in the predicted habitable zones of low-mass stars.",
+            "payload": {
+              "sectors": [
+                2
+              ],
+              "exoplanets": [
+                "TOI-2285"
+              ]
+            }
+          }
+        },
+        {
+          "rank": 2,
+          "domain": "minerva",
+          "question": "Can the $Λ(1405)$ particle be resolved using transverse-mass distributions in proton-tagged $Z$ plus invisible searches?",
+          "rationale": "The paper by 2612.44487v1 suggests that resolving the two-pole puzzle of the $Λ(1405)$ particle could be achieved through transverse-mass distributions. Falsifiable by analyzing the data collected.",
+          "falsifiable_check": "Analyze the transverse-mass distributions for the $Λ(1405)$ particle.",
+          "recommended_directive": {
+            "target_agent": "LHC",
+            "directive": "Analyze proton-tagged $Z$ plus invisible searches data for the $Λ(1405)$ particle.",
+            "payload": {}
+          }
+        },
+        {
+          "rank": 3,
+          "domain": "astro",
+          "question": "How do the orbital dynamics of exoplanets in the radius valley around M dwarfs affect their potential for hosting life?",
+          "rationale": "The recent paper by 2612.42151v1 discusses two planets orbiting the M dwarf TOI-2285, which are in the radius valley. Studying their orbital dynamics could provide insights into their habitability. Falsifiable by modeling their orbital dynamics and comparing with observational data.",
+          "falsifiable_check": "Model the orbital dynamics of exoplanets in the radius valley and compare with observational data.",
+          "recommended_directive": {
+            "target_agent": "TESS",
+            "directive": "Observe exoplanets in the radius valley of M dwarfs.",
+            "payload": {
+              "exoplanets": [
+                "TOI-2285"
+              ]
+            }
+          }
+        },
+        {
+          "rank": 4,
+          "domain": "minerva",
+          "question": "Can the minimum peak specific charge for circular orbit reversal in a corotating dipole field be accurately determined using loop and cusp effects?",
+          "rationale": "The paper by 2612.44263v1 discusses the effects of loops, cusps, and minimum peak specific charge for circular orbit reversal. Falsifiable by conducting experiments or simulations to determine the minimum peak specific charge.",
+          "falsifiable_check": "Conduct experiments or simulations to determine the minimum peak specific charge for circular orbit reversal.",
+          "recommended_directive": {
+            "target_agent": "LHC",
+            "directive": "Conduct experiments or simulations to determine the minimum peak specific charge for circular orbit reversal in a corotating dipole field.",
+            "payload": {}
+          }
+        },
+        {
+          "rank": 5,
+          "domain": "astro",
+          "question": "Does the radius valley observed in TOI-2285 planets (CARMENES paper) hold true for other M-dwarf systems within the next Tess sector?",
+          "rationale": "The CARMENES paper presents compelling evidence for a radius valley around M-dwarf stars. Investigating this trend in other systems within the upcoming Tess sector could solidify this finding or reveal potential exceptions.",
+          "falsifiable_check": "Observe a system within the next Tess sector with planets exhibiting sizes outside the radius valley.",
+          "recommended_directive": {
+            "target_agent": "ACDSO Telescope Operations",
+            "directive": "Prioritize observation of M-dwarf systems within the next Tess sector for exoplanet characterization.",
+            "payload": {}
+          }
+        }
+      ],
+      "plain_language_briefing": "We have identified key questions in both astrophysics and particle physics that can be addressed with existing data and new observations. These questions are designed to be falsifiable and will help us better understand the formation, evolution, and potential habitability of exoplanets and the behavior of subatomic particles."
     },
-    "passive_target_to_ch_ratios": {
-      "target_1_fe": 0.0,
-      "target_1_pb": 0.0,
-      "target_2_fe": 0.0,
-      "target_2_pb": 0.0,
-      "target_3_c": 0.0,
-      "target_3_fe": 0.0,
-      "target_3_pb": 0.0,
-      "target_4_pb": 0.0,
-      "target_5_fe": 0.0,
-      "target_5_pb": 0.0
-    },
-    "target1_sideband_subtracted": 0.0,
-    "gate0_pass": false,
-    "gate1_pass": false,
-    "gate2_pass": false,
-    "unblinded": false,
-    "fail_closed_blinding_verified": true,
-    "gate1_metrics": {
-      "status": "awaiting_inclusive_spectrum"
-    },
-    "gate2_metrics": {
-      "status": "awaiting_geant4_response_matrix"
+    "quirk_diagnoses": [
+      {
+        "domain": "minerva",
+        "anomaly_summary": "MINERvA minervame1A milestone quirk: Gate 0 branch audit failed; Zero events in higher-resonance 1.4 <= W_exp < 1.8 GeV window",
+        "hypotheses": [
+          {
+            "hypothesis": "Blended background eclipsing binary (BEB) producing odd/even depth asymmetry or photocenter centroid shift.",
+            "classification": "astrophysical_false_positive",
+            "likelihood": "high"
+          }
+        ],
+        "falsifiable_next_checks": [
+          "Inspect in-transit vs out-of-transit difference image centroid and odd/even depth sigma at 2x orbital period."
+        ],
+        "affected_gates": [
+          "Gate 1",
+          "Gate 2"
+        ],
+        "requires_human_review": true,
+        "overrides_gates": false,
+        "overrides_blinding": false
+      }
+    ],
+    "human_oversight": {
+      "overrides_gates": false,
+      "overrides_blinding": false,
+      "requires_human_review": true
     }
   }
 }
