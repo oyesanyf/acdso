@@ -204,3 +204,92 @@ def test_batch_worker_script_and_manifest_upgrade_branches() -> None:
     assert "BATCH_META_JSON:" in script
     assert "os.replace(out_part, out_final)" in script
 
+
+def test_atomic_manifest_preservation_and_bounded_expansion_guards(tmp_path: Path) -> None:
+    uproot = pytest.importorskip("uproot")
+    np = pytest.importorskip("numpy")
+    mod = _load_pull_module()
+
+    out_dir = tmp_path / "opendata_root"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    prior_root = out_dir / "MasterAnaDev_data_AnaTuple_run00006000_Playlist.root"
+    prior_root.write_bytes(b"PRIOR_STUB")
+    prior_uri = "root://fndcadoor.fnal.gov:1095/pnfs/fnal.gov/usr/minerva/MasterAnaDev_data_AnaTuple_run00006000_Playlist.root"
+
+    # Write prior manifest atomically
+    manifest_path = out_dir / mod.DEFAULT_DATA_MANIFEST_NAME
+    mod._write_json_atomic(
+        manifest_path,
+        {
+            "sample_type": "data",
+            "data_files": [
+                {
+                    "file_uri": prior_uri,
+                    "local_path": str(prior_root),
+                    "masteranadev_entries": 100,
+                    "truth_entries": 0,
+                    "pot_used": 1.0e17,
+                    "pot_total": 1.0e17,
+                    "bytes": 10,
+                }
+            ],
+            "empty_subruns": [],
+        },
+    )
+    assert manifest_path.is_file()
+    assert not (out_dir / (mod.DEFAULT_DATA_MANIFEST_NAME + ".part")).exists()
+
+    # Pull a new cached subrun via playlist_batch with max_files=1 and verify prior manifest entry is preserved
+    new_root = out_dir / "MasterAnaDev_data_AnaTuple_run00006038_Playlist.root"
+    with uproot.recreate(str(new_root)) as rf:
+        rf["Meta"] = {"POT_Used": np.array([2.0e17]), "POT_Total": np.array([2.0e17])}
+        rf["MasterAnaDev"] = {"vtx": np.array([[0.0, 0.0, 7000.0, 0.0]])}
+
+    d_pl = tmp_path / "data_pl.txt"
+    d_pl.write_text(
+        "root://fndcadoor.fnal.gov:1095/pnfs/fnal.gov/usr/minerva/MasterAnaDev_data_AnaTuple_run00006038_Playlist.root\n",
+        encoding="utf-8",
+    )
+    merged = mod.pull_minerva_playlist_batch(
+        playlist_path=d_pl,
+        output_dir=out_dir,
+        sample_type="data",
+        max_files=1,
+        preserve_existing_manifest=True,
+    )
+    assert merged["n_files_pulled"] == 2
+    uris_in_man = {r["file_uri"] for r in merged["data_files"]}
+    assert prior_uri in uris_in_man
+
+    # Bounded expansion budget & probe-only guards
+    m_pl = tmp_path / "mc_pl.txt"
+    m_pl.write_text(
+        "root://fndcadoor.fnal.gov:1095/pnfs/fnal.gov/usr/minerva/MasterAnaDev_mc_AnaTuple_run00110000_Playlist.root\n",
+        encoding="utf-8",
+    )
+    probe_only = mod.expand_playlist_1a_bounded(
+        data_playlist_path=d_pl,
+        mc_playlist_path=m_pl,
+        output_dir=out_dir,
+        max_new_data=0,
+        max_new_mc=0,
+        min_free_bytes=1024,
+    )
+    assert probe_only["skipped_reason"] == "probe_only_zero_new_files_requested"
+
+    over_budget = mod.expand_playlist_1a_bounded(
+        data_playlist_path=d_pl,
+        mc_playlist_path=m_pl,
+        output_dir=out_dir,
+        max_new_data=0,
+        max_new_mc=1,
+        max_bytes_budget=1024 * 1024,  # 1 MB << ~5 GB MC estimate
+        min_free_bytes=1024,
+    )
+    assert "exceeds max_bytes_budget" in str(over_budget["skipped_reason"])
+
+    # Missing Docker image returns clean unreachable probe dict
+    probe_res = mod.probe_xrootd_opendata_playlists(docker_image="nonexistent-image:0.0", timeout_sec=5)
+    assert probe_res["reachable"] is False
+
+

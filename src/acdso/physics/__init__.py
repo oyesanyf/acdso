@@ -97,6 +97,18 @@ from acdso.physics.minerva_final import (
     generate_final_figures,
     run_minerva_final_analysis,
 )
+from acdso.physics.minerva_partb import (
+    AVOGADRO_PER_MOL,
+    DEFAULT_DOCKER_XROOTD_IMAGE,
+    ME_WATER_CHECK_PLAYLISTS,
+    PUBLISHED_TARGET_GEOMETRY,
+    compute_passive_nuclear_target_xsec_prep,
+    evaluate_external_generator_suite,
+    gate0_collaboration_overlap_record,
+    probe_playlist_coverage_and_water_playlists,
+    run_data_driven_michel_and_highw_sideband,
+    run_two_proton_merging_control_sample,
+)
 from acdso.physics.minerva_phase2 import (
     DANS_INCLUSIVE_PT_BINS,
     DEFAULT_RECO_STREAM_BRANCHES,
@@ -453,4 +465,15 @@ __all__ = [
     "StreamingMultiUniverseChannel",
     "run_minerva_final_analysis",
     "generate_final_figures",
+    # MINERvA Complementary Part B Gap-Closure Engine
+    "AVOGADRO_PER_MOL",
+    "DEFAULT_DOCKER_XROOTD_IMAGE",
+    "ME_WATER_CHECK_PLAYLISTS",
+    "PUBLISHED_TARGET_GEOMETRY",
+    "probe_playlist_coverage_and_water_playlists",
+    "evaluate_external_generator_suite",
+    "run_data_driven_michel_and_highw_sideband",
+    "run_two_proton_merging_control_sample",
+    "compute_passive_nuclear_target_xsec_prep",
+    "gate0_collaboration_overlap_record",
 ]

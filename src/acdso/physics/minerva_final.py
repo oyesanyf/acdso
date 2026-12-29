@@ -495,7 +495,6 @@ def extract_ppfx_universe_ratios(
     pos_sample = mat[np.isfinite(mat) & (mat > 0.0)]
     if pos_sample.size > 0 and float(np.median(pos_sample[: min(pos_sample.size, 5000)])) > 1e4:
         mat = mat * 1e-7
-
     valid_u = np.isfinite(mat) & (mat > 0.0) & (mat < 100.0) & cv_ok[:, None]
     ratios = np.where(valid_u, mat / cv_safe[:, None], 1.0)
     return np.asarray(ratios, dtype=np.float64), n_u
@@ -615,9 +614,10 @@ def extract_reco_tracks_masteranadev(
     is_rad_p = bool(np.any(valid_th_p)) and float(np.median(p_th_raw[valid_th_p])) <= math.pi + 0.1
     p_th_deg = np.where(valid_th_p, np.degrees(p_th_raw) if is_rad_p else p_th_raw, 0.0)
 
-    p_ux = np.zeros(active_idx.size, dtype=np.float64)
+    p_th_rad_eff = np.radians(p_th_deg)
+    p_ux = np.sin(p_th_rad_eff)
     p_uy = np.zeros(active_idx.size, dtype=np.float64)
-    p_uz = np.ones(active_idx.size, dtype=np.float64)
+    p_uz = np.cos(p_th_rad_eff)
     if (
         "MasterAnaDev_proton_Px_fromdEdx" in fields
         and "MasterAnaDev_proton_Py_fromdEdx" in fields
@@ -630,9 +630,9 @@ def extract_reco_tracks_masteranadev(
         pm = np.sqrt(np.maximum(px_b * px_b + py_b * py_b + pz_b * pz_b, 0.0))
         ok_m = np.isfinite(pm) & (pm > 0.0) & (px_d > -9000.0)
         pm_s = np.where(ok_m, pm, 1.0)
-        p_ux = np.where(ok_m, px_b / pm_s, 0.0)
-        p_uy = np.where(ok_m, py_b / pm_s, 0.0)
-        p_uz = np.where(ok_m, pz_b / pm_s, 1.0)
+        p_ux = np.where(ok_m, px_b / pm_s, p_ux)
+        p_uy = np.where(ok_m, py_b / pm_s, p_uy)
+        p_uz = np.where(ok_m, pz_b / pm_s, p_uz)
         p_th_deg = np.where(ok_m, np.degrees(np.arccos(np.clip(p_uz, -1.0, 1.0))), p_th_deg)
 
     p_valid = np.isfinite(p_ke) & (p_ke > 0.0)
@@ -727,9 +727,6 @@ def extract_reco_tracks_masteranadev(
                             s_sc = _apply_bias_shift(s_sc, s_bs, is_score=True)
 
             s_th_deg = np.zeros(s_ke.size, dtype=np.float64)
-            s_ux = np.zeros(s_ke.size, dtype=np.float64)
-            s_uy = np.zeros(s_ke.size, dtype=np.float64)
-            s_uz = np.ones(s_ke.size, dtype=np.float64)
             if "MasterAnaDev_sec_protons_theta_fromdEdx" in fields:
                 c_th = chunk["MasterAnaDev_sec_protons_theta_fromdEdx"][mask_arr]
                 if bool(np.array_equal(cnts, np.asarray(ak_mod.to_numpy(ak_mod.num(c_th, axis=1)), dtype=np.int64))):
@@ -737,6 +734,10 @@ def extract_reco_tracks_masteranadev(
                     ok_st = np.isfinite(raw_sth) & (raw_sth >= 0.0) & (raw_sth < 1000.0)
                     is_rad_s = bool(np.any(ok_st)) and float(np.median(raw_sth[ok_st])) <= math.pi + 0.1
                     s_th_deg = np.where(ok_st, np.degrees(raw_sth) if is_rad_s else raw_sth, 0.0)
+            s_th_rad_eff = np.radians(s_th_deg)
+            s_ux = np.sin(s_th_rad_eff)
+            s_uy = np.zeros(s_ke.size, dtype=np.float64)
+            s_uz = np.cos(s_th_rad_eff)
             if (
                 "MasterAnaDev_sec_protons_Px_fromdEdx" in fields
                 and "MasterAnaDev_sec_protons_Py_fromdEdx" in fields
@@ -757,9 +758,9 @@ def extract_reco_tracks_masteranadev(
                     spm = np.sqrt(np.maximum(spx_b * spx_b + spy_b * spy_b + spz_b * spz_b, 0.0))
                     ok_sm = np.isfinite(spm) & (spm > 0.0) & (spx_d > -9000.0)
                     spm_s = np.where(ok_sm, spm, 1.0)
-                    s_ux = np.where(ok_sm, spx_b / spm_s, 0.0)
-                    s_uy = np.where(ok_sm, spy_b / spm_s, 0.0)
-                    s_uz = np.where(ok_sm, spz_b / spm_s, 1.0)
+                    s_ux = np.where(ok_sm, spx_b / spm_s, s_ux)
+                    s_uy = np.where(ok_sm, spy_b / spm_s, s_uy)
+                    s_uz = np.where(ok_sm, spz_b / spm_s, s_uz)
                     s_th_deg = np.where(ok_sm, np.degrees(np.arccos(np.clip(s_uz, -1.0, 1.0))), s_th_deg)
 
             s_valid = np.isfinite(s_ke) & (s_ke > 0.0)
@@ -940,7 +941,7 @@ class StreamingEfficiencyAndPidAccumulator:
         self.pi_reco = np.zeros((n_pi_ke, n_th), dtype=np.float64)
 
         # 41-point fine score histogram on [0, 1] for exact streaming eff * purity scan
-        self.pid_edges = np.linspace(0.0, 1.0, 41)
+        self.pid_edges = np.round(np.linspace(0.0, 1.0, 41), 6)
         self.pid_true_p = np.zeros(40, dtype=np.float64)
         self.pid_non_p = np.zeros(40, dtype=np.float64)
 
@@ -1195,6 +1196,13 @@ class StreamingNuclearTargetAccumulator:
         self.mc_ch_in_ds: Dict[str, float] = {r: 0.0 for r in PASSIVE_TARGET_SUBREGIONS}
         self.mc_ch_in_ds_w2: Dict[str, float] = {r: 0.0 for r in PASSIVE_TARGET_SUBREGIONS}
         self.water_h2o_mc_events: float = 0.0
+        self.water_true_z8_mc_events: float = 0.0
+        self.water_true_z8_unweighted: int = 0
+        self.water_reco_z8_mc_events: float = 0.0
+        self.water_reco_z8_unweighted: int = 0
+        self.water_z8_bleed_through_mc_events: float = 0.0
+        self.water_reco_total_mc_events: float = 0.0
+        self.has_true_vtx_seen: bool = False
 
         # Bleed-through matrix (15x15 canonical regions) & mc_targetZ census
         n_c = len(CANONICAL_DETECTOR_REGIONS)
@@ -1328,7 +1336,21 @@ class StreamingNuclearTargetAccumulator:
             self.mc_ch_in_ds[r_key] += float(np.sum(w[ch_in_ds]))
             self.mc_ch_in_ds_w2[r_key] += float(np.sum(w2[ch_in_ds]))
             if r_key == "water_target":
-                self.water_h2o_mc_events += float(np.sum(w[mr & (tz == 8)]))
+                self.water_reco_total_mc_events += float(np.sum(w[mr]))
+                reco_z8_m = mr & (tz == 8)
+                self.water_reco_z8_mc_events += float(np.sum(w[reco_z8_m]))
+                self.water_reco_z8_unweighted += int(np.sum(reco_z8_m))
+                if has_tvtx:
+                    self.has_true_vtx_seen = True
+                    mt_water = target_region_mask(tvx, tvy, tvz, "water_target")
+                    true_z8_m = mt_water & (tz == 8)
+                    bleed_z8_m = reco_z8_m & (~mt_water)
+                    self.water_true_z8_mc_events += float(np.sum(w[true_z8_m]))
+                    self.water_true_z8_unweighted += int(np.sum(true_z8_m))
+                    self.water_z8_bleed_through_mc_events += float(np.sum(w[bleed_z8_m]))
+                    self.water_h2o_mc_events = self.water_true_z8_mc_events
+                else:
+                    self.water_h2o_mc_events = self.water_reco_z8_mc_events
 
             if bool(np.any(mr)):
                 self.mc_pt_by_reg[r_key] += np.histogram(pt[mr & np.isfinite(pt)], bins=self.pt_edges, weights=w[mr & np.isfinite(pt)])[0]
@@ -1576,10 +1598,32 @@ class StreamingNuclearTargetAccumulator:
             }
 
         water_reg_info = per_reg.get("WaterTarget_H2O") or {}
-        water_tot = float(water_reg_info.get("total_weighted_events") or 0.0)
-        water_o8_frac = (float(self.water_h2o_mc_events) / water_tot) if water_tot > 0.0 else 0.0
+        water_tot = float(water_reg_info.get("total_weighted_events") or self.water_reco_total_mc_events or 0.0)
+        water_o8_frac = (float(self.water_reco_z8_mc_events) / water_tot) if water_tot > 0.0 else 0.0
         water_purity = float(water_reg_info.get("region_purity") or 0.0)
-        water_empty = bool(self.n_mc_bleed_events > 0 and water_purity < 0.05 and water_o8_frac < 0.05)
+        if self.n_mc_bleed_events <= 0:
+            water_empty = False
+        elif self.has_true_vtx_seen:
+            water_empty = bool(
+                self.water_true_z8_mc_events == 0.0
+                or (
+                    self.water_true_z8_unweighted <= 5
+                    and self.water_reco_total_mc_events > 0.0
+                    and (self.water_true_z8_mc_events / self.water_reco_total_mc_events) < 0.05
+                )
+            )
+        else:
+            water_empty = bool(
+                self.water_reco_z8_mc_events == 0.0
+                or (
+                    self.water_reco_z8_unweighted <= 5
+                    and self.water_reco_total_mc_events > 0.0
+                    and (self.water_reco_z8_mc_events / self.water_reco_total_mc_events) < 0.05
+                )
+            )
+        water_true_out: Optional[float] = (
+            float(self.water_true_z8_mc_events) if self.has_true_vtx_seen else None
+        )
         return {
             "pot_scale": ps,
             "data_region_counts": dict(self.data_counts),
@@ -1589,13 +1633,19 @@ class StreamingNuclearTargetAccumulator:
             "sideband_subtraction_mc": sb_mc,
             "material_aggregates_and_double_ratios": material_summary,
             "water_target_h2o_mc_events": float(self.water_h2o_mc_events),
+            "water_target_true_h2o_mc_events": water_true_out,
+            "water_target_reco_z8_mc_events": float(self.water_reco_z8_mc_events),
+            "water_target_z8_bleed_through_mc_events": float(self.water_z8_bleed_through_mc_events),
+            "water_target_reco_total_mc_events": float(self.water_reco_total_mc_events),
             "water_target_o8_fraction": float(water_o8_frac),
             "water_target_purity": float(water_purity),
             "water_target_empty_in_mc": water_empty,
             "water_target_note": (
-                f"Playlist 1A MC WaterTarget_H2O (5170 <= vtx_z <= 5420 mm) confirms empty-water configuration "
-                f"(region_purity={water_purity:.3f}, trace mc_targetZ==8={self.water_h2o_mc_events:.1f}/{water_tot:.1f} "
-                f"= {100.0 * water_o8_frac:.2f}% from surrounding tank walls/epoxy)."
+                f"Playlist 1A MC WaterTarget_H2O (5170 <= true_vtx_z <= 5420 mm) has "
+                f"{float(self.water_true_z8_mc_events):.1f} true mc_targetZ == 8 H2O signal events "
+                f"(empty-water target configuration; region_purity={water_purity:.3f}, "
+                f"{float(self.water_reco_z8_mc_events):.1f} reconstructed-vertex mc_targetZ == 8 events in [5170, 5420] mm are trace "
+                f"adjacent-material/Mylar/air bleed-through background)."
                 if water_empty
                 else None
             ),
@@ -2130,10 +2180,10 @@ def _build_channel_systematics_and_results(
     )
 
     def _p_vec(v: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
-        return np.asarray(P @ v, dtype=np.float64) if P is not None else v.copy()
+        return np.asarray(P @ v, dtype=np.float64) if P is not None else np.asarray(v.copy(), dtype=np.float64)
 
     def _p_mat(m: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
-        return np.asarray(P @ m @ P.T, dtype=np.float64) if P is not None else m.copy()
+        return np.asarray(P @ m @ P.T, dtype=np.float64) if P is not None else np.asarray(m.copy(), dtype=np.float64)
 
     mig_act = _p_mat(mig_24)
     truth_act = _p_vec(truth_24)
@@ -2186,7 +2236,7 @@ def _build_channel_systematics_and_results(
 
     def _build_tracking_shifted_response(scale_shift: float) -> np.ndarray[Any, Any]:
         # Tracking efficiency +/-2.5% per counted track + 2p merging shift affects N>=1 columns smoothly
-        R_sh = resp_act.copy()
+        R_sh = np.asarray(resp_act.copy(), dtype=np.float64)
         n_k = active_grid.n_kin_bins
         for m_i in range(active_grid.n_mult_bins):
             s_col = m_i * n_k
@@ -3327,7 +3377,6 @@ def run_minerva_final_analysis(
             json.dumps(_sanitize_json(payload), indent=2, allow_nan=False) + "\n",
             encoding="utf-8",
         )
-
     return payload
 
 

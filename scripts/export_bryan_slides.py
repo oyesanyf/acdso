@@ -12,10 +12,11 @@ from __future__ import annotations
 import argparse
 import base64
 import html
+import importlib
 import json
 import re
 from pathlib import Path
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_RUN_DIR = REPO_ROOT / "reports" / "runs" / "minerva_multiplicity_2026-12-27"
@@ -175,7 +176,7 @@ def _phase1_slides_spec(run_dir: Path) -> List[Tuple[str, List[str], Optional[Pa
     ]
 
 
-def _resolve_phase2_figure(run_dir: Path, p2: dict, key_substr: str, default_name: str) -> Optional[Path]:
+def _resolve_phase2_figure(run_dir: Path, p2: Mapping[str, Any], key_substr: str, default_name: str) -> Optional[Path]:
     figs: Dict[str, str] = p2.get("figures") or {}
     for k, v in figs.items():
         if key_substr in k.lower() or key_substr in str(v).lower():
@@ -206,7 +207,7 @@ def _fmt_num(val: object, spec: str = ".3g") -> str:
         return str(val)
 
 
-def _phase2_slides_spec(run_dir: Path, p2: dict) -> List[Tuple[str, List[str], Optional[Path]]]:
+def _phase2_slides_spec(run_dir: Path, p2: Mapping[str, Any]) -> List[Tuple[str, List[str], Optional[Path]]]:
     pot = p2.get("pot") or {}
     g0 = p2.get("gate0") or {}
     g1 = p2.get("gate1") or {}
@@ -334,7 +335,7 @@ def _phase2_slides_spec(run_dir: Path, p2: dict) -> List[Tuple[str, List[str], O
     ]
 
 
-def write_phase2_slides_files(run_dir: Path, p2: dict) -> Tuple[Path, Path]:
+def write_phase2_slides_files(run_dir: Path, p2: Mapping[str, Any]) -> Tuple[Path, Path]:
     slides_spec = _phase2_slides_spec(run_dir, p2)
 
     md_lines = [
@@ -456,7 +457,7 @@ def write_phase2_slides_files(run_dir: Path, p2: dict) -> Tuple[Path, Path]:
     return md_path, html_path
 
 
-def _resolve_final_figure(run_dir: Path, fin: dict, key_substr: str, default_name: str) -> Optional[Path]:
+def _resolve_final_figure(run_dir: Path, fin: Mapping[str, Any], key_substr: str, default_name: str) -> Optional[Path]:
     figs: Dict[str, str] = fin.get("figures") or {}
     for k, v in figs.items():
         if key_substr in k.lower() or key_substr in str(v).lower():
@@ -478,7 +479,7 @@ def _resolve_final_figure(run_dir: Path, fin: dict, key_substr: str, default_nam
     return docs_fallback if docs_fallback.is_file() else None
 
 
-def _final_slides_spec(run_dir: Path, fin: dict) -> List[Tuple[str, List[str], Optional[Path]]]:
+def _final_slides_spec(run_dir: Path, fin: Mapping[str, Any]) -> List[Tuple[str, List[str], Optional[Path]]]:
     prov = fin.get("sample_provenance") or {}
     pot = fin.get("pot") or {}
     frz = fin.get("frozen_selection_thresholds") or {}
@@ -502,11 +503,32 @@ def _final_slides_spec(run_dir: Path, fin: dict) -> List[Tuple[str, List[str], O
     nt = fin.get("nuclear_targets") or {}
     mat_agg = nt.get("material_aggregates_and_double_ratios") or {}
     bleed_trk = (((nt.get("bleed_through_diagnostics") or {}).get("per_region") or {}).get("Tracker_CH") or {})
+    partb = fin.get("part_b_gap_closures") or {}
+    g0_ov = fin.get("gate0_collaboration_overlap") or {}
+    cpp_par = fin.get("cpp_root6_parity") or {}
+
+    pl_cov = partb.get("playlist_coverage_and_water") or {}
+    pl_loc = pl_cov.get("local_coverage") or {}
+    pl_tot = pl_cov.get("playlist_totals") or {}
+    pl_wtr = pl_cov.get("water_playlist_assessment") or {}
+    ext_gen = partb.get("external_generator_suite") or {}
+    ext_mat = ext_gen.get("public_matrix_evaluation") or {}
+    mic_hw = partb.get("michel_and_highw_sideband") or {}
+    mic_st = mic_hw.get("michel_study") or {}
+    hw_sb = mic_hw.get("high_w_sideband") or {}
+    hw_proj = hw_sb.get("signal_region_projection") or {}
+    tp_ctrl = partb.get("two_proton_merging_control") or {}
+    tp_pair = tp_ctrl.get("two_proton_pair_control") or {}
+    tp_psc = tp_ctrl.get("phase_space_coverage") or {}
+    tgt_prep = partb.get("passive_nuclear_target_xsec_prep") or {}
+    tgt_flux = tgt_prep.get("per_target_flux_reweighting") or {}
+    tgt_mat = tgt_prep.get("flux_reweighted_material_summary") or {}
+    tgt_mig = tgt_prep.get("vertex_migration_unfolding_prep") or {}
 
     def _pick(substr: str, default_name: str) -> Optional[Path]:
         return _resolve_final_figure(run_dir, fin, substr, default_name)
 
-    def _ch_status(ch: dict, name: str) -> str:
+    def _ch_status(ch: Mapping[str, Any], name: str) -> str:
         g2v = ch.get("gate2_verdict") or {}
         g2_det = g2v.get("details") or {}
         stab = g2_det.get("stability_diagnostics") or {}
@@ -530,7 +552,7 @@ def _final_slides_spec(run_dir: Path, fin: dict) -> List[Tuple[str, List[str], O
             f"Published folded (D-B) + public GEANT4 response + full cov (forward-folded GENIE 2.12 abs chi2/dof={_fmt_num(abs_r, '.2f')}, shape={_fmt_num(shp_r, '.2f')})"
         )
 
-    def _cov_line(ch: dict, label: str) -> str:
+    def _cov_line(ch: Mapping[str, Any], label: str) -> str:
         csum = (
             ((ch.get("unblinded_result") or {}).get("covariance_summary") or {}).get("source_summary") or {}
             if ch.get("is_unblinded")
@@ -573,19 +595,32 @@ def _final_slides_spec(run_dir: Path, fin: dict) -> List[Tuple[str, List[str], O
             [
                 f"Real Fermilab Open Data sample: {prov.get('n_data_subruns')} DATA subruns ({prov.get('data_tracker_ch_selected'):,} selected CH events, POT={_fmt_num(pot.get('data_POT_Used'), '.3e')}) and {prov.get('n_mc_subruns')} full MC subruns ({prov.get('mc_reco_entries'):,} reco / {prov.get('mc_truth_entries'):,} Truth, POT={_fmt_num(pot.get('mc_POT_Used'), '.3e')})",
                 f"Verified MC provenance: GENIE 2.12.6 base (mc_cvweight_totalXsec=1.0, MnvTune v1 absent) with {prov.get('n_ppfx_flux_universes')} real PPFX flux universes, {len(prov.get('genie_xsec_knobs_active') or [])} GENIE XSec knobs, {len(prov.get('genie_fsi_knobs_active') or [])} GENIE FSI knobs, and real Birks/Bethe-Bloch/MEU/Mass proton shifts",
-                f"Gates 0 & 1: Gate 0 {'PASS' if g0.get('passed') else 'FAIL'} | Gate 1 Inclusive d(sigma)/dp_T {'PASS' if g1v.get('passed') else 'FAIL'} (abs chi2/dof={_fmt_num(g1_abs_r, '.3f')}, shape chi2/dof={_fmt_num(g1_shp_r, '.3f')})",
+                f"Gates 0 & 1: Technical Gate 0 {'PASS' if g0.get('passed') else 'FAIL'} (Collaboration Overlap: {g0_ov.get('status', 'PENDING_HUMAN_CONFIRMATION')}) | Gate 1 Inclusive d(sigma)/dp_T {'PASS' if g1v.get('passed') else 'FAIL'} (abs chi2/dof={_fmt_num(g1_abs_r, '.3f')}, shape chi2/dof={_fmt_num(g1_shp_r, '.3f')})",
                 _ch_status(c_np, "N_p"),
                 _ch_status(c_nch, "N_ch"),
-                "GitHub Repository: https://github.com/oyesanyf/acdso | Final Report: https://github.com/oyesanyf/acdso/blob/main/docs/minerva_final/README.md",
+                (
+                    f"C++17 ROOT6 Docker Parity (HAVE_PLOTUTILS=0, zero PyROOT): all_passed={cpp_par.get('all_passed')} "
+                    f"(Data & MC max_abs_diff={((cpp_par.get('data_parity') or {}).get('max_abs_diff', 0))}) | "
+                    "GitHub: https://github.com/oyesanyf/acdso"
+                    if cpp_par.get("present")
+                    else "GitHub Repository: https://github.com/oyesanyf/acdso | Final Report: https://github.com/oyesanyf/acdso/blob/main/docs/minerva_final/README.md"
+                ),
             ],
             None,
         ),
         (
-            "Plain-Language Analysis Goal & Observables",
+            "Plain-Language Analysis Goal, Playlist Coverage & Water-Target Check",
             [
                 "Active CH tracker multiplicity: count protons (N_p) and charged hadrons (N_ch) exiting ~6 GeV nu_mu CC interactions in the downstream active scintillator tracker (5980 <= z <= 8422 mm, apothem <= 850 mm) binned jointly against muon transverse momentum p_T",
                 "Physics sensitivity: probes nuclear final-state interactions (FSI), 2p2h multi-nucleon knockouts, higher-resonance decays, and hadronization with an exact multiplicity-to-inclusive bookkeeping check (summing all N slices recovers inclusive d(sigma)/dp_T)",
-                "Higher-resonance bridge (1.4 <= W_exp < 1.8 GeV): extends directly above published ME NukeCC1pip (W < 1.4 GeV, Delta(1232)) into the P11(1440)/D13(1520)/S11(1535) and non-resonant pion transition region",
+                (
+                    f"Playlist 1A Open Data coverage: {pl_loc.get('data_files_on_disk', prov.get('n_data_subruns'))}/{pl_tot.get('total_data_uris', 253)} DATA subruns and "
+                    f"{pl_loc.get('mc_files_on_disk', prov.get('n_mc_subruns'))}/{pl_tot.get('total_mc_uris', 41)} MC subruns on disk; "
+                    f"XRootD ME water check: Playlist 1A-1G confirmed empty-water (0 true H2O events), while water-filled "
+                    f"{','.join(pl_wtr.get('water_filled_playlists_verified') or ['1L-1P'])} (1C-1P target studies) require separate playlist download"
+                    if pl_cov
+                    else "Higher-resonance bridge (1.4 <= W_exp < 1.8 GeV): extends directly above published ME NukeCC1pip (W < 1.4 GeV, Delta(1232)) into the P11(1440)/D13(1520)/S11(1535) and non-resonant pion transition region"
+                ),
                 "Passive nuclear targets (Targets 1-5: C, Fe, Pb): separated in the same event loop (>160 mm upstream of the CH tracker) using 25 mm transverse seam buffers and MC-calibrated upstream/downstream CH plastic sideband subtraction",
             ],
             None,
@@ -622,11 +657,18 @@ def _final_slides_spec(run_dir: Path, fin: dict) -> List[Tuple[str, List[str], O
             _pick("fig3", "fig3_gate1_inclusive_xsec_and_wexp.png"),
         ),
         (
-            "Pre-Unblinding MC Calibration: 2D (T, theta) Efficiency Maps, Proton PID Cut & 2-Proton Merging",
+            "Pre-Unblinding MC Calibration: 2D (T, theta) Efficiency Maps, PID Cut & 2-Proton Merging Control Sample",
             [
                 f"Frozen Pass-1 pre-unblinding selection thresholds (70-110 deg polar blind zone excluded): T_p >= {_fmt_num(frz.get('proton_ke_min_mev'), '.1f')} MeV, T_pi >= {_fmt_num(frz.get('pion_ke_min_mev'), '.1f')} MeV, frozen calibration cut MasterAnaDev_proton_score1 >= {_fmt_num(frz.get('proton_score_cut'), '.2f')} held fixed throughout production",
                 f"Full-10-subrun post-freeze PID diagnostic optimum sits at {_fmt_num(pid_opt.get('optimal_threshold'), '.2f')} (eff={_fmt_num(pid_opt.get('optimal_efficiency'), '.3f')}, purity={_fmt_num(pid_opt.get('optimal_purity'), '.3f')}, eff x purity={_fmt_num(pid_opt.get('optimal_eff_times_purity'), '.3f')}) on a flat plateau across 0.15-0.25 (both vertical markers shown below)",
                 f"Two-proton vertex merging across {m2p.get('n_true_two_proton_events', 0.0):,.0f} true 2p events: merged-to-1 = {100.0 * float(m2p.get('merged_to_1_fraction') or 0.0):.1f}%, resolved-to-2 = {100.0 * float(m2p.get('resolved_to_2_fraction') or 0.0):.1f}% vs. opening angle",
+                (
+                    f"Data/MC 2-proton QE-like control sample (0 Michel, W_exp < 1.4 GeV): {sum(float(v) for v in (tp_pair.get('data_counts') or [])):,.0f} Data vs. {sum(float(v) for v in (tp_pair.get('mc_counts_pot_scaled') or [])):,.0f} MC pairs; "
+                    f"small-angle (<30 deg) share Data={100.0 * float(tp_pair.get('small_angle_lt30_fraction_data') or 0.0):.1f}% vs. MC={100.0 * float(tp_pair.get('small_angle_lt30_fraction_mc') or 0.0):.1f}% "
+                    f"(blind 70-110 deg true protons={100.0 * float(tp_psc.get('mc_true_protons_blind_zone_fraction') or 0.0):.1f}%); full GEANT4 hadron reinteraction weights & internal MAT efficiency tables remain collaboration-gated"
+                    if tp_ctrl
+                    else "Full GEANT4 hadron reinteraction weights & internal MAT tracking/efficiency tables remain collaboration-gated"
+                ),
             ],
             _pick("fig4", "fig4_efficiency_maps_pid_and_2p_merging.png"),
         ),
@@ -641,12 +683,17 @@ def _final_slides_spec(run_dir: Path, fin: dict) -> List[Tuple[str, List[str], O
             _pick("fig5", "fig5_geant4_response_and_gate2_closure.png"),
         ),
         (
-            "Multiplicity Results (N_p & N_ch) & Generator Model Comparisons",
+            "Multiplicity Results (N_p & N_ch), External Generator Suite & Honest Model Flags",
             [
                 _ch_status(c_np, "N_p"),
                 _ch_status(c_nch, "N_ch"),
                 "Every model comparison evaluates correlated absolute AND Peelle-free shape-only chi^2 across GENIE 2.12 base plus real active single-knob (MaRES, FrAbs_N, MFP_N, Rvn1pi, MaCCQE), 2p2h-enhanced, softened-FSI, and combined reweighted variants",
-                "Fail-closed governance enforced mechanically: channels passing Gate 2 publish unblinded differential cross sections + public A_C; channels failing even 18-cell Gate 2 stay strictly blinded on unfolding and publish background-subtracted folded (D - B) + public GEANT4 response + full covariance",
+                (
+                    f"External NUISANCE/matrix audit (response_applied={ext_mat.get('response_matrix_applied')}, A_C_applied={ext_mat.get('smearing_matrix_ac_applied')}): "
+                    "published 1D/other NUISANCE tables cannot use (N, p_T) R/A_C directly; MnvTune v1 is absent in Open Data tuples and GENIE 3 / NuWro / GiBUU / NEUT event tuples are unavailable locally (containerized NUISANCE bridge handled on sibling branch feat/root6-mat-nuisance-docker)"
+                    if ext_gen
+                    else "Fail-closed governance enforced mechanically: channels passing Gate 2 publish unblinded differential cross sections + public A_C; channels failing even 18-cell Gate 2 stay strictly blinded on unfolding and publish background-subtracted folded (D - B) + public GEANT4 response + full covariance"
+                ),
             ],
             _pick("fig6", "fig6_multiplicity_results_and_systematics.png"),
         ),
@@ -662,39 +709,61 @@ def _final_slides_spec(run_dir: Path, fin: dict) -> List[Tuple[str, List[str], O
             None,
         ),
         (
-            "Higher-Resonance Window (1.4 <= W_exp < 1.8 GeV) & Non-Resonant Sensitivities",
+            "Higher-Resonance Window (1.4 <= W_exp < 1.8 GeV), Michel Pion Mis-ID & Sideband Constraint",
             [
                 f"High-statistics sample above published NukeCC1pip (W < 1.4 GeV): {hr_reg.get('data_events', 0.0):,.0f} Data events ({100.0 * float(hr_reg.get('data_share') or 0.0):.1f}% of selected CH tracker events) vs. {hr_reg.get('mc_pot_scaled_events', 0.0):,.0f} POT-scaled GENIE 2.12 MC (Data/MC = {_fmt_num(hr_reg.get('data_over_mc'), '.3f')})",
                 f"GENIE 2.12 channel composition in 1.4 <= W_exp < 1.8 GeV: RES={100.0 * float((hr_comp.get('RES') or {}).get('fraction') or 0.0):.1f}%, DIS={100.0 * float((hr_comp.get('DIS') or {}).get('fraction') or 0.0):.1f}%, QE={100.0 * float((hr_comp.get('QE') or {}).get('fraction') or 0.0):.1f}%, 2p2h={100.0 * float((hr_comp.get('2p2h') or {}).get('fraction') or 0.0):.1f}%",
-                "Real +/-1 sigma GENIE sensitivities (MaRES, MvRES, NormCCRES, Rvn1pi, Rvp1pi, FrAbs_pi, MFP_pi; with NormDISCC noted identically 1.0 in GENIE 2.12.6 Open Data) and reco-space folded N_p / N_ch multiplicity cross-checks quantified inside the 1.4-1.8 GeV window",
+                (
+                    f"Data-driven improved_nmichel & high-W sideband: Data/MC Michel-tag ratio = {_fmt_num(mic_st.get('data_over_mc_michel_ratio'), '.3f')} +/- {_fmt_num(mic_st.get('data_over_mc_michel_ratio_err'), '.3f')} "
+                    f"(0-Michel residual pion contamination = {100.0 * float(mic_st.get('data_constrained_0michel_pion_contamination') or 0.0):.1f}%); "
+                    f"1.4 <= W_exp < 1.8 GeV scale factor alpha_high_W = {_fmt_num(hw_sb.get('alpha_high_W'), '.4f')} +/- {_fmt_num(hw_sb.get('alpha_high_W_total_err'), '.4f')} "
+                    f"(projects W_exp < 1.4 GeV Data/MC from {_fmt_num(hw_proj.get('data_over_mc_unconstrained'), '.3f')} to {_fmt_num(hw_proj.get('data_over_mc_constrained'), '.3f')})"
+                    if mic_hw
+                    else "Real +/-1 sigma GENIE sensitivities (MaRES, MvRES, NormCCRES, Rvn1pi, Rvp1pi, FrAbs_pi, MFP_pi; with NormDISCC noted identically 1.0 in GENIE 2.12.6 Open Data) and reco-space folded N_p / N_ch multiplicity cross-checks quantified inside the 1.4-1.8 GeV window"
+                ),
             ],
             _pick("fig7", "fig7_higher_resonance_w14_18_analysis.png"),
         ),
         (
-            "Passive Nuclear Targets (Targets 1-5: C, Fe, Pb, Empty WaterTarget) & Published Baselines",
+            "Passive Nuclear Targets (Targets 1-5: C, Fe, Pb, Empty WaterTarget) & T_A / Flux Prep",
             [
-                f"Shared event loop (targets.py + C++ ROOT6 harvester): active Tracker_CH purity = {_fmt_num(bleed_trk.get('region_purity'), '.3f')}; Playlist 1A WaterTarget empty-water config verified (purity = {_fmt_num(nt.get('water_target_purity'), '.3f')}, trace tank-wall O_Z8 = {100.0 * float(nt.get('water_target_o8_fraction') or 0.0):.2f}%)",
+                f"Shared event loop (targets.py + C++ ROOT6 harvester): active Tracker_CH purity = {_fmt_num(bleed_trk.get('region_purity'), '.3f')}; Playlist 1A WaterTarget empty-water config verified (0 true H2O events; purity = {_fmt_num(nt.get('water_target_purity'), '.3f')}, trace O_Z8 = {100.0 * float(nt.get('water_target_o8_fraction') or 0.0):.2f}%)",
                 _mat_line("C"),
                 _mat_line("Fe"),
                 _mat_line("Pb"),
-                "CH-sideband-subtracted (A/CH)_Data / (A/CH)_MC double ratios vs. p_T and W_exp are presented alongside compiled published MINERvA baselines (CCinc, CCDIS, CC0pi, NukeCC0pi_2D, NukeCC1pip, CCcoh)",
+                (
+                    f"Targets 1-5 cross-section prep: nominal T_A computed (850 mm apothem, 25 mm seams), per-target flux ratios Phi_C/Phi_CH={_fmt_num((tgt_flux.get('C') or {}).get('ratio_to_ch_integrated'), '.4f')}, "
+                    f"Phi_Fe/Phi_CH={_fmt_num((tgt_flux.get('Fe') or {}).get('ratio_to_ch_integrated'), '.4f')}, Phi_Pb/Phi_CH={_fmt_num((tgt_flux.get('Pb') or {}).get('ratio_to_ch_integrated'), '.4f')}, "
+                    f"passive vertex-migration kappa={_fmt_num(tgt_mig.get('condition_number_passive_submatrix'), '.2f')} "
+                    f"(preliminary nucleon/flux-norm ratios C={_fmt_num((tgt_mat.get('C') or {}).get('prelim_flux_nucleon_norm_sigma_A_over_CH_uncorrected_eff'), '.3f')}, "
+                    f"Fe={_fmt_num((tgt_mat.get('Fe') or {}).get('prelim_flux_nucleon_norm_sigma_A_over_CH_uncorrected_eff'), '.3f')}, "
+                    f"Pb={_fmt_num((tgt_mat.get('Pb') or {}).get('prelim_flux_nucleon_norm_sigma_A_over_CH_uncorrected_eff'), '.3f')}; internal survey & target efficiency files remain collaboration-gated)"
+                    if tgt_prep
+                    else "CH-sideband-subtracted (A/CH)_Data / (A/CH)_MC double ratios vs. p_T and W_exp are presented alongside compiled published MINERvA baselines (CCinc, CCDIS, CC0pi, NukeCC0pi_2D, NukeCC1pip, CCcoh)"
+                ),
             ],
             _pick("fig8", "fig8_nuclear_targets_and_published_baselines.png"),
         ),
         (
-            "Native C++17 ROOT6/MAT Architecture (Zero PyROOT), Reproducibility & Artifact Manifest",
+            "Native C++17 ROOT6 Docker Parity, Collaboration Checklist & Artifact Links",
             [
-                "Native C++17 ROOT6 harvester (zero PyROOT): https://github.com/oyesanyf/acdso/tree/main/cpp/root6_minerva_harvester — mirrors 3.37 deg NuMI beam tilt, Targets 1-5 seam buffers & sidebands, dedicated MasterAnaDev proton/secondary-proton + Birks bias branches, and optional MAT PlotUtils::MnvH1D/2D linking",
+                (
+                    f"Live Linux ROOT6 Docker parity (rootproject/root:6.32.04-ubuntu24.04, C++17, zero PyROOT, HAVE_PLOTUTILS=0): "
+                    f"all_passed={cpp_par.get('all_passed')}, Data & MC max_abs_diff={((cpp_par.get('data_parity') or {}).get('max_abs_diff', 0))} across all 6 physics sections; "
+                    "full -DHAVE_PLOTUTILS=1 MAT/MAT-MINERvA & NUISANCE Docker integration lives on sibling branch feat/root6-mat-nuisance-docker"
+                    if cpp_par.get("present")
+                    else "Native C++17 ROOT6 harvester (zero PyROOT): https://github.com/oyesanyf/acdso/tree/main/cpp/root6_minerva_harvester — mirrors 3.37 deg NuMI beam tilt, Targets 1-5 seam buffers & sidebands, dedicated MasterAnaDev proton/secondary-proton + Birks bias branches, and optional MAT PlotUtils::MnvH1D/2D linking"
+                ),
+                f"Explicit Collaboration-Gated Checklist: (1) Gate 0 human topic overlap confirmation with Bryan Ramson / MINERvA spokespersons ({g0_ov.get('status', 'PENDING_HUMAN_CONFIRMATION')}), (2) Water-filled Playlists 1C-1P / 1L-1P download, (3) Internal MnvTune v1 weights & external GENIE 3 / NuWro / GiBUU / NEUT tuples, (4) Internal GEANT4 hadron reinteraction systematics & Targets 1-5 as-built survey / efficiency tables",
                 "Public GitHub Repository: https://github.com/oyesanyf/acdso | Final Report: https://github.com/oyesanyf/acdso/blob/main/docs/minerva_final/README.md",
-                "Strict JSON Evidence: https://github.com/oyesanyf/acdso/blob/main/docs/minerva_final/minerva_final_results.json | Run Folder & 12-Slide Deck: https://github.com/oyesanyf/acdso/tree/main/reports/runs/minerva_final_2026-12-28",
-                "All numeric arrays exported in open formats (real GEANT4 24x24 & 18x18 response matrices, full multi-universe & shape-only covariances, public A_C where unblinded, SHA-256 pull manifests) and standalone email-ready HTML deck embeds all 8 publication figures directly as base64 PNGs",
+                "Strict JSON Evidence: https://github.com/oyesanyf/acdso/blob/main/docs/minerva_final/minerva_final_results.json | C++17 Harvester: https://github.com/oyesanyf/acdso/tree/main/cpp/root6_minerva_harvester | Run Folder & 12-Slide Deck: https://github.com/oyesanyf/acdso/tree/main/reports/runs/minerva_final_2026-12-28",
             ],
             None,
         ),
     ]
 
 
-def write_final_slides_files(run_dir: Path, fin: dict) -> Tuple[Path, Path]:
+def write_final_slides_files(run_dir: Path, fin: Mapping[str, Any]) -> Tuple[Path, Path]:
     slides_spec = _final_slides_spec(run_dir, fin)
     md_lines = [
         "# MINERvA Playlist 1A Final Analysis: Multiplicity, Higher Resonances & Nuclear Targets",
@@ -815,11 +884,15 @@ def write_final_slides_files(run_dir: Path, fin: dict) -> Tuple[Path, Path]:
     return md_path, html_path
 
 
-def try_build_pptx(run_dir: Path = DEFAULT_RUN_DIR) -> Path | None:
+def try_build_pptx(run_dir: Path = DEFAULT_RUN_DIR) -> Optional[Path]:
     try:
-        from pptx import Presentation  # type: ignore[import-not-found]
-        from pptx.dml.color import RGBColor  # type: ignore[import-not-found]
-        from pptx.util import Inches, Pt  # type: ignore[import-not-found]
+        pptx_mod: Any = importlib.import_module("pptx")
+        dml_color: Any = importlib.import_module("pptx.dml.color")
+        pptx_util: Any = importlib.import_module("pptx.util")
+        Presentation = pptx_mod.Presentation
+        RGBColor = dml_color.RGBColor
+        Inches = pptx_util.Inches
+        Pt = pptx_util.Pt
     except ImportError:
         print("[INFO] python-pptx not installed; skipping .pptx export (HTML + Print-to-PDF deck is ready).")
         return None

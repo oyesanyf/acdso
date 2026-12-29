@@ -400,6 +400,8 @@ class DataFrameContract:
         col_contracts: List[ColumnContract] = []
         for col_name in df.columns:
             s = df[col_name]
+            if isinstance(s, pd.DataFrame):
+                s = s.iloc[:, 0]
             inferred_dtype = infer_series_contract_dtype(s)
             has_na = bool(s.isna().any())
 

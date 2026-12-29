@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, Dict, List, Literal, Optional, Sequence, Tuple
+from typing import TYPE_CHECKING, Any, Dict, List, Literal, Optional, Sequence, Tuple, cast
 
 import numpy as np
 import pandas as pd
@@ -204,7 +204,7 @@ class ValidatedTabularFrame:
         missing = [c for c in req_cols if c not in self._df.columns]
         if missing:
             raise KeyError(f"Requested columns not present in ValidatedTabularFrame: {missing}")
-        sub_df = self._df[req_cols].copy(deep=True)
+        sub_df = cast(pd.DataFrame, self._df[req_cols].copy(deep=True))
         keep_set = set(req_cols)
         sub_contract = DataFrameContract(
             columns=[c for c in self.contract.columns if c.name in keep_set],
@@ -226,9 +226,10 @@ class ValidatedTabularFrame:
         """Project selected numeric/bool/datetime columns into a finite float64 2D matrix."""
         if feature_columns is None:
             selected = [
-                str(c)
-                for c in self._df.columns
-                if infer_series_contract_dtype(self._df[c]) in ("int", "float", "bool", "datetime")
+                str(self._df.columns[idx])
+                for idx in range(self._df.shape[1])
+                if infer_series_contract_dtype(self._df.iloc[:, idx])
+                in ("int", "float", "bool", "datetime")
             ]
         else:
             selected = [str(c) for c in feature_columns]
@@ -244,11 +245,17 @@ class ValidatedTabularFrame:
         if n_rows == 0:
             return np.empty((0, len(selected)), dtype=np.float64), selected
 
+        def _col_series(col_name: str) -> pd.Series:
+            s_raw = self._df[col_name]
+            if isinstance(s_raw, pd.DataFrame):
+                return s_raw.iloc[:, 0]
+            return s_raw
+
         rs = get_rust_core() if use_rust else None
         if rs is not None:
             proj_fn: Any = getattr(rs, "execute_typed_numeric_projection", None)
             if callable(proj_fn):
-                packed = [_pack_series_for_rust(c, self._df[c]) for c in selected]
+                packed = [_pack_series_for_rust(c, _col_series(c)) for c in selected]
                 proj_res: Any = proj_fn(packed, selected)
                 flat_f64, out_rows, out_cols, out_names = proj_res
                 mat = np.asarray(flat_f64, dtype=np.float64).reshape(int(out_rows), int(out_cols))
@@ -257,7 +264,7 @@ class ValidatedTabularFrame:
         # Pure-Python / NumPy fallback matching Rust semantics strictly
         cols_arr: List[np.ndarray[Any, Any]] = []
         for col in selected:
-            s = self._df[col]
+            s = _col_series(col)
             inferred = infer_series_contract_dtype(s)
             if inferred in ("string", "categorical", "any") and not (
                 pd.api.types.is_numeric_dtype(s.dtype)
@@ -265,7 +272,7 @@ class ValidatedTabularFrame:
                 or pd.api.types.is_datetime64_any_dtype(s.dtype)
             ):
                 raise ValueError(f"Cannot project non-numeric utf8 column {col!r} to float64.")
-            if s.isna().any():
+            if bool(s.isna().any()):
                 raise ValueError(f"Column {col!r} contains null values during numeric projection.")
             if pd.api.types.is_datetime64_any_dtype(s.dtype):
                 if getattr(s.dtype, "tz", None) is not None:
@@ -316,8 +323,8 @@ class TypedPipelineGate:
             arr = arr.reshape(-1, 1)
         decl_cols = contract.column_names()
         if arr.ndim == 2 and len(decl_cols) == arr.shape[1]:
-            return pd.DataFrame(arr, columns=decl_cols)
-        return pd.DataFrame(arr, columns=[f"col_{i}" for i in range(arr.shape[1])])
+            return pd.DataFrame(arr, columns=pd.Index(decl_cols))
+        return pd.DataFrame(arr, columns=pd.Index([f"col_{i}" for i in range(arr.shape[1])]))
 
     def _validate_target(self, y: Any) -> None:
         if y is None or self.target_contract is None:
@@ -340,7 +347,7 @@ class TypedPipelineGate:
             y_arr = np.asarray(y)
             if y_arr.ndim == 1:
                 y_arr = y_arr.reshape(-1, 1)
-            df_y = pd.DataFrame(y_arr, columns=t_cols[: y_arr.shape[1]])
+            df_y = pd.DataFrame(y_arr, columns=pd.Index(t_cols[: y_arr.shape[1]]))
         validate_dataframe_contract(
             df_y, self.target_contract, raise_on_error=True, use_rust=self.use_rust
         )

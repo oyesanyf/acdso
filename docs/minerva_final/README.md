@@ -294,7 +294,7 @@ Published ME MINERvA `NukeCC1pip` (PRL 131, 011801) stops at `W_exp < 1.4 GeV` (
 ![Passive Nuclear Targets and Published Baselines](./figures/fig8_nuclear_targets_and_published_baselines.png)
 
 - **Active CH Tracker Purity:** `0.975` (`ch_bleed_through = 0.000`).
-- **Playlist 1A Water Target Verification:** `water_target_empty_in_mc = True` (`region_purity = 0.000`, trace `mc_targetZ == 8` = `14.5` events = `1.75%` of tank-region events from tank walls/epoxy).
+- **Playlist 1A Water Target Verification:** `water_target_empty_in_mc = True` (`true mc_targetZ == 8` events = `0.0`, `region_purity = 0.000`, trace `O_Z8` = `1.75%`).
 
 ### CH-Sideband-Subtracted Passive Target Yields (`Targets 1-5`)
 
@@ -325,11 +325,20 @@ Published ME MINERvA `NukeCC1pip` (PRL 131, 011801) stops at `W_exp < 1.4 GeV` (
 
 ---
 
-## 7. Native C++17 ROOT6 Harvester Parity & Reproducibility
+## 7. Native C++17 ROOT6 Harvester Parity (`HAVE_PLOTUTILS=0`) & Handoff
 
-- `cpp/root6_minerva_harvester/minerva_multiplicity_harvester.cpp` (zero PyROOT) is synchronized with the exact NuMI `3.37 deg` beam-tilt rotation (`kNumiBeamTiltRad = 0.05887` on both leptons and truth hadrons), `MasterAnaDev_recoil_E` / `MasterAnaDev_Q2_Inclusive` branch alias fallback chains, `Tracker_CH` + `Targets 1-5` fiducial boundaries (`25 mm` transverse seam buffer + MC-calibrated US/DS plastic sidebands), and frozen `T_p >= 150 MeV` / `MasterAnaDev_proton_score1 >= 0.23` primary + secondary proton thresholds (live-compiled and parity-verified in ROOT `6.32.04` against real Fermilab `run00010066`).
-- Full reproducible command:
+- `cpp/root6_minerva_harvester/minerva_multiplicity_harvester.cpp` (strictly native C++17, zero PyROOT) is synchronized with the exact NuMI `3.37 deg` beam-tilt rotation (`kNumiBeamTiltRad = 0.05887` on both leptons and truth hadrons), `MasterAnaDev_recoil_E` / `MasterAnaDev_Q2_Inclusive` branch alias fallback chains, `Tracker_CH` + `Targets 1-5` fiducial boundaries (`25 mm` transverse seam buffer + MC-calibrated US/DS plastic sidebands), dedicated `MasterAnaDev_proton_*` + `MasterAnaDev_sec_protons_*` + Birks bias branches, and frozen `T_p >= 150 MeV` / `MasterAnaDev_proton_score1 >= 0.23` primary + secondary proton thresholds (live-compiled and parity-verified in ROOT `6.32.04` against real Fermilab `run00010066`).
+- **Live Linux Docker Build & Parity Verdict (`rootproject/root:6.32.04-ubuntu24.04`):** `all_passed = True`, `ROOT = 6.32.04`, `C++ = C++17`, `HAVE_PLOTUTILS = 0`, `zero_pyroot_verified = True`.
+
+| Parity Sample | Events Processed | Selected CH Events | `max_abs_diff` | Meta POT Passed | Governance Passed | All Sections Passed |
+|---|---:|---:|---:|---|---|---|
+| DATA (`MasterAnaDev_data_AnaTuple_run00010066_Playlist.root`) | 6,304 | 843 | 0 | `True` | `True` | `True` |
+| MC (`MasterAnaDev_mc_AnaTuple_run00110040_Playlist.root`) | 100,000 (292,473 Truth) | 23,368 | 0 | `True` | `True` | `True` |
+
+- **Sibling Branch Handoff:** Standalone stock Linux rootproject/root C++17 parity compiled with HAVE_PLOTUTILS=0 (zero PyROOT, max_abs_diff=0). Full -DHAVE_PLOTUTILS=1 MAT/MAT-MINERvA MnvH1D/MnvH2D and NUISANCE Docker bridges live on sibling branch feat/root6-mat-nuisance-docker (docker/Dockerfile.minerva-mat, src/acdso/physics/root6_bridge.py, src/acdso/physics/nuisance_bridge.py).
+- Full reproducible commands:
   ```powershell
+  python scripts/verify_root6_harvester_docker.py
   python scripts/run_minerva_final_analysis.py
   ```
 
@@ -346,3 +355,83 @@ This verified Playlist 1A package establishes an end-to-end, zero-mock pilot acr
 5. **Absolute Passive Nuclear-Target Cross Sections (`C`, `H2O`, `Fe`, `Pb`):** Convert CH-sideband-subtracted target yields to absolute `d sigma / dp_T` and `(A/CH)` cross-section ratios using exact per-target nucleon counts (`T_A`) and target-specific NuMI flux reweighting (PRL 130, 161801).
 6. **Full Multi-Subrun MAT/PlotUtils `MnvH1D/2D` Container Parity:** Extend the verified standalone ROOT `6.32.04` C++17 harvester check to full multi-subrun `PlotUtils::MnvH1D/2D` MAT universe band parity across all MC & DATA `TTree` inputs.
 7. **Collaboration Gate 0 Topic-Overlap Clearance:** Complete formal MINERvA analysis-group Gate 0 overlap review before full-exposure unblinding.
+
+---
+
+## 9. Complementary Part B Gap Closures & Collaboration-Gated Checklist
+
+### 9.1 Gate 0 Human Collaboration Overlap Flag (`PENDING_HUMAN_CONFIRMATION`)
+
+- **Human Action Required:** `True` | **Technical Readiness Verified:** `True`
+- **Contacts:** Bryan Ramson (Fermilab / MINERvA), MINERvA Spokespersons & Analysis Coordinators
+- **Rationale:** All technical Gate 0 ROOT branch audits, dimensional contracts, and OpenData streaming checks pass on real Playlist 1A files. Formal physics-topic clearance and non-overlap confirmation within the MINERvA collaboration remain a human action item.
+
+### 9.2 Playlist 1A Coverage & XRootD Water-Filled ME Playlist Check (1C-1P / 1L-1P)
+
+- **Local Coverage vs. Full Playlist 1A:** `36` / `253` DATA `.root` files (14.2%, manifest pulled=`33`, empty=`2`, `POT=1.3830e+19`); `11` / `41` MC `.root` files (26.8%, `POT=9.9769e+19`, full 41-MC estimate `~200.1 GB`).
+- **Water-Target ME Playlist Check:** `xrootd_reachable = True` (`transport = docker:acdso-xrootd-worker:latest`); `playlist_1a_water_filled = False`; checked `1A, 1B, 1C, 1D, 1E, 1F, 1G, 1L, 1M, 1N, 1O, 1P`; empty-water verified=`1A, 1B, 1C, 1D, 1E, 1F, 1G`; water-filled verified=`1L, 1M, 1N, 1O, 1P`.
+- **Note:** Empirically verified via Fermilab OpenData XRootD: Playlists 1A-1G have 0 mc_targetZ==8 events in [5170, 5420] mm, while Playlists 1L-1P contain genuine water-filled H2O interactions.
+
+### 9.3 External Generator Suite, NuMI Fluxes & Public `R`/`A_C` Compatibility
+
+- **NuMI Fluxes:** Constrained CH flux `6.2562e-08 cm^-2/POT` (mean `E_nu = 5.957 GeV`); constrained/unconstrained ratio = `0.9049`.
+- **Public `R`/`A_C` Application:** `response_matrix_applied = True`, `smearing_matrix_ac_applied = False`, active cells = `24`.
+
+| Generator / Tune | Available Locally | Provenance / Gap Note |
+|---|---|---|
+| `GENIE_2_12_6_base` | `True` | Fermilab OpenData Playlist 1A MC + truth_genie_wgt_* reweights |
+| `MnvTune_v1` | `False` | Playlist 1A OpenData MC carries mc_cvweight_totalXsec == 1.0 (no RPA/2p2h/non-res-pi CV tune weights). |
+| `GENIE_3` | `False` | Sibling branch feat/root6-mat-nuisance-docker (src/acdso/physics/nuisance_bridge.py + docker/Dockerfile.minerva-mat) |
+| `NuWro` | `False` | Sibling branch feat/root6-mat-nuisance-docker (src/acdso/physics/nuisance_bridge.py + docker/Dockerfile.minerva-mat) |
+| `GiBUU` | `False` | Sibling branch feat/root6-mat-nuisance-docker (src/acdso/physics/nuisance_bridge.py + docker/Dockerfile.minerva-mat) |
+| `NEUT` | `False` | Sibling branch feat/root6-mat-nuisance-docker (src/acdso/physics/nuisance_bridge.py + docker/Dockerfile.minerva-mat) |
+
+| NUISANCE Table / Observable | `R`/`A_C` Compatible | Reason |
+|---|---|---|
+| `NukeCC1pip/NukeCC1pip_CH_ptmu.txt` | `False` | 1D exclusive 1pi+ p_T_mu (8 bins up to 4.5 GeV/c, W_exp < 1.4 GeV) != 2D inclusive (N, p_T_mu) multiplicity (24/18 cells, p_T <= 2.5 GeV/c). |
+| `CCinc/CCinc_Fe56_CH_ratio_x_data.csv` | `False` | Published CCinc observable (1D inclusive CC Fe/CH ratio vs Bjorken-x) is not a 2D (N_p/N_ch, p_T_mu) multiplicity spectrum. |
+| `CCDIS/CCDIS_Fe56_CH_ratio_x_data.csv` | `False` | Published CCDIS observable (1D CCDIS Fe/CH ratio vs Bjorken-x) is not a 2D (N_p/N_ch, p_T_mu) multiplicity spectrum. |
+| `CC0pi/Q2_TgtRatio_Fe_data.txt` | `False` | Published CC0pi observable (1D CC0pi Fe/CH ratio vs Q^2_QE) is not a 2D (N_p/N_ch, p_T_mu) multiplicity spectrum. |
+| `CC1pip/ccpip_Tpi.csv` | `False` | Published CC1pip observable (1D LE CC1pi+ dsigma/dT_pi) is not a 2D (N_p/N_ch, p_T_mu) multiplicity spectrum. |
+| `CCcoh/Epi_nu_data.csv` | `False` | Published CCcoh observable (1D coherent pi+ dsigma/dE_pi) is not a 2D (N_p/N_ch, p_T_mu) multiplicity spectrum. |
+
+### 9.4 Data-Driven `improved_nmichel` Pion Mis-ID & `1.4 <= W_exp < 1.8 GeV` Sideband Constraint
+
+| Michel Category | Data Events (Frac) | MC POT-Scaled (Frac) | Data / MC |
+|---|---:|---:|---:|
+| `0 Michel` | 41,446 (74.78%) | 44,362.5 (75.16%) | 0.934 +/- 0.005 |
+| `1 Michel` | 9,296 (16.77%) | 9,840.7 (16.67%) | 0.945 +/- 0.010 |
+| `>=2 Michel` | 4,684 (8.45%) | 4,818.7 (8.16%) | 0.972 +/- 0.015 |
+
+- **Michel Tag Calibration:** `data_over_mc_michel_ratio = 1.016 +/- 0.008`; MC true-pion Michel efficiency = `0.320`, purity = `0.951`, 0-Michel data-constrained residual pion contamination = `67.95%`.
+- **Higher-W Sideband (`1.4 <= W_exp < 1.8 GeV`):** Data = `10,047`, MC (POT) = `12,365.9` -> **`alpha_high_W = 0.8125 +/- 0.0085 (stat) +/- 0.1360 (GENIE)`** (total err `0.1363`).
+- **Projection onto `W_exp < 1.4 GeV` Signal Region:** Data/MC unconstrained = `0.9762` -> sideband-constrained = `1.0868` (constrained RES+DIS bkg = `9,414.1 +/- 1,579.8`).
+
+### 9.5 Two-Proton Vertex-Merging Control Sample & Phase-Space Coverage
+
+- **2-Proton Control Region (`0 Michel, W_exp < 1.4 GeV, >=2 reco protons`):** Data pairs = `56` vs. MC (POT) = `56.0`; small-angle (`<30 deg`) share Data = `17.9%` vs. MC = `13.9%` (`small/wide double ratio = 1.351 +/- 0.703`).
+- **MC Truth Merging & Blind-Zone Check:** `21,957` true 2p events (merged-to-1 = `42.4%`, resolved-to-2 = `7.4%`); true protons in `70-110 deg` blind polar zone = `12.7%`.
+
+### 9.6 Passive Nuclear Targets (`Targets 1-5`): Nominal `T_A`, Target-Flux Reweighting & Migration Prep
+
+- **Passive Target Vertex-Migration Submatrix Condition Number:** `15.27`.
+
+| Material | `T_A` (Nominal Nucleons) | `Phi_A / Phi_CH` | Raw `(A/CH)_Data / (A/CH)_MC` | Prelim Flux/Nucleon-Norm `A/CH` (Uncorrected Eff) |
+|---|---:|---:|---:|---:|
+| **C** | `9.446e+28` | `1.0120` | `0.858 +/- 0.065` | `0.154 +/- 0.011` |
+| **Fe** | `6.471e+29` | `0.9735` | `0.949 +/- 0.020` | `0.356 +/- 0.007` |
+| **Pb** | `6.304e+29` | `0.9942` | `0.888 +/- 0.019` | `0.381 +/- 0.008` |
+
+### 9.7 Honest Collaboration-Gated & External-Input Checklist
+
+- **[COLLABORATION / EXTERNAL GATE]** Human confirmation with Bryan Ramson / MINERvA spokespersons that ME nu_mu CC hadron multiplicity (N_p, N_ch) does not overlap active internal PhD/collaboration analyses.
+- **[COLLABORATION / EXTERNAL GATE]** Playlist 1A local subset covers 36 DATA files on disk (33 non-empty + 2 empty in manifest, POT=1.3830e+19) out of 253 playlist URIs, and 11 MC files on disk (10 in manifest, POT=9.9769e+19) out of 41 playlist URIs (full 41-MC branch-filtered cache requires ~200.1 GB).
+- **[COLLABORATION / EXTERNAL GATE]** Playlist 1A is an empty-water target configuration (zero genuine H2O Z=8 target signal in 5170 <= vtx_z <= 5420 mm). Water-filled Medium-Energy FHC playlists on Fermilab OpenData are Playlists 1L-1P (whereas 1A-1G are water-empty).
+- **[COLLABORATION / EXTERNAL GATE]** MnvTune v1 central-value weights (RPA, low-q3 2p2h enhancement, non-resonant pion suppression) are absent in Fermilab OpenData Playlist 1A tuples.
+- **[COLLABORATION / EXTERNAL GATE]** External generator event tuples (GENIE 3, NuWro, GiBUU, NEUT) are not present locally; NUISANCE container execution is handled by sibling branch feat/root6-mat-nuisance-docker.
+- **[COLLABORATION / EXTERNAL GATE]** Published NUISANCE tables in C:\dataset\minerva\channels\ cover 1D/2D inclusive, CC0pi, CC1pi+, CCDIS, CCcoh, and TKI observables rather than (N_p/N_ch, p_T) multiplicity; public R/A_C cannot be applied across mismatched observables.
+- **[COLLABORATION / EXTERNAL GATE]** Full collaboration-level Michel timing/fiducial-cut systematic universes (MichelEfficiencyUniverse in MAT-MINERvA) require internal MParamFiles.
+- **[COLLABORATION / EXTERNAL GATE]** GEANT4 hadron reinteraction systematic weights (GeantHadronUniverse / MnvHadronReweight in MAT-MINERvA) are absent in OpenData tuples and require collaboration-internal reweighting.
+- **[COLLABORATION / EXTERNAL GATE]** Internal MAT tracking & vertex-merging efficiency correction tables (MParamFiles) are collaboration-gated; OpenData allows Data/MC control-sample validation only.
+- **[COLLABORATION / EXTERNAL GATE]** Exact as-built target mass/thickness/impurity survey tables (MINERvA TargetUtils / MParamFiles) are collaboration-internal; T_A above uses published nominal geometry (850 mm apothem, 25 mm seams).
+- **[COLLABORATION / EXTERNAL GATE]** Target-by-target efficiency/acceptance unfolding maps for Targets 1-5 and internal vertex-migration correction files are collaboration-gated; preliminary nucleon-normalized ratios are explicitly marked uncorrected for target efficiency.

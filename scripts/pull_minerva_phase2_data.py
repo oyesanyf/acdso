@@ -1280,8 +1280,22 @@ def audit_and_fetch_nuclear_tables(
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
     }
     manifest_path = channels_dir / DEFAULT_TABLES_MANIFEST_NAME
-    manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    _write_json_atomic(manifest_path, manifest)
     return manifest
+
+
+def _write_json_atomic(path: Path, payload: Mapping[str, Any]) -> Path:
+    """Write JSON atomically via ``<path>.part`` and ``os.replace`` so manifests are never corrupted."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    part_path = path.with_name(path.name + ".part")
+    try:
+        part_path.write_text(json.dumps(payload, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+        os.replace(part_path, path)
+    except Exception:
+        if part_path.exists():
+            part_path.unlink()
+        raise
+    return path
 
 
 def _is_meta_only_empty_subrun(root_path: Path) -> bool:
@@ -1346,6 +1360,7 @@ def pull_minerva_playlist_batch(
     manifest_name: Optional[str] = None,
     docker_image: str = DEFAULT_DOCKER_XROOTD_IMAGE,
     timeout_sec: int = 3600,
+    preserve_existing_manifest: bool = True,
 ) -> Dict[str, Any]:
     """Pull a multi-subrun batch of real MINERvA Playlist 1A MC or DATA subruns concurrently."""
     stype = str(sample_type).strip().lower()
@@ -1354,6 +1369,26 @@ def pull_minerva_playlist_batch(
     uris = parse_playlist_uris(playlist_path)[: max(1, int(max_files))]
     output_dir.mkdir(parents=True, exist_ok=True)
     backends = probe_available_backends()
+
+    m_name = manifest_name or (DEFAULT_MANIFEST_NAME if stype == "mc" else DEFAULT_DATA_MANIFEST_NAME)
+    manifest_path = output_dir / m_name
+    key_name = "mc_files" if stype == "mc" else "data_files"
+    existing_pulled_by_uri: Dict[str, Dict[str, Any]] = {}
+    existing_empty_by_uri: Dict[str, Dict[str, Any]] = {}
+    if preserve_existing_manifest and not force_refresh and manifest_path.is_file():
+        try:
+            old_m = json.loads(manifest_path.read_text(encoding="utf-8"))
+            for item in old_m.get(key_name, []) or []:
+                if isinstance(item, dict) and item.get("file_uri"):
+                    lp = Path(str(item.get("local_path", "")))
+                    if lp.is_file() and lp.stat().st_size > 0:
+                        existing_pulled_by_uri[str(item["file_uri"])] = dict(item)
+            for item in old_m.get("empty_subruns", []) or []:
+                if isinstance(item, dict) and item.get("file_uri"):
+                    existing_empty_by_uri[str(item["file_uri"])] = dict(item)
+        except Exception:
+            existing_pulled_by_uri = {}
+            existing_empty_by_uri = {}
 
     to_pull: List[Tuple[str, Path]] = []
     cached_uris: Dict[str, Path] = {}
@@ -1429,8 +1464,19 @@ def pull_minerva_playlist_batch(
         prov["sample_type"] = stype
         pulled_files.append(prov)
 
-    if not pulled_files:
+    if not pulled_files and not existing_pulled_by_uri:
         raise RuntimeError(f"Failed to pull any real {stype.upper()} subruns from {playlist_path}. Failures: {failed_files}")
+
+    if preserve_existing_manifest and not force_refresh:
+        pulled_by_uri: Dict[str, Dict[str, Any]] = dict(existing_pulled_by_uri)
+        for rec in pulled_files:
+            pulled_by_uri[str(rec["file_uri"])] = rec
+        pulled_files = list(pulled_by_uri.values())
+
+        empty_by_uri: Dict[str, Dict[str, Any]] = dict(existing_empty_by_uri)
+        for rec in empty_subruns:
+            empty_by_uri[str(rec["file_uri"])] = rec
+        empty_subruns = list(empty_by_uri.values())
 
     total_reco = sum(int(f["masteranadev_entries"]) for f in pulled_files)
     total_truth = sum(int(f["truth_entries"]) for f in pulled_files)
@@ -1438,8 +1484,6 @@ def pull_minerva_playlist_batch(
     total_pot_total = sum(float(f["pot_total"] or 0.0) for f in pulled_files)
     total_bytes = sum(int(f["bytes"]) for f in pulled_files)
 
-    key_name = "mc_files" if stype == "mc" else "data_files"
-    m_name = manifest_name or (DEFAULT_MANIFEST_NAME if stype == "mc" else DEFAULT_DATA_MANIFEST_NAME)
     manifest: Dict[str, Any] = {
         "sample_type": stype,
         "playlist_path": str(playlist_path),
@@ -1459,12 +1503,231 @@ def pull_minerva_playlist_batch(
         "failed_files": failed_files,
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
     }
-    if stype == "mc":
+    if stype == "mc" and pulled_files:
         manifest["primary_mc_file"] = pulled_files[0]
-    manifest_path = output_dir / m_name
-    manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    _write_json_atomic(manifest_path, manifest)
     manifest["manifest_path"] = str(manifest_path)
     return manifest
+
+
+ME_OPENDATA_PLAYLISTS: Tuple[str, ...] = (
+    "1A",
+    "1B",
+    "1C",
+    "1D",
+    "1E",
+    "1F",
+    "1G",
+    "1L",
+    "1M",
+    "1N",
+    "1O",
+    "1P",
+)
+
+
+def probe_xrootd_opendata_playlists(
+    *,
+    playlists: Sequence[str] = ME_OPENDATA_PLAYLISTS,
+    xrootd_host: str = "root://fndcadoor.fnal.gov:1095",
+    base_path: str = "/pnfs/fnal.gov/usr/minerva/persistent/OpenData/MediumEnergy_FHC",
+    docker_image: str = DEFAULT_DOCKER_XROOTD_IMAGE,
+    timeout_sec: int = 45,
+    sample_water_occupancy: bool = False,
+    water_sample_entries: int = 20000,
+) -> Dict[str, Any]:
+    """Probe Fermilab OpenData XRootD availability for Playlist 1A and ME playlists 1B-1P.
+
+    Strictly filters ``MasterAnaDev_*.root`` files (ignoring temporary ``.nfs*`` locks),
+    uses bounded timeouts, and optionally samples ``mc_targetZ == 8`` inside ``[5170, 5420] mm``
+    to distinguish water-empty vs water-filled playlists empirically.
+    """
+    backends = probe_available_backends()
+    probe_code = (
+        "import json\n"
+        "import numpy as np\n"
+        "from XRootD import client\n"
+        f"HOST = {xrootd_host!r}\n"
+        f"BASE = {base_path!r}\n"
+        f"PLAYLISTS = {list(playlists)!r}\n"
+        f"SAMPLE_WATER = {bool(sample_water_occupancy)!r}\n"
+        f"SAMPLE_N = {int(water_sample_entries)}\n"
+        "fs = client.FileSystem(HOST)\n"
+        "out = {'reachable': False, 'playlists': {}, 'errors': []}\n"
+        "st0, _ = fs.dirlist(BASE, timeout=12)\n"
+        "out['reachable'] = bool(st0.ok)\n"
+        "if not st0.ok:\n"
+        "    out['errors'].append(str(st0.message))\n"
+        "    print('XROOTD_PROBE_JSON:' + json.dumps(out))\n"
+        "    raise SystemExit(0)\n"
+        "uproot = None\n"
+        "if SAMPLE_WATER:\n"
+        "    import uproot as _up\n"
+        "    uproot = _up\n"
+        "for pl in PLAYLISTS:\n"
+        "    dp = f'{BASE}/Data/Playlist{pl}'\n"
+        "    mp = f'{BASE}/MC/StandardMC/Playlist{pl}'\n"
+        "    sd, ld = fs.dirlist(dp, timeout=12)\n"
+        "    sm, lm = fs.dirlist(mp, timeout=12)\n"
+        "    d_files = sorted(e.name for e in ld if e.name.endswith('.root') and e.name.startswith('MasterAnaDev_')) if (sd.ok and ld) else []\n"
+        "    m_files = sorted(e.name for e in lm if e.name.endswith('.root') and e.name.startswith('MasterAnaDev_')) if (sm.ok and lm) else []\n"
+        "    rec = {\n"
+        "        'data_dir_ok': bool(sd.ok),\n"
+        "        'mc_dir_ok': bool(sm.ok),\n"
+        "        'data_file_count': len(d_files),\n"
+        "        'mc_file_count': len(m_files),\n"
+        "        'data_sample_uri': f'{HOST}{dp}/{d_files[0]}' if d_files else None,\n"
+        "        'mc_sample_uri': f'{HOST}{mp}/{m_files[0]}' if m_files else None,\n"
+        "    }\n"
+        "    if SAMPLE_WATER and m_files and uproot is not None:\n"
+        "        try:\n"
+        "            with uproot.open(rec['mc_sample_uri'], timeout=15) as rf:\n"
+        "                arr = rf['MasterAnaDev'].arrays(['vtx', 'mc_targetZ'], entry_stop=SAMPLE_N, library='np')\n"
+        "                vz = np.asarray(arr['vtx'], dtype=np.float64)[:, 2]\n"
+        "                tz = np.rint(np.asarray(arr['mc_targetZ'], dtype=np.float64)).astype(np.int64)\n"
+        "                wtr = (vz >= 5170.0) & (vz <= 5420.0)\n"
+        "                z8_wtr = int(np.sum(wtr & (tz == 8)))\n"
+        "                rec['water_probe_entries'] = int(len(vz))\n"
+        "                rec['water_z_window_entries'] = int(np.sum(wtr))\n"
+        "                rec['water_z8_entries'] = z8_wtr\n"
+        "                rec['water_filled_detected'] = bool(z8_wtr > 0)\n"
+        "        except Exception as exc:\n"
+        "            rec['water_probe_error'] = str(exc)\n"
+        "    out['playlists'][pl] = rec\n"
+        "print('XROOTD_PROBE_JSON:' + json.dumps(out))\n"
+    )
+
+    if backends["docker"] and _docker_image_exists(docker_image):
+        with tempfile.TemporaryDirectory(prefix="acdso_xrd_probe_") as tmp_dir:
+            script_file = Path(tmp_dir) / "probe_xrd.py"
+            script_file.write_text(probe_code, encoding="utf-8")
+            try:
+                proc = subprocess.run(
+                    [
+                        "docker",
+                        "run",
+                        "--rm",
+                        "-v",
+                        f"{tmp_dir}:/work:ro",
+                        docker_image,
+                        "python3",
+                        "/work/probe_xrd.py",
+                    ],
+                    capture_output=True,
+                    text=True,
+                    timeout=timeout_sec,
+                    check=False,
+                )
+                for line in (proc.stdout or "").splitlines():
+                    if line.startswith("XROOTD_PROBE_JSON:"):
+                        parsed = json.loads(line.split("XROOTD_PROBE_JSON:", 1)[1])
+                        parsed["transport_backend"] = f"docker:{docker_image}"
+                        return dict(parsed)
+                return {
+                    "reachable": False,
+                    "transport_backend": f"docker:{docker_image}",
+                    "playlists": {},
+                    "errors": [f"Docker probe exit={proc.returncode}: {(proc.stderr or proc.stdout or '')[-400:]}"],
+                }
+            except Exception as exc:
+                return {
+                    "reachable": False,
+                    "transport_backend": f"docker:{docker_image}",
+                    "playlists": {},
+                    "errors": [str(exc)],
+                }
+
+    return {
+        "reachable": False,
+        "transport_backend": "none_available",
+        "playlists": {},
+        "errors": [f"Docker image '{docker_image}' not available locally for XRootD probe."],
+    }
+
+
+def expand_playlist_1a_bounded(
+    *,
+    data_playlist_path: Path = DEFAULT_PLAYLIST_1A_DATA_ALL,
+    mc_playlist_path: Path = DEFAULT_PLAYLIST_1A_MC_ALL,
+    output_dir: Path = DEFAULT_OUTPUT_DIR,
+    max_new_data: int = 0,
+    max_new_mc: int = 0,
+    max_bytes_budget: int = 8 * 1024 * 1024 * 1024,
+    min_free_bytes: int = 20 * 1024 * 1024 * 1024,
+    per_file_timeout_sec: int = 120,
+    workers: int = 4,
+    docker_image: str = DEFAULT_DOCKER_XROOTD_IMAGE,
+) -> Dict[str, Any]:
+    """Safely attempt bounded Playlist 1A expansion via branch-filtered ``.part`` writes and manifest preservation."""
+    output_dir.mkdir(parents=True, exist_ok=True)
+    free_bytes = ensure_free_disk_space(output_dir, int(min_free_bytes))
+
+    data_uris = parse_playlist_uris(data_playlist_path) if data_playlist_path.is_file() else []
+    mc_uris = parse_playlist_uris(mc_playlist_path) if mc_playlist_path.is_file() else []
+
+    cached_data = [u for u in data_uris if (output_dir / Path(urlparse(u).path).name).is_file()]
+    missing_data = [u for u in data_uris if (output_dir / Path(urlparse(u).path).name).is_file() is False]
+    cached_mc = [u for u in mc_uris if (output_dir / Path(urlparse(u).path).name).is_file()]
+    missing_mc = [u for u in mc_uris if (output_dir / Path(urlparse(u).path).name).is_file() is False]
+
+    summary: Dict[str, Any] = {
+        "output_dir": str(output_dir),
+        "free_disk_bytes": int(free_bytes),
+        "max_bytes_budget": int(max_bytes_budget),
+        "playlist_total_data": len(data_uris),
+        "playlist_total_mc": len(mc_uris),
+        "already_cached_data": len(cached_data),
+        "already_cached_mc": len(cached_mc),
+        "newly_pulled_data": [],
+        "newly_pulled_mc": [],
+        "skipped_reason": None,
+        "errors": [],
+    }
+
+    req_data = max(0, int(max_new_data))
+    req_mc = max(0, int(max_new_mc))
+    if req_data == 0 and req_mc == 0:
+        summary["skipped_reason"] = "probe_only_zero_new_files_requested"
+        return summary
+
+    # Rough conservative per-file byte estimates (~25 MB branch-filtered Data, ~5 GB branch-filtered MC)
+    est_bytes = req_data * 30 * 1024 * 1024 + req_mc * 5 * 1024 * 1024 * 1024
+    if est_bytes > int(max_bytes_budget):
+        summary["skipped_reason"] = (
+            f"Estimated expansion ({est_bytes / 1e9:.2f} GB) exceeds max_bytes_budget ({max_bytes_budget / 1e9:.2f} GB)."
+        )
+        return summary
+    ensure_free_disk_space(output_dir, int(min_free_bytes) + est_bytes)
+
+    if req_data > 0 and missing_data:
+        targets_d = [(u, output_dir / Path(urlparse(u).path).name) for u in missing_data[:req_data]]
+        try:
+            res_d = stream_multi_subrun_batch(
+                targets_d,
+                workers=workers,
+                timeout_sec=max(int(per_file_timeout_sec) * len(targets_d), 60),
+                docker_image=docker_image,
+                min_free_bytes=int(min_free_bytes),
+            )
+            summary["newly_pulled_data"] = [v for v in res_d.values() if v.get("ok")]
+        except Exception as exc:
+            summary["errors"].append(f"data_expansion: {exc}")
+
+    if req_mc > 0 and missing_mc:
+        targets_m = [(u, output_dir / Path(urlparse(u).path).name) for u in missing_mc[:req_mc]]
+        try:
+            res_m = stream_multi_subrun_batch(
+                targets_m,
+                workers=min(workers, 2),
+                timeout_sec=max(int(per_file_timeout_sec) * len(targets_m), 120),
+                docker_image=docker_image,
+                min_free_bytes=int(min_free_bytes),
+            )
+            summary["newly_pulled_mc"] = [v for v in res_m.values() if v.get("ok")]
+        except Exception as exc:
+            summary["errors"].append(f"mc_expansion: {exc}")
+
+    return summary
 
 
 def pull_minerva_phase2_data(
@@ -1626,7 +1889,7 @@ def pull_minerva_phase2_data(
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
     }
     manifest_path = output_dir / DEFAULT_MANIFEST_NAME
-    manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    _write_json_atomic(manifest_path, manifest)
     manifest["manifest_path"] = str(manifest_path)
     return manifest
 
@@ -1720,12 +1983,58 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         default=3600,
         help="Timeout in seconds for streaming/download operations.",
     )
+    parser.add_argument(
+        "--probe-coverage",
+        action="store_true",
+        help="Probe XRootD OpenData reachability across Playlist 1A and ME playlists 1B-1P.",
+    )
+    parser.add_argument(
+        "--sample-water",
+        action="store_true",
+        help="During --probe-coverage, sample mc_targetZ==8 occupancy in [5170, 5420] mm.",
+    )
+    parser.add_argument(
+        "--expand-bounded",
+        action="store_true",
+        help="Perform bounded Playlist 1A expansion respecting --max-new-data/--max-new-mc/--max-bytes-budget.",
+    )
+    parser.add_argument("--max-new-data", type=int, default=0, help="Max new DATA subruns for --expand-bounded.")
+    parser.add_argument("--max-new-mc", type=int, default=0, help="Max new MC subruns for --expand-bounded.")
+    parser.add_argument(
+        "--max-bytes-budget",
+        type=int,
+        default=8 * 1024 * 1024 * 1024,
+        help="Maximum estimated byte budget for --expand-bounded.",
+    )
     return parser
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = _build_arg_parser()
     args = parser.parse_args(argv)
+    if bool(args.probe_coverage):
+        probe_res = probe_xrootd_opendata_playlists(
+            docker_image=str(args.docker_image),
+            timeout_sec=min(int(args.timeout_sec), 120),
+            sample_water_occupancy=bool(args.sample_water),
+        )
+        print(json.dumps(probe_res, indent=2))
+        if not bool(args.expand_bounded):
+            return 0
+    if bool(args.expand_bounded):
+        exp_res = expand_playlist_1a_bounded(
+            data_playlist_path=args.data_playlist or DEFAULT_PLAYLIST_1A_DATA_ALL,
+            mc_playlist_path=args.playlist if args.playlist != DEFAULT_PLAYLIST_1A_MC_1FILE else DEFAULT_PLAYLIST_1A_MC_ALL,
+            output_dir=args.output_dir,
+            max_new_data=int(args.max_new_data),
+            max_new_mc=int(args.max_new_mc),
+            max_bytes_budget=int(args.max_bytes_budget),
+            per_file_timeout_sec=min(int(args.timeout_sec), 300),
+            workers=int(args.workers),
+            docker_image=str(args.docker_image),
+        )
+        print(json.dumps(exp_res, indent=2))
+        return 0
     use_batch = int(args.max_files) > 1 or (args.data_playlist is not None and int(args.max_data_files) > 0)
     if use_batch:
         req_mc = (
