@@ -1949,6 +1949,7 @@ def test_astro_hunter_real_acdso_astro_bls_contract(tmp_path: Path, monkeypatch:
         cfg = SwarmAgentConfig(
             local_root=local_root,
             repo_root=repo_dir,
+            min_free_disk_gb=0.01,
             allow_remote_astro=True,
             allow_remote_minerva=False,
             allow_remote_arxiv=False,
