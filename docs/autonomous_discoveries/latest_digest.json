@@ -1,62 +1,99 @@
 {
-  "updated_at_utc": "2026-12-29T07:44:25.442148+00:00",
-  "latest_track": "minerva",
-  "latest_run_id": "minervame1a_mc0_data6_20261229_074425_442",
-  "latest_title": "MINERvA minervame1A Analysis Milestone",
+  "updated_at_utc": "2026-12-29T07:48:20.131185+00:00",
+  "latest_track": "fusion",
+  "latest_run_id": "fusion_strategy_20261229_074820_131",
+  "latest_title": "ACDSO Multi-Model LLM Fusion Scientific Strategy",
   "github_urls": {
     "repository": "https://github.com/oyesanyf/acdso",
     "publish_branch": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries",
     "main_branch": "https://github.com/oyesanyf/acdso/tree/main",
     "discovery_log": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/docs/autonomous_discoveries/DISCOVERY_LOG.md",
-    "report_tree": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries/reports/runs/autonomous_24x7/minerva/minervame1a_mc0_data6_20261229_074425_442",
-    "report_readme": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/minerva/minervame1a_mc0_data6_20261229_074425_442/README.md",
-    "report_summary_json": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/minerva/minervame1a_mc0_data6_20261229_074425_442/summary.json",
-    "report_main_tree": "https://github.com/oyesanyf/acdso/tree/main/reports/runs/autonomous_24x7/minerva/minervame1a_mc0_data6_20261229_074425_442"
+    "report_tree": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261229_074820_131",
+    "report_readme": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261229_074820_131/README.md",
+    "report_summary_json": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261229_074820_131/summary.json",
+    "report_main_tree": "https://github.com/oyesanyf/acdso/tree/main/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261229_074820_131"
   },
   "summary": {
-    "playlist": "minervame1A",
-    "mc_subruns": 0,
-    "data_subruns": 6,
-    "total_pot_data": 2.5171798660650255e+18,
-    "total_pot_mc": 0.0,
-    "events_selected_total": 78980,
-    "w_window_1p4_to_1p8_gev_events": 0,
-    "tracker_ch_events": 0,
-    "passive_target_counts": {
-      "target_1_fe": 0,
-      "target_1_pb": 0,
-      "target_2_fe": 0,
-      "target_2_pb": 0,
-      "target_3_c": 0,
-      "target_3_fe": 0,
-      "target_3_pb": 0,
-      "target_4_pb": 0,
-      "target_5_fe": 0,
-      "target_5_pb": 0
+    "backend": "ollama_multi_model_fusion",
+    "participating_models": [
+      "qwen2.5:7b",
+      "gemma2:9b",
+      "glm4:9b"
+    ],
+    "agreement_score": 0.7035,
+    "quirks_diagnosed": 1,
+    "directives_posted": [],
+    "strategy": {
+      "domain": "both",
+      "questions": [
+        {
+          "rank": 1,
+          "domain": "astro",
+          "question": "Can the evolutionary habitable-zone histories of known exoplanets be used to predict the potential for life on newly discovered exoplanets in the next TESS sector?",
+          "rationale": "This question builds on the recent paper that discusses the evolution of exoplanets in the habitable zone around low-mass stars. Understanding these histories can provide insights into the potential for life on newly discovered exoplanets.",
+          "falsifiable_check": "By comparing the predicted habitable zones with the observed characteristics of exoplanets in the next TESS sector, we can test the accuracy of the evolutionary models.",
+          "recommended_directive": {
+            "target_agent": "TESS",
+            "directive": "Monitor exoplanets in the next sector for signs of potential habitability based on the evolutionary models.",
+            "payload": {
+              "sectors": [
+                2
+              ],
+              "parameters": [
+                "temperature",
+                "stellar radiation",
+                "orbital distance"
+              ]
+            }
+          }
+        },
+        {
+          "rank": 2,
+          "domain": "minerva",
+          "question": "Can the transverse-mass distributions of $Λ(1405)$ particles be used to resolve the two-pole puzzle in the $Λ(1405)$ resonance?",
+          "rationale": "The recent paper suggests that transverse-mass distributions could provide new insights into the nature of the $Λ(1405)$ resonance. This question aims to validate this hypothesis.",
+          "falsifiable_check": "By analyzing the transverse-mass distributions of $Λ(1405)$ particles, we can determine if they support or contradict the two-pole model.",
+          "recommended_directive": {
+            "target_agent": "Minerva",
+            "directive": "Perform a detailed analysis of the transverse-mass distributions of $Λ(1405)$ particles.",
+            "payload": {
+              "particles": [
+                "Λ(1405)"
+              ],
+              "analysis_type": "transverse-mass distribution"
+            }
+          }
+        }
+      ],
+      "plain_language_briefing": "We propose two high-leverage, falsifiable questions to advance our understanding in both astrophysics and particle physics. These questions are grounded in recent research and aim to validate or refine existing models and theories. By implementing the recommended directives, we can gather new data and insights that will help us better understand the universe."
     },
-    "passive_target_to_ch_ratios": {
-      "target_1_fe": 0.0,
-      "target_1_pb": 0.0,
-      "target_2_fe": 0.0,
-      "target_2_pb": 0.0,
-      "target_3_c": 0.0,
-      "target_3_fe": 0.0,
-      "target_3_pb": 0.0,
-      "target_4_pb": 0.0,
-      "target_5_fe": 0.0,
-      "target_5_pb": 0.0
-    },
-    "target1_sideband_subtracted": 0.0,
-    "gate0_pass": false,
-    "gate1_pass": false,
-    "gate2_pass": false,
-    "unblinded": false,
-    "fail_closed_blinding_verified": true,
-    "gate1_metrics": {
-      "status": "awaiting_inclusive_spectrum"
-    },
-    "gate2_metrics": {
-      "status": "awaiting_geant4_response_matrix"
+    "quirk_diagnoses": [
+      {
+        "domain": "minerva",
+        "anomaly_summary": "MINERvA minervame1A milestone quirk: Gate 0 branch audit failed; Zero events in higher-resonance 1.4 <= W_exp < 1.8 GeV window",
+        "hypotheses": [
+          {
+            "hypothesis": "Blended background eclipsing binary (BEB) producing odd/even depth asymmetry or photocenter centroid shift.",
+            "classification": "astrophysical_false_positive",
+            "likelihood": "high"
+          }
+        ],
+        "falsifiable_next_checks": [
+          "Inspect in-transit vs out-of-transit difference image centroid and odd/even depth sigma at 2x orbital period."
+        ],
+        "affected_gates": [
+          "Gate 1",
+          "Gate 2"
+        ],
+        "requires_human_review": true,
+        "overrides_gates": false,
+        "overrides_blinding": false
+      }
+    ],
+    "human_oversight": {
+      "overrides_gates": false,
+      "overrides_blinding": false,
+      "requires_human_review": true
     }
   }
 }
