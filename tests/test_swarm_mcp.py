@@ -1899,4 +1899,76 @@ def test_adversarial_ast_sandbox_ssrf_grounding_docs_and_nonloop_regressions(tmp
         assert "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries/" in custom_html
 
 
+def test_astro_hunter_real_acdso_astro_bls_contract(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Regression test: AstroHunterAgent unpacks real acdso.astro DetrendResult + (candidates, periodogram)."""
+    import acdso.astro as astro_mod
+    from acdso.astro.io import LightCurveData
+
+    repo_dir = tmp_path / "repo_astro_contract"
+    _init_temp_git_repo(repo_dir)
+    local_root = tmp_path / "local_astro_contract"
+
+    rng = np.random.default_rng(77)
+    t = np.linspace(1500.0, 1527.0, 1600, dtype=np.float64)
+    flux = 1.0 + rng.normal(0.0, 0.0002, size=t.size)
+    period = 3.25
+    t0 = 1501.4
+    dur = 0.14
+    cycles = np.round((t - t0) / period).astype(np.int64)
+    in_tr = np.abs(t - (t0 + cycles * period)) <= (0.5 * dur)
+    flux[in_tr] -= 0.0035
+    flux_err = np.full_like(flux, 0.0002)
+    fake_fits = local_root / "fits_cache" / "tic_999111_s11.fits"
+    fake_fits.parent.mkdir(parents=True, exist_ok=True)
+    fake_fits.write_bytes(b"SIMPLE")
+
+    lc = LightCurveData(
+        time=t,
+        flux=flux,
+        flux_err=flux_err,
+        quality=np.zeros(t.size, dtype=np.int64),
+        raw_quality=np.zeros(t.size, dtype=np.int64),
+        momentum_dump_times=np.zeros(0, dtype=np.float64),
+        centroid_x=rng.normal(0.0, 0.005, size=t.size),
+        centroid_y=rng.normal(0.0, 0.005, size=t.size),
+        mission="TESS",
+        target_id="TIC 999111",
+        time_system="BTJD",
+        sectors=(11,),
+        metadata={"source_file": str(fake_fits)},
+    )
+
+    monkeypatch.setattr(astro_mod, "fetch_mast_lightcurve", lambda *a, **kw: lc)
+
+    with SwarmBlackboard(local_root / "astro_contract.sqlite3") as bb:
+        bb.set_kv("astro_benchmarks_seeded", True)
+        bb.enqueue_astro_targets_bulk(
+            [{"tic_id": 999111, "target_name": "TIC 999111", "mission": "TESS", "sector": 11, "priority": 1}]
+        )
+        pub = SwarmReportPublisher(local_root=local_root, repo_root=repo_dir, auto_git_commit=False, auto_git_push=False)
+        cfg = SwarmAgentConfig(
+            local_root=local_root,
+            repo_root=repo_dir,
+            allow_remote_astro=True,
+            allow_remote_minerva=False,
+            allow_remote_arxiv=False,
+            allow_ollama=False,
+            auto_publish_reports=False,
+        )
+        hunter = AstroHunterAgent(bb, pub, cfg)
+        res = hunter.run_cycle()
+        assert res["status"] == "ok"
+        assert res["items_processed"] == 1
+        msgs = bb.consume_messages("astro_vetter", topic="transit_candidate")
+        assert len(msgs) == 1
+        pkt = msgs[0]["payload"]
+        assert pkt["source_engine"] == "acdso.astro"
+        assert pkt["sector"] == 11
+        assert abs(float(pkt["period_days"]) - period) < 0.05
+        assert float(pkt["depth_ppm"]) > 2000.0
+        assert float(pkt["snr"]) > 10.0
+        assert pkt["raw_fits_path"] == str(fake_fits)
+
+
+
 
