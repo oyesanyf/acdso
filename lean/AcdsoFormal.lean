@@ -2,5 +2,11 @@ import AcdsoFormal.Spec
 import AcdsoFormal.SLT
 import AcdsoFormal.Privacy
 import AcdsoFormal.Physics
+import AcdsoFormal.Pareto
+import AcdsoFormal.Optimization
+import AcdsoFormal.MLFoundations
+import AcdsoFormal.Supervised
+import AcdsoFormal.NeuralNets
+import AcdsoFormal.Unsupervised
 import AcdsoFormal.ProofBridgeFixtures
 import AcdsoFormal.AxiomAudit

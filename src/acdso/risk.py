@@ -126,10 +126,34 @@ class RiskReport:
     n_groups: Optional[int] = None
     details: Dict[str, Any] = field(default_factory=dict)
     warnings: List[str] = field(default_factory=list)
+    schema_validation: Dict[str, Any] = field(default_factory=dict)
+    schema_failure_cases: List[Dict[str, Any]] = field(default_factory=list)
 
     def to_dict(self) -> Dict[str, Any]:
         """Convert to dictionary for JSON serialization."""
         return asdict(self)
+
+
+def record_schema_boundary_result(
+    report: RiskReport,
+    result: Any,
+) -> None:
+    """Attach a ``SchemaBoundaryResult`` and its lazy ``failure_cases`` to ``RiskReport``."""
+    payload = result.to_dict() if hasattr(result, "to_dict") else dict(result)
+    boundary = str(payload.get("boundary", "unknown"))
+    report.schema_validation[boundary] = payload
+    raw_cases = payload.get("failure_cases") or []
+    for case in raw_cases:
+        entry = dict(case) if isinstance(case, dict) else {"failure_case": str(case)}
+        entry.setdefault("boundary", boundary)
+        report.schema_failure_cases.append(entry)
+    if not bool(payload.get("passed", True)):
+        summary = payload.get("error_summary") or f"{payload.get('n_violations', 1)} schema violation(s)"
+        msg = f"Schema boundary '{boundary}' ({payload.get('backend', 'unknown')}): {summary}"
+        if msg not in report.warnings:
+            report.warnings.append(msg)
+        if msg not in report.notes:
+            report.notes.append(msg)
 
 
 def _to_classification_target_array(y_ser: pd.Series) -> np.ndarray:
