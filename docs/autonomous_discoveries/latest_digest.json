@@ -1,158 +1,62 @@
 {
-  "updated_at_utc": "2026-12-29T08:05:56.512202+00:00",
-  "latest_track": "fusion",
-  "latest_run_id": "fusion_strategy_20261229_080556_512",
-  "latest_title": "ACDSO Multi-Model LLM Fusion Scientific Strategy",
+  "updated_at_utc": "2026-12-29T08:06:02.320679+00:00",
+  "latest_track": "minerva",
+  "latest_run_id": "minervame1a_mc0_data8_20261229_080602_320",
+  "latest_title": "MINERvA minervame1A Analysis Milestone",
   "github_urls": {
     "repository": "https://github.com/oyesanyf/acdso",
     "publish_branch": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries",
     "main_branch": "https://github.com/oyesanyf/acdso/tree/main",
     "discovery_log": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/docs/autonomous_discoveries/DISCOVERY_LOG.md",
-    "report_tree": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261229_080556_512",
-    "report_readme": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261229_080556_512/README.md",
-    "report_summary_json": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261229_080556_512/summary.json",
-    "report_main_tree": "https://github.com/oyesanyf/acdso/tree/main/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261229_080556_512"
+    "report_tree": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries/reports/runs/autonomous_24x7/minerva/minervame1a_mc0_data8_20261229_080602_320",
+    "report_readme": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/minerva/minervame1a_mc0_data8_20261229_080602_320/README.md",
+    "report_summary_json": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/minerva/minervame1a_mc0_data8_20261229_080602_320/summary.json",
+    "report_main_tree": "https://github.com/oyesanyf/acdso/tree/main/reports/runs/autonomous_24x7/minerva/minervame1a_mc0_data8_20261229_080602_320"
   },
   "summary": {
-    "backend": "ollama_multi_model_fusion",
-    "participating_models": [
-      "gemma2:9b",
-      "qwen2.5:7b"
-    ],
-    "agreement_score": 0.75,
-    "quirks_diagnosed": 2,
-    "directives_posted": [],
-    "strategy": {
-      "domain": "both",
-      "questions": [
-        {
-          "rank": 1,
-          "domain": "astro",
-          "question": "Does the radius valley observed in TOI-2285, as reported in arXiv:2612.42151v1, hold true for other M-dwarf systems within the next TESS sector (sector 2)?",
-          "rationale": "Confirming the radius valley trend across multiple M-dwarf systems strengthens the hypothesis of a physical mechanism driving this phenomenon. Sector 2 offers a new sample of M-dwarf candidates for analysis.",
-          "falsifiable_check": "Observe a statistically significant deviation from the radius valley trend in TOI-2285 analogs within sector 2.",
-          "recommended_directive": {
-            "target_agent": "ACDSO_TESS_Analysis",
-            "directive": "Prioritize analysis of candidate exoplanets within sector 2, focusing on M-dwarf systems and their radius-mass relationships."
-          }
-        },
-        {
-          "rank": 2,
-          "domain": "minerva",
-          "question": "Can the recent LZ event (discussed in arXiv:2612.42879v1) be definitively ruled out as originating from an astrophysical transient, given the available Minerva data?",
-          "rationale": "Determining the astrophysical origin of the LZ event has significant implications for both dark matter and astrophysics. Minerva's data could provide crucial insights into potential cosmic ray or neutrino backgrounds.",
-          "falsifiable_check": "Identify a statistically significant correlation between the LZ event and known astrophysical transients within Minerva's data.",
-          "recommended_directive": {
-            "target_agent": "ACDSO_Minerva_Analysis",
-            "directive": "Conduct a detailed analysis of Minerva data, searching for correlations between the LZ event and potential astrophysical transient signatures."
-          }
-        },
-        {
-          "rank": 3,
-          "domain": "astro",
-          "question": "How do the pre-main-sequence hot starts and ocean condensation processes described in arXiv:2612.44621v1 influence the long-term habitability of exoplanets orbiting low-mass stars?",
-          "rationale": "Understanding the interplay between stellar evolution and planetary habitability is crucial for identifying potentially habitable worlds. This question explores the impact of early stellar activity on long-term habitability.",
-          "falsifiable_check": "Identify exoplanets with specific orbital characteristics and atmospheric compositions that are consistent with the predictions of arXiv:2612.44621v1.",
-          "recommended_directive": {
-            "target_agent": "ACDSO_Exoplanet_Modeling",
-            "directive": "Develop and refine exoplanet habitability models that incorporate the pre-main-sequence hot starts and ocean condensation processes described in arXiv:2612.44621v1."
-          }
-        },
-        {
-          "rank": 4,
-          "domain": "minerva",
-          "question": "Can the transverse-mass distributions described in arXiv:2612.44487v1 provide a new framework for resolving the Two-Pole Puzzle in the Λ(1405) resonance?",
-          "rationale": "This question explores a novel approach to understanding the Λ(1405) resonance, potentially leading to a deeper understanding of strong interactions and hadron spectroscopy.",
-          "falsifiable_check": "Observe a distinct pattern in the transverse-mass distributions of Λ(1405) decays that aligns with the predictions of arXiv:2612.44487v1.",
-          "recommended_directive": {
-            "target_agent": "ACDSO_Minerva_Data_Analysis",
-            "directive": "Analyze Minerva data focusing on the transverse-mass distributions of Λ(1405) decays, searching for patterns consistent with arXiv:2612.44487v1."
-          }
-        },
-        {
-          "rank": 5,
-          "domain": "minerva",
-          "question": "How does the MPD physics performance in fixed-target Xe+W collisions at √s_NN = 2.87 GeV, as studied in arXiv:2612.44458v1, impact the sensitivity of Minerva to new physics searches?",
-          "rationale": "Understanding the performance of the MPD detector in specific collision scenarios is crucial for optimizing Minerva's search for new particles and phenomena.",
-          "falsifiable_check": "Identify specific new physics signatures that are enhanced or suppressed by the MPD physics performance characteristics described in arXiv:2612.44458v1.",
-          "recommended_directive": {
-            "target_agent": "ACDSO_Minerva_Physics_Simulation",
-            "directive": "Simulate the performance of the MPD detector in Xe+W collisions at √s_NN = 2.87 GeV, focusing on its impact on the sensitivity to various new physics signatures."
-          }
-        }
-      ],
-      "plain_language_briefing": "The ACDSO should prioritize investigating the radius valley trend in M-dwarf systems, the astrophysical origin of the LZ event, the long-term habitability of exoplanets influenced by pre-main-sequence hot starts, the application of transverse-mass distributions to the Two-Pole Puzzle, and the impact of MPD physics performance on Minerva's sensitivity to new physics."
+    "playlist": "minervame1A",
+    "mc_subruns": 0,
+    "data_subruns": 8,
+    "total_pot_data": 3.7110203896734715e+18,
+    "total_pot_mc": 0.0,
+    "events_selected_total": 116430,
+    "w_window_1p4_to_1p8_gev_events": 0,
+    "tracker_ch_events": 0,
+    "passive_target_counts": {
+      "target_1_fe": 0,
+      "target_1_pb": 0,
+      "target_2_fe": 0,
+      "target_2_pb": 0,
+      "target_3_c": 0,
+      "target_3_fe": 0,
+      "target_3_pb": 0,
+      "target_4_pb": 0,
+      "target_5_fe": 0,
+      "target_5_pb": 0
     },
-    "quirk_diagnoses": [
-      {
-        "domain": "minerva",
-        "anomaly_summary": "MINERvA minervame1A milestone quirk: Gate 0 branch audit failed; Zero events in higher-resonance 1.4 <= W_exp < 1.8 GeV window",
-        "hypotheses": [
-          {
-            "hypothesis": "Empty WaterTarget_H2O in minervame1A playlist leads to insufficient interaction events in the 1.4 <= W_exp < 1.8 GeV window.",
-            "classification": "calibration_or_software_artifact",
-            "likelihood": "high"
-          },
-          {
-            "hypothesis": "GENIE anatuples with mc_cvweight_totalXsec == 1.0 are not properly reweighted with MnvTune-v1/2p2h/RPA, leading to an underestimation of events in the specified W_exp window.",
-            "classification": "calibration_or_software_artifact",
-            "likelihood": "medium"
-          }
-        ],
-        "falsifiable_next_checks": [
-          "Compare event distributions in the 1.4 <= W_exp < 1.8 GeV window for minervame1A with later playlists (e.g., 1E/1F) where WaterTarget_H2O is filled.",
-          "Re-weight the GENIE anatuples using MnvTune-v1/2p2h/RPA for minervame1A and compare the event distribution in the 1.4 <= W_exp < 1.8 GeV window to playlists with proper reweighting.",
-          "Examine the MC truth information for events in the 1.4 <= W_exp < 1.8 GeV window to see if the expected interactions are being correctly simulated."
-        ],
-        "affected_gates": [
-          "Gate 0"
-        ],
-        "requires_human_review": true,
-        "overrides_gates": false,
-        "overrides_blinding": false
-      },
-      {
-        "domain": "astro",
-        "anomaly_summary": "TIC 279741379 (HD 21749, sector 1) passed Gate 0 (SNR=60.35220732928014, P=11.820017339773583d) but failed adversarial vetting: gate1:odd_even_depth_mismatch, gate1:secondary_eclipse_detected",
-        "hypotheses": [
-          {
-            "hypothesis": "The odd/even depth mismatch could be due to a calibration issue with the photometric system.",
-            "classification": "calibration_or_software_artifact",
-            "likelihood": "high"
-          },
-          {
-            "hypothesis": "The secondary eclipse detection might be a false positive due to noise or a minor instrumental artifact.",
-            "classification": "detector_hardware_quirk",
-            "likelihood": "medium"
-          },
-          {
-            "hypothesis": "The observed effects could be a genuine astrophysical signal, such as a blended eclipsing binary (BEB).",
-            "classification": "astrophysical_false_positive",
-            "likelihood": "medium"
-          }
-        ],
-        "falsifiable_next_checks": [
-          "Perform a re-analysis with a different photometric calibration to check for calibration artifacts.",
-          "Check the photometric data for any signs of instrumental noise or artifacts that could mimic the observed effects.",
-          "Observe the target over a longer period to gather more data points and assess the stability of the signal.",
-          "Conduct a cross-correlation analysis with other known eclipsing binaries to determine if the signal matches known patterns.",
-          "Observe additional transits to confirm the depth and period consistency.",
-          "Perform a photometric follow-up to rule out blending with another star.",
-          "Check for additional transit events or secondary eclipses in the data."
-        ],
-        "affected_gates": [
-          "gate1:odd_even_depth_mismatch",
-          "gate1:secondary_eclipse_detected"
-        ],
-        "requires_human_review": true,
-        "overrides_gates": false,
-        "overrides_blinding": false
-      }
-    ],
-    "human_oversight": {
-      "overrides_gates": false,
-      "overrides_blinding": false,
-      "requires_human_review": true
+    "passive_target_to_ch_ratios": {
+      "target_1_fe": 0.0,
+      "target_1_pb": 0.0,
+      "target_2_fe": 0.0,
+      "target_2_pb": 0.0,
+      "target_3_c": 0.0,
+      "target_3_fe": 0.0,
+      "target_3_pb": 0.0,
+      "target_4_pb": 0.0,
+      "target_5_fe": 0.0,
+      "target_5_pb": 0.0
+    },
+    "target1_sideband_subtracted": 0.0,
+    "gate0_pass": false,
+    "gate1_pass": false,
+    "gate2_pass": false,
+    "unblinded": false,
+    "fail_closed_blinding_verified": true,
+    "gate1_metrics": {
+      "status": "awaiting_inclusive_spectrum"
+    },
+    "gate2_metrics": {
+      "status": "awaiting_geant4_response_matrix"
     }
   }
 }
