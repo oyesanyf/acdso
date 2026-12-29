@@ -92,10 +92,10 @@ All 5 live NUISANCE generators + Playlist 1A GENIE 2.12.6 truth predictions are 
 
 ## 6. Reproducible Commands & Code Links
 
-- [`docker/Dockerfile.minerva-mat`](https://github.com/oyesanyf/acdso/blob/feat/root6-mat-nuisance-docker/docker/Dockerfile.minerva-mat)
-- [`docker/Dockerfile.nuisance-gen`](https://github.com/oyesanyf/acdso/blob/feat/root6-mat-nuisance-docker/docker/Dockerfile.nuisance-gen)
-- [`cpp/root6_minerva_harvester/minerva_multiplicity_harvester.cpp`](https://github.com/oyesanyf/acdso/blob/feat/root6-mat-nuisance-docker/cpp/root6_minerva_harvester/minerva_multiplicity_harvester.cpp)
-- [`src/acdso/physics/root6_bridge.py`](https://github.com/oyesanyf/acdso/blob/feat/root6-mat-nuisance-docker/src/acdso/physics/root6_bridge.py)
-- [`src/acdso/physics/nuisance_bridge.py`](https://github.com/oyesanyf/acdso/blob/feat/root6-mat-nuisance-docker/src/acdso/physics/nuisance_bridge.py)
-- [`scripts/run_root6_mat_parity_and_nuisance.py`](https://github.com/oyesanyf/acdso/blob/feat/root6-mat-nuisance-docker/scripts/run_root6_mat_parity_and_nuisance.py)
-- [`tests/test_root6_mat_nuisance_bridge.py`](https://github.com/oyesanyf/acdso/blob/feat/root6-mat-nuisance-docker/tests/test_root6_mat_nuisance_bridge.py)
+- [`docker/Dockerfile.minerva-mat`](https://github.com/oyesanyf/acdso/blob/main/docker/Dockerfile.minerva-mat)
+- [`docker/Dockerfile.nuisance-gen`](https://github.com/oyesanyf/acdso/blob/main/docker/Dockerfile.nuisance-gen)
+- [`cpp/root6_minerva_harvester/minerva_multiplicity_harvester.cpp`](https://github.com/oyesanyf/acdso/blob/main/cpp/root6_minerva_harvester/minerva_multiplicity_harvester.cpp)
+- [`src/acdso/physics/root6_bridge.py`](https://github.com/oyesanyf/acdso/blob/main/src/acdso/physics/root6_bridge.py)
+- [`src/acdso/physics/nuisance_bridge.py`](https://github.com/oyesanyf/acdso/blob/main/src/acdso/physics/nuisance_bridge.py)
+- [`scripts/run_root6_mat_parity_and_nuisance.py`](https://github.com/oyesanyf/acdso/blob/main/scripts/run_root6_mat_parity_and_nuisance.py)
+- [`tests/test_root6_mat_nuisance_bridge.py`](https://github.com/oyesanyf/acdso/blob/main/tests/test_root6_mat_nuisance_bridge.py)

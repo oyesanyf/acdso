@@ -87,6 +87,20 @@ class TestDockerfilesAndZeroSubprocessHygiene:
         assert "HAVE_MAT_MINERVA" in cpp_txt
         assert "BLINDING_VIOLATION" in cpp_txt
 
+    def test_root6_reports_and_script_link_to_main_not_deleted_feature_branch(self):
+        rel_targets = (
+            Path("docs/root6_mat_nuisance/README.md"),
+            Path("reports/runs/root6_mat_nuisance_2026-12-28/README.md"),
+            Path("scripts/run_root6_mat_parity_and_nuisance.py"),
+        )
+        for rel in rel_targets:
+            txt = (REPO_ROOT / rel).read_text(encoding="utf-8")
+            assert "/blob/feat/root6-mat-nuisance-docker/" not in txt, (
+                f"Dead feature-branch GitHub link found in {rel}"
+            )
+            assert "/blob/main/docker/Dockerfile.minerva-mat" in txt
+            assert "/blob/main/src/acdso/physics/nuisance_bridge.py" in txt
+
     def test_default_detection_never_spawns_docker_subprocesses(self, monkeypatch):
         calls: list[Any] = []
 
