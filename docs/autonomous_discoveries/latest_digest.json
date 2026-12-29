@@ -1,169 +1,62 @@
 {
-  "updated_at_utc": "2026-12-29T08:53:21.075903+00:00",
-  "latest_track": "fusion",
-  "latest_run_id": "fusion_strategy_20261229_085321_075",
-  "latest_title": "ACDSO Multi-Model LLM Fusion Scientific Strategy",
+  "updated_at_utc": "2026-12-29T08:53:26.982897+00:00",
+  "latest_track": "minerva",
+  "latest_run_id": "minervame1a_mc0_data18_20261229_085326_982",
+  "latest_title": "MINERvA minervame1A Analysis Milestone",
   "github_urls": {
     "repository": "https://github.com/oyesanyf/acdso",
     "publish_branch": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries",
     "main_branch": "https://github.com/oyesanyf/acdso/tree/main",
     "discovery_log": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/docs/autonomous_discoveries/DISCOVERY_LOG.md",
-    "report_tree": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261229_085321_075",
-    "report_readme": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261229_085321_075/README.md",
-    "report_summary_json": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261229_085321_075/summary.json",
-    "report_main_tree": "https://github.com/oyesanyf/acdso/tree/main/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261229_085321_075"
+    "report_tree": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries/reports/runs/autonomous_24x7/minerva/minervame1a_mc0_data18_20261229_085326_982",
+    "report_readme": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/minerva/minervame1a_mc0_data18_20261229_085326_982/README.md",
+    "report_summary_json": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/minerva/minervame1a_mc0_data18_20261229_085326_982/summary.json",
+    "report_main_tree": "https://github.com/oyesanyf/acdso/tree/main/reports/runs/autonomous_24x7/minerva/minervame1a_mc0_data18_20261229_085326_982"
   },
   "summary": {
-    "backend": "ollama_multi_model_fusion",
-    "participating_models": [
-      "qwen2.5:7b",
-      "glm4:9b"
-    ],
-    "agreement_score": 0.5351,
-    "quirks_diagnosed": 1,
-    "directives_posted": [],
-    "strategy": {
-      "domain": "both",
-      "questions": [
-        {
-          "rank": 1,
-          "domain": "astro",
-          "question": "What is the precise relationship between the radius valley observed in exoplanets orbiting M dwarfs and the internal structure of these stars?",
-          "rationale": "Understanding the relationship between the radius valley and the internal structure of M dwarfs can provide insights into the formation and evolution of exoplanets.",
-          "falsifiable_check": "Conduct high-resolution asteroseismic observations of M dwarfs with known radius valley exoplanets and compare the results with the observed radius valley in exoplanets.",
-          "recommended_directive": {
-            "target_agent": "ACDSO 24/7 swarm",
-            "directive": "Perform high-resolution asteroseismic observations of M dwarfs with known radius valley exoplanets.",
-            "payload": {
-              "stellar_type": "M dwarfs",
-              "exoplanet_data": "TOI-2285"
-            }
-          }
-        },
-        {
-          "rank": 2,
-          "domain": "astro",
-          "question": "Can the habitability of exoplanets with pre-main-sequence hot starts be accurately predicted based on their stellar evolution models?",
-          "rationale": "This question addresses the potential habitability of exoplanets that form around young, low-mass stars, which is a critical factor in the search for life beyond our solar system.",
-          "falsifiable_check": "By comparing the predicted habitable zones with observed exoplanet properties and atmospheric compositions.",
-          "recommended_directive": {
-            "target_agent": "ACDSO 24/7 swarm",
-            "directive": "Conduct a comparative analysis of pre-main-sequence stellar evolution models with observed exoplanet properties.",
-            "payload": {
-              "stellar_evolution_models": "2612.44621v1",
-              "exoplanet_data": "candidates_promoted"
-            }
-          }
-        },
-        {
-          "rank": 3,
-          "domain": "minerva",
-          "question": "How do transverse mass distributions contribute to resolving the Two-Pole Puzzle in the case of $Λ(1405)$?",
-          "rationale": "Understanding the Two-Pole Puzzle is crucial for improving our knowledge of hadronic interactions and the structure of mesons.",
-          "falsifiable_check": "By comparing the theoretical predictions with experimental data on $Λ(1405)$ decays.",
-          "recommended_directive": {
-            "target_agent": "ACDSO 24/7 swarm",
-            "directive": "Analyze the transverse mass distributions in $Λ(1405)$ decays.",
-            "payload": {
-              "decay_data": "2612.44487v1",
-              "comparison_models": "2612.44486v1"
-            }
-          }
-        },
-        {
-          "rank": 4,
-          "domain": "minerva",
-          "question": "How do proton-tagged $Z$ plus invisible searches at the LHC contribute to the understanding of resonance and recoil mass reconstruction?",
-          "rationale": "This question aims to improve our understanding of particle interactions and the reconstruction of mass in high-energy physics experiments.",
-          "falsifiable_check": "By comparing the experimental results with theoretical predictions.",
-          "recommended_directive": {
-            "target_agent": "ACDSO 24/7 swarm",
-            "directive": "Perform a detailed analysis of proton-tagged $Z$ plus invisible searches at the LHC.",
-            "payload": {
-              "experimental_data": "2612.44486v1",
-              "theoretical_models": "2612.44487v1"
-            }
-          }
-        },
-        {
-          "rank": 5,
-          "domain": "astro",
-          "question": "What are the implications of circular orbit reversals in a corotating dipole field for exoplanet dynamics?",
-          "rationale": "This question explores the dynamics of exoplanets in magnetic fields, which can provide insights into the formation and evolution of planetary systems.",
-          "falsifiable_check": "By simulating the behavior of exoplanets in various magnetic field configurations.",
-          "recommended_directive": {
-            "target_agent": "ACDSO 24/7 swarm",
-            "directive": "Simulate the behavior of exoplanets in a corotating dipole field.",
-            "payload": {
-              "magnetic_field_configurations": "2612.44621v1",
-              "simulation_tool": "2612.44263v1"
-            }
-          }
-        }
-      ],
-      "plain_language_briefing": "The next steps in our research will focus on understanding the relationship between the radius valley observed in exoplanets orbiting M dwarfs and the internal structure of these stars, the habitability of exoplanets with pre-main-sequence hot starts, resolving the Two-Pole Puzzle in hadronic interactions, analyzing proton-tagged $Z$ plus invisible searches at the LHC, and simulating exoplanet dynamics in magnetic fields. These questions are designed to advance our knowledge in both astrophysics and particle physics, ensuring that our research remains falsifiable and grounded in the latest scientific literature."
+    "playlist": "minervame1A",
+    "mc_subruns": 0,
+    "data_subruns": 18,
+    "total_pot_data": 6.93838543342064e+18,
+    "total_pot_mc": 0.0,
+    "events_selected_total": 212656,
+    "w_window_1p4_to_1p8_gev_events": 0,
+    "tracker_ch_events": 0,
+    "passive_target_counts": {
+      "target_1_fe": 0,
+      "target_1_pb": 0,
+      "target_2_fe": 0,
+      "target_2_pb": 0,
+      "target_3_c": 0,
+      "target_3_fe": 0,
+      "target_3_pb": 0,
+      "target_4_pb": 0,
+      "target_5_fe": 0,
+      "target_5_pb": 0
     },
-    "quirk_diagnoses": [
-      {
-        "domain": "minerva",
-        "anomaly_summary": "MINERvA minervame1A milestone quirk: Gate 0 branch audit failed; Zero events in higher-resonance 1.4 <= W_exp < 1.8 GeV window",
-        "hypotheses": [
-          {
-            "hypothesis": "This could be due to a software or calibration issue, such as incorrect reweighting or a bug in the analysis software.",
-            "classification": "calibration_or_software_artifact",
-            "likelihood": "high"
-          },
-          {
-            "hypothesis": "Empty WaterTarget_H2O in minervame1A playlist leads to reduced interaction rate in the 1.4-1.8 GeV W_exp window.",
-            "classification": "calibration_or_software_artifact",
-            "likelihood": "high"
-          },
-          {
-            "hypothesis": "Calibration issue with the energy scale affecting the W_exp measurement.",
-            "classification": "calibration_or_software_artifact",
-            "likelihood": "high"
-          },
-          {
-            "hypothesis": "Software artifact in the event reconstruction or selection process.",
-            "classification": "calibration_or_software_artifact",
-            "likelihood": "high"
-          },
-          {
-            "hypothesis": "Detector hardware quirk affecting the energy measurement in the specified window.",
-            "classification": "detector_hardware_quirk",
-            "likelihood": "medium"
-          },
-          {
-            "hypothesis": "Genuine physics signal, possibly due to a new resonance or background not accounted for in the analysis.",
-            "classification": "genuine_physics_signal",
-            "likelihood": "low"
-          }
-        ],
-        "falsifiable_next_checks": [
-          "Verify the MC reweighting factors and ensure they are correctly applied.",
-          "Check the passive target counts and compare with previous playlists to identify any anomalies.",
-          "Run a consistency check between the MC simulation and the data in the W_exp window.",
-          "Perform a human review of the analysis code to identify any potential bugs.",
-          "Compare event distribution in the 1.4-1.8 GeV W_exp window for minervame1A to later playlists (e.g., 1E/1F) with filled WaterTarget_H2O.",
-          "Re-run analysis with explicit MnvTune-v1/2p2h/RPA reweighting applied to minervame1A anatuples and compare event distribution in the 1.4-1.8 GeV W_exp window.",
-          "Examine the impact of different GENIE tuning schemes on the event distribution in the 1.4-1.8 GeV W_exp window for minervame1A.",
-          "Re-run the analysis with a different calibration or energy scale correction to see if the zero events persist.",
-          "Check the software reconstruction and selection code for bugs or inconsistencies.",
-          "Inspect the detector hardware for any anomalies or damage that could affect the energy measurement.",
-          "Perform a control run with a known physics process to ensure the zero events are not due to a genuine physics signal."
-        ],
-        "affected_gates": [
-          "Gate 0"
-        ],
-        "requires_human_review": true,
-        "overrides_gates": false,
-        "overrides_blinding": false
-      }
-    ],
-    "human_oversight": {
-      "overrides_gates": false,
-      "overrides_blinding": false,
-      "requires_human_review": true
+    "passive_target_to_ch_ratios": {
+      "target_1_fe": 0.0,
+      "target_1_pb": 0.0,
+      "target_2_fe": 0.0,
+      "target_2_pb": 0.0,
+      "target_3_c": 0.0,
+      "target_3_fe": 0.0,
+      "target_3_pb": 0.0,
+      "target_4_pb": 0.0,
+      "target_5_fe": 0.0,
+      "target_5_pb": 0.0
+    },
+    "target1_sideband_subtracted": 0.0,
+    "gate0_pass": false,
+    "gate1_pass": false,
+    "gate2_pass": false,
+    "unblinded": false,
+    "fail_closed_blinding_verified": true,
+    "gate1_metrics": {
+      "status": "awaiting_inclusive_spectrum"
+    },
+    "gate2_metrics": {
+      "status": "awaiting_geant4_response_matrix"
     }
   }
 }
