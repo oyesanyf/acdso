@@ -24,10 +24,13 @@ target_link_libraries(minerva_multiplicity_harvester
         ROOT::MathCore
 )
 
-# Optional: Link native Fermilab MAT / PlotUtils libraries when available
-set(PLOTUTILS_DIR "" CACHE PATH "Path to MAT / PlotUtils installation (or set PLOTUTILSROOT env var)")
+# Optional: Link native Fermilab MAT / MAT-MINERvA / PlotUtils libraries when available
+set(PLOTUTILS_DIR "" CACHE PATH "Path to MAT / MAT-MINERvA / PlotUtils installation (or set PLOTUTILSROOT/MAT_ROOT)")
 if(NOT PLOTUTILS_DIR AND DEFINED ENV{PLOTUTILSROOT})
     set(PLOTUTILS_DIR "$ENV{PLOTUTILSROOT}")
+endif()
+if(NOT PLOTUTILS_DIR AND DEFINED ENV{MAT_ROOT})
+    set(PLOTUTILS_DIR "$ENV{MAT_ROOT}")
 endif()
 
 if(PLOTUTILS_DIR)
@@ -36,14 +39,31 @@ if(PLOTUTILS_DIR)
         PATHS "${PLOTUTILS_DIR}/include" "${PLOTUTILS_DIR}"
     )
     find_library(PLOTUTILS_LIBRARY
-        NAMES PlotUtils MAT
+        NAMES MAT PlotUtils
+        PATHS "${PLOTUTILS_DIR}/lib" "${PLOTUTILS_DIR}/lib64" "${PLOTUTILS_DIR}"
+    )
+    find_library(MAT_MINERVA_LIBRARY
+        NAMES MAT-MINERvA
         PATHS "${PLOTUTILS_DIR}/lib" "${PLOTUTILS_DIR}/lib64" "${PLOTUTILS_DIR}"
     )
     if(PLOTUTILS_INCLUDE_DIR AND PLOTUTILS_LIBRARY)
         message(STATUS "Found MAT/PlotUtils: ${PLOTUTILS_LIBRARY} (headers: ${PLOTUTILS_INCLUDE_DIR})")
-        target_compile_definitions(minerva_multiplicity_harvester PRIVATE HAVE_PLOTUTILS=1)
-        target_include_directories(minerva_multiplicity_harvester PRIVATE "${PLOTUTILS_INCLUDE_DIR}")
+        target_compile_definitions(minerva_multiplicity_harvester PRIVATE HAVE_PLOTUTILS=1 MNVROOT6=1)
+        target_include_directories(minerva_multiplicity_harvester SYSTEM PRIVATE
+            "${PLOTUTILS_INCLUDE_DIR}"
+            "${PLOTUTILS_INCLUDE_DIR}/PlotUtils"
+        )
         target_link_libraries(minerva_multiplicity_harvester PRIVATE "${PLOTUTILS_LIBRARY}")
+        if(MAT_MINERVA_LIBRARY)
+            message(STATUS "Found MAT-MINERvA: ${MAT_MINERVA_LIBRARY}")
+            target_compile_definitions(minerva_multiplicity_harvester PRIVATE HAVE_MAT_MINERVA=1)
+            target_link_libraries(minerva_multiplicity_harvester PRIVATE "${MAT_MINERVA_LIBRARY}")
+        endif()
+        get_filename_component(_PLOTUTILS_LIB_DIR "${PLOTUTILS_LIBRARY}" DIRECTORY)
+        set_target_properties(minerva_multiplicity_harvester PROPERTIES
+            BUILD_RPATH "${_PLOTUTILS_LIB_DIR}"
+            INSTALL_RPATH "${_PLOTUTILS_LIB_DIR}"
+        )
     else()
         message(STATUS "PLOTUTILS_DIR set (${PLOTUTILS_DIR}) but PlotUtils headers/libs not found; building standard ROOT6 mode.")
     endif()

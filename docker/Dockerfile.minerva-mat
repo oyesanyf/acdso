@@ -1,0 +1,97 @@
+# ============================================================================
+# ACDSO CERN ROOT6 + MinervaExpt/MAT + MinervaExpt/MAT-MINERvA Container
+# ============================================================================
+# Builds native compiled C++17 CERN ROOT6 + official Fermilab/MINERvA MAT &
+# MAT-MINERvA (PlotUtils::MnvH1D / PlotUtils::MnvH2D) and compiles ACDSO's
+# minerva_multiplicity_harvester with -DHAVE_PLOTUTILS=1 (zero PyROOT).
+#
+# Build from repository root:
+#   docker build -f docker/Dockerfile.minerva-mat -t acdso-minerva-mat:latest .
+# ============================================================================
+
+FROM rootproject/root:6.32.04-ubuntu24.04
+
+LABEL org.opencontainers.image.title="ACDSO CERN ROOT6 + MAT + MAT-MINERvA Harvester"
+LABEL org.opencontainers.image.source="https://github.com/oyesanyf/acdso"
+LABEL org.opencontainers.image.description="Compiled C++17 CERN ROOT 6.32 + MinervaExpt/MAT + MAT-MINERvA (PlotUtils::MnvH1D/MnvH2D) MINERvA AnaTuple harvester — zero PyROOT"
+
+ARG MAT_GIT_REF=main
+ARG MAT_MINERVA_GIT_REF=main
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    PLOTUTILSROOT=/opt/minerva \
+    MAT_ROOT=/opt/minerva \
+    BOOSTDIR=/usr \
+    ROOT_INCLUDE_PATH="/opt/minerva/include:/opt/minerva/include/PlotUtils" \
+    LD_LIBRARY_PATH="/opt/minerva/lib:/opt/root/lib:/usr/local/lib" \
+    PATH="/opt/acdso/bin:/opt/minerva/bin:${PATH}"
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        build-essential \
+        ca-certificates \
+        cmake \
+        git \
+        libboost-dev \
+        ninja-build \
+        pkg-config \
+    && rm -rf /var/lib/apt/lists/*
+
+# 1. Clone and compile official MinervaExpt/MAT (libMAT.so + PlotUtils::MnvH1D/MnvH2D)
+RUN mkdir -p /opt/src /opt/minerva /opt/build/mat /opt/build/mat-minerva /opt/acdso/bin \
+    && git clone --depth 1 --branch "${MAT_GIT_REF}" https://github.com/MinervaExpt/MAT.git /opt/src/MAT \
+    && sed -i 's/--std=c++0x/-std=c++17/g' /opt/src/MAT/CMakeLists.txt \
+    && cmake -S /opt/src/MAT -B /opt/build/mat \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_CXX_STANDARD=17 \
+        -DCMAKE_INSTALL_PREFIX=/opt/minerva \
+    && cmake --build /opt/build/mat -j"$(nproc)" \
+    && cmake --install /opt/build/mat
+
+# 2. Clone and compile official MinervaExpt/MAT-MINERvA (libMAT-MINERvA.so) against MAT
+RUN git clone --depth 1 --branch "${MAT_MINERVA_GIT_REF}" https://github.com/MinervaExpt/MAT-MINERvA.git /opt/src/MAT-MINERvA \
+    && sed -i 's/--std=c++0x/-std=c++17/g' /opt/src/MAT-MINERvA/CMakeLists.txt \
+    && cmake -S /opt/src/MAT-MINERvA -B /opt/build/mat-minerva \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_CXX_STANDARD=17 \
+        -DCMAKE_PREFIX_PATH=/opt/minerva \
+        -DCMAKE_INSTALL_PREFIX=/opt/minerva \
+    && cmake --build /opt/build/mat-minerva -j"$(nproc)" \
+    && cmake --install /opt/build/mat-minerva
+
+# 3. Compile ACDSO C++17 harvester against real ROOT6 + MAT + MAT-MINERvA (-DHAVE_PLOTUTILS=1)
+COPY cpp/root6_minerva_harvester /opt/acdso/cpp/root6_minerva_harvester
+
+RUN cmake -S /opt/acdso/cpp/root6_minerva_harvester -B /opt/acdso/build \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DPLOTUTILS_DIR=/opt/minerva \
+    && cmake --build /opt/acdso/build -j"$(nproc)" \
+    && cp /opt/acdso/build/minerva_multiplicity_harvester /opt/acdso/bin/minerva_multiplicity_harvester \
+    && rm -rf /opt/build/mat /opt/build/mat-minerva
+
+# 4. Record exact provenance (ROOT version, MAT/MAT-MINERvA git SHAs, dynamic links)
+RUN bash -lc 'root_cfg="$(command -v root-config || echo /opt/root/bin/root-config)"; \
+    ROOT_VER="$("${root_cfg}" --version)" python3 -c '\''import json, os, subprocess; \
+    root_v = os.environ["ROOT_VER"]; \
+    mat_sha = subprocess.check_output(["git", "-C", "/opt/src/MAT", "rev-parse", "HEAD"], text=True).strip(); \
+    mm_sha = subprocess.check_output(["git", "-C", "/opt/src/MAT-MINERvA", "rev-parse", "HEAD"], text=True).strip(); \
+    ldd_out = subprocess.check_output(["ldd", "/opt/acdso/bin/minerva_multiplicity_harvester"], text=True); \
+    info = { \
+        "image_role": "acdso-minerva-mat", \
+        "base_image": "rootproject/root:6.32.04-ubuntu24.04", \
+        "root_version": root_v, \
+        "mat_repo": "https://github.com/MinervaExpt/MAT.git", \
+        "mat_git_sha": mat_sha, \
+        "mat_minerva_repo": "https://github.com/MinervaExpt/MAT-MINERvA.git", \
+        "mat_minerva_git_sha": mm_sha, \
+        "have_plotutils": True, \
+        "pyroot_used": False, \
+        "harvester_binary": "/opt/acdso/bin/minerva_multiplicity_harvester", \
+        "linked_mat": "libMAT.so" in ldd_out, \
+        "linked_mat_minerva": "libMAT-MINERvA.so" in ldd_out, \
+        "mat_libs": sorted(os.listdir("/opt/minerva/lib")) \
+    }; \
+    open("/opt/minerva/acdso_mat_build_info.json", "w", encoding="utf-8").write(json.dumps(info, indent=2) + "\n"); \
+    print(json.dumps(info, indent=2))'\'''
+
+WORKDIR /work
+ENTRYPOINT ["/opt/acdso/bin/minerva_multiplicity_harvester"]
