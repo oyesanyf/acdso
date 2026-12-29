@@ -1,88 +1,971 @@
 {
-  "updated_at_utc": "2026-12-29T07:32:14.396554+00:00",
-  "latest_track": "fusion",
-  "latest_run_id": "fusion_strategy_20261229_073214_396",
-  "latest_title": "ACDSO Multi-Model LLM Fusion Scientific Strategy",
+  "updated_at_utc": "2026-12-29T07:36:36.882546+00:00",
+  "latest_track": "digest",
+  "latest_run_id": "digest_20261229_073636_882",
+  "latest_title": "ACDSO 24/7 Swarm Scientific Digest",
   "github_urls": {
     "repository": "https://github.com/oyesanyf/acdso",
     "publish_branch": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries",
     "main_branch": "https://github.com/oyesanyf/acdso/tree/main",
     "discovery_log": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/docs/autonomous_discoveries/DISCOVERY_LOG.md",
-    "report_tree": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261229_073214_396",
-    "report_readme": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261229_073214_396/README.md",
-    "report_summary_json": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261229_073214_396/summary.json",
-    "report_main_tree": "https://github.com/oyesanyf/acdso/tree/main/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261229_073214_396"
+    "report_tree": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries/reports/runs/autonomous_24x7/digest/digest_20261229_073636_882",
+    "report_readme": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/digest/digest_20261229_073636_882/README.md",
+    "report_summary_json": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/digest/digest_20261229_073636_882/summary.json",
+    "report_main_tree": "https://github.com/oyesanyf/acdso/tree/main/reports/runs/autonomous_24x7/digest/digest_20261229_073636_882"
   },
   "summary": {
-    "backend": "ollama_multi_model_fusion",
-    "participating_models": [
-      "qwen2.5:7b",
-      "gemma2:9b",
-      "glm4:9b"
-    ],
-    "agreement_score": 0.4426,
-    "quirks_diagnosed": 1,
-    "directives_posted": [],
-    "strategy": {
-      "domain": "both",
-      "questions": [
+    "astro_candidates_audited": 2,
+    "astro_candidates_promoted": 0,
+    "astro_novel_promoted": 0,
+    "minerva_total_pot_data": 1.1020807643945217e+18,
+    "minerva_total_pot_mc": 0.0,
+    "minerva_events_selected": 34492,
+    "arxiv_papers_indexed": 16,
+    "executive_summary": "Swarm digest at 2026-12-29T07:36:21.848280+00:00: Exoplanet track audited 2 candidates (0 promoted, 0 novel); MINERvA track accumulated DATA POT=1.102e+18, MC POT=0.000e+00, events=34492; arXiv catalog holds 16 papers (16 new this cycle).\n\nMulti-Model Fusion Strategy Briefing: The next steps involve monitoring TESS Sector 2 for exoplanet candidates and analyzing Minerva data for periodic signals. These steps will help us understand the diversity of exoplanets and their formation processes.",
+    "snapshot": {
+      "timestamp_utc": "2026-12-29T07:36:21.848280+00:00",
+      "db_path": "C:\\dataset\\acdso_24x7\\swarm_blackboard.sqlite3",
+      "journal_mode": "wal",
+      "heartbeats": [
         {
-          "rank": 1,
-          "domain": "astro",
-          "question": "What is the distribution of planetary system architectures (number of planets, orbital periods, eccentricities) in the next TESS sector (sector 2)?",
-          "rationale": "Understanding the diversity of planetary systems is crucial for understanding planet formation and evolution. Sector 2 offers a fresh sample of stars and potential exoplanets.",
-          "falsifiable_check": "Observational data from TESS will reveal the distribution of planetary systems in sector 2, allowing for comparison with existing data and theoretical models.",
-          "recommended_directive": {
-            "target_agent": "TESS_Operations",
-            "directive": "Prioritize observation of sector 2 for exoplanet detection and characterization.",
-            "payload": {}
-          }
+          "agent_name": "astro_hunter",
+          "status": "idle",
+          "current_task": "astro_hunt",
+          "cycle_count": 3,
+          "items_processed": 2,
+          "last_error": null,
+          "updated_at": "2026-12-29T07:30:48.360134+00:00"
         },
         {
-          "rank": 2,
-          "domain": "minerva",
-          "question": "Will the Minerva instrument detect any periodic signals from the 15,259 selected events in the recent milestone?",
-          "rationale": "The current data from Minerva has not yet been analyzed for periodic signals, which could indicate the presence of exoplanets or other astrophysical phenomena.",
-          "falsifiable_check": "Detection of at least one periodic signal from the selected events.",
-          "recommended_directive": {
-            "target_agent": "Minerva",
-            "directive": "Analyze selected events for periodic signals",
-            "payload": {
-              "events": 15259,
-              "analysis_type": "periodic signal detection"
-            }
-          }
+          "agent_name": "astro_vetter",
+          "status": "idle",
+          "current_task": "astro_vet",
+          "cycle_count": 3,
+          "items_processed": 2,
+          "last_error": null,
+          "updated_at": "2026-12-29T07:30:50.674182+00:00"
+        },
+        {
+          "agent_name": "literature_synthesizer",
+          "status": "running",
+          "current_task": "cycle_start",
+          "cycle_count": 0,
+          "items_processed": 0,
+          "last_error": null,
+          "updated_at": "2026-12-29T07:32:20.035692+00:00"
+        },
+        {
+          "agent_name": "minerva_harvester",
+          "status": "idle",
+          "current_task": "minerva_harvest",
+          "cycle_count": 2,
+          "items_processed": 2,
+          "last_error": null,
+          "updated_at": "2026-12-29T07:29:54.108522+00:00"
+        },
+        {
+          "agent_name": "minerva_physicist",
+          "status": "idle",
+          "current_task": "minerva_physics",
+          "cycle_count": 2,
+          "items_processed": 2,
+          "last_error": null,
+          "updated_at": "2026-12-29T07:29:59.945461+00:00"
+        },
+        {
+          "agent_name": "scientific_strategist",
+          "status": "idle",
+          "current_task": "scientific_strategy_fusion",
+          "cycle_count": 1,
+          "items_processed": 2,
+          "last_error": null,
+          "updated_at": "2026-12-29T07:32:20.035437+00:00"
+        },
+        {
+          "agent_name": "swarm_sentinel",
+          "status": "idle",
+          "current_task": "sentinel_health",
+          "cycle_count": 3,
+          "items_processed": 1,
+          "last_error": null,
+          "updated_at": "2026-12-29T07:29:53.226761+00:00"
         }
       ],
-      "plain_language_briefing": "The next steps involve monitoring TESS Sector 2 for exoplanet candidates and analyzing Minerva data for periodic signals. These steps will help us understand the diversity of exoplanets and their formation processes."
-    },
-    "quirk_diagnoses": [
-      {
-        "domain": "minerva",
-        "anomaly_summary": "MINERvA minervame1A milestone quirk: Gate 0 branch audit failed; Zero events in higher-resonance 1.4 <= W_exp < 1.8 GeV window",
-        "hypotheses": [
+      "circuit_breakers": [
+        {
+          "track": "astro",
+          "consecutive_failures": 0,
+          "state": "closed",
+          "opened_at": null,
+          "cooldown_until": null,
+          "last_error": null
+        },
+        {
+          "track": "minerva",
+          "consecutive_failures": 0,
+          "state": "closed",
+          "opened_at": null,
+          "cooldown_until": null,
+          "last_error": null
+        },
+        {
+          "track": "sentinel",
+          "consecutive_failures": 0,
+          "state": "closed",
+          "opened_at": null,
+          "cooldown_until": null,
+          "last_error": null
+        },
+        {
+          "track": "strategist",
+          "consecutive_failures": 0,
+          "state": "closed",
+          "opened_at": null,
+          "cooldown_until": null,
+          "last_error": null
+        }
+      ],
+      "queues": {
+        "astro": {
+          "completed": 2,
+          "queued": 29,
+          "retry": 1
+        },
+        "minerva": {
+          "completed": 2,
+          "queued": 292
+        },
+        "messages": {
+          "consumed": 5,
+          "pending": 1
+        },
+        "pending_directives": 0
+      },
+      "astro_summary": {
+        "candidates_audited": 2,
+        "candidates_promoted": 0,
+        "novel_promoted": 0,
+        "next_tess_sector": 2,
+        "recent_candidates": [
           {
-            "hypothesis": "Blended background eclipsing binary (BEB) producing odd/even depth asymmetry or photocenter centroid shift.",
-            "classification": "astrophysical_false_positive",
-            "likelihood": "high"
+            "id": 2,
+            "tic_id": 441420236,
+            "target_name": "AU Mic",
+            "sector": 1,
+            "period_days": 14.903695665678809,
+            "t0_btjd": 1335.024068025736,
+            "duration_days": 0.17400000000000002,
+            "depth_ppm": 4280.27311792678,
+            "snr": 318.86477544076183,
+            "spn": 26.80641367737158,
+            "sde": 8.556800298024655,
+            "n_transits": 2,
+            "odd_even_sigma": 123.14507065231844,
+            "secondary_snr": 55.11196207126006,
+            "centroid_sigma": 40.42000004595471,
+            "gate0_pass": 0,
+            "gate1_pass": 0,
+            "gate2_pass": 0,
+            "promoted": 0,
+            "novelty_status": "NOVEL_CANDIDATE",
+            "exofop_match": "additional_period_around_AU Mic b",
+            "local_report_dir": null,
+            "repo_report_dir": null,
+            "discovered_at": "2026-12-29T07:30:50.672931+00:00",
+            "audit_json": "{\"packet\": {\"astro_queue_id\": 3, \"tic_id\": 441420236, \"target_name\": \"AU Mic\", \"sector\": 1, \"period_days\": 14.903695665678809, \"t0_btjd\": 1335.024068025736, \"duration_days\": 0.17400000000000002, \"depth_ppm\": 4280.27311792678, \"snr\": 318.86477544076183, \"spn\": 26.80641367737158, \"sde\": 8.556800298024655, \"n_transits\": 2, \"odd_even_sigma\": 123.14507065231844, \"secondary_snr\": 55.11196207126006, \"centroid_sigma\": 40.42000004595471, \"raw_fits_path\": \"C:\\\\dataset\\\\acdso_24x7\\\\fits_cache\\\\tic_441420236\\\\mastDownload\\\\TESS\\\\tess2018206045859-s0001-0000000441420236-0120-s\\\\tess2018206045859-s0001-0000000441420236-0120-s_lc.fits\", \"source_engine\": \"acdso.astro\"}, \"vetting\": {\"engine\": \"acdso.swarm.fail_closed_vetter\", \"gate0_pass\": false, \"gate1_pass\": false, \"gate2_pass\": false, \"promoted\": false, \"failure_reasons\": [\"gate0:fewer_than_3_transits\", \"gate1:odd_even_depth_mismatch\", \"gate1:secondary_eclipse_detected\", \"gate2:centroid_shift_exceeds_3sigma\"]}, \"tap_classification\": {\"tic_id\": 441420236, \"tap_url\": \"https://exoplanetarchive.ipac.caltech.edu/TAP/sync\", \"confirmed_matches\": [{\"pl_name\": \"AU Mic b\", \"pl_orbper\": 8.463446, \"tic_id\": \"TIC 441420236\"}, {\"pl_name\": \"AU Mic c\", \"pl_orbper\": 18.859023, \"tic_id\": \"TIC 441420236\"}, {\"pl_name\": \"AU Mic e\", \"pl_orbper\": 33.11, \"tic_id\": \"TIC 441420236\"}, {\"pl_name\": \"AU Mic d\", \"pl_orbper\": 12.73596, \"tic_id\": \"TIC 441420236\"}], \"toi_matches\": [{\"toi\": \"2221.01\", \"pl_orbper\": 8.4536777, \"tfopwg_disp\": \"CP\", \"tid\": 441420236}], \"additional_signal_in_known_system\": true}, \"audited_at_utc\": \"2026-12-29T07:30:50.672884+00:00\"}",
+            "audit": {
+              "packet": {
+                "astro_queue_id": 3,
+                "tic_id": 441420236,
+                "target_name": "AU Mic",
+                "sector": 1,
+                "period_days": 14.903695665678809,
+                "t0_btjd": 1335.024068025736,
+                "duration_days": 0.17400000000000002,
+                "depth_ppm": 4280.27311792678,
+                "snr": 318.86477544076183,
+                "spn": 26.80641367737158,
+                "sde": 8.556800298024655,
+                "n_transits": 2,
+                "odd_even_sigma": 123.14507065231844,
+                "secondary_snr": 55.11196207126006,
+                "centroid_sigma": 40.42000004595471,
+                "raw_fits_path": "C:\\dataset\\acdso_24x7\\fits_cache\\tic_441420236\\mastDownload\\TESS\\tess2018206045859-s0001-0000000441420236-0120-s\\tess2018206045859-s0001-0000000441420236-0120-s_lc.fits",
+                "source_engine": "acdso.astro"
+              },
+              "vetting": {
+                "engine": "acdso.swarm.fail_closed_vetter",
+                "gate0_pass": false,
+                "gate1_pass": false,
+                "gate2_pass": false,
+                "promoted": false,
+                "failure_reasons": [
+                  "gate0:fewer_than_3_transits",
+                  "gate1:odd_even_depth_mismatch",
+                  "gate1:secondary_eclipse_detected",
+                  "gate2:centroid_shift_exceeds_3sigma"
+                ]
+              },
+              "tap_classification": {
+                "tic_id": 441420236,
+                "tap_url": "https://exoplanetarchive.ipac.caltech.edu/TAP/sync",
+                "confirmed_matches": [
+                  {
+                    "pl_name": "AU Mic b",
+                    "pl_orbper": 8.463446,
+                    "tic_id": "TIC 441420236"
+                  },
+                  {
+                    "pl_name": "AU Mic c",
+                    "pl_orbper": 18.859023,
+                    "tic_id": "TIC 441420236"
+                  },
+                  {
+                    "pl_name": "AU Mic e",
+                    "pl_orbper": 33.11,
+                    "tic_id": "TIC 441420236"
+                  },
+                  {
+                    "pl_name": "AU Mic d",
+                    "pl_orbper": 12.73596,
+                    "tic_id": "TIC 441420236"
+                  }
+                ],
+                "toi_matches": [
+                  {
+                    "toi": "2221.01",
+                    "pl_orbper": 8.4536777,
+                    "tfopwg_disp": "CP",
+                    "tid": 441420236
+                  }
+                ],
+                "additional_signal_in_known_system": true
+              },
+              "audited_at_utc": "2026-12-29T07:30:50.672884+00:00"
+            }
+          },
+          {
+            "id": 1,
+            "tic_id": 150428135,
+            "target_name": "TOI-700",
+            "sector": 1,
+            "period_days": 19.309667868177133,
+            "t0_btjd": 1329.0934950150029,
+            "duration_days": 0.17400000000000002,
+            "depth_ppm": 1270.2778404336534,
+            "snr": 10.106807081211652,
+            "spn": 10.16714546845622,
+            "sde": 6.428156496115254,
+            "n_transits": 2,
+            "odd_even_sigma": 3.1546411217343193,
+            "secondary_snr": 4.509022691353057,
+            "centroid_sigma": 1.5706245745150376,
+            "gate0_pass": 0,
+            "gate1_pass": 0,
+            "gate2_pass": 1,
+            "promoted": 0,
+            "novelty_status": "KNOWN_CONFIRMED",
+            "exofop_match": "TOI-700 b",
+            "local_report_dir": null,
+            "repo_report_dir": null,
+            "discovered_at": "2026-12-29T06:29:01.047828+00:00",
+            "audit_json": "{\"packet\": {\"astro_queue_id\": 2, \"tic_id\": 150428135, \"target_name\": \"TOI-700\", \"sector\": 1, \"period_days\": 19.309667868177133, \"t0_btjd\": 1329.0934950150029, \"duration_days\": 0.17400000000000002, \"depth_ppm\": 1270.2778404336534, \"snr\": 10.106807081211652, \"spn\": 10.16714546845622, \"sde\": 6.428156496115254, \"n_transits\": 2, \"odd_even_sigma\": 3.1546411217343193, \"secondary_snr\": 4.509022691353057, \"centroid_sigma\": 1.5706245745150376, \"raw_fits_path\": \"C:\\\\dataset\\\\acdso_24x7\\\\fits_cache\\\\tic_150428135\\\\mastDownload\\\\TESS\\\\tess2018206045859-s0001-0000000150428135-0120-s\\\\tess2018206045859-s0001-0000000150428135-0120-s_lc.fits\", \"source_engine\": \"acdso.astro\"}, \"vetting\": {\"engine\": \"acdso.swarm.fail_closed_vetter\", \"gate0_pass\": false, \"gate1_pass\": false, \"gate2_pass\": true, \"promoted\": false, \"failure_reasons\": [\"gate0:sde_below_threshold_6.5\", \"gate0:fewer_than_3_transits\", \"gate1:odd_even_depth_mismatch\", \"gate1:secondary_eclipse_detected\"]}, \"tap_classification\": {\"tic_id\": 150428135, \"tap_url\": \"https://exoplanetarchive.ipac.caltech.edu/TAP/sync\", \"confirmed_matches\": [{\"pl_name\": \"TOI-700 b\", \"pl_orbper\": 9.97722, \"tic_id\": \"TIC 150428135\"}, {\"pl_name\": \"TOI-700 c\", \"pl_orbper\": 16.0511039, \"tic_id\": \"TIC 150428135\"}, {\"pl_name\": \"TOI-700 d\", \"pl_orbper\": 37.423457, \"tic_id\": \"TIC 150428135\"}, {\"pl_name\": \"TOI-700 e\", \"pl_orbper\": 27.810124, \"tic_id\": \"TIC 150428135\"}], \"toi_matches\": [{\"toi\": \"700.01\", \"pl_orbper\": 16.051106, \"tfopwg_disp\": \"CP\", \"tid\": 150428135}, {\"toi\": \"700.02\", \"pl_orbper\": 37.4236838, \"tfopwg_disp\": \"CP\", \"tid\": 150428135}, {\"toi\": \"700.03\", \"pl_orbper\": 9.977273, \"tfopwg_disp\": \"CP\", \"tid\": 150428135}, {\"toi\": \"700.04\", \"pl_orbper\": 27.8096898, \"tfopwg_disp\": \"CP\", \"tid\": 150428135}]}, \"audited_at_utc\": \"2026-12-29T06:29:01.047787+00:00\"}",
+            "audit": {
+              "packet": {
+                "astro_queue_id": 2,
+                "tic_id": 150428135,
+                "target_name": "TOI-700",
+                "sector": 1,
+                "period_days": 19.309667868177133,
+                "t0_btjd": 1329.0934950150029,
+                "duration_days": 0.17400000000000002,
+                "depth_ppm": 1270.2778404336534,
+                "snr": 10.106807081211652,
+                "spn": 10.16714546845622,
+                "sde": 6.428156496115254,
+                "n_transits": 2,
+                "odd_even_sigma": 3.1546411217343193,
+                "secondary_snr": 4.509022691353057,
+                "centroid_sigma": 1.5706245745150376,
+                "raw_fits_path": "C:\\dataset\\acdso_24x7\\fits_cache\\tic_150428135\\mastDownload\\TESS\\tess2018206045859-s0001-0000000150428135-0120-s\\tess2018206045859-s0001-0000000150428135-0120-s_lc.fits",
+                "source_engine": "acdso.astro"
+              },
+              "vetting": {
+                "engine": "acdso.swarm.fail_closed_vetter",
+                "gate0_pass": false,
+                "gate1_pass": false,
+                "gate2_pass": true,
+                "promoted": false,
+                "failure_reasons": [
+                  "gate0:sde_below_threshold_6.5",
+                  "gate0:fewer_than_3_transits",
+                  "gate1:odd_even_depth_mismatch",
+                  "gate1:secondary_eclipse_detected"
+                ]
+              },
+              "tap_classification": {
+                "tic_id": 150428135,
+                "tap_url": "https://exoplanetarchive.ipac.caltech.edu/TAP/sync",
+                "confirmed_matches": [
+                  {
+                    "pl_name": "TOI-700 b",
+                    "pl_orbper": 9.97722,
+                    "tic_id": "TIC 150428135"
+                  },
+                  {
+                    "pl_name": "TOI-700 c",
+                    "pl_orbper": 16.0511039,
+                    "tic_id": "TIC 150428135"
+                  },
+                  {
+                    "pl_name": "TOI-700 d",
+                    "pl_orbper": 37.423457,
+                    "tic_id": "TIC 150428135"
+                  },
+                  {
+                    "pl_name": "TOI-700 e",
+                    "pl_orbper": 27.810124,
+                    "tic_id": "TIC 150428135"
+                  }
+                ],
+                "toi_matches": [
+                  {
+                    "toi": "700.01",
+                    "pl_orbper": 16.051106,
+                    "tfopwg_disp": "CP",
+                    "tid": 150428135
+                  },
+                  {
+                    "toi": "700.02",
+                    "pl_orbper": 37.4236838,
+                    "tfopwg_disp": "CP",
+                    "tid": 150428135
+                  },
+                  {
+                    "toi": "700.03",
+                    "pl_orbper": 9.977273,
+                    "tfopwg_disp": "CP",
+                    "tid": 150428135
+                  },
+                  {
+                    "toi": "700.04",
+                    "pl_orbper": 27.8096898,
+                    "tfopwg_disp": "CP",
+                    "tid": 150428135
+                  }
+                ]
+              },
+              "audited_at_utc": "2026-12-29T06:29:01.047787+00:00"
+            }
+          }
+        ]
+      },
+      "minerva_summary": {
+        "total_pot_data": 1.1020807643945217e+18,
+        "total_pot_mc": 0.0,
+        "events_selected_total": 34492,
+        "recent_milestones": [
+          {
+            "id": 2,
+            "playlist": "minervame1A",
+            "mc_subruns": 0,
+            "data_subruns": 2,
+            "total_pot_data": 1.1020807643945217e+18,
+            "total_pot_mc": 0.0,
+            "gate0_pass": 0,
+            "gate1_pass": 0,
+            "gate2_pass": 0,
+            "unblinded": 0,
+            "w_window_events": 0,
+            "local_report_dir": "C:\\dataset\\acdso_24x7\\reports\\minerva\\minervame1a_mc0_data2_20261229_072954_110",
+            "repo_report_dir": "D:\\harfile\\acdso\\reports\\runs\\autonomous_24x7\\minerva\\minervame1a_mc0_data2_20261229_072954_110",
+            "summary_json": "{\"playlist\": \"minervame1A\", \"mc_subruns\": 0, \"data_subruns\": 2, \"total_pot_data\": 1.1020807643945217e+18, \"total_pot_mc\": 0.0, \"events_selected_total\": 34492, \"w_window_1p4_to_1p8_gev_events\": 0, \"tracker_ch_events\": 0, \"passive_target_counts\": {\"target_1_fe\": 0, \"target_1_pb\": 0, \"target_2_fe\": 0, \"target_2_pb\": 0, \"target_3_c\": 0, \"target_3_fe\": 0, \"target_3_pb\": 0, \"target_4_pb\": 0, \"target_5_fe\": 0, \"target_5_pb\": 0}, \"passive_target_to_ch_ratios\": {\"target_1_fe\": 0.0, \"target_1_pb\": 0.0, \"target_2_fe\": 0.0, \"target_2_pb\": 0.0, \"target_3_c\": 0.0, \"target_3_fe\": 0.0, \"target_3_pb\": 0.0, \"target_4_pb\": 0.0, \"target_5_fe\": 0.0, \"target_5_pb\": 0.0}, \"target1_sideband_subtracted\": 0.0, \"gate0_pass\": false, \"gate1_pass\": false, \"gate2_pass\": false, \"unblinded\": false, \"fail_closed_blinding_verified\": true, \"gate1_metrics\": {\"status\": \"awaiting_inclusive_spectrum\"}, \"gate2_metrics\": {\"status\": \"awaiting_geant4_response_matrix\"}}",
+            "recorded_at": "2026-12-29T07:29:59.943337+00:00",
+            "summary": {
+              "playlist": "minervame1A",
+              "mc_subruns": 0,
+              "data_subruns": 2,
+              "total_pot_data": 1.1020807643945217e+18,
+              "total_pot_mc": 0.0,
+              "events_selected_total": 34492,
+              "w_window_1p4_to_1p8_gev_events": 0,
+              "tracker_ch_events": 0,
+              "passive_target_counts": {
+                "target_1_fe": 0,
+                "target_1_pb": 0,
+                "target_2_fe": 0,
+                "target_2_pb": 0,
+                "target_3_c": 0,
+                "target_3_fe": 0,
+                "target_3_pb": 0,
+                "target_4_pb": 0,
+                "target_5_fe": 0,
+                "target_5_pb": 0
+              },
+              "passive_target_to_ch_ratios": {
+                "target_1_fe": 0.0,
+                "target_1_pb": 0.0,
+                "target_2_fe": 0.0,
+                "target_2_pb": 0.0,
+                "target_3_c": 0.0,
+                "target_3_fe": 0.0,
+                "target_3_pb": 0.0,
+                "target_4_pb": 0.0,
+                "target_5_fe": 0.0,
+                "target_5_pb": 0.0
+              },
+              "target1_sideband_subtracted": 0.0,
+              "gate0_pass": false,
+              "gate1_pass": false,
+              "gate2_pass": false,
+              "unblinded": false,
+              "fail_closed_blinding_verified": true,
+              "gate1_metrics": {
+                "status": "awaiting_inclusive_spectrum"
+              },
+              "gate2_metrics": {
+                "status": "awaiting_geant4_response_matrix"
+              }
+            }
+          },
+          {
+            "id": 1,
+            "playlist": "minervame1A",
+            "mc_subruns": 0,
+            "data_subruns": 1,
+            "total_pot_data": 4.8283761550736435e+17,
+            "total_pot_mc": 0.0,
+            "gate0_pass": 0,
+            "gate1_pass": 0,
+            "gate2_pass": 0,
+            "unblinded": 0,
+            "w_window_events": 0,
+            "local_report_dir": "C:\\dataset\\acdso_24x7\\reports\\minerva\\minervame1a_mc0_data1_20261229_061542_640",
+            "repo_report_dir": "D:\\harfile\\acdso\\reports\\runs\\autonomous_24x7\\minerva\\minervame1a_mc0_data1_20261229_061542_640",
+            "summary_json": "{\"playlist\": \"minervame1A\", \"mc_subruns\": 0, \"data_subruns\": 1, \"total_pot_data\": 4.8283761550736435e+17, \"total_pot_mc\": 0.0, \"events_selected_total\": 15259, \"w_window_1p4_to_1p8_gev_events\": 0, \"tracker_ch_events\": 0, \"passive_target_counts\": {\"target_1_fe\": 0, \"target_1_pb\": 0, \"target_2_fe\": 0, \"target_2_pb\": 0, \"target_3_c\": 0, \"target_3_fe\": 0, \"target_3_pb\": 0, \"target_4_pb\": 0, \"target_5_fe\": 0, \"target_5_pb\": 0}, \"passive_target_to_ch_ratios\": {\"target_1_fe\": 0.0, \"target_1_pb\": 0.0, \"target_2_fe\": 0.0, \"target_2_pb\": 0.0, \"target_3_c\": 0.0, \"target_3_fe\": 0.0, \"target_3_pb\": 0.0, \"target_4_pb\": 0.0, \"target_5_fe\": 0.0, \"target_5_pb\": 0.0}, \"target1_sideband_subtracted\": 0.0, \"gate0_pass\": false, \"gate1_pass\": false, \"gate2_pass\": false, \"unblinded\": false, \"fail_closed_blinding_verified\": true, \"gate1_metrics\": {\"status\": \"awaiting_inclusive_spectrum\"}, \"gate2_metrics\": {\"status\": \"awaiting_geant4_response_matrix\"}}",
+            "recorded_at": "2026-12-29T06:15:51.011716+00:00",
+            "summary": {
+              "playlist": "minervame1A",
+              "mc_subruns": 0,
+              "data_subruns": 1,
+              "total_pot_data": 4.8283761550736435e+17,
+              "total_pot_mc": 0.0,
+              "events_selected_total": 15259,
+              "w_window_1p4_to_1p8_gev_events": 0,
+              "tracker_ch_events": 0,
+              "passive_target_counts": {
+                "target_1_fe": 0,
+                "target_1_pb": 0,
+                "target_2_fe": 0,
+                "target_2_pb": 0,
+                "target_3_c": 0,
+                "target_3_fe": 0,
+                "target_3_pb": 0,
+                "target_4_pb": 0,
+                "target_5_fe": 0,
+                "target_5_pb": 0
+              },
+              "passive_target_to_ch_ratios": {
+                "target_1_fe": 0.0,
+                "target_1_pb": 0.0,
+                "target_2_fe": 0.0,
+                "target_2_pb": 0.0,
+                "target_3_c": 0.0,
+                "target_3_fe": 0.0,
+                "target_3_pb": 0.0,
+                "target_4_pb": 0.0,
+                "target_5_fe": 0.0,
+                "target_5_pb": 0.0
+              },
+              "target1_sideband_subtracted": 0.0,
+              "gate0_pass": false,
+              "gate1_pass": false,
+              "gate2_pass": false,
+              "unblinded": false,
+              "fail_closed_blinding_verified": true,
+              "gate1_metrics": {
+                "status": "awaiting_inclusive_spectrum"
+              },
+              "gate2_metrics": {
+                "status": "awaiting_geant4_response_matrix"
+              }
+            }
+          }
+        ]
+      },
+      "literature_summary": {
+        "papers_indexed": 16,
+        "recent_papers": [
+          {
+            "arxiv_id": "2612.44621v1",
+            "title": "Evolutionary habitable-zone histories of known exoplanets: pre-main-sequence hot starts and ocean condensation around low-mass stars",
+            "authors": "Javed Iqbal, Ahmed Waqas Zubairi",
+            "category": "astro-ph.EP",
+            "published": "2026-12-28T10:39:31Z",
+            "relevance_track": "astro",
+            "summary": "The evolving luminosity of a host star changes where its planets lie relative to the habitable zone (HZ). Population studies of HZ residence times have largely excluded M dwarfs and the pre-main-sequence phase. We follow the HZ histories of all 252 planets in the NASA Exoplanet Archive that currently lie within the optimistic HZ of stars of 0.09--1.57~$\\Msun$, from an age of 10~Myr and using three stellar grids (PARSEC, MIST, BHAC15). We combine one-dimensional HZ limits with the water condensation limit (WCL), the flux below which a steam atmosphere can condense into an ocean. Of the 252 planets in the optimistic HZ, 168 lie within the conservative HZ. Among these, 95\\% of those around M dwarfs (38 of 40) began inside the runaway-greenhouse limit, with a median hot-start duration of 61~Myr, whereas 67\\% of F-star and 47\\% of G-star planets instead entered the HZ later. Six planets never fall below the WCL in any grid, and two more, including TOI-700~d, lie within 2\\% of it. Energy-limited escape implies an upper-limit water loss above one Earth ocean for 89\\% of the 45 hot-start planets. Among individual M-dwarf planets, hot-start durations differ by a median of 32\\% across the grids; remaining habitable times agree to 2\\% between PARSEC and MIST for windows closing in both. Our classifications match an independent FGK catalog for 86\\% of 63 common planets (Cohen's $κ=0.73$). Stellar evolution, especially the pre-main-sequence phase, is therefore important to the early water",
+            "llm_triage": "relevance=6/10 | track=astro | matched_signals=toi, habitable",
+            "fetched_at": "2026-12-29T07:34:36.713039+00:00"
+          },
+          {
+            "arxiv_id": "2612.44487v1",
+            "title": "Resolving the Two-Pole Puzzle through Transverse-Mass Distributions: The Case of $Λ(1405)$",
+            "authors": "Yin Huang, Xurong Chen",
+            "category": "hep-ph",
+            "published": "2026-12-28T08:35:26Z",
+            "relevance_track": "minerva",
+            "summary": "Whether the \\(Λ(1405)\\), \\(K_1(1270)\\), and \\(D_0^*(2300)\\) exhibit a two-pole structure remains an open question in hadron spectroscopy. The proximity of the poles and their large widths result in strong interference between the two states, posing challenges for both experimental resolution and theoretical interpretation. Taking the \\(Λ(1405)\\) as an example, we propose a model-independent kinematic method to probe its two-pole structure through the Jacobian peak in its \\(πΣ\\) decay, without relying on resonance widths. For the reaction \\(γp\\to K^+π^0Σ^0\\), we compare a Breit--Wigner parametrization with a dynamically generated \\(Λ(1405)\\) from the coupled-channel \\(\\bar{K}N\\)-\\(πΣ\\) interaction. While the \\(dσ/dM_T\\) distributions provide limited discrimination between the two descriptions, the double-differential distributions \\(dσ/(dM_{πΣ}\\,dM_T)\\) retain the characteristic kinematic features and can be tested against our model-independent prediction. This method offers a new kinematic approach to investigating the two-pole structure of the \\(Λ(1405)\\) and can be extended to other candidate two-pole states.",
+            "llm_triage": "relevance=4/10 | track=minerva | matched_signals=resonance",
+            "fetched_at": "2026-12-29T07:32:36.057896+00:00"
+          },
+          {
+            "arxiv_id": "2612.44486v1",
+            "title": "Resonance and Recoil Mass Reconstruction in Proton-Tagged $Z$ plus Invisible Searches at the LHC",
+            "authors": "Zhen Kuang, Ying-nan Mao, Kechen Wang",
+            "category": "hep-ph",
+            "published": "2026-12-28T08:34:18Z",
+            "relevance_track": "minerva",
+            "summary": "We investigate proton-tagged searches for resonant $Z+$invisible production through exclusive photon fusion at the LHC, $pp\\to p'(γγ\\to H\\to ZX)p'$, with $Z\\to\\ell^+\\ell^-$ ($\\ell=e,μ$) and $X\\to\\,$invisible. The two tagged protons and the dilepton system allow us to reconstruct both the resonance and recoil masses. We exploit the correlation between these observables using an elliptical signal region in the two-dimensional mass plane. At $\\sqrt{s}=13$ TeV and an integrated luminosity of 14.7 fb$^{-1}$, we study 143 mass hypotheses with $M_H=500$--$1000$ GeV and $M_X=50$--$900$ GeV. We evaluate the sensitivity using an exact Poisson test with a local one-sided $2σ$ threshold and $50\\%$ power, assuming known background yields normalized to the observed ATLAS event count. For a fixed reference signal template, the required on-shell-equivalent cross section times branching fractions ranges from $102$ to $965$ fb, with a median of $188$ fb. The median pointwise sensitivity gain over the best eligible recoil-mass window is $3.32$. The median gain over an idealized 19-bin recoil-mass spectrum is $1.76$ when both analyses require an Asimov significance of $Z_A=2$. The elliptical selection retains more preselected signal at all 143 mass hypotheses and reduces the nominal background yield at 104 of them. These results highlight the benefit of incorporating resonance-mass information into proton-tagged recoil-mass searches.",
+            "llm_triage": "relevance=6/10 | track=minerva | matched_signals=resonance, cross section",
+            "fetched_at": "2026-12-29T07:32:51.078719+00:00"
+          },
+          {
+            "arxiv_id": "2612.44458v1",
+            "title": "MPD physics performance studies in the fixed-target Xe+W collisions at $\\sqrt{s_\\mathrm{NN}}=2.87$ GeV",
+            "authors": "MPD Collaboration",
+            "category": "physics.ins-det",
+            "published": "2026-12-28T08:22:32Z",
+            "relevance_track": "minerva",
+            "summary": "This paper presents a comprehensive study of the physics performance of the Multi-Purpose Detector (MPD) at the NICA complex, operating in the fixed-target mode. While the MPD is primarily designed for collider experiments at $\\sqrt{s_\\mathrm{NN}}=4-11$~GeV, the fixed-target mode extends its research potential, allowing for the investigation of dense baryonic matter in ion collisions at lower center-of-mass energies of $\\sqrt{s_\\mathrm{NN}}=2.4-3.5$~GeV, albeit in a different rapidity range. The energy-dependent efficiency of the detector in event triggering, its performance in particle reconstruction and identification, momentum resolution, and geometric acceptance are evaluated. The MPD capabilities for measuring a wide range of physics observables in Xe+W collisions at $\\sqrt{s_\\mathrm{NN}}=2.87$ GeV are presented, including the reconstruction of identified charged light hadrons ($π^{\\pm}$, K$^{\\pm}$, p), short-lived resonances ($ρ(770)^{0}$, K$^{*}$(892)$^{0,\\pm}$, $φ(1020)$, $Σ(1385)^{\\pm}$), weakly decaying strange mesons (K$_{s}^{0}$) and hyperons ($Λ$, $Ξ^{-}$). Furthermore, the efficiencies in identifying light nuclei ($d$, ${}^3$He) and reconstructing neutral mesons ($π^{0}$, $η$) via their decay into photons are evaluated. Results for the measurement of collective flow (\\(v_1, v_2\\)) and hyperon global polarization are also evaluated and discussed. The results demonstrate that the MPD in the fixed-target configuration provides sufficient trigger efficiency, good ge",
+            "llm_triage": "relevance=4/10 | track=minerva | matched_signals=resonance",
+            "fetched_at": "2026-12-29T07:33:06.106951+00:00"
+          },
+          {
+            "arxiv_id": "2612.44263v1",
+            "title": "Loops, cusps and minimum peak specific charge for circular orbit reversal in a corotating dipole field",
+            "authors": "Nahiz Hestaphin",
+            "category": "astro-ph.EP",
+            "published": "2026-12-28T05:18:18Z",
+            "relevance_track": "astro",
+            "summary": "A particle can reverse its azimuthal motion without having the velocity required for a retrograde circular orbit. We ask when an initially prograde particle can reach the exact retrograde Kepler state by varying its specific charge in an aligned corotating dipole field. The mechanical Jacobi integral fixes the target radius. A finite transfer exists precisely when this circle is accessible and the initial circle lies inside synchronous orbit. On each radial leg, specific charge is proportional to the slope of angular momentum against reciprocal radius. A triangular region in this plane yields a sharp lower bound on peak charge for paths that stay at or outside the target radius, with any finite number of radial reversals. An outward loop or an upper cusp preserves the minimum. A lower cusp requires a strict local acceleration inequality. For an inward loop with one radial minimum we derive a necessary and sufficient angular closure test. Analytic comparisons and interval bounds give all four time-charge relations for a reference pair. They distinguish loss of reflection symmetry from loss of a fastest transverse loop. On specified ranges of initial radius, an intermediate turn outperforms both endpoint choices.",
+            "llm_triage": "relevance=4/10 | track=astro | matched_signals=kepler",
+            "fetched_at": "2026-12-29T07:34:51.737968+00:00"
+          },
+          {
+            "arxiv_id": "2612.44123v1",
+            "title": "A study of the $Λ_c\\bar{N}$ system in a chiral quark model",
+            "authors": "Cheng-Rui Shu, Yan-Rui Liu, Fei Huang",
+            "category": "hep-ph",
+            "published": "2026-12-28T02:23:58Z",
+            "relevance_track": "minerva",
+            "summary": "We investigate the possible $S$-wave $Λ_c\\bar{N}$ baryonium states in the framework of a chiral constituent quark model by solving the resonating group method (RGM) equation, where $\\bar{N}$ denotes the antinucleon. Three models are considered, all of which include the one-gluon exchange, confinement, and scalar and pseudoscalar meson-exchange potentials; Models II and III additionally include the vector-meson exchange potential. Degenerate $^1S_0$ and $^3S_1$ bound states are found in all three models, with binding energies ranging from about $38$ to $145$ MeV. In contrast, no bound $Λ_cN$ states are found within our approach, in part because of the repulsive quark-exchange effect, which is present in the $Λ_cN$ system but absent in the $Λ_c\\bar{N}$ system. The $Λ_c\\bar{N}$ states resemble excited $D^{(*)}$ mesons and can be searched for at LHCb and Belle/Belle II.",
+            "llm_triage": "relevance=2/10 | track=minerva | matched_signals=general domain relevance",
+            "fetched_at": "2026-12-29T07:33:21.130423+00:00"
+          },
+          {
+            "arxiv_id": "2612.42879v1",
+            "title": "Could the LZ event be from an astrophysical transient?",
+            "authors": "Kate Scholberg",
+            "category": "hep-ph",
+            "published": "2026-12-26T15:20:01Z",
+            "relevance_track": "minerva",
+            "summary": "The LZ experiment has recently reported a single 248~keVr recoil event, which has already generated many hypotheses for its origin. The event's consistency with standard dark-matter weakly interacting massive particle (WIMP) scenarios is poor. If the event had been generated by a coherent elastic neutrino-nucleus scatter, incident neutrino energies of a few hundred MeV would be required. The required flux would furthermore be well above the so-called ``neutrino fog'' level, which suggests that an atmospheric neutrino background is not the origin. However, the neutrino fog assumes a steady-state source. Here we investigate the possibility that the event is due to a transient spike of neutrinos incident in some time window (leaving aside that there is no obvious standard source of few-hundred-MeV neutrinos). The conclusion is that an interpretation of the LZ event as being associated with a transient source of neutrinos subject to standard-model weak interactions is strongly disfavored. Nevertheless an exotic transient source cannot be excluded and coincidence searches with large detectors could potentially rule out such scenarios.",
+            "llm_triage": "relevance=2/10 | track=minerva | matched_signals=general domain relevance",
+            "fetched_at": "2026-12-29T07:33:36.153534+00:00"
+          },
+          {
+            "arxiv_id": "2612.42151v1",
+            "title": "The CARMENES search for exoplanets around M dwarfs. Two planets orbiting the M dwarf TOI-2285 that probe the radius valley",
+            "authors": "M. Perger, A. Psaridi, S. Dreizler, G. Anglada-Escudé, J. C. Morales, I. Ribas, J. A. Caballero, C. Cifuentes",
+            "category": "astro-ph.EP",
+            "published": "2026-12-25T13:56:55Z",
+            "relevance_track": "astro",
+            "summary": "Building a sample of planets with measured masses and radii is key to understanding the planetary population at the boundary between super-Earths and mini-Neptunes. Our goal is to constrain the masses of the two exoplanet candidates orbiting the M dwarf TOI-2285, which were previously validated using data from the TESS space mission. We obtained high-resolution spectroscopy with the CARMENES spectrograph, complemented by contemporaneous photometry from the Telescopi Joan Oró, for a total span of about 600 days of observations. Precise radial velocities and activity indicators were extracted, analysed, and combined with archival data using a correlated noise model in the Gaussian Processes framework. The radial velocity signals of TOI-2285 b and c, with orbital periods of 13.64 and 9.67 days and radii of 1.7 and 1.5 Re, are not significantly detected. However, the new measurements allow us to determine more precise system parameters and result in upper limits to the masses (<3.3 and <3.8 Me with 99.7 \\% confidence) and densities (<3.8 and <9.3 g/cm3 with 99.7 \\% confidence) of the planets. TOI-2285 b is located in the middle of the radius valley, has a density below Earth's, with a water content >45 \\%, and with a likely inflated radius due to water steam in its volatile layers. TOI-2285 c lies near the peak of the planet radius distribution for super-Earths.",
+            "llm_triage": "relevance=6/10 | track=astro | matched_signals=tess, toi",
+            "fetched_at": "2026-12-29T07:35:06.745145+00:00"
+          },
+          {
+            "arxiv_id": "2612.40752v1",
+            "title": "Simulations of the Angular Recoil-Energy Distribution of WIMP-Scattered Target Nuclei for Directional Dark Matter Detection Experiments: Mixed with Solar Neutrino Induced CEvNS Events",
+            "authors": "Kwang-Chang Lai, Chung-Lin Shan",
+            "category": "hep-ph",
+            "published": "2026-12-24T10:53:15Z",
+            "relevance_track": "minerva",
+            "summary": "In this paper, as the first job in the second stage of our study on developing data analysis procedures for using 3-dimensional information offered by directional direct Dark Matter (DM) detection experiments in the future, we extend our double-Monte Carlo scattering-by-scattering simulation of the 3-D elastic WIMP-nucleus scattering process to include a non-negligible amount of coherent elastic neutrino-nucleus scattering (CEvNS) events induced by Solar B-8 neutrinos. We investigate the mixed angular distributions of the nuclear recoil flux and energy of target nuclei scattered by incident Galactic halo WIMPs and Solar B-8 neutrinos. Our simulations show that, firstly, for the considered light masses of incident Galactic halo WIMPs between 2 and 20 GeV as well as for incident Solar B-8 neutrinos, the angular distributions of the nuclear recoil flux depend primarily on the mixing ratio of CEvNS events and have at most very weak WIMP-mass and target dependence. Secondly, by comparing the average nuclear recoil energy of all recorded scattering events in our dataset and the observed angular distributions of the nuclear recoil flux/energy with simulations, one could narrow down a most likely range of the WIMP mass and estimate the CEvNS mixing ratio.",
+            "llm_triage": "relevance=2/10 | track=minerva | matched_signals=general domain relevance",
+            "fetched_at": "2026-12-29T07:33:51.176493+00:00"
+          },
+          {
+            "arxiv_id": "2612.40685v1",
+            "title": "GUIBRUSHR - A comprehensive tool to characterize exoplanet atmospheres at different spectroscopic resolutions and with a multi-instrument approach",
+            "authors": "Francesco Amadori, Paolo Giacobbe, Matteo Brogi, Patricio E. Cubillos, Alessia di Paola, Mario Basilicata, Federico Biassoni, Aldo Stefano Bonomo",
+            "category": "astro-ph.EP",
+            "published": "2026-12-24T09:46:05Z",
+            "relevance_track": "astro",
+            "summary": "The composition of exoplanetary atmospheres contains important clues about planet formation, evolution, and potential habitability. By observing these atmospheres at different wavelengths and orbital phases, we can reveal the chemical composition, thermal structure, and physical processes occurring in these distant worlds. The ability to retrieve atmospheric properties from spectroscopic data has rapidly developed with the advancement of observational capabilities and data analysis techniques. Ground-based high-resolution spectroscopy with optical and NIR echelle spectrographs and space-based low-resolution spectrophotometry provide complementary information thanks to their sensitivity to different atmospheric depths. Atmospheric characterization requires multiple, separate, sophisticated numerical tools that rely on common frameworks such as spectral processing pipelines for handling telluric and stellar contamination on HR datasets, radiative transfer codes, and Bayesian inference methods. However, retrieval frameworks that account for the different spectral content and analysis steps of space- and ground-based observations are still scarce. Here we present and validate GUIBRUSHR (Graphic User Interface for Bayesian Retrieval Using Spectroscopy at High Resolution), a module-based tool aimed at unifying data analysis and atmospheric retrievals, including HR-specific steps such as telluric line removal and cross-correlation function analysis. GUIBRUSHR is designed with a modu",
+            "llm_triage": "relevance=2/10 | track=astro | matched_signals=general domain relevance",
+            "fetched_at": "2026-12-29T07:35:21.768872+00:00"
+          }
+        ]
+      },
+      "kv": {
+        "astro_benchmarks_seeded": true,
+        "latest_fusion_plain_summary": "The next steps involve monitoring TESS Sector 2 for exoplanet candidates and analyzing Minerva data for periodic signals. These steps will help us understand the diversity of exoplanets and their formation processes.",
+        "latest_fusion_quirk_diagnoses": [
+          {
+            "task": "diagnose_detector_quirk",
+            "backend": "deterministic_fallback",
+            "participating_models": [],
+            "participating_families": [],
+            "agreement_score": 1.0,
+            "agreements": [
+              "Deterministic domain heuristic executed (no local LLM backend reachable)."
+            ],
+            "disagreements": [],
+            "latencies_ms": {},
+            "memory_telemetry": {
+              "free_ram_gb": 113.38,
+              "free_vram_mb": 6877.0,
+              "tier": "fast_gpu"
+            },
+            "panel": {
+              "tier": "fast_gpu",
+              "free_ram_gb": 113.38,
+              "free_vram_mb": 6877.0,
+              "hard_max_params_b": 34.0,
+              "preferred_max_params_b": 10.0,
+              "proposers": [],
+              "critic": null,
+              "synthesizer": null,
+              "distinct_families": [],
+              "panel_size": 0,
+              "rejected_models": []
+            },
+            "stages": {
+              "proposers": [],
+              "critic": null,
+              "synthesizer": null
+            },
+            "result": {
+              "domain": "minerva",
+              "anomaly_summary": "MINERvA minervame1A milestone quirk: Gate 0 branch audit failed; Zero events in higher-resonance 1.4 <= W_exp < 1.8 GeV window",
+              "hypotheses": [
+                {
+                  "hypothesis": "Blended background eclipsing binary (BEB) producing odd/even depth asymmetry or photocenter centroid shift.",
+                  "classification": "astrophysical_false_positive",
+                  "likelihood": "high"
+                }
+              ],
+              "falsifiable_next_checks": [
+                "Inspect in-transit vs out-of-transit difference image centroid and odd/even depth sigma at 2x orbital period."
+              ],
+              "affected_gates": [
+                "Gate 1",
+                "Gate 2"
+              ],
+              "requires_human_review": true,
+              "overrides_gates": false,
+              "overrides_blinding": false
+            },
+            "human_oversight": {
+              "overrides_gates": false,
+              "overrides_blinding": false,
+              "requires_human_review": true,
+              "review_reason": "Detector/data-quality quirk diagnosis requires physicist sign-off before altering cuts or gates."
+            },
+            "timestamp_utc": "2026-12-29T07:29:53.890435+00:00"
           }
         ],
-        "falsifiable_next_checks": [
-          "Inspect in-transit vs out-of-transit difference image centroid and odd/even depth sigma at 2x orbital period."
-        ],
-        "affected_gates": [
-          "Gate 1",
-          "Gate 2"
-        ],
-        "requires_human_review": true,
-        "overrides_gates": false,
-        "overrides_blinding": false
+        "latest_fusion_strategy": {
+          "task": "propose_next_scientific_questions",
+          "backend": "ollama_multi_model_fusion",
+          "participating_models": [
+            "qwen2.5:7b",
+            "gemma2:9b",
+            "glm4:9b"
+          ],
+          "participating_families": [
+            "qwen",
+            "gemma",
+            "glm"
+          ],
+          "agreement_score": 0.4426,
+          "agreements": [
+            "Both proposals suggest monitoring TESS Sector 2 for exoplanet candidates.",
+            "Both proposals mention the importance of analyzing Minerva data for periodic signals.",
+            "Both proposals emphasize the need to understand the diversity of exoplanets and their formation processes."
+          ],
+          "disagreements": [
+            "The qwen2.5:7b model focuses on specific characteristics of exoplanet candidates (e.g., atmospheric composition, variability in light curves, binary star systems), while the gemma2:9b model focuses on planetary system architectures (number of planets, orbital periods, eccentricities).",
+            "The qwen2.5:7b model includes a question about the distribution of planetary system architectures, which is not present in the gemma2:9b model.",
+            "The gemma2:9b model includes a question about the relationship between the properties of the newly audited exoplanet candidate and its host star, which is not present in the qwen2.5:7b model."
+          ],
+          "latencies_ms": {
+            "proposer:qwen2.5:7b": 22956.72,
+            "proposer:gemma2:9b": 45968.52,
+            "proposer:glm4:9b": 44421.69,
+            "critic:glm4:9b": 10333.33,
+            "synthesizer:qwen2.5:7b": 16321.61
+          },
+          "memory_telemetry": {
+            "free_ram_gb": 113.36,
+            "free_vram_mb": 6877.0,
+            "tier": "fast_gpu"
+          },
+          "panel": {
+            "tier": "fast_gpu",
+            "free_ram_gb": 113.36,
+            "free_vram_mb": 6877.0,
+            "hard_max_params_b": 34.0,
+            "preferred_max_params_b": 10.0,
+            "proposers": [
+              {
+                "name": "qwen2.5:7b",
+                "family": "qwen",
+                "backend": "ollama",
+                "endpoint_url": "http://127.0.0.1:11434",
+                "params_b": 7.0,
+                "size_gb": 4.36
+              },
+              {
+                "name": "gemma2:9b",
+                "family": "gemma",
+                "backend": "ollama",
+                "endpoint_url": "http://127.0.0.1:11434",
+                "params_b": 9.0,
+                "size_gb": 5.07
+              },
+              {
+                "name": "glm4:9b",
+                "family": "glm",
+                "backend": "ollama",
+                "endpoint_url": "http://127.0.0.1:11434",
+                "params_b": 9.0,
+                "size_gb": 5.08
+              }
+            ],
+            "critic": {
+              "name": "glm4:9b",
+              "family": "glm",
+              "backend": "ollama",
+              "endpoint_url": "http://127.0.0.1:11434",
+              "params_b": 9.0,
+              "size_gb": 5.08
+            },
+            "synthesizer": {
+              "name": "qwen2.5:7b",
+              "family": "qwen",
+              "backend": "ollama",
+              "endpoint_url": "http://127.0.0.1:11434",
+              "params_b": 7.0,
+              "size_gb": 4.36
+            },
+            "distinct_families": [
+              "qwen",
+              "gemma",
+              "glm"
+            ],
+            "panel_size": 3,
+            "rejected_models": [
+              {
+                "model": "huihui_ai/glm-4.7-flash-abliterated:latest",
+                "backend": "ollama",
+                "reason": "exceeds_tier_fast_gpu_cap:26.9b>10.0b"
+              },
+              {
+                "model": "gemma4:31b",
+                "backend": "ollama",
+                "reason": "exceeds_tier_fast_gpu_cap:31.0b>10.0b"
+              },
+              {
+                "model": "hf.co/OBLITERATUS/Gemma-4-12B-OBLITERATED:Q4_K_M",
+                "backend": "ollama",
+                "reason": "exceeds_tier_fast_gpu_cap:12.0b>10.0b"
+              },
+              {
+                "model": "gemma4:26b",
+                "backend": "ollama",
+                "reason": "exceeds_tier_fast_gpu_cap:26.0b>10.0b"
+              },
+              {
+                "model": "glm-4.7-flash:latest",
+                "backend": "ollama",
+                "reason": "exceeds_tier_fast_gpu_cap:27.3b>10.0b"
+              },
+              {
+                "model": "translategemma:12b",
+                "backend": "ollama",
+                "reason": "excluded_modality_or_suffix:translategemma"
+              },
+              {
+                "model": "embeddinggemma:latest",
+                "backend": "ollama",
+                "reason": "excluded_modality_or_suffix:embed"
+              },
+              {
+                "model": "moondream:latest",
+                "backend": "ollama",
+                "reason": "excluded_modality_or_suffix:moondream"
+              },
+              {
+                "model": "llava:7b",
+                "backend": "ollama",
+                "reason": "excluded_modality_or_suffix:llava"
+              },
+              {
+                "model": "qwen2.5:32b",
+                "backend": "ollama",
+                "reason": "exceeds_tier_fast_gpu_cap:32.0b>10.0b"
+              },
+              {
+                "model": "deepseek-r1:32b",
+                "backend": "ollama",
+                "reason": "exceeds_tier_fast_gpu_cap:32.0b>10.0b"
+              }
+            ]
+          },
+          "stages": {
+            "proposers": [
+              {
+                "model": "qwen2.5:7b",
+                "family": "qwen",
+                "backend": "ollama",
+                "ok": true,
+                "latency_ms": 22956.72,
+                "error": null
+              },
+              {
+                "model": "gemma2:9b",
+                "family": "gemma",
+                "backend": "ollama",
+                "ok": true,
+                "latency_ms": 45968.52,
+                "error": null
+              },
+              {
+                "model": "glm4:9b",
+                "family": "glm",
+                "backend": "ollama",
+                "ok": true,
+                "latency_ms": 44421.69,
+                "error": null
+              }
+            ],
+            "critic": {
+              "model": "glm4:9b",
+              "family": "glm",
+              "backend": "ollama",
+              "ok": true,
+              "latency_ms": 10333.33,
+              "verdict": "revise",
+              "numeric_issues": [
+                "The number of selected events in the Minerva summary (15259) is mentioned in the context of the gemma2:9b model's proposal, but there is no specific numeric issue identified."
+              ],
+              "physics_risks": [
+                "The qwen2.5:7b model's questions about atmospheric composition and binary star systems could be challenging to verify without detailed spectroscopic data and precise astrometric measurements, respectively."
+              ]
+            },
+            "synthesizer": {
+              "model": "qwen2.5:7b",
+              "family": "qwen",
+              "backend": "ollama",
+              "ok": true,
+              "latency_ms": 16321.61
+            }
+          },
+          "result": {
+            "domain": "both",
+            "questions": [
+              {
+                "rank": 1,
+                "domain": "astro",
+                "question": "What is the distribution of planetary system architectures (number of planets, orbital periods, eccentricities) in the next TESS sector (sector 2)?",
+                "rationale": "Understanding the diversity of planetary systems is crucial for understanding planet formation and evolution. Sector 2 offers a fresh sample of stars and potential exoplanets.",
+                "falsifiable_check": "Observational data from TESS will reveal the distribution of planetary systems in sector 2, allowing for comparison with existing data and theoretical models.",
+                "recommended_directive": {
+                  "target_agent": "TESS_Operations",
+                  "directive": "Prioritize observation of sector 2 for exoplanet detection and characterization.",
+                  "payload": {}
+                }
+              },
+              {
+                "rank": 2,
+                "domain": "minerva",
+                "question": "Will the Minerva instrument detect any periodic signals from the 15,259 selected events in the recent milestone?",
+                "rationale": "The current data from Minerva has not yet been analyzed for periodic signals, which could indicate the presence of exoplanets or other astrophysical phenomena.",
+                "falsifiable_check": "Detection of at least one periodic signal from the selected events.",
+                "recommended_directive": {
+                  "target_agent": "Minerva",
+                  "directive": "Analyze selected events for periodic signals",
+                  "payload": {
+                    "events": 15259,
+                    "analysis_type": "periodic signal detection"
+                  }
+                }
+              }
+            ],
+            "plain_language_briefing": "The next steps involve monitoring TESS Sector 2 for exoplanet candidates and analyzing Minerva data for periodic signals. These steps will help us understand the diversity of exoplanets and their formation processes."
+          },
+          "human_oversight": {
+            "overrides_gates": false,
+            "overrides_blinding": false,
+            "requires_human_review": true,
+            "review_reason": "Multi-model critic flagged disagreements or human review."
+          },
+          "timestamp_utc": "2026-12-29T07:32:14.392201+00:00"
+        },
+        "next_tess_sector": 2,
+        "ollama_probe_status": {
+          "reachable": true,
+          "models": [
+            "hf.co/bartowski/Tiiny_OpenFrogNano-4B-GGUF:Q4_K_M",
+            "huihui_ai/glm-4.7-flash-abliterated:latest",
+            "huihui_ai/foundation-sec-abliterated:8b",
+            "bespoke-nimble:9b",
+            "hf.co/ggml-org/Bespoke-Nimble-9B-v3-GGUF:Q4_K_M",
+            "gemma4:31b",
+            "hf.co/OBLITERATUS/Gemma-4-12B-OBLITERATED:Q4_K_M",
+            "gemma4:26b",
+            "glm-4.7-flash:latest",
+            "glm4:9b",
+            "flint:latest",
+            "translategemma:12b",
+            "mistral:latest",
+            "deepseek-r1:1.5b",
+            "fenkohq/foundation-sec-8b:latest",
+            "embeddinggemma:latest",
+            "qwen2.5:1.5b",
+            "strix-qwen:latest",
+            "strix-deepseek:latest",
+            "moondream:latest",
+            "qwen2.5:7b",
+            "gemma2:2b",
+            "gemma2:9b",
+            "llava:7b",
+            "qwen2.5:32b",
+            "deepseek-r1:32b"
+          ],
+          "elapsed_ms": 375.8,
+          "error": null,
+          "free_ram_gb": 112.45,
+          "free_vram_mb": 2087.0,
+          "selected_model": "qwen2.5:32b"
+        },
+        "sentinel_disk_status": {
+          "checked_at_utc": "2026-12-29T07:29:53.207331+00:00",
+          "free_disk_gb": 255.312,
+          "min_free_disk_gb": 25.0,
+          "below_floor": false,
+          "evicted_count": 0,
+          "bytes_reclaimed": 0,
+          "evicted_files": []
+        },
+        "strategist_watermark": {
+          "astro_audited": 1,
+          "minerva_milestones": 1,
+          "papers_indexed": 0
+        }
       }
-    ],
-    "human_oversight": {
-      "overrides_gates": false,
-      "overrides_blinding": false,
-      "requires_human_review": true
     }
   }
 }
