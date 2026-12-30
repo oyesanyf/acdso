@@ -38,6 +38,7 @@ jobs:
           set -euo pipefail
           mkdir -p raptor_out
           chmod 777 raptor_out
+          trap 'sudo chmod -R a+rX raptor_out 2>/dev/null || true' EXIT
 
           # Guarantee zero paid cloud LLM usage
           unset ANTHROPIC_API_KEY OPENAI_API_KEY GEMINI_API_KEY MISTRAL_API_KEY AWS_BEARER_TOKEN_BEDROCK CLAUDE_CODE_USE_BEDROCK
@@ -64,6 +65,15 @@ jobs:
             --exclude='./logs' \
             --exclude='./models' \
             --exclude='./database' \
+            --exclude='./.claude' \
+            --exclude='./.agents' \
+            --exclude='./.cursor' \
+            --exclude='./reports' \
+            --exclude='./docs' \
+            --exclude='./paper' \
+            --exclude='./technote' \
+            --exclude='./uploads' \
+            --exclude='./lean/.lake' \
             --exclude='*.vsix' \
             --exclude='*.zip' \
             --exclude='*.tar.gz' \
@@ -112,6 +122,7 @@ jobs:
           export PATH="$HOME/.local/bin:/home/vscode/.local/bin:/usr/local/bin:${PATH}"
           unset ANTHROPIC_API_KEY OPENAI_API_KEY GEMINI_API_KEY MISTRAL_API_KEY AWS_BEARER_TOKEN_BEDROCK CLAUDE_CODE_USE_BEDROCK
 
+          trap 'chmod -R a+rX /out 2>/dev/null || true' EXIT
           mkdir -p /out/scan /out/crypto /out/sca
           cd /raptor_engine
 
@@ -134,11 +145,12 @@ jobs:
           fi
 
           # 2. Multi-Language Semgrep SAST SARIF (guarantees SAST coverage across all source & workflow files)
-          docker run --rm \
+          timeout 180s docker run --rm \
             -v "${STAGE_DIR}:/src:ro" \
             -v "${GITHUB_WORKSPACE}/raptor_out:/out" \
             semgrep/semgrep:latest \
             semgrep scan \
+              --jobs 4 \
               --metrics=off \
               --no-git-ignore \
               --timeout 30 \
