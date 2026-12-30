@@ -129,7 +129,7 @@ def normalize_tracks(tracks: Union[str, Sequence[str]]) -> Tuple[str, ...]:
             for item in ("astro", "minerva", "literature", "sentinel"):
                 if item not in out:
                     out.append(item)
-        elif tok in ("astro", "minerva", "literature", "strategist", "sentinel"):
+        elif tok in ("astro", "minerva", "literature", "strategist", "autoresearch", "sentinel"):
             if tok not in out:
                 out.append(tok)
     if not out:
@@ -625,8 +625,10 @@ class SwarmCoordinator:
             "minerva": threading.Semaphore(1),
             "literature": threading.Semaphore(1),
             "strategist": threading.Semaphore(1),
+            "autoresearch": threading.Semaphore(1),
             "sentinel": threading.Semaphore(1),
         }
+        self._autoresearch_agent: Any = None
         self._stop_event = threading.Event()
         self._last_track_run: Dict[str, float] = {}
 
@@ -698,6 +700,24 @@ class SwarmCoordinator:
                     "items_processed": int(strat.get("items_processed") or 0),
                     "needs_backoff": bool(strat.get("needs_backoff")),
                     "strategist": strat,
+                }
+            if track == "autoresearch":
+                if self._autoresearch_agent is None:
+                    from acdso.autoresearch.agent import AutoresearchAgent
+
+                    self._autoresearch_agent = AutoresearchAgent(
+                        blackboard=self.blackboard,
+                        local_root=self.local_root,
+                        repo_root=self.repo_root,
+                        ollama_base_url=self.agent_config.ollama_base_url,
+                    )
+                ar_out = self._autoresearch_agent.run_cycle()
+                return {
+                    "track": "autoresearch",
+                    "status": str(ar_out.get("status") or "ok"),
+                    "items_processed": int(ar_out.get("items_processed") or 0),
+                    "needs_backoff": bool(ar_out.get("needs_backoff")),
+                    "autoresearch": ar_out,
                 }
             if track == "sentinel":
                 sent = self.swarm_sentinel.run_cycle()

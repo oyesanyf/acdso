@@ -284,6 +284,55 @@ CREATE TABLE IF NOT EXISTS swarm_kv (
     value_json TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS autoresearch_sessions (
+    session_id TEXT PRIMARY KEY,
+    domain TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'initialized',
+    ratchet_mode TEXT NOT NULL DEFAULT 'pareto_dominance',
+    sandbox_backend TEXT NOT NULL DEFAULT 'auto',
+    workspace_dir TEXT NOT NULL DEFAULT '',
+    results_tsv_path TEXT NOT NULL DEFAULT '',
+    oracle_sha256 TEXT NOT NULL DEFAULT '',
+    best_commit_sha TEXT NOT NULL DEFAULT '',
+    best_metric REAL,
+    metric_name TEXT NOT NULL DEFAULT 'score',
+    trials_completed INTEGER NOT NULL DEFAULT 0,
+    keeps_count INTEGER NOT NULL DEFAULT 0,
+    config_json TEXT NOT NULL DEFAULT '{}',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_autoresearch_sessions_domain
+    ON autoresearch_sessions (domain, updated_at DESC);
+
+CREATE TABLE IF NOT EXISTS autoresearch_trials (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_id TEXT NOT NULL,
+    trial_id INTEGER NOT NULL,
+    domain TEXT NOT NULL,
+    commit_sha TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL,
+    metric REAL,
+    metric_name TEXT NOT NULL DEFAULT 'score',
+    train_time_s REAL NOT NULL DEFAULT 0.0,
+    peak_mem_mb REAL NOT NULL DEFAULT 0.0,
+    latency_ms_per_row REAL NOT NULL DEFAULT 0.0,
+    risk_penalty REAL NOT NULL DEFAULT 0.0,
+    robustness_drop REAL NOT NULL DEFAULT 0.0,
+    wall_time_s REAL NOT NULL DEFAULT 0.0,
+    description TEXT NOT NULL DEFAULT '',
+    proposer_backend TEXT NOT NULL DEFAULT '',
+    sandbox_backend TEXT NOT NULL DEFAULT '',
+    ast_sha256 TEXT NOT NULL DEFAULT '',
+    oracle_sha256 TEXT NOT NULL DEFAULT '',
+    decision_json TEXT NOT NULL DEFAULT '{}',
+    error TEXT,
+    created_at TEXT NOT NULL,
+    UNIQUE(session_id, trial_id)
+);
+CREATE INDEX IF NOT EXISTS idx_autoresearch_trials_session
+    ON autoresearch_trials (session_id, trial_id ASC);
 """
 
 
@@ -1564,10 +1613,174 @@ class SwarmBlackboard:
                 """,
                 (now, cutoff),
             )
+            cur_ar = conn.execute(
+                """
+                UPDATE autoresearch_sessions
+                SET status = 'stale_reclaimed', updated_at = ?
+                WHERE status = 'active' AND updated_at < ?
+                """,
+                (now, cutoff),
+            )
             return {
                 "astro_reclaimed": int(cur_a.rowcount),
                 "minerva_reclaimed": int(cur_m.rowcount),
+                "autoresearch_reclaimed": int(cur_ar.rowcount),
             }
+
+    # ------------------------------------------------------------------
+    # ACDSO Autoresearch Sessions & Trials (WAL SQLite)
+    # ------------------------------------------------------------------
+
+    def upsert_autoresearch_session(
+        self,
+        *,
+        session_id: str,
+        domain: str,
+        status: str,
+        ratchet_mode: str,
+        sandbox_backend: str,
+        workspace_dir: str,
+        results_tsv_path: str,
+        oracle_sha256: str,
+        best_commit_sha: str,
+        best_metric: Optional[float],
+        metric_name: str,
+        trials_completed: int,
+        keeps_count: int,
+        config_json: str,
+    ) -> None:
+        now = utc_now_iso()
+        with self._write_tx() as conn:
+            conn.execute(
+                """
+                INSERT INTO autoresearch_sessions (
+                    session_id, domain, status, ratchet_mode, sandbox_backend,
+                    workspace_dir, results_tsv_path, oracle_sha256, best_commit_sha,
+                    best_metric, metric_name, trials_completed, keeps_count,
+                    config_json, created_at, updated_at
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(session_id) DO UPDATE SET
+                    status = excluded.status,
+                    best_commit_sha = excluded.best_commit_sha,
+                    best_metric = excluded.best_metric,
+                    trials_completed = excluded.trials_completed,
+                    keeps_count = excluded.keeps_count,
+                    config_json = excluded.config_json,
+                    updated_at = excluded.updated_at
+                """,
+                (
+                    sanitize_clean_text(session_id),
+                    sanitize_clean_text(domain),
+                    sanitize_clean_text(status),
+                    sanitize_clean_text(ratchet_mode),
+                    sanitize_clean_text(sandbox_backend),
+                    sanitize_clean_text(workspace_dir),
+                    sanitize_clean_text(results_tsv_path),
+                    sanitize_clean_text(oracle_sha256),
+                    sanitize_clean_text(best_commit_sha),
+                    _optional_finite_float(best_metric),
+                    sanitize_clean_text(metric_name),
+                    int(trials_completed),
+                    int(keeps_count),
+                    sanitize_clean_text(config_json),
+                    now,
+                    now,
+                ),
+            )
+
+    def record_autoresearch_trial(self, trial: Mapping[str, Any]) -> None:
+        now = str(trial.get("created_at_utc") or utc_now_iso())
+        with self._write_tx() as conn:
+            conn.execute(
+                """
+                INSERT INTO autoresearch_trials (
+                    session_id, trial_id, domain, commit_sha, status, metric, metric_name,
+                    train_time_s, peak_mem_mb, latency_ms_per_row, risk_penalty, robustness_drop,
+                    wall_time_s, description, proposer_backend, sandbox_backend,
+                    ast_sha256, oracle_sha256, decision_json, error, created_at
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(session_id, trial_id) DO UPDATE SET
+                    commit_sha = excluded.commit_sha,
+                    status = excluded.status,
+                    metric = excluded.metric,
+                    error = excluded.error
+                """,
+                (
+                    sanitize_clean_text(str(trial.get("session_id", ""))),
+                    int(trial.get("trial_id", 0)),
+                    sanitize_clean_text(str(trial.get("domain", ""))),
+                    sanitize_clean_text(str(trial.get("commit_sha", ""))),
+                    sanitize_clean_text(str(trial.get("status", "crash"))),
+                    _optional_finite_float(trial.get("metric")),
+                    sanitize_clean_text(str(trial.get("metric_name", "score"))),
+                    float(_optional_finite_float(trial.get("train_time_s")) or 0.0),
+                    float(_optional_finite_float(trial.get("peak_mem_mb")) or 0.0),
+                    float(_optional_finite_float(trial.get("latency_ms_per_row")) or 0.0),
+                    float(_optional_finite_float(trial.get("risk_penalty")) or 0.0),
+                    float(_optional_finite_float(trial.get("robustness_drop")) or 0.0),
+                    float(_optional_finite_float(trial.get("wall_time_s")) or 0.0),
+                    sanitize_clean_text(str(trial.get("description", ""))),
+                    sanitize_clean_text(str(trial.get("proposer_backend", ""))),
+                    sanitize_clean_text(str(trial.get("sandbox_backend", ""))),
+                    sanitize_clean_text(str(trial.get("ast_sha256", ""))),
+                    sanitize_clean_text(str(trial.get("oracle_sha256", ""))),
+                    strict_json_dumps(trial.get("decision") or {}),
+                    sanitize_clean_text(str(trial["error"])) if trial.get("error") is not None else None,
+                    now,
+                ),
+            )
+
+    def list_autoresearch_sessions(
+        self,
+        *,
+        domain: Optional[str] = None,
+        limit: int = 50,
+    ) -> List[Dict[str, Any]]:
+        conn = self._get_connection()
+        lim = max(1, min(int(limit), 500))
+        if domain:
+            rows = conn.execute(
+                "SELECT * FROM autoresearch_sessions WHERE domain = ? ORDER BY updated_at DESC LIMIT ?",
+                (str(domain), lim),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                "SELECT * FROM autoresearch_sessions ORDER BY updated_at DESC LIMIT ?",
+                (lim,),
+            ).fetchall()
+        return [_row_to_dict(r) for r in rows]
+
+    def get_autoresearch_session(self, session_id: str) -> Optional[Dict[str, Any]]:
+        conn = self._get_connection()
+        row = conn.execute(
+            "SELECT * FROM autoresearch_sessions WHERE session_id = ?",
+            (str(session_id),),
+        ).fetchone()
+        return _row_to_dict(row) if row is not None else None
+
+    def list_autoresearch_trials(
+        self,
+        session_id: str,
+        *,
+        limit: int = 200,
+    ) -> List[Dict[str, Any]]:
+        conn = self._get_connection()
+        lim = max(1, min(int(limit), 2000))
+        rows = conn.execute(
+            "SELECT * FROM autoresearch_trials WHERE session_id = ? ORDER BY trial_id ASC LIMIT ?",
+            (str(session_id), lim),
+        ).fetchall()
+        out: List[Dict[str, Any]] = []
+        for r in rows:
+            d = _row_to_dict(r)
+            try:
+                d["decision"] = json.loads(str(d.get("decision_json") or "{}"))
+            except json.JSONDecodeError:
+                d["decision"] = {}
+            out.append(d)
+        return out
 
     def snapshot(self, *, recent_limit: int = 20) -> Dict[str, Any]:
         """Return a comprehensive, strict-JSON-safe snapshot for MCP & digest reporting."""
@@ -1638,6 +1851,15 @@ class SwarmBlackboard:
             "literature_summary": {
                 "papers_indexed": int(arxiv_cnt_row["cnt"]) if arxiv_cnt_row is not None else 0,
                 "recent_papers": self.list_arxiv_papers(limit=lim),
+            },
+            "autoresearch_summary": {
+                "sessions_total": int(
+                    conn.execute("SELECT COUNT(*) AS cnt FROM autoresearch_sessions").fetchone()["cnt"]
+                ),
+                "trials_total": int(
+                    conn.execute("SELECT COUNT(*) AS cnt FROM autoresearch_trials").fetchone()["cnt"]
+                ),
+                "recent_sessions": self.list_autoresearch_sessions(limit=min(lim, 20)),
             },
             "kv": kv_map,
         }

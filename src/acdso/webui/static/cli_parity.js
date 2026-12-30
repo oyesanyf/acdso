@@ -105,6 +105,9 @@
     if (name === 'candidates') {
       loadCandidates();
     }
+    if (name === 'autoresearch') {
+      loadAutoresearchSessions();
+    }
     if (name === 'cli') {
       loadCliEntrypoints();
       loadMinervaInfo();
@@ -687,6 +690,100 @@
     }
   }
 
+  /* ── Autoresearch Ratchet Workspace ── */
+  async function loadAutoresearchSessions() {
+    const tbody = $('arSessionsBody');
+    const badge = $('arSessionCount');
+    if (!tbody) return;
+    const r = await apiJson(withRoot('/api/autoresearch/sessions'));
+    if (!r.ok || !r.data) {
+      tbody.innerHTML = '<tr><td colspan="6" class="hint">Could not load autoresearch sessions: ' + esc(r.error || 'unknown') + '</td></tr>';
+      return;
+    }
+    const sessions = r.data.sessions || [];
+    if (badge) badge.textContent = sessions.length + ' session' + (sessions.length === 1 ? '' : 's');
+    if (!sessions.length) {
+      tbody.innerHTML = '<tr><td colspan="6" class="hint">No autoresearch sessions recorded yet. Launch one above.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = sessions.map((s) => (
+      '<tr class="ar-session-row" data-session-id="' + esc(s.session_id) + '" style="cursor:pointer">' +
+      '<th><button type="button" class="sm ar-inspect-btn" data-session-id="' + esc(s.session_id) + '">' + esc(s.session_id) + '</button></th>' +
+      '<td>' + esc(s.domain) + '</td>' +
+      '<td>' + esc(s.ratchet_mode) + '</td>' +
+      '<td>' + fmtNum(s.best_metric, 5) + ' <span class="hint">(' + esc(s.metric_name || '') + ')</span></td>' +
+      '<td>' + esc(s.trials_completed || 0) + ' (' + esc(s.keeps_count || 0) + ' kept)</td>' +
+      '<td><span class="pill">' + esc(s.status) + '</span></td>' +
+      '</tr>'
+    )).join('');
+    tbody.querySelectorAll('.ar-inspect-btn').forEach((btn) => {
+      btn.addEventListener('click', () => loadAutoresearchDetail(btn.dataset.sessionId || ''));
+    });
+    if (sessions[0] && sessions[0].session_id) {
+      loadAutoresearchDetail(sessions[0].session_id);
+    }
+  }
+
+  async function loadAutoresearchDetail(sessionId) {
+    if (!sessionId) return;
+    const host = $('arChartHost');
+    const tbody = $('arTrialsBody');
+    const badge = $('arDetailBadge');
+    const r = await apiJson(withRoot('/api/autoresearch/sessions/' + encodeURIComponent(sessionId)));
+    if (!r.ok || !r.data) {
+      flashMsg('arMsg', 'Could not load session detail: ' + (r.error || 'unknown'), 'err');
+      return;
+    }
+    const s = r.data.session || {};
+    const trials = r.data.trials || [];
+    if (badge) badge.textContent = sessionId + ' · ' + (s.domain || '');
+    if (host && globalScope.ACDSOCharts && typeof globalScope.ACDSOCharts.renderAutoresearchChart === 'function') {
+      host.innerHTML = globalScope.ACDSOCharts.renderAutoresearchChart(trials, s.domain, s.metric_name);
+    }
+    if (tbody) {
+      if (!trials.length) {
+        tbody.innerHTML = '<tr><td colspan="7" class="hint">No trials recorded for this session yet.</td></tr>';
+      } else {
+        tbody.innerHTML = trials.map((t) => (
+          '<tr>' +
+          '<th>' + esc(t.trial_id) + '</th>' +
+          '<td><span class="gate-badge ' + ((t.status === 'baseline' || t.status === 'keep') ? 'pass' : 'fail') + '">' + esc(t.status) + '</span></td>' +
+          '<td>' + fmtNum(t.metric, 5) + '</td>' +
+          '<td>' + fmtNum(t.train_time_s, 3) + '</td>' +
+          '<td>' + fmtNum(t.peak_mem_mb, 1) + '</td>' +
+          '<td>' + esc(t.proposer_backend || '-') + '</td>' +
+          '<td>' + esc(t.description || t.error || '-') + '</td>' +
+          '</tr>'
+        )).join('');
+      }
+    }
+  }
+
+  async function launchAutoresearch() {
+    const body = {
+      domain: $('arDomainSelect') ? $('arDomainSelect').value : 'tabular',
+      ratchet_mode: $('arRatchetSelect') ? $('arRatchetSelect').value : 'pareto_dominance',
+      trials: $('arTrialsInput') ? Number($('arTrialsInput').value || 3) : 3,
+      time_budget_s: $('arBudgetInput') ? Number($('arBudgetInput').value || 30) : 30,
+      proposer_mode: $('arProposerSelect') ? $('arProposerSelect').value : 'auto',
+      sandbox_backend: $('arSandboxSelect') ? $('arSandboxSelect').value : 'auto',
+    };
+    const lr = $('swarmLocalRoot') ? String($('swarmLocalRoot').value || '').trim() : '';
+    if (lr) body.local_root = lr;
+    flashMsg('arMsg', 'Launching ACDSO Autoresearch (' + body.domain + ', ' + body.trials + ' trials)...', 'ok');
+    const r = await apiJson('/api/autoresearch/run', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    if (!r.ok || !r.data) {
+      flashMsg('arMsg', 'Launch failed: ' + (r.error || 'busy'), 'err');
+      return;
+    }
+    flashMsg('arMsg', 'Autoresearch running (job ' + r.data.job_id + '). Watch live stream in CLI Console or click Refresh Sessions.', 'ok');
+    trackCliJob(r.data.job_id, r.data.command);
+  }
+
   /* ── Wire Button Handlers ── */
   function bindHandlers() {
     if ($('swarmRefreshBtn')) $('swarmRefreshBtn').addEventListener('click', () => { loadSwarmStatus(); loadSwarmLogs(); });
@@ -852,6 +949,10 @@
       });
     });
 
+    // Autoresearch tab handlers
+    if ($('arLaunchBtn')) $('arLaunchBtn').addEventListener('click', launchAutoresearch);
+    if ($('arRefreshBtn')) $('arRefreshBtn').addEventListener('click', loadAutoresearchSessions);
+
     // MINERvA / Fusion / CLI Console handlers
     if ($('minervaRefreshBtn')) $('minervaRefreshBtn').addEventListener('click', loadMinervaInfo);
     if ($('fusionRefreshBtn')) $('fusionRefreshBtn').addEventListener('click', loadFusionInfo);
@@ -913,6 +1014,8 @@
     loadSwarmStatus,
     loadCandidates,
     launchDeepVet,
+    loadAutoresearchSessions,
+    loadAutoresearchDetail,
   };
 
   initCliParity();

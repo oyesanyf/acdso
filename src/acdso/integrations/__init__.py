@@ -73,6 +73,10 @@ _LAZY_TRANSFER_ADAPTERS: Dict[str, Tuple[str, str]] = {
     "HuggingFaceAutoTrainAdapter": ("acdso.transfer.adapters", "HuggingFaceAutoTrainAdapter"),
     "VisionTransferAdapter": ("acdso.transfer.adapters", "VisionTransferAdapter"),
     "UnslothAdapter": ("acdso.transfer.adapters", "UnslothAdapter"),
+    "AutoresearchAdapter": ("acdso.autoresearch.adapter", "AutoresearchAdapter"),
+    "AutoresearchPipelineEstimator": ("acdso.autoresearch.adapter", "AutoresearchPipelineEstimator"),
+    "AutoresearchClassifier": ("acdso.autoresearch.adapter", "AutoresearchClassifier"),
+    "AutoresearchRegressor": ("acdso.autoresearch.adapter", "AutoresearchRegressor"),
 }
 
 
@@ -108,5 +112,10 @@ __all__ = [
     "HuggingFaceAutoTrainAdapter",
     "VisionTransferAdapter",
     "UnslothAdapter",
+    # Formally Verified Autonomous Research Engine adapter
+    "AutoresearchAdapter",
+    "AutoresearchPipelineEstimator",
+    "AutoresearchClassifier",
+    "AutoresearchRegressor",
 ]
 

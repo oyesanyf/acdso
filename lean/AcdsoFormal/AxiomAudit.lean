@@ -3,6 +3,7 @@ import AcdsoFormal.SLT
 import AcdsoFormal.Privacy
 import AcdsoFormal.Physics
 import AcdsoFormal.Pareto
+import AcdsoFormal.Autoresearch
 import AcdsoFormal.Optimization
 import AcdsoFormal.MLFoundations
 import AcdsoFormal.Supervised
@@ -50,6 +51,21 @@ import AcdsoFormal.ProofBridgeFixtures
 #print axioms AcdsoFormal.Pareto.feasible_filter_sound
 #print axioms AcdsoFormal.Pareto.pareto_frontier_nondominated
 #print axioms AcdsoFormal.Pareto.promoted_champion_sound
+#print axioms AcdsoFormal.Autoresearch.arFeasibleBool_iff_ArFeasible
+#print axioms AcdsoFormal.Autoresearch.arFeasible_implies_feasible
+#print axioms AcdsoFormal.Autoresearch.scalar_accept_preserves_feasibility
+#print axioms AcdsoFormal.Autoresearch.scalar_ratchet_monotone
+#print axioms AcdsoFormal.Autoresearch.scalar_keep_strictly_improves
+#print axioms AcdsoFormal.Autoresearch.scalar_discard_preserves_incumbent
+#print axioms AcdsoFormal.Autoresearch.scalar_chain_soundness
+#print axioms AcdsoFormal.Autoresearch.pareto_accept_preserves_feasibility
+#print axioms AcdsoFormal.Autoresearch.pareto_ratchet_weakly_better
+#print axioms AcdsoFormal.Autoresearch.pareto_ratchet_metric_nondecreasing
+#print axioms AcdsoFormal.Autoresearch.pareto_keep_strictly_dominates
+#print axioms AcdsoFormal.Autoresearch.pareto_ratchet_acyclic
+#print axioms AcdsoFormal.Autoresearch.pareto_chain_dominates_initial
+#print axioms AcdsoFormal.Autoresearch.frontier_champion_sound
+#print axioms AcdsoFormal.Autoresearch.frontier_infeasible_excluded
 #print axioms AcdsoFormal.Optimization.sumXX_nonneg
 #print axioms AcdsoFormal.Optimization.squared_loss_nonneg
 #print axioms AcdsoFormal.Optimization.scaled_squared_loss_nonneg

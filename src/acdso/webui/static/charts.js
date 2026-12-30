@@ -522,6 +522,64 @@
     });
   }
 
+  function renderAutoresearchChart(trials, domain, metricName) {
+    if (!Array.isArray(trials) || !trials.length) {
+      return '<p class="hint" style="margin:12px">No finite trials recorded yet for this session.</p>';
+    }
+    const pts = trials
+      .map((t, idx) => ({
+        x: t.trial_id != null ? Number(t.trial_id) : idx,
+        y: toFiniteNum(t.metric),
+        status: String(t.status || 'discard'),
+        desc: String(t.description || ''),
+      }))
+      .filter((p) => Number.isFinite(p.y));
+    if (!pts.length) {
+      return '<p class="hint" style="margin:12px">No finite metric values recorded yet.</p>';
+    }
+    const W = 680, H = 230, padL = 62, padR = 20, padT = 26, padB = 34;
+    const ys = pts.map((p) => p.y);
+    let yMin = Math.min(...ys), yMax = Math.max(...ys);
+    if (Math.abs(yMax - yMin) < 1e-9) { yMin -= 0.5; yMax += 0.5; }
+    else { const m = (yMax - yMin) * 0.12; yMin -= m; yMax += m; }
+    const xMin = Math.min(...pts.map((p) => p.x));
+    const xMax = Math.max(...pts.map((p) => p.x));
+    const xSpan = Math.max(1, xMax - xMin);
+    const pw = W - padL - padR, ph = H - padT - padB;
+    const sx = (x) => padL + ((x - xMin) / xSpan) * pw;
+    const sy = (y) => padT + (1 - (y - yMin) / (yMax - yMin)) * ph;
+
+    const stepCoords = [];
+    let inc = null;
+    for (const p of pts) {
+      if (inc == null || p.status === 'baseline' || p.status === 'keep') {
+        if (inc != null) stepCoords.push(sx(p.x).toFixed(1) + ',' + sy(inc).toFixed(1));
+        inc = p.y;
+        stepCoords.push(sx(p.x).toFixed(1) + ',' + sy(inc).toFixed(1));
+      } else {
+        stepCoords.push(sx(p.x).toFixed(1) + ',' + sy(inc).toFixed(1));
+      }
+    }
+    const dots = pts.map((p) => {
+      const col = (p.status === 'baseline' || p.status === 'keep') ? '#22c55e'
+        : (p.status === 'discard' ? '#f59e0b' : '#ef4444');
+      return '<circle cx="' + sx(p.x).toFixed(1) + '" cy="' + sy(p.y).toFixed(1) + '" r="4.5" fill="' + col +
+        '" stroke="#0b1120" stroke-width="1.2"><title>' +
+        esc('Trial #' + p.x + ' (' + p.status + '): ' + fmtNum(p.y, 5) + ' — ' + p.desc) +
+        '</title></circle>';
+    }).join('');
+    return '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' +
+      esc('Autoresearch ratchet progress for ' + (domain || 'session')) + '">' +
+      '<text x="' + padL + '" y="16" fill="currentColor" font-size="12" font-weight="600">' +
+      esc((domain || 'autoresearch') + ' · ' + (metricName || 'metric')) + '</text>' +
+      '<line x1="' + padL + '" y1="' + (H - padB) + '" x2="' + (W - padR) + '" y2="' + (H - padB) + '" stroke="#475569"/>' +
+      '<line x1="' + padL + '" y1="' + padT + '" x2="' + padL + '" y2="' + (H - padB) + '" stroke="#475569"/>' +
+      '<text x="' + (padL - 8) + '" y="' + (padT + 6) + '" fill="#94a3b8" font-size="10" text-anchor="end">' + esc(fmtNum(yMax, 4)) + '</text>' +
+      '<text x="' + (padL - 8) + '" y="' + (H - padB) + '" fill="#94a3b8" font-size="10" text-anchor="end">' + esc(fmtNum(yMin, 4)) + '</text>' +
+      '<polyline fill="none" stroke="#38bdf8" stroke-width="2.4" points="' + stepCoords.join(' ') + '"/>' +
+      dots + '</svg>';
+  }
+
   globalScope.ACDSOCharts = {
     PARETO_AXES,
     esc,
@@ -535,6 +593,7 @@
     renderRunComparisonHtml,
     renderTaskSummaryBlocksHtml,
     renderDistributionHtml,
+    renderAutoresearchChart,
     enhanceSortableTable,
     sortTableByHeader,
   };

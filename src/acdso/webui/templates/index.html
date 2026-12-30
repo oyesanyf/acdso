@@ -31,6 +31,7 @@
     <button type="button" id="ws-tab-workbench" class="ws-tab" role="tab" data-workspace="workbench" aria-selected="true" tabindex="0">AutoML &amp; Physics Workbench</button>
     <button type="button" id="ws-tab-swarm" class="ws-tab" role="tab" data-workspace="swarm" aria-selected="false" tabindex="-1">24/7 Planet Hunter &amp; Swarm</button>
     <button type="button" id="ws-tab-candidates" class="ws-tab" role="tab" data-workspace="candidates" aria-selected="false" tabindex="-1">Exoplanet Candidates &amp; Deep-Vet</button>
+    <button type="button" id="ws-tab-autoresearch" class="ws-tab" role="tab" data-workspace="autoresearch" aria-selected="false" tabindex="-1">Autoresearch Ratchet</button>
     <button type="button" id="ws-tab-cli" class="ws-tab" role="tab" data-workspace="cli" aria-selected="false" tabindex="-1">MINERvA, Fusion &amp; CLI Console</button>
   </div>
 </nav>
@@ -967,6 +968,116 @@
 </div>
 
 <!-- ═══════════════════ Tab 4: MINERvA HEP, Local Fusion & CLI Console ═══════════════════ -->
+<div id="ws-panel-autoresearch" role="tabpanel" aria-labelledby="ws-tab-autoresearch" data-workspace-panel="autoresearch" hidden="until-found">
+  <div class="workspace-panel-inner">
+    <div id="arMsg" class="msg" role="status" aria-live="polite"></div>
+
+    <div class="workspace-grid">
+      <section>
+        <div class="card">
+          <h2>Launch Formally Verified Autoresearch Session</h2>
+          <p class="hint" style="margin-top:0">Immutable SHA-256 oracle + single mutable target + Win32 Job Object / POSIX / Docker sandbox + Lean 4 verified ratchet + sealed holdout evaluation.</p>
+          <div class="grid-2">
+            <div class="field">
+              <label for="arDomainSelect">Domain Track</label>
+              <select id="arDomainSelect">
+                <option value="tabular" selected>tabular (Risk-Aware AutoML)</option>
+                <option value="timeseries">timeseries (Walk-Forward MASE)</option>
+                <option value="physics_pinn">physics_pinn (ODE/PDE PINN)</option>
+                <option value="physics_symbolic">physics_symbolic (Physical Law)</option>
+                <option value="astro_detrend">astro_detrend (TESS Gate 0-2)</option>
+                <option value="minerva_mc_unfolding">minerva_mc_unfolding (Blinded MC)</option>
+                <option value="formal_lean">formal_lean (Lean 4 + Goedel-Prover)</option>
+                <option value="llm_nano">llm_nano (Portable PyTorch val_bpb)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="arRatchetSelect">Formal Ratchet Mode</label>
+              <select id="arRatchetSelect">
+                <option value="pareto_dominance" selected>pareto_dominance (6-Obj Lean 4)</option>
+                <option value="scalar_constrained">scalar_constrained (Strict Monotone)</option>
+                <option value="frontier_knee">frontier_knee (Pareto Knee)</option>
+              </select>
+            </div>
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <label for="arTrialsInput">Mutation Trials</label>
+              <input type="number" id="arTrialsInput" value="3" min="1" max="50">
+            </div>
+            <div class="field">
+              <label for="arBudgetInput">Per-Trial Budget (sec)</label>
+              <input type="number" id="arBudgetInput" value="30" min="5" max="600">
+            </div>
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <label for="arProposerSelect">Candidate Proposer</label>
+              <select id="arProposerSelect">
+                <option value="auto" selected>auto (Local Ollama Fusion -&gt; Mutator)</option>
+                <option value="deterministic_mutator">deterministic_mutator (Offline Fast)</option>
+                <option value="llm_fusion">llm_fusion (Local Ollama Only)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="arSandboxSelect">Containment Sandbox</label>
+              <select id="arSandboxSelect">
+                <option value="auto" selected>auto (Win32 Job Object / POSIX)</option>
+                <option value="win32_job_object">win32_job_object (Windows Strict)</option>
+                <option value="posix_rlimit">posix_rlimit (Linux / macOS)</option>
+                <option value="docker">docker (Fail-Closed Container)</option>
+              </select>
+            </div>
+          </div>
+          <div class="row" style="gap:8px; margin-top:8px">
+            <button type="button" id="arLaunchBtn" class="primary">Run Autoresearch Loop</button>
+            <button type="button" id="arRefreshBtn" class="sm">Refresh Sessions</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="row" style="justify-content:space-between; margin-bottom:8px">
+            <h2 style="margin:0">Autoresearch Sessions Leaderboard</h2>
+            <span id="arSessionCount" class="pill">0 sessions</span>
+          </div>
+          <div class="table-wrapper" tabindex="0" role="region" aria-label="Autoresearch sessions leaderboard">
+            <table>
+              <thead>
+                <tr><th>Session</th><th>Domain</th><th>Ratchet</th><th>Best Metric</th><th>Trials (Keeps)</th><th>Status</th></tr>
+              </thead>
+              <tbody id="arSessionsBody"><tr><td colspan="6" class="hint">Click Refresh Sessions or run an Autoresearch loop.</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <div class="card">
+          <div class="row" style="justify-content:space-between; margin-bottom:8px">
+            <h2 style="margin:0">Stepped Incumbent Ratchet Progress</h2>
+            <span id="arDetailBadge" class="pill">Select a session</span>
+          </div>
+          <div id="arChartHost" class="chart-wrap">
+            <p class="hint" style="margin:12px">Select an autoresearch session on the left to inspect its stepped incumbent curve and trial history.</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Trial Ledger (<code class="inline">results.tsv</code>)</h2>
+          <div class="table-wrapper" tabindex="0" role="region" aria-label="Autoresearch trial history">
+            <table>
+              <thead>
+                <tr><th>#</th><th>Status</th><th>Metric</th><th>Time (s)</th><th>Mem (MB)</th><th>Proposer</th><th>Description</th></tr>
+              </thead>
+              <tbody id="arTrialsBody"><tr><td colspan="7" class="hint">No session selected.</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
 <div id="ws-panel-cli" role="tabpanel" aria-labelledby="ws-tab-cli" data-workspace-panel="cli" hidden="until-found">
   <div class="workspace-panel-inner">
     <div id="cliMsg" class="msg" role="status" aria-live="polite"></div>

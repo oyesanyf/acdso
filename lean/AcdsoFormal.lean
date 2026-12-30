@@ -3,6 +3,7 @@ import AcdsoFormal.SLT
 import AcdsoFormal.Privacy
 import AcdsoFormal.Physics
 import AcdsoFormal.Pareto
+import AcdsoFormal.Autoresearch
 import AcdsoFormal.Optimization
 import AcdsoFormal.MLFoundations
 import AcdsoFormal.Supervised

@@ -84,6 +84,8 @@ _LAZY_SUBMODULES = frozenset({
     # Non-Sleeping 24/7 Autonomous Scientific Discovery Swarm & Global MCP Server
     "swarm",
     "mcp",
+    # Formally Verified Autonomous Research Engine (ACDSO Autoresearch)
+    "autoresearch",
 })
 
 _LAZY_ATTRS: Dict[str, Tuple[str, str]] = {
@@ -476,6 +478,15 @@ _LAZY_ATTRS: Dict[str, Tuple[str, str]] = {
     "run_deep_vetting_suite": ("acdso.astro", "run_deep_vetting_suite"),
     "generate_astro_report": ("acdso.astro", "generate_astro_report"),
     "run_astro_cli": ("acdso.astro", "run_astro_cli"),
+    # Formally Verified Autonomous Research Engine (acdso.autoresearch)
+    "AutoresearchConfig": ("acdso.autoresearch", "AutoresearchConfig"),
+    "AutoresearchEngine": ("acdso.autoresearch", "AutoresearchEngine"),
+    "AutoresearchAdapter": ("acdso.autoresearch", "AutoresearchAdapter"),
+    "AutoresearchPipelineEstimator": ("acdso.autoresearch", "AutoresearchPipelineEstimator"),
+    "BudgetLimits": ("acdso.autoresearch", "BudgetLimits"),
+    "TrialMetrics": ("acdso.autoresearch", "TrialMetrics"),
+    "TrialRecord": ("acdso.autoresearch", "TrialRecord"),
+    "RatchetDecision": ("acdso.autoresearch", "RatchetDecision"),
 }
 
 
@@ -908,5 +919,15 @@ __all__ = [
     # Autonomous 24/7 Scientific Discovery Swarm & Global MCP Server
     "swarm",
     "mcp",
+    # Formally Verified Autonomous Research Engine
+    "autoresearch",
+    "AutoresearchConfig",
+    "AutoresearchEngine",
+    "AutoresearchAdapter",
+    "AutoresearchPipelineEstimator",
+    "BudgetLimits",
+    "TrialMetrics",
+    "TrialRecord",
+    "RatchetDecision",
 ]
 
