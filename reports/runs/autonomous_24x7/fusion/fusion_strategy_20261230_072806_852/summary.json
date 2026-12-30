@@ -1,0 +1,190 @@
+{
+  "run_id": "fusion_strategy_20261230_072806_852",
+  "track": "fusion",
+  "title": "ACDSO Multi-Model LLM Fusion Scientific Strategy",
+  "published_at_utc": "2026-12-30T07:28:06.852589+00:00",
+  "local_report_dir": "C:\\dataset\\acdso_24x7\\reports\\fusion\\fusion_strategy_20261230_072806_852",
+  "repo_report_rel": "reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_072806_852",
+  "github_urls": {
+    "repository": "https://github.com/oyesanyf/acdso",
+    "publish_branch": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries",
+    "main_branch": "https://github.com/oyesanyf/acdso/tree/main",
+    "discovery_log": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/docs/autonomous_discoveries/DISCOVERY_LOG.md",
+    "report_tree": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_072806_852",
+    "report_readme": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_072806_852/README.md",
+    "report_summary_json": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_072806_852/summary.json",
+    "report_main_tree": "https://github.com/oyesanyf/acdso/tree/main/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_072806_852"
+  },
+  "figures": [],
+  "data": {
+    "backend": "ollama_multi_model_fusion",
+    "participating_models": [
+      "qwen2.5:7b",
+      "glm4:9b"
+    ],
+    "agreement_score": 0.4092,
+    "quirks_diagnosed": 1,
+    "directives_posted": [],
+    "strategy": {
+      "domain": "both",
+      "questions": [
+        {
+          "rank": 1,
+          "domain": "astro",
+          "question": "Can the observed universal cutoff in the exoplanet mass-ratio distribution be explained by a physical mechanism such as tidal disruption or dynamical scattering?",
+          "rationale": "The recent paper by 2612.45131v1 presents a new finding that requires a deeper understanding of the underlying physical processes.",
+          "falsifiable_check": "By comparing the theoretical models of tidal disruption or dynamical scattering with the observed distribution, we can test the validity of these mechanisms.",
+          "recommended_directive": {
+            "target_agent": "ACDSO 24/7 swarm",
+            "directive": "Run simulations of tidal disruption and dynamical scattering on the exoplanet population and compare with the observed distribution.",
+            "payload": {
+              "exoplanet_population": 176,
+              "simulation_scenarios": [
+                "tidal_disruption",
+                "dynamical_scattering"
+              ]
+            }
+          }
+        },
+        {
+          "rank": 2,
+          "domain": "astro",
+          "question": "How do pre-main-sequence hot starts and ocean condensation around low-mass stars affect the habitability of exoplanets in the habitable zone?",
+          "rationale": "Understanding the impact of these factors is crucial for identifying potentially habitable exoplanets.",
+          "falsifiable_check": "By modeling the thermal evolution and atmospheric conditions of exoplanets around low-mass stars, we can predict their habitability.",
+          "recommended_directive": {
+            "target_agent": "ACDSO 24/7 swarm",
+            "directive": "Run simulations of thermal evolution and atmospheric conditions for exoplanets around low-mass stars.",
+            "payload": {
+              "star_mass_range": [
+                0.1,
+                0.5
+              ],
+              "planet_orbit_range": [
+                0.1,
+                1.5
+              ],
+              "simulation_steps": 1000
+            }
+          }
+        },
+        {
+          "rank": 3,
+          "domain": "minerva",
+          "question": "Can the observed transverse-mass distributions of the $Λ(1405)$ particle be used to resolve the two-pole puzzle in the $D^0$ meson decay?",
+          "rationale": "The recent paper by 2612.44487v1 suggests a potential resolution to the puzzle, but further analysis is needed.",
+          "falsifiable_check": "By analyzing the transverse-mass distributions in more detail, we can determine if they provide a clear resolution to the puzzle.",
+          "recommended_directive": {
+            "target_agent": "ACDSO 24/7 swarm",
+            "directive": "Analyze the transverse-mass distributions of the $Λ(1405)$ particle in the context of the $D^0$ meson decay.",
+            "payload": {
+              "particle_type": "Λ(1405)",
+              "decay_process": "D^0",
+              "analysis_steps": 500
+            }
+          }
+        },
+        {
+          "rank": 4,
+          "domain": "minerva",
+          "question": "How do proton-tagged $Z$ plus invisible searches at the LHC contribute to our understanding of dark matter candidates?",
+          "rationale": "The recent paper by 2612.44486v1 introduces a new search method that could provide insights into dark matter.",
+          "falsifiable_check": "By comparing the results of proton-tagged $Z$ plus invisible searches with existing dark matter models, we can assess their validity.",
+          "recommended_directive": {
+            "target_agent": "ACDSO 24/7 swarm",
+            "directive": "Perform proton-tagged $Z$ plus invisible searches at the LHC and compare the results with existing dark matter models.",
+            "payload": {
+              "search_type": "proton_tagged_Z_invisible",
+              "comparison_models": [
+                "WIMP",
+                "axion",
+                "sterile_neutrino"
+              ]
+            }
+          }
+        }
+      ],
+      "plain_language_briefing": "The ACDSO 24/7 swarm is advised to focus on questions that can significantly advance our understanding of exoplanet science and particle physics. These questions are designed to be falsifiable and actionable, ensuring that the research can be rigorously tested and validated."
+    },
+    "quirk_diagnoses": [
+      {
+        "domain": "astro",
+        "anomaly_summary": "TIC 402319143 (TIC 402319143, sector 2) passed Gate 0 (SNR=587.2055830683989, P=0.7782453506643121d) but failed adversarial vetting: gate1:odd_even_depth_mismatch, gate1:secondary_eclipse_detected, gate1:eccentric_secondary_eclipse_detected, gate1:sinusoidal_ellipsoidal_modulation, gate2:tpf_difference_image_off_target_neb, gate2:injection_recovery_closure_failed",
+        "hypotheses": [
+          {
+            "hypothesis": "Odd/Even Depth Mismatch and Secondary Eclipse Indicate a Blended Eclipsing Binary (BEB)",
+            "classification": "astrophysical_false_positive",
+            "likelihood": "high"
+          },
+          {
+            "hypothesis": "Secondary Eclipse Detected is a Calibration Artifact",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "TPF Difference Image Off-Target Nebula is a Detector Hardware Quirk",
+            "classification": "detector_hardware_quirk",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "Injection Recovery Closure Failed is a Software Artifact",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "The anomalies could be due to calibration or software artifacts.",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "high"
+          },
+          {
+            "hypothesis": "The anomalies might be caused by detector hardware quirk.",
+            "classification": "detector_hardware_quirk",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "The anomalies could be astrophysical false positives, such as a blended eclipsing binary (BEB).",
+            "classification": "astrophysical_false_positive",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "The anomalies could represent a genuine physics signal.",
+            "classification": "genuine_physics_signal",
+            "likelihood": "low"
+          },
+          {
+            "hypothesis": "The anomalies are ambiguous and require further investigation.",
+            "classification": "ambiguous_requires_human_review",
+            "likelihood": "high"
+          }
+        ],
+        "falsifiable_next_checks": [
+          "Observe additional sectors to confirm or refute the BEB hypothesis.",
+          "Run additional tests to verify if the secondary eclipse is a consistent artifact.",
+          "Investigate the off-target nebula in the TPF difference image for consistency across sectors.",
+          "Perform a thorough review of the injection recovery process to identify potential software issues.",
+          "Re-analyze the data with the latest calibration files to check for calibration issues.",
+          "Perform a blind analysis on a subset of the data to rule out software artifacts.",
+          "Inspect the detector hardware for any signs of malfunction.",
+          "Observe the target with a different instrument to confirm the astrophysical nature of the signal.",
+          "Conduct a detailed analysis of the light curve to identify any periodicity or modulation patterns that could indicate a physics signal."
+        ],
+        "affected_gates": [
+          "gate1:odd_even_depth_mismatch",
+          "gate1:secondary_eclipse_detected",
+          "gate1:eccentric_secondary_eclipse_detected",
+          "gate1:sinusoidal_ellipsoidal_modulation",
+          "gate2:tpf_difference_image_off_target_neb",
+          "gate2:injection_recovery_closure_failed"
+        ],
+        "requires_human_review": true,
+        "overrides_gates": false,
+        "overrides_blinding": false
+      }
+    ],
+    "human_oversight": {
+      "overrides_gates": false,
+      "overrides_blinding": false,
+      "requires_human_review": true
+    }
+  }
+}
