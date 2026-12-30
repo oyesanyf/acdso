@@ -1,62 +1,242 @@
 {
-  "updated_at_utc": "2026-12-30T01:48:53.673057+00:00",
-  "latest_track": "minerva",
-  "latest_run_id": "minervame1a_mc0_data28_20261230_014853_673",
-  "latest_title": "MINERvA minervame1A Analysis Milestone",
+  "updated_at_utc": "2026-12-30T01:54:55.605626+00:00",
+  "latest_track": "fusion",
+  "latest_run_id": "fusion_strategy_20261230_015455_605",
+  "latest_title": "ACDSO Multi-Model LLM Fusion Scientific Strategy",
   "github_urls": {
     "repository": "https://github.com/oyesanyf/acdso",
     "publish_branch": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries",
     "main_branch": "https://github.com/oyesanyf/acdso/tree/main",
     "discovery_log": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/docs/autonomous_discoveries/DISCOVERY_LOG.md",
-    "report_tree": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries/reports/runs/autonomous_24x7/minerva/minervame1a_mc0_data28_20261230_014853_673",
-    "report_readme": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/minerva/minervame1a_mc0_data28_20261230_014853_673/README.md",
-    "report_summary_json": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/minerva/minervame1a_mc0_data28_20261230_014853_673/summary.json",
-    "report_main_tree": "https://github.com/oyesanyf/acdso/tree/main/reports/runs/autonomous_24x7/minerva/minervame1a_mc0_data28_20261230_014853_673"
+    "report_tree": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_015455_605",
+    "report_readme": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_015455_605/README.md",
+    "report_summary_json": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_015455_605/summary.json",
+    "report_main_tree": "https://github.com/oyesanyf/acdso/tree/main/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_015455_605"
   },
   "summary": {
-    "playlist": "minervame1A",
-    "mc_subruns": 0,
-    "data_subruns": 28,
-    "total_pot_data": 1.0764049109823924e+19,
-    "total_pot_mc": 0.0,
-    "events_selected_total": 331038,
-    "w_window_1p4_to_1p8_gev_events": 0,
-    "tracker_ch_events": 0,
-    "passive_target_counts": {
-      "target_1_fe": 0,
-      "target_1_pb": 0,
-      "target_2_fe": 0,
-      "target_2_pb": 0,
-      "target_3_c": 0,
-      "target_3_fe": 0,
-      "target_3_pb": 0,
-      "target_4_pb": 0,
-      "target_5_fe": 0,
-      "target_5_pb": 0
+    "backend": "ollama_multi_model_fusion",
+    "participating_models": [
+      "qwen2.5:7b",
+      "gemma2:9b",
+      "glm4:9b"
+    ],
+    "agreement_score": 0.4359,
+    "quirks_diagnosed": 2,
+    "directives_posted": [],
+    "strategy": {
+      "domain": "both",
+      "questions": [
+        {
+          "rank": 1,
+          "domain": "astro",
+          "question": "Can the observed universal cutoff in the exoplanet mass-ratio distribution be explained by a physical mechanism such as tidal forces or dynamical interactions?",
+          "rationale": "The recent paper by 2612.45131v1 suggests a universal cutoff in the exoplanet mass-ratio distribution, which could be due to various physical mechanisms. Further investigation could provide insights into the formation and evolution of exoplanetary systems.",
+          "falsifiable_check": "Measure the mass-ratio distribution in a larger sample of exoplanets and compare it with the observed cutoff to test the proposed mechanisms.",
+          "recommended_directive": {
+            "target_agent": "TESS",
+            "directive": "targeted survey",
+            "payload": {
+              "sectors": [
+                2,
+                3
+              ],
+              "filters": [
+                "mass-ratio distribution"
+              ]
+            }
+          }
+        },
+        {
+          "rank": 2,
+          "domain": "astro",
+          "question": "How do pre-main-sequence hot starts and ocean condensation around low-mass stars affect the habitability of exoplanets in their early stages?",
+          "rationale": "The paper by 2612.44621v1 discusses the evolution of exoplanets in the habitable zone of low-mass stars. Understanding these effects could provide insights into the early conditions of exoplanets and their potential for supporting life.",
+          "falsifiable_check": "Simulate the thermal evolution of exoplanets around low-mass stars and compare the results with observed exoplanet properties.",
+          "recommended_directive": {
+            "target_agent": "HPC cluster",
+            "directive": "run simulations",
+            "payload": {
+              "parameters": [
+                "stellar mass",
+                "initial temperature",
+                "ocean content"
+              ],
+              "duration": "1 month"
+            }
+          }
+        },
+        {
+          "rank": 3,
+          "domain": "minerva",
+          "question": "What is the origin of the transverse-mass distributions observed in $Λ(1405)$ decays, and can this be used to resolve the two-pole puzzle?",
+          "rationale": "The paper by 2612.44487v1 discusses the transverse-mass distributions in $Λ(1405)$ decays. Resolving the two-pole puzzle could provide insights into the underlying physics of these decays.",
+          "falsifiable_check": "Analyze the transverse-mass distributions from additional experimental data to see if they support a two-pole structure or a single pole.",
+          "recommended_directive": {
+            "target_agent": "LHCb",
+            "directive": "data analysis",
+            "payload": {
+              "decay": "Λ(1405)",
+              "focus": "transverse-mass distributions"
+            }
+          }
+        },
+        {
+          "rank": 4,
+          "domain": "minerva",
+          "question": "Can the LZ event be from an astrophysical transient, and if so, what is the nature of this transient?",
+          "rationale": "The paper by 2612.42879v1 suggests that the LZ event could be from an astrophysical transient. Confirming this would provide insights into the transient phenomena in the universe.",
+          "falsifiable_check": "Cross-correlate the LZ event data with other astrophysical transient databases to identify potential sources.",
+          "recommended_directive": {
+            "target_agent": "LZ collaboration",
+            "directive": "cross-correlation analysis",
+            "payload": {
+              "databases": [
+                "ATLAS",
+                "Swift",
+                "Fermi"
+              ],
+              "event_id": "LZ-2023-01"
+            }
+          }
+        },
+        {
+          "rank": 5,
+          "domain": "astro",
+          "question": "How do corotating dipole fields affect the dynamics of charged particles in exoplanetary systems, and can this be used to explain observed phenomena?",
+          "rationale": "The paper by 2612.44263v1 discusses the dynamics of charged particles in corotating dipole fields. This could provide insights into the magnetic fields of exoplanets and their effects on particle dynamics.",
+          "falsifiable_check": "Simulate the dynamics of charged particles in exoplanetary systems with varying magnetic field configurations and compare the results with observed phenomena.",
+          "recommended_directive": {
+            "target_agent": "HPC cluster",
+            "directive": "run simulations",
+            "payload": {
+              "parameters": [
+                "magnetic field strength",
+                "particle charge",
+                "orbital radius"
+              ],
+              "duration": "2 weeks"
+            }
+          }
+        }
+      ],
+      "plain_language_briefing": "The next steps in our research will focus on understanding the physical mechanisms behind the observed exoplanet mass-ratio distribution, the effects of early stellar evolution on exoplanet habitability, the nature of transverse-mass distributions in particle decays, the potential astrophysical origins of the LZ event, and the dynamics of charged particles in exoplanetary systems. These questions are designed to be falsifiable and will guide our future experiments and simulations."
     },
-    "passive_target_to_ch_ratios": {
-      "target_1_fe": 0.0,
-      "target_1_pb": 0.0,
-      "target_2_fe": 0.0,
-      "target_2_pb": 0.0,
-      "target_3_c": 0.0,
-      "target_3_fe": 0.0,
-      "target_3_pb": 0.0,
-      "target_4_pb": 0.0,
-      "target_5_fe": 0.0,
-      "target_5_pb": 0.0
-    },
-    "target1_sideband_subtracted": 0.0,
-    "gate0_pass": false,
-    "gate1_pass": false,
-    "gate2_pass": false,
-    "unblinded": false,
-    "fail_closed_blinding_verified": true,
-    "gate1_metrics": {
-      "status": "awaiting_inclusive_spectrum"
-    },
-    "gate2_metrics": {
-      "status": "awaiting_geant4_response_matrix"
+    "quirk_diagnoses": [
+      {
+        "domain": "minerva",
+        "anomaly_summary": "MINERvA minervame1A milestone quirk: Gate 0 branch audit failed; Zero events in higher-resonance 1.4 <= W_exp < 1.8 GeV window",
+        "hypotheses": [
+          {
+            "hypothesis": "The empty WaterTarget_H2O condition in minervame1A playlist may have affected the expected event distribution in the higher-resonance window.",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "high"
+          },
+          {
+            "hypothesis": "There might be an issue with the MC simulation or reweighting applied to the data, leading to an underestimation of events in the higher-resonance window.",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "Empty WaterTarget_H2O in minervame1A playlist",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "high"
+          },
+          {
+            "hypothesis": "GENIE anatuples mc_cvweight_totalXsec == 1.0 issue not addressed for this playlist",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "Calibration issue with the WaterTarget_H2O drained during minervame1A",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "high"
+          },
+          {
+            "hypothesis": "Software issue in the event reconstruction or analysis code",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "high"
+          },
+          {
+            "hypothesis": "Detector hardware quirk affecting the higher-resonance energy range",
+            "classification": "detector_hardware_quirk",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "Genuine physics signal, possibly due to a new resonance or process",
+            "classification": "genuine_physics_signal",
+            "likelihood": "low"
+          }
+        ],
+        "falsifiable_next_checks": [
+          "Re-run the analysis with the WaterTarget_H2O filled to see if the event count in the higher-resonance window increases.",
+          "Verify the MC simulation and reweighting procedures to ensure they are correctly applied and validated.",
+          "Compare the event counts with previous playlists that had similar conditions to identify any patterns or anomalies.",
+          "Verify WaterTarget_H2O status for minervame1A playlist in run logs.",
+          "Compare event distribution in 1.4 <= W_exp < 1.8 GeV window between minervame1A and a later playlist with filled WaterTarget_H2O.",
+          "Reweight GENIE anatuples for minervame1A using MnvTune-v1/2p2h/RPA to account for mc_cvweight_totalXsec == 1.0.",
+          "Re-run the analysis on a playlist with WaterTarget_H2O filled to check for calibration consistency.",
+          "Check the software version and ensure that the analysis code is up-to-date and free of known bugs.",
+          "Inspect the detector hardware in the higher-resonance energy range for any anomalies.",
+          "Compare the results with other experiments or simulations that have similar energy ranges."
+        ],
+        "affected_gates": [
+          "Gate 0"
+        ],
+        "requires_human_review": true,
+        "overrides_gates": false,
+        "overrides_blinding": false
+      },
+      {
+        "domain": "astro",
+        "anomaly_summary": "TIC 25282861 (TIC 25282861, sector 1) passed Gate 0 (SNR=18.864752162672612, P=14.973807309528514d) but failed adversarial vetting: gate1:secondary_eclipse_detected, gate1:eccentric_secondary_eclipse_detected, gate1:v_shaped_grazing_eb, gate2:tpf_difference_image_off_target_neb, gate2:injection_recovery_closure_failed",
+        "hypotheses": [
+          {
+            "hypothesis": "The transit signal is due to a blended eclipsing binary (BEB) with an eccentric secondary eclipse, which could explain the odd/even depth asymmetry and the v-shaped profile.",
+            "classification": "astrophysical_false_positive",
+            "likelihood": "high"
+          },
+          {
+            "hypothesis": "The transit signal is due to a calibration or software artifact, possibly related to the TESS reaction-wheel momentum dumps aliasing into BLS peaks.",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "The secondary eclipse and eccentricity are a genuine astrophysical signal, possibly from a blended eclipsing binary (BEB).",
+            "classification": "genuine_physics_signal",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "The observed signal is an ambiguous case that requires further investigation and human review.",
+            "classification": "ambiguous_requires_human_review",
+            "likelihood": "medium"
+          }
+        ],
+        "falsifiable_next_checks": [
+          "Perform a detailed analysis of the TESS light curve for TIC 25282861 to confirm the presence of a secondary eclipse and check for any signs of blending with another star.",
+          "Examine the TESS data for TIC 25282861 for any signs of reaction-wheel momentum dumps that might have aliased into the BLS peaks.",
+          "Run the data through a different set of vetting algorithms to see if the results are consistent.",
+          "Examine the light curve for additional features consistent with a blended eclipsing binary, such as odd/even transit depth asymmetry or photocenter centroid shift.",
+          "Compare the transit parameters to other TESS observations of the same target to identify potential inconsistencies.",
+          "Investigate the TESS pipeline logs for any known issues or warnings related to the affected sectors.",
+          "Conduct a cross-correlation analysis with other known eclipsing binaries to determine if the signal is consistent with known astrophysical phenomena.",
+          "Check for instrumental artifacts such as pixel defects or bad columns in the detector."
+        ],
+        "affected_gates": [
+          "gate1:secondary_eclipse_detected",
+          "gate1:eccentric_secondary_eclipse_detected",
+          "gate1:v_shaped_grazing_eb",
+          "gate2:tpf_difference_image_off_target_neb",
+          "gate2:injection_recovery_closure_failed"
+        ],
+        "requires_human_review": true,
+        "overrides_gates": false,
+        "overrides_blinding": false
+      }
+    ],
+    "human_oversight": {
+      "overrides_gates": false,
+      "overrides_blinding": false,
+      "requires_human_review": true
     }
   }
 }
