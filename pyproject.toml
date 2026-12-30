@@ -303,12 +303,26 @@ module = [
     "acdso.astro.*",
     "acdso.swarm.*",
     "acdso.mcp.*",
+    "acdso.autoresearch.*",
     "acdso._rust_accel",
 ]
 strict = true
 disallow_untyped_defs = true
 disallow_any_generics = true
 warn_unreachable = true
+
+[[tool.mypy.overrides]]
+module = [
+    "acdso.cv",
+    "acdso.risk",
+    "acdso.utils",
+    "acdso.integrations",
+    "acdso.integrations.*",
+    "acdso.timeseries",
+    "acdso.timeseries.*",
+]
+follow_imports = "silent"
+ignore_errors = true
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]

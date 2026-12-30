@@ -45,7 +45,7 @@ class TestLazyImportAndZeroSubprocessInvariants:
             "t0 = time.perf_counter()\n"
             "import acdso\n"
             "dt_root = time.perf_counter() - t0\n"
-            "heavy = [m for m in ('numpy', 'pandas', 'scipy', 'sklearn', 'acdso.formal', 'acdso.contracts', 'acdso.physics') if m in sys.modules]\n"
+            "heavy = [m for m in ('numpy', 'pandas', 'scipy', 'sklearn', 'acdso.formal', 'acdso.contracts', 'acdso.physics', 'acdso.autoresearch') if m in sys.modules]\n"
             "assert not heavy, f'Eager imports on import acdso: {heavy}'\n"
             "assert dt_root < 1.0, f'Cold import acdso took {dt_root:.3f}s'\n"
             "import acdso.formal\n"
@@ -119,12 +119,13 @@ class TestStaticTypingAndPackagingIsolation:
         for ov in mypy_overrides:
             if ov.get("strict"):
                 strict_modules.update(ov.get("module", []))
-        assert {"acdso.contracts.*", "acdso.formal.*", "acdso._rust_accel"}.issubset(strict_modules)
+        assert {"acdso.contracts.*", "acdso.formal.*", "acdso.autoresearch.*", "acdso._rust_accel"}.issubset(strict_modules)
 
         pyright_cfg = json.loads((REPO_ROOT / "pyrightconfig.json").read_text(encoding="utf-8"))
         assert pyright_cfg["pythonVersion"] == "3.9"
         assert "src/acdso/contracts" in pyright_cfg["include"]
         assert "src/acdso/formal" in pyright_cfg["include"]
+        assert "src/acdso/autoresearch" in pyright_cfg["include"]
         assert "src/acdso/_rust_accel.py" in pyright_cfg["include"]
 
     def test_mypy_passes_when_installed(self):
@@ -140,6 +141,7 @@ class TestStaticTypingAndPackagingIsolation:
                 "src/acdso/contracts",
                 "src/acdso/formal",
                 "src/acdso/physics",
+                "src/acdso/autoresearch",
                 "src/acdso/_rust_accel.py",
             ],
             cwd=str(REPO_ROOT),
@@ -222,3 +224,6 @@ class TestRustHygieneCIAndBundleInclusion:
         assert (stage_out / "src" / "acdso" / "py.typed").is_file()
         assert (stage_out / "src" / "acdso" / "formal" / "lean_bridge.py").is_file()
         assert (stage_out / "src" / "acdso" / "contracts" / "validator.py").is_file()
+        assert (stage_out / "src" / "acdso" / "autoresearch" / "engine.py").is_file()
+        assert (stage_out / "src" / "acdso" / "autoresearch" / "programs" / "tabular.md").is_file()
+        assert (stage_out / "scripts" / "acdso_autoresearch.py").is_file()

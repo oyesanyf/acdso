@@ -824,7 +824,7 @@ def test_all_16_mcp_tools_and_server_init(tmp_path: Path) -> None:
     # Verify lazy top-level exports on acdso
     assert acdso.swarm is not None
     assert acdso.mcp is not None
-    assert len(MCP_TOOL_NAMES) == 22
+    assert len(MCP_TOOL_NAMES) == 28
 
     repo_dir, _ = _init_temp_git_repo(tmp_path, slug="oyesanyf/acdso")
     local_root = tmp_path / "local_mcp"
@@ -949,7 +949,7 @@ def test_cli_entrypoints_smoke(tmp_path: Path, capsys: pytest.CaptureFixture[str
     assert rc_mcp == 0
     out_mcp = json.loads(capsys.readouterr().out)
     assert out_mcp["server"] == MCP_SERVER_NAME
-    assert out_mcp["tool_count"] == 22
+    assert out_mcp["tool_count"] == 28
 
     spec_daemon = importlib.util.spec_from_file_location("acdso_swarm_daemon_cli", daemon_script)
     assert spec_daemon is not None and spec_daemon.loader is not None
@@ -1010,7 +1010,7 @@ def test_cli_entrypoints_bootstrap_without_installed_acdso(
     assert mcp_proc.returncode == 0, mcp_proc.stderr
     mcp_payload = json.loads(mcp_proc.stdout)
     assert mcp_payload["server"] == MCP_SERVER_NAME
-    assert mcp_payload["tool_count"] == 22
+    assert mcp_payload["tool_count"] == 28
 
     daemon_proc = subprocess.run(
         [

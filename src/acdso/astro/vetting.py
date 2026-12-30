@@ -30,7 +30,7 @@ import os
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple, Union
+from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple, Union
 
 import numpy as np
 
@@ -339,6 +339,42 @@ def _mask_candidates_from_lc(
     )
 
 
+def _apply_detrend_callable(
+    lc: LightCurveData,
+    *,
+    detrend_method: str,
+    detrend_window_days: float,
+    detrend_fn: Optional[Callable[[LightCurveData], Any]] = None,
+) -> Any:
+    """Invoke either the default ``detrend_lightcurve`` or a custom callable returning a DetrendResult/LightCurveData."""
+    if detrend_fn is None:
+        return detrend_lightcurve(lc, method=detrend_method, window_days=detrend_window_days)
+    res = detrend_fn(lc)
+    if hasattr(res, "lightcurve") and hasattr(res, "mad_ppm"):
+        return res
+    if isinstance(res, LightCurveData):
+        from acdso.astro.detrend import DetrendResult
+
+        f = np.asarray(res.flux, dtype=np.float64)
+        med = float(np.nanmedian(f)) if f.size else 1.0
+        mad = float(np.nanmedian(np.abs(f - med))) if f.size else 0.0
+        mad_ppm = float(mad * 1.4826 * 1e6)
+        return DetrendResult(
+            lightcurve=res,
+            trend=np.ones_like(f),
+            masked_in_transit_fraction=0.0,
+            segment_count=1,
+            method="custom_detrend_fn",
+            window_days=float(detrend_window_days),
+            cdpp_ppm_approx=mad_ppm,
+            mad_ppm=mad_ppm,
+            raw_mad_ppm=mad_ppm,
+        )
+    raise TypeError(
+        "detrend_fn must return a DetrendResult or LightCurveData instance."
+    )
+
+
 def run_injection_recovery_closure(
     lc: LightCurveData,
     *,
@@ -348,6 +384,7 @@ def run_injection_recovery_closure(
     ingress_frac: float = 0.10,
     detrend_method: str = "savgol",
     detrend_window_days: float = 0.75,
+    detrend_fn: Optional[Callable[[LightCurveData], Any]] = None,
     bls_backend: str = "auto",
     period_tol_rel: float = 0.01,
     max_median_depth_bias: float = 0.15,
@@ -385,7 +422,12 @@ def run_injection_recovery_closure(
 
     # Auto-scale trial depths above empirical light-curve noise floor so closure tests SNR >= 10 signals
     if trial_depths is None:
-        pre_det = detrend_lightcurve(base_lc, method=detrend_method, window_days=detrend_window_days)
+        pre_det = _apply_detrend_callable(
+            base_lc,
+            detrend_method=detrend_method,
+            detrend_window_days=detrend_window_days,
+            detrend_fn=detrend_fn,
+        )
         cadence_d = max(base_lc.cadence_days, 1.0 / 720.0)
         n_per_tr = max(3.0, duration_days / cadence_d)
         sigma_tr = (pre_det.mad_ppm * 1e-6) / math.sqrt(n_per_tr * 3.0)
@@ -454,7 +496,12 @@ def run_injection_recovery_closure(
             sectors=base_lc.sectors,
             metadata=dict(base_lc.metadata),
         )
-        det = detrend_lightcurve(inj_lc, method=detrend_method, window_days=detrend_window_days)
+        det = _apply_detrend_callable(
+            inj_lc,
+            detrend_method=detrend_method,
+            detrend_window_days=detrend_window_days,
+            detrend_fn=detrend_fn,
+        )
         cands, _pg = search_transits_bls(
             det.lightcurve.time,
             det.lightcurve.flux,
@@ -845,6 +892,7 @@ class TransitVettingRunner:
         ingress_frac: float = 0.10,
         detrend_method: str = "savgol",
         detrend_window_days: float = 0.75,
+        detrend_fn: Optional[Callable[[LightCurveData], Any]] = None,
         bls_backend: str = "auto",
         period_tol_rel: float = 0.01,
         max_median_depth_bias: float = 0.15,
@@ -861,6 +909,7 @@ class TransitVettingRunner:
             ingress_frac=ingress_frac,
             detrend_method=detrend_method,
             detrend_window_days=detrend_window_days,
+            detrend_fn=detrend_fn,
             bls_backend=bls_backend,
             period_tol_rel=period_tol_rel,
             max_median_depth_bias=max_median_depth_bias,

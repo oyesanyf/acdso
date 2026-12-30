@@ -135,7 +135,7 @@ jobs:
       - name: Run Python static type checks (mypy & pyright)
         shell: bash
         run: |
-          python -m mypy src/acdso/contracts src/acdso/formal src/acdso/physics src/acdso/_rust_accel.py src/acdso/astro src/acdso/swarm src/acdso/mcp src/acdso/schemas.py
+          python -m mypy src/acdso/contracts src/acdso/formal src/acdso/physics src/acdso/_rust_accel.py src/acdso/astro src/acdso/swarm src/acdso/mcp src/acdso/schemas.py src/acdso/autoresearch
           python -m pyright
 
       - name: Run full pytest suite (Python + Rust parity + TUI + WebUI + Packaging)

@@ -151,6 +151,7 @@ def build_bundle(
         "packaging/assets/acdso-512.png",
         "packaging/assets/acdso.svg",
         "scripts/acdso_swarm_daemon.py",
+        "scripts/acdso_autoresearch.py",
         "scripts/run_deep_vet.py",
         "scripts/astro_transit_benchmark.py",
         "scripts/minerva_multiplicity_report.py",

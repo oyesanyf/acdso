@@ -779,6 +779,7 @@ def select_diverse_fusion_panel(
     free_vram_mb: float,
     tier: str = "fast_gpu",
     max_proposers: int = 3,
+    preferred_families: Sequence[str] = (),
 ) -> FusionPanel:
     """Select a diverse multi-family panel (2-3 families) obeying runtime free RAM/VRAM anti-OOM limits."""
     tier_norm = "deep" if str(tier).strip().lower() == "deep" else "fast_gpu"
@@ -849,8 +850,8 @@ def select_diverse_fusion_panel(
     def _model_rank(m: ModelSpec) -> Tuple[int, int, float, str]:
         p = m.params_b if m.params_b is not None else 7.0
         fits_vram = 1 if (m.backend != "ollama" or m.size_gb is None or m.size_gb <= vram_soft_gb) else 0
-        # Prefer qwen2.5 over older qwen tags, gemma2/gemma4 cleanly
-        modern_bonus = 1 if any(k in m.name.lower() for k in ("qwen2.5", "gemma4", "gemma2", "glm4", "deepseek-r1")) else 0
+        # Prefer qwen2.5 over older qwen tags, gemma2/gemma4/goedel cleanly
+        modern_bonus = 1 if any(k in m.name.lower() for k in ("qwen2.5", "gemma4", "gemma2", "glm4", "deepseek-r1", "goedel")) else 0
         if tier_norm == "deep":
             return (modern_bonus, fits_vram, p, m.name)
         # fast_gpu: prefer VRAM-fitting 7B-9B models first
@@ -862,12 +863,16 @@ def select_diverse_fusion_panel(
         ranked = sorted(specs, key=_model_rank, reverse=True)
         best_per_family[fam] = ranked[0]
 
-    def _family_order_key(fam: str) -> Tuple[int, int, str]:
+    pref_fam_tuple = tuple(str(f).strip().lower() for f in preferred_families if str(f).strip())
+
+    def _family_order_key(fam: str) -> Tuple[int, int, int, str]:
         spec = best_per_family[fam]
         # Give configured self-hosted OpenAI-compatible families strong inclusion priority alongside Ollama
         backend_prio = 0 if spec.backend == "ollama" else 1
+        if fam in pref_fam_tuple:
+            return (0, pref_fam_tuple.index(fam), backend_prio, fam)
         idx = FAMILY_PRIORITY_ORDER.index(fam) if fam in FAMILY_PRIORITY_ORDER else len(FAMILY_PRIORITY_ORDER)
-        return (idx, backend_prio, fam)
+        return (1, idx, backend_prio, fam)
 
     ordered_families = sorted(best_per_family.keys(), key=_family_order_key)
     limit = max(2, min(4, int(max_proposers)))
@@ -1595,7 +1600,12 @@ class LocalLLMFusionEngine:
             memory_measurer if memory_measurer is not None else measure_runtime_free_memory
         )
 
-    def probe_status(self, *, tier: str = "fast_gpu") -> Dict[str, Any]:
+    def probe_status(
+        self,
+        *,
+        tier: str = "fast_gpu",
+        preferred_families: Sequence[str] = (),
+    ) -> Dict[str, Any]:
         """Probe live Ollama + optional self-hosted OpenAI backends (400ms timeout) & select panel."""
         free_ram_gb, free_vram_mb = self._measure_memory()
         candidates: List[ModelSpec] = []
@@ -1648,6 +1658,7 @@ class LocalLLMFusionEngine:
             free_vram_mb=free_vram_mb,
             tier=tier,
             max_proposers=self.config.max_proposers,
+            preferred_families=preferred_families,
         )
         ready = len(panel.proposers) > 0
         return {
@@ -1663,9 +1674,14 @@ class LocalLLMFusionEngine:
             "_panel_obj": panel,
         }
 
-    def get_status(self, *, tier: str = "fast_gpu") -> Dict[str, Any]:
+    def get_status(
+        self,
+        *,
+        tier: str = "fast_gpu",
+        preferred_families: Sequence[str] = (),
+    ) -> Dict[str, Any]:
         """Return JSON-safe live status of local Ollama, optional self-hosted backend, and fusion panel."""
-        raw = self.probe_status(tier=tier)
+        raw = self.probe_status(tier=tier, preferred_families=preferred_families)
         return {k: v for k, v in raw.items() if not k.startswith("_")}
 
     def _effective_chat_timeout(self, spec: ModelSpec, tier: str) -> float:
@@ -1796,9 +1812,10 @@ class LocalLLMFusionEngine:
         fallback_fn: Callable[[], Dict[str, Any]],
         requires_human_review: bool = False,
         review_reason: str = "",
+        preferred_families: Sequence[str] = (),
     ) -> Dict[str, Any]:
         """Execute Stage 1 (Proposers) -> Stage 2 (Critic) -> Stage 3 (Synthesizer) with offline fallback."""
-        status = self.probe_status(tier=tier)
+        status = self.probe_status(tier=tier, preferred_families=preferred_families)
         panel: FusionPanel = status["_panel_obj"]
         mem_telemetry = {
             "free_ram_gb": status["free_ram_gb"],
@@ -3023,3 +3040,142 @@ class LocalLLMFusionEngine:
                 f"Slide numeric audit flagged {grounding['ungrounded_number_count']} ungrounded number(s)."
             )
         return out
+
+    def deliberate_proposal(
+        self,
+        *,
+        task_name: str,
+        system_prompt: str,
+        user_prompt: str,
+        evidence_summary: str,
+        output_schema_hint: str = "",
+        tier: str = "fast_gpu",
+        expect_json: bool = True,
+        preferred_families: Sequence[str] = (),
+        fallback_fn: Optional[Callable[[], Dict[str, Any]]] = None,
+        num_predict: int = 2048,
+    ) -> Dict[str, Any]:
+        """Public domain-aware local LLM deliberation entry for ACDSO Autoresearch.
+
+        Supports:
+        - ``preferred_families`` (e.g. ``("goedel", "deepseek", "qwen")`` for ``formal_lean`` so
+          ``Goedel-Prover-V2-8B-GGUF`` is prioritized first when installed locally).
+        - ``expect_json=False`` for Lean 4 proof synthesis where Ollama JSON grammar forcing
+          would corrupt tactic blocks; extracts fenced ``lean4``/``lean``/``python`` code cleanly.
+        - Strict 400ms Ollama probe, runtime free RAM/VRAM sizing, and zero external cloud egress.
+        """
+        def _default_fallback() -> Dict[str, Any]:
+            return {"code": "", "description": "deterministic_fallback", "hypothesis": ""}
+
+        fb = fallback_fn if fallback_fn is not None else _default_fallback
+
+        if expect_json:
+            return self._run_3stage_deliberation(
+                task_name=task_name,
+                system_prompt=system_prompt,
+                user_prompt=user_prompt,
+                evidence_summary=evidence_summary,
+                output_schema_hint=output_schema_hint,
+                tier=tier,
+                fallback_fn=fb,
+                requires_human_review=False,
+                preferred_families=preferred_families,
+            )
+
+        # Raw code / Lean proof synthesis path (expect_json=False, no JSON grammar forcing)
+        status = self.probe_status(tier=tier, preferred_families=preferred_families)
+        panel: FusionPanel = status["_panel_obj"]
+        mem_telemetry = {
+            "free_ram_gb": status["free_ram_gb"],
+            "free_vram_mb": status["free_vram_mb"],
+            "tier": panel.tier,
+        }
+        if not panel.proposers:
+            return {
+                "task": task_name,
+                "backend": "deterministic_fallback",
+                "participating_models": [],
+                "participating_families": [],
+                "latencies_ms": {},
+                "memory_telemetry": mem_telemetry,
+                "panel": panel.to_dict(),
+                "result": fb(),
+                "timestamp_utc": utc_now_iso(),
+            }
+
+        proposer_outputs: List[Dict[str, Any]] = []
+        if self.config.parallel and len(panel.proposers) > 1:
+            with ThreadPoolExecutor(max_workers=min(3, len(panel.proposers))) as pool:
+                futs = [
+                    pool.submit(
+                        self._call_chat_model,
+                        spec,
+                        system_prompt,
+                        user_prompt,
+                        expect_json=False,
+                        tier=panel.tier,
+                        num_predict=num_predict,
+                    )
+                    for spec in panel.proposers
+                ]
+                for fut in as_completed(futs):
+                    proposer_outputs.append(fut.result())
+            order_map = {(s.backend, s.name): idx for idx, s in enumerate(panel.proposers)}
+            proposer_outputs.sort(key=lambda r: order_map.get((str(r["backend"]), str(r["model"])), 999))
+        else:
+            for spec in panel.proposers:
+                proposer_outputs.append(
+                    self._call_chat_model(
+                        spec,
+                        system_prompt,
+                        user_prompt,
+                        expect_json=False,
+                        tier=panel.tier,
+                        num_predict=num_predict,
+                    )
+                )
+
+        ok_outputs = [p for p in proposer_outputs if p["ok"]]
+        if not ok_outputs:
+            return {
+                "task": task_name,
+                "backend": "deterministic_fallback",
+                "participating_models": [str(p["model"]) for p in proposer_outputs],
+                "participating_families": sorted({str(p["family"]) for p in proposer_outputs}),
+                "latencies_ms": {str(p["model"]): float(p["latency_ms"]) for p in proposer_outputs},
+                "memory_telemetry": mem_telemetry,
+                "panel": panel.to_dict(),
+                "result": fb(),
+                "timestamp_utc": utc_now_iso(),
+            }
+
+        # Pick first preferred-family proposer response that contains a fenced Lean/Python block or raw text
+        fence_re = re.compile(r"```(?:lean4|lean|python|py)?\s*(.*?)```", re.IGNORECASE | re.DOTALL)
+        chosen = ok_outputs[0]
+        extracted_code = ""
+        for cand in ok_outputs:
+            m = fence_re.search(str(cand["raw_text"]))
+            if m and m.group(1).strip():
+                chosen = cand
+                extracted_code = m.group(1).strip()
+                break
+        if not extracted_code:
+            extracted_code = str(chosen["raw_text"]).strip()
+
+        return {
+            "task": task_name,
+            "backend": "local_llm_fusion_raw",
+            "participating_models": [str(p["model"]) for p in ok_outputs],
+            "participating_families": sorted({str(p["family"]) for p in ok_outputs}),
+            "selected_model": str(chosen["model"]),
+            "selected_family": str(chosen["family"]),
+            "latencies_ms": {str(p["model"]): float(p["latency_ms"]) for p in ok_outputs},
+            "memory_telemetry": mem_telemetry,
+            "panel": panel.to_dict(),
+            "result": {
+                "code": extracted_code,
+                "description": f"Proposed by {chosen['model']} ({chosen['family']})",
+                "raw_text": str(chosen["raw_text"]),
+            },
+            "timestamp_utc": utc_now_iso(),
+        }

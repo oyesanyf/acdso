@@ -82,6 +82,13 @@ ALLOWED_CLI_ENTRYPOINTS: tuple[dict[str, str], ...] = (
         "example_args": "--help",
     },
     {
+        "id": "scripts/acdso_autoresearch.py",
+        "rel_path": "scripts/acdso_autoresearch.py",
+        "label": "ACDSO Autoresearch Engine (acdso_autoresearch.py)",
+        "category": "Autoresearch Ratchet",
+        "example_args": "--domain tabular --trials 3 --time-budget 30 --no-git-push",
+    },
+    {
         "id": "scripts/verify_root6_harvester_docker.py",
         "rel_path": "scripts/verify_root6_harvester_docker.py",
         "label": "Verify C++17 ROOT6 Harvester (Docker)",
@@ -115,6 +122,16 @@ CLI_PRESETS: tuple[dict[str, str], ...] = (
         "label": "Run MINERvA All-Tracks Cycle",
         "entrypoint": "scripts/acdso_swarm_daemon.py",
         "args": "--once --tracks minerva --no-git-push --no-tqdm",
+    },
+    {
+        "label": "Autoresearch Tabular (3 Trials)",
+        "entrypoint": "scripts/acdso_autoresearch.py",
+        "args": "--domain tabular --trials 3 --time-budget 30 --no-git-push",
+    },
+    {
+        "label": "Autoresearch Blinded MINERvA MC",
+        "entrypoint": "scripts/acdso_autoresearch.py",
+        "args": "--domain minerva_mc_unfolding --trials 3 --time-budget 30 --no-git-push",
     },
     {
         "label": "run_acdso.py --help",
@@ -789,3 +806,131 @@ def register_cli_parity_routes(
             return jsonify(error=str(exc), queueable=True), 409
         invalidate_reports_cache()
         return jsonify(job_id=job.id, command=job.command, status=job.status, queue_position=0)
+
+    # ------------------------------------------------------------------
+    # ACDSO Autoresearch Engine (Sessions, Trials, Leaderboard & Launch)
+    # ------------------------------------------------------------------
+    @app.get("/api/autoresearch/sessions")
+    def autoresearch_sessions() -> Any:
+        try:
+            local_root = _resolve_swarm_root(request.args.get("local_root"))
+        except ValueError as exc:
+            return jsonify(error=str(exc)), 400
+        domain = (request.args.get("domain") or "").strip().lower() or None
+        try:
+            limit = max(1, min(int(request.args.get("limit", "50")), 200))
+        except ValueError:
+            limit = 50
+        bb_path = local_root / "swarm_blackboard.sqlite3"
+        sessions: list[dict[str, Any]] = []
+        if bb_path.is_file():
+            from acdso.swarm.blackboard import SwarmBlackboard
+
+            with SwarmBlackboard(bb_path) as bb:
+                sessions = bb.list_autoresearch_sessions(domain=domain, limit=limit)
+        from acdso.autoresearch.spec import DOMAIN_NAMES, PROPOSER_MODES, RATCHET_MODES, SANDBOX_BACKENDS
+
+        return jsonify(
+            _sanitize_json(
+                {
+                    "ok": True,
+                    "local_root": str(local_root),
+                    "domains": list(DOMAIN_NAMES),
+                    "ratchet_modes": list(RATCHET_MODES),
+                    "sandbox_backends": list(SANDBOX_BACKENDS),
+                    "proposer_modes": list(PROPOSER_MODES),
+                    "sessions": sessions,
+                }
+            )
+        )
+
+    @app.get("/api/autoresearch/sessions/<session_id>")
+    def autoresearch_session_detail(session_id: str) -> Any:
+        try:
+            local_root = _resolve_swarm_root(request.args.get("local_root"))
+        except ValueError as exc:
+            return jsonify(error=str(exc)), 400
+        if not session_id or "/" in session_id or "\\" in session_id or ".." in session_id:
+            return jsonify(error="Invalid session_id."), 400
+        bb_path = local_root / "swarm_blackboard.sqlite3"
+        session_row: dict[str, Any] | None = None
+        trials: list[dict[str, Any]] = []
+        if bb_path.is_file():
+            from acdso.swarm.blackboard import SwarmBlackboard
+
+            with SwarmBlackboard(bb_path) as bb:
+                session_row = bb.get_autoresearch_session(session_id)
+                trials = bb.list_autoresearch_trials(session_id, limit=500)
+        tsv_path = local_root / "autoresearch" / "sessions" / session_id / "results.tsv"
+        from acdso.autoresearch.spec import read_results_tsv
+
+        tsv_rows = read_results_tsv(tsv_path) if tsv_path.is_file() else []
+        if session_row is None and not trials and not tsv_rows:
+            return jsonify(error=f"Autoresearch session '{session_id}' not found."), 404
+        return jsonify(
+            _sanitize_json(
+                {
+                    "ok": True,
+                    "session": session_row,
+                    "trials": trials,
+                    "results_tsv": tsv_rows,
+                }
+            )
+        )
+
+    @app.post("/api/autoresearch/run")
+    def autoresearch_run() -> Any:
+        payload, err = _json_body()
+        if err is not None:
+            return err
+        assert payload is not None
+        from acdso.autoresearch.spec import DOMAIN_NAMES, PROPOSER_MODES, RATCHET_MODES, SANDBOX_BACKENDS
+
+        domain = str(payload.get("domain") or "tabular").strip().lower()
+        if domain not in DOMAIN_NAMES:
+            return jsonify(error=f"Unsupported autoresearch domain '{domain}'."), 400
+        ratchet_mode = str(payload.get("ratchet_mode") or "pareto_dominance").strip().lower()
+        if ratchet_mode not in RATCHET_MODES:
+            return jsonify(error=f"Unsupported ratchet_mode '{ratchet_mode}'."), 400
+        sandbox = str(payload.get("sandbox_backend") or "auto").strip().lower()
+        if sandbox not in SANDBOX_BACKENDS:
+            return jsonify(error=f"Unsupported sandbox_backend '{sandbox}'."), 400
+        proposer = str(payload.get("proposer_mode") or "auto").strip().lower()
+        if proposer not in PROPOSER_MODES:
+            return jsonify(error=f"Unsupported proposer_mode '{proposer}'."), 400
+        try:
+            trials = max(1, min(int(payload.get("trials", 3)), 50))
+            time_budget = max(5.0, min(float(payload.get("time_budget_s", 30.0)), 600.0))
+            local_root = _resolve_swarm_root(payload.get("local_root"))
+        except (TypeError, ValueError) as exc:
+            return jsonify(error=f"Invalid numeric/path parameter: {exc}"), 400
+
+        script_path = (REPO_ROOT / "scripts" / "acdso_autoresearch.py").resolve()
+        if not script_path.is_file():
+            return jsonify(error="scripts/acdso_autoresearch.py not found on disk."), 404
+
+        argv = [
+            sys.executable,
+            str(script_path),
+            "--domain",
+            domain,
+            "--trials",
+            str(trials),
+            "--time-budget",
+            f"{time_budget:.1f}",
+            "--ratchet-mode",
+            ratchet_mode,
+            "--sandbox",
+            sandbox,
+            "--proposer",
+            proposer,
+            "--local-root",
+            str(local_root),
+            "--no-git-push",
+        ]
+        try:
+            job = manager.start(argv)
+        except RuntimeError as exc:
+            return jsonify(error=str(exc), queueable=True), 409
+        invalidate_reports_cache()
+        return jsonify(job_id=job.id, command=job.command, status=job.status, domain=domain)

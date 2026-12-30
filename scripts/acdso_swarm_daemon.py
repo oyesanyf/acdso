@@ -73,8 +73,7 @@ def _build_parser() -> argparse.ArgumentParser:
         "--tracks",
         type=str,
         default="both",
-        choices=("both", "all", "astro", "minerva", "literature", "strategist"),
-        help="Discovery tracks to execute (default: both).",
+        help="Discovery tracks to execute: both, all, astro, minerva, literature, strategist, autoresearch, or comma-separated list (default: both).",
     )
     parser.add_argument(
         "--local-root",

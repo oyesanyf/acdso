@@ -77,6 +77,12 @@ MCP_TOOL_NAMES: Tuple[str, ...] = (
     "fusion_diagnose_detector_quirk",
     "fusion_generate_schema_adapter",
     "fusion_draft_plain_language_slides",
+    "autoresearch_init_session",
+    "autoresearch_status",
+    "autoresearch_run_trial",
+    "autoresearch_step_autonomous",
+    "autoresearch_leaderboard",
+    "autoresearch_export_champion",
 )
 
 
@@ -865,6 +871,328 @@ class AcdsoDiscoveryTools:
         )
         return strict_json_dumps({"ok": True, **fusion_res}, indent=2)
 
+    # ------------------------------------------------------------------
+    # ACDSO Autoresearch Engine Tools (6 tools -> 28 total MCP tools)
+    # ------------------------------------------------------------------
+
+    def _build_autoresearch_engine(
+        self,
+        *,
+        domain: str = "tabular",
+        session_id: Optional[str] = None,
+        time_budget_s: float = 30.0,
+        max_trials: int = 3,
+        ratchet_mode: str = "pareto_dominance",
+        sandbox_backend: str = "auto",
+        proposer_mode: str = "auto",
+        tier: str = "fast_gpu",
+        dataset_path: Optional[str] = None,
+        target_col: Optional[str] = None,
+        task: str = "auto",
+        program_md_override: Optional[str] = None,
+    ) -> Any:
+        from acdso.autoresearch.engine import AutoresearchEngine
+        from acdso.autoresearch.spec import AutoresearchConfig, BudgetLimits
+
+        budget = BudgetLimits(
+            time_budget_s=max(5.0, float(time_budget_s)),
+            max_train_time_s=max(5.0, float(time_budget_s)),
+        )
+        cfg = AutoresearchConfig(
+            domain=str(domain).strip().lower(),
+            session_id=session_id,
+            local_root=self.local_root,
+            repo_root=self.repo_root,
+            blackboard_path=self.blackboard_path,
+            budget=budget,
+            max_trials=max(1, int(max_trials)),
+            ratchet_mode=str(ratchet_mode).strip().lower(),
+            sandbox_backend=str(sandbox_backend).strip().lower(),
+            proposer_mode=str(proposer_mode).strip().lower(),
+            tier=str(tier).strip().lower(),
+            ollama_base_url=self.ollama_base_url,
+            openai_base_url=self.fusion_openai_base_url,
+            expected_remote_slug=self.expected_remote_slug,
+            publish_branch=self.publish_branch,
+            auto_git_commit=self.auto_git_commit,
+            auto_git_push=self.auto_git_push,
+            dataset_path=Path(dataset_path) if dataset_path else None,
+            target_col=target_col,
+            task=task,
+            program_md_override=program_md_override,
+        )
+        return AutoresearchEngine(cfg)
+
+    def autoresearch_init_session(
+        self,
+        domain: str = "tabular",
+        session_id: Optional[str] = None,
+        time_budget_s: float = 30.0,
+        ratchet_mode: str = "pareto_dominance",
+        sandbox_backend: str = "auto",
+        proposer_mode: str = "auto",
+        dataset_path: Optional[str] = None,
+        target_col: Optional[str] = None,
+        task: str = "auto",
+        run_baseline: bool = True,
+    ) -> str:
+        """Initialize a formally verified, OS-contained ACDSO Autoresearch session."""
+        try:
+            eng = self._build_autoresearch_engine(
+                domain=domain,
+                session_id=session_id,
+                time_budget_s=time_budget_s,
+                ratchet_mode=ratchet_mode,
+                sandbox_backend=sandbox_backend,
+                proposer_mode=proposer_mode,
+                dataset_path=dataset_path,
+                target_col=target_col,
+                task=task,
+            )
+            res = eng.init_session(run_baseline=bool(run_baseline))
+            return strict_json_dumps({"ok": True, **res}, indent=2)
+        except Exception as exc:  # noqa: BLE001
+            return strict_json_dumps({"ok": False, "error": str(exc)}, indent=2)
+
+    def autoresearch_status(
+        self,
+        session_id: Optional[str] = None,
+        domain: Optional[str] = None,
+        limit: int = 20,
+    ) -> str:
+        """Inspect status of one ACDSO Autoresearch session or list recent sessions."""
+        with self._open_blackboard() as bb:
+            if session_id:
+                row = bb.get_autoresearch_session(session_id)
+                trials = bb.list_autoresearch_trials(session_id, limit=200)
+                if row is None and not trials:
+                    return strict_json_dumps(
+                        {"ok": False, "error": f"Autoresearch session {session_id!r} not found."},
+                        indent=2,
+                    )
+                return strict_json_dumps(
+                    {"ok": True, "session": row, "trials": trials, "trial_count": len(trials)},
+                    indent=2,
+                )
+            sessions = bb.list_autoresearch_sessions(domain=domain, limit=limit)
+            return strict_json_dumps(
+                {"ok": True, "count": len(sessions), "sessions": sessions},
+                indent=2,
+            )
+
+    def autoresearch_run_trial(
+        self,
+        session_id: str,
+        candidate_code: str,
+        description: str = "mcp manual trial",
+    ) -> str:
+        """Run one AST-validated, OS-sandboxed trial against an existing autoresearch session."""
+        from acdso.autoresearch.engine import load_session_summary
+        from acdso.autoresearch.spec import TrialMetrics, TrialRecord
+
+        try:
+            summary = load_session_summary(self.local_root, session_id)
+            cfg_dict = summary.get("config") or {}
+            bud_dict = cfg_dict.get("budget") or {}
+            eng = self._build_autoresearch_engine(
+                domain=str(summary["domain"]),
+                session_id=session_id,
+                time_budget_s=float(bud_dict.get("time_budget_s", 30.0)),
+                ratchet_mode=str(summary.get("ratchet_mode", "pareto_dominance")),
+                sandbox_backend=str(summary.get("sandbox_backend", "auto")),
+                proposer_mode=str(cfg_dict.get("proposer_mode", "auto")),
+                dataset_path=cfg_dict.get("dataset_path"),
+                target_col=cfg_dict.get("target_col"),
+                task=str(cfg_dict.get("task", "auto")),
+            )
+            eng.oracle_manifest = dict(summary.get("oracle_manifest") or {})
+            eng.oracle_sha256 = str(summary.get("oracle_sha256") or "")
+            if eng.oracle_state_path.is_file():
+                eng.oracle_state = json.loads(eng.oracle_state_path.read_text(encoding="utf-8"))
+            with self._open_blackboard() as bb:
+                prior = bb.list_autoresearch_trials(session_id, limit=500)
+            for row in prior:
+                rec_prev = TrialRecord(
+                    trial_id=int(row["trial_id"]),
+                    session_id=session_id,
+                    domain=str(row["domain"]),
+                    commit_sha=str(row.get("commit_sha") or ""),
+                    status=str(row.get("status") or "discard"),
+                    metric=float(row["metric"]) if row.get("metric") is not None else None,
+                    metric_name=str(row.get("metric_name") or eng.harness.metric_name),
+                    train_time_s=float(row.get("train_time_s") or 0.0),
+                    peak_mem_mb=float(row.get("peak_mem_mb") or 0.0),
+                    latency_ms_per_row=float(row.get("latency_ms_per_row") or 0.0),
+                    risk_penalty=float(row.get("risk_penalty") or 0.0),
+                    robustness_drop=float(row.get("robustness_drop") or 0.0),
+                    wall_time_s=float(row.get("wall_time_s") or 0.0),
+                    description=str(row.get("description") or ""),
+                    proposer_backend=str(row.get("proposer_backend") or ""),
+                    sandbox_backend=str(row.get("sandbox_backend") or ""),
+                    ast_sha256=str(row.get("ast_sha256") or ""),
+                    oracle_sha256=str(row.get("oracle_sha256") or eng.oracle_sha256),
+                )
+                eng.records.append(rec_prev)
+                if rec_prev.status in ("baseline", "keep") and rec_prev.metric is not None:
+                    eng.best_trial_id = rec_prev.trial_id
+                    eng.best_commit_sha = rec_prev.commit_sha
+                    eng.ratchet.seed_incumbent(
+                        f"trial_{rec_prev.trial_id}",
+                        TrialMetrics(
+                            metric=rec_prev.metric,
+                            train_time_s=rec_prev.train_time_s,
+                            peak_mem_mb=rec_prev.peak_mem_mb,
+                            latency_ms_per_row=rec_prev.latency_ms_per_row,
+                            risk_penalty=rec_prev.risk_penalty,
+                            robustness_drop=rec_prev.robustness_drop,
+                            metric_name=rec_prev.metric_name,
+                            higher_is_better=eng.harness.higher_is_better,
+                        ),
+                    )
+            rec = eng.run_single_trial(
+                candidate_code=candidate_code,
+                description=description,
+                proposer_backend="mcp_client",
+                is_baseline=False,
+            )
+            return strict_json_dumps({"ok": True, "trial": rec.to_dict()}, indent=2)
+        except Exception as exc:  # noqa: BLE001
+            return strict_json_dumps({"ok": False, "error": str(exc)}, indent=2)
+
+    def autoresearch_step_autonomous(
+        self,
+        domain: str = "tabular",
+        n_trials: int = 2,
+        time_budget_s: float = 30.0,
+        ratchet_mode: str = "pareto_dominance",
+        sandbox_backend: str = "auto",
+        proposer_mode: str = "auto",
+        tier: str = "fast_gpu",
+        session_id: Optional[str] = None,
+    ) -> str:
+        """Run ``n_trials`` autonomous propose -> AST -> OS sandbox -> Lean ratchet iterations."""
+        try:
+            eng = self._build_autoresearch_engine(
+                domain=domain,
+                session_id=session_id,
+                time_budget_s=time_budget_s,
+                max_trials=n_trials,
+                ratchet_mode=ratchet_mode,
+                sandbox_backend=sandbox_backend,
+                proposer_mode=proposer_mode,
+                tier=tier,
+            )
+            eng.init_session(run_baseline=True)
+            out = eng.run_loop(n_trials=max(1, min(20, int(n_trials))))
+            return strict_json_dumps({"ok": True, **out}, indent=2)
+        except Exception as exc:  # noqa: BLE001
+            return strict_json_dumps({"ok": False, "error": str(exc)}, indent=2)
+
+    def autoresearch_leaderboard(
+        self,
+        session_id: Optional[str] = None,
+        domain: Optional[str] = None,
+        limit: int = 25,
+    ) -> str:
+        """Return ranked autoresearch sessions or kept trials from WAL SQLite + results.tsv."""
+        with self._open_blackboard() as bb:
+            if session_id:
+                trials = bb.list_autoresearch_trials(session_id, limit=limit)
+                kept = [t for t in trials if t.get("status") in ("baseline", "keep")]
+                return strict_json_dumps(
+                    {
+                        "ok": True,
+                        "session_id": session_id,
+                        "total_trials": len(trials),
+                        "kept_trials": kept,
+                        "all_trials": trials,
+                    },
+                    indent=2,
+                )
+            sessions = bb.list_autoresearch_sessions(domain=domain, limit=limit)
+            return strict_json_dumps(
+                {"ok": True, "count": len(sessions), "leaderboard": sessions},
+                indent=2,
+            )
+
+    def autoresearch_export_champion(
+        self,
+        session_id: str,
+        publish_to_repo: bool = False,
+        commit_and_push: bool = False,
+    ) -> str:
+        """Evaluate the sealed holdout split, validate Pandera ledger, and export champion."""
+        from acdso.autoresearch.engine import load_session_summary
+        from acdso.autoresearch.spec import TrialMetrics, TrialRecord
+
+        try:
+            summary = load_session_summary(self.local_root, session_id)
+            cfg_dict = summary.get("config") or {}
+            bud_dict = cfg_dict.get("budget") or {}
+            eng = self._build_autoresearch_engine(
+                domain=str(summary["domain"]),
+                session_id=session_id,
+                time_budget_s=float(bud_dict.get("time_budget_s", 30.0)),
+                ratchet_mode=str(summary.get("ratchet_mode", "pareto_dominance")),
+                sandbox_backend=str(summary.get("sandbox_backend", "auto")),
+                proposer_mode=str(cfg_dict.get("proposer_mode", "auto")),
+                dataset_path=cfg_dict.get("dataset_path"),
+                target_col=cfg_dict.get("target_col"),
+                task=str(cfg_dict.get("task", "auto")),
+            )
+            eng.oracle_manifest = dict(summary.get("oracle_manifest") or {})
+            eng.oracle_sha256 = str(summary.get("oracle_sha256") or "")
+            if eng.oracle_state_path.is_file():
+                eng.oracle_state = json.loads(eng.oracle_state_path.read_text(encoding="utf-8"))
+            with self._open_blackboard() as bb:
+                prior = bb.list_autoresearch_trials(session_id, limit=500)
+            for row in prior:
+                rec = TrialRecord(
+                    trial_id=int(row["trial_id"]),
+                    session_id=session_id,
+                    domain=str(row["domain"]),
+                    commit_sha=str(row.get("commit_sha") or ""),
+                    status=str(row.get("status") or "discard"),
+                    metric=float(row["metric"]) if row.get("metric") is not None else None,
+                    metric_name=str(row.get("metric_name") or eng.harness.metric_name),
+                    train_time_s=float(row.get("train_time_s") or 0.0),
+                    peak_mem_mb=float(row.get("peak_mem_mb") or 0.0),
+                    latency_ms_per_row=float(row.get("latency_ms_per_row") or 0.0),
+                    risk_penalty=float(row.get("risk_penalty") or 0.0),
+                    robustness_drop=float(row.get("robustness_drop") or 0.0),
+                    wall_time_s=float(row.get("wall_time_s") or 0.0),
+                    description=str(row.get("description") or ""),
+                    proposer_backend=str(row.get("proposer_backend") or ""),
+                    sandbox_backend=str(row.get("sandbox_backend") or ""),
+                    ast_sha256=str(row.get("ast_sha256") or ""),
+                    oracle_sha256=str(row.get("oracle_sha256") or eng.oracle_sha256),
+                )
+                eng.records.append(rec)
+                if rec.status in ("baseline", "keep") and rec.metric is not None:
+                    eng.best_trial_id = rec.trial_id
+                    eng.best_commit_sha = rec.commit_sha
+                    eng.ratchet.seed_incumbent(
+                        f"trial_{rec.trial_id}",
+                        TrialMetrics(
+                            metric=rec.metric,
+                            train_time_s=rec.train_time_s,
+                            peak_mem_mb=rec.peak_mem_mb,
+                            latency_ms_per_row=rec.latency_ms_per_row,
+                            risk_penalty=rec.risk_penalty,
+                            robustness_drop=rec.robustness_drop,
+                            metric_name=rec.metric_name,
+                            higher_is_better=eng.harness.higher_is_better,
+                        ),
+                    )
+            exported = eng.export_champion(
+                publish_to_repo=bool(publish_to_repo),
+                auto_git_commit=bool(commit_and_push),
+                auto_git_push=bool(commit_and_push),
+            )
+            return strict_json_dumps({"ok": True, **exported}, indent=2)
+        except Exception as exc:  # noqa: BLE001
+            return strict_json_dumps({"ok": False, "error": str(exc)}, indent=2)
+
 
 def create_mcp_server(
     *,
@@ -1088,6 +1416,94 @@ def create_mcp_server(
             tier=tier,
         )
 
+    def autoresearch_init_session(
+        domain: str = "tabular",
+        session_id: Optional[str] = None,
+        time_budget_s: float = 30.0,
+        ratchet_mode: str = "pareto_dominance",
+        sandbox_backend: str = "auto",
+        proposer_mode: str = "auto",
+        dataset_path: Optional[str] = None,
+        target_col: Optional[str] = None,
+        task: str = "auto",
+        run_baseline: bool = True,
+    ) -> str:
+        """Initialize an immutable-oracle, OS-contained ACDSO Autoresearch session."""
+        return t.autoresearch_init_session(
+            domain=domain,
+            session_id=session_id,
+            time_budget_s=time_budget_s,
+            ratchet_mode=ratchet_mode,
+            sandbox_backend=sandbox_backend,
+            proposer_mode=proposer_mode,
+            dataset_path=dataset_path,
+            target_col=target_col,
+            task=task,
+            run_baseline=run_baseline,
+        )
+
+    def autoresearch_status(
+        session_id: Optional[str] = None,
+        domain: Optional[str] = None,
+        limit: int = 20,
+    ) -> str:
+        """Inspect status of one ACDSO Autoresearch session or list recent sessions."""
+        return t.autoresearch_status(session_id=session_id, domain=domain, limit=limit)
+
+    def autoresearch_run_trial(
+        session_id: str,
+        candidate_code: str,
+        description: str = "mcp manual trial",
+    ) -> str:
+        """Run one AST-validated, OS-sandboxed trial against an existing autoresearch session."""
+        return t.autoresearch_run_trial(
+            session_id=session_id,
+            candidate_code=candidate_code,
+            description=description,
+        )
+
+    def autoresearch_step_autonomous(
+        domain: str = "tabular",
+        n_trials: int = 2,
+        time_budget_s: float = 30.0,
+        ratchet_mode: str = "pareto_dominance",
+        sandbox_backend: str = "auto",
+        proposer_mode: str = "auto",
+        tier: str = "fast_gpu",
+        session_id: Optional[str] = None,
+    ) -> str:
+        """Run N autonomous propose -> AST -> OS sandbox -> Lean ratchet iterations."""
+        return t.autoresearch_step_autonomous(
+            domain=domain,
+            n_trials=n_trials,
+            time_budget_s=time_budget_s,
+            ratchet_mode=ratchet_mode,
+            sandbox_backend=sandbox_backend,
+            proposer_mode=proposer_mode,
+            tier=tier,
+            session_id=session_id,
+        )
+
+    def autoresearch_leaderboard(
+        session_id: Optional[str] = None,
+        domain: Optional[str] = None,
+        limit: int = 25,
+    ) -> str:
+        """Return ranked autoresearch sessions or kept trials from WAL SQLite + results.tsv."""
+        return t.autoresearch_leaderboard(session_id=session_id, domain=domain, limit=limit)
+
+    def autoresearch_export_champion(
+        session_id: str,
+        publish_to_repo: bool = False,
+        commit_and_push: bool = False,
+    ) -> str:
+        """Evaluate sealed holdout, validate Pandera ledger, and export the autoresearch champion."""
+        return t.autoresearch_export_champion(
+            session_id=session_id,
+            publish_to_repo=publish_to_repo,
+            commit_and_push=commit_and_push,
+        )
+
     registered_handlers: Tuple[Tuple[str, Callable[..., str]], ...] = (
         ("acdso_swarm_status", acdso_swarm_status),
         ("start_acdso_swarm", start_acdso_swarm),
@@ -1111,6 +1527,12 @@ def create_mcp_server(
         ("fusion_diagnose_detector_quirk", fusion_diagnose_detector_quirk),
         ("fusion_generate_schema_adapter", fusion_generate_schema_adapter),
         ("fusion_draft_plain_language_slides", fusion_draft_plain_language_slides),
+        ("autoresearch_init_session", autoresearch_init_session),
+        ("autoresearch_status", autoresearch_status),
+        ("autoresearch_run_trial", autoresearch_run_trial),
+        ("autoresearch_step_autonomous", autoresearch_step_autonomous),
+        ("autoresearch_leaderboard", autoresearch_leaderboard),
+        ("autoresearch_export_champion", autoresearch_export_champion),
     )
     for name, fn in registered_handlers:
         _register(fn, name)
