@@ -1,62 +1,213 @@
 {
-  "updated_at_utc": "2026-12-30T03:17:04.634469+00:00",
-  "latest_track": "minerva",
-  "latest_run_id": "minervame1a_mc0_data48_20261230_031704_634",
-  "latest_title": "MINERvA minervame1A Analysis Milestone",
+  "updated_at_utc": "2026-12-30T03:22:48.153121+00:00",
+  "latest_track": "fusion",
+  "latest_run_id": "fusion_strategy_20261230_032248_153",
+  "latest_title": "ACDSO Multi-Model LLM Fusion Scientific Strategy",
   "github_urls": {
     "repository": "https://github.com/oyesanyf/acdso",
     "publish_branch": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries",
     "main_branch": "https://github.com/oyesanyf/acdso/tree/main",
     "discovery_log": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/docs/autonomous_discoveries/DISCOVERY_LOG.md",
-    "report_tree": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries/reports/runs/autonomous_24x7/minerva/minervame1a_mc0_data48_20261230_031704_634",
-    "report_readme": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/minerva/minervame1a_mc0_data48_20261230_031704_634/README.md",
-    "report_summary_json": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/minerva/minervame1a_mc0_data48_20261230_031704_634/summary.json",
-    "report_main_tree": "https://github.com/oyesanyf/acdso/tree/main/reports/runs/autonomous_24x7/minerva/minervame1a_mc0_data48_20261230_031704_634"
+    "report_tree": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_032248_153",
+    "report_readme": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_032248_153/README.md",
+    "report_summary_json": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_032248_153/summary.json",
+    "report_main_tree": "https://github.com/oyesanyf/acdso/tree/main/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_032248_153"
   },
   "summary": {
-    "playlist": "minervame1A",
-    "mc_subruns": 0,
-    "data_subruns": 48,
-    "total_pot_data": 2.00672283875799e+19,
-    "total_pot_mc": 0.0,
-    "events_selected_total": 619009,
-    "w_window_1p4_to_1p8_gev_events": 0,
-    "tracker_ch_events": 0,
-    "passive_target_counts": {
-      "target_1_fe": 0,
-      "target_1_pb": 0,
-      "target_2_fe": 0,
-      "target_2_pb": 0,
-      "target_3_c": 0,
-      "target_3_fe": 0,
-      "target_3_pb": 0,
-      "target_4_pb": 0,
-      "target_5_fe": 0,
-      "target_5_pb": 0
+    "backend": "ollama_multi_model_fusion",
+    "participating_models": [
+      "qwen2.5:7b",
+      "glm4:9b"
+    ],
+    "agreement_score": 0.5376,
+    "quirks_diagnosed": 2,
+    "directives_posted": [],
+    "strategy": {
+      "domain": "both",
+      "questions": [
+        {
+          "rank": 1,
+          "domain": "astro",
+          "question": "Can the observed universal cutoff in the exoplanet mass-ratio distribution be explained by a physical mechanism such as tidal disruption or dynamical interactions?",
+          "rationale": "The recent paper by 2612.45131v1 suggests a universal cutoff in the exoplanet mass-ratio distribution, which could be due to various physical mechanisms. Further investigation could provide insights into the formation and evolution of exoplanetary systems.",
+          "falsifiable_check": "By analyzing the orbital dynamics and tidal interactions of exoplanets in the Gaia DR4 dataset, we can test if the cutoff is consistent with tidal disruption or dynamical interactions.",
+          "recommended_directive": {
+            "target_agent": "Gaia",
+            "directive": "query_orbit_dynamics",
+            "payload": {
+              "parameters": [
+                "mass_ratio",
+                "orbital_separation",
+                "stellar_mass"
+              ],
+              "cutoff_mass_ratio": 0.1
+            }
+          }
+        },
+        {
+          "rank": 2,
+          "domain": "astro",
+          "question": "How do pre-main-sequence hot starts and ocean condensation affect the habitability of exoplanets around low-mass stars?",
+          "rationale": "The paper by 2612.44621v1 discusses the evolutionary habitable-zone histories of exoplanets, which is crucial for understanding the potential for life on these planets. This question aims to explore the impact of early stellar evolution on exoplanet habitability.",
+          "falsifiable_check": "By modeling the thermal evolution and atmospheric composition of exoplanets around low-mass stars, we can predict the conditions under which liquid water could exist on their surfaces.",
+          "recommended_directive": {
+            "target_agent": "Exoplanet Modeling Software",
+            "directive": "run_habitability_models",
+            "payload": {
+              "star_type": "M-dwarf",
+              "stellar_age": [
+                0.1,
+                1.0,
+                10.0
+              ]
+            }
+          }
+        },
+        {
+          "rank": 3,
+          "domain": "minerva",
+          "question": "Can the $Λ(1405)$ resonance be resolved through transverse-mass distributions in proton-tagged $Z$ plus invisible searches?",
+          "rationale": "The paper by 2612.44487v1 suggests that the $Λ(1405)$ resonance might be resolved through transverse-mass distributions. This question aims to test this hypothesis using the Minerva dataset.",
+          "falsifiable_check": "By analyzing the transverse-mass distributions of events in the Minerva dataset, we can determine if the $Λ(1405)$ resonance is distinguishable from background processes.",
+          "recommended_directive": {
+            "target_agent": "Minerva",
+            "directive": "analyze_transverse_mass_distributions",
+            "payload": {
+              "resonance": "Lambda1405",
+              "event_type": "Z_plus_invisible"
+            }
+          }
+        },
+        {
+          "rank": 4,
+          "domain": "minerva",
+          "question": "What is the impact of loop effects on the specific charge for circular orbit reversal in a corotating dipole field?",
+          "rationale": "The paper by 2612.42879v1 discusses the impact of loops and cusps on the specific charge for circular orbit reversal. This question aims to quantify the effect of these loop effects on the physics of charged particles in magnetic fields.",
+          "falsifiable_check": "By simulating the motion of charged particles in a corotating dipole field and varying the loop parameters, we can determine the extent to which loop effects influence the specific charge for circular orbit reversal.",
+          "recommended_directive": {
+            "target_agent": "Simulation Software",
+            "directive": "simulate_charged_particle_motion",
+            "payload": {
+              "field_type": "corotating_dipole",
+              "particle_type": "proton",
+              "loop_parameters": [
+                0.0,
+                0.1,
+                0.5,
+                1.0
+              ]
+            }
+          }
+        }
+      ],
+      "plain_language_briefing": "The next steps in our research will focus on understanding the physical mechanisms behind the universal cutoff in exoplanet mass-ratios, the impact of stellar evolution on exoplanet habitability, resolving the $Λ(1405)$ resonance, and quantifying loop effects on charged particle motion."
     },
-    "passive_target_to_ch_ratios": {
-      "target_1_fe": 0.0,
-      "target_1_pb": 0.0,
-      "target_2_fe": 0.0,
-      "target_2_pb": 0.0,
-      "target_3_c": 0.0,
-      "target_3_fe": 0.0,
-      "target_3_pb": 0.0,
-      "target_4_pb": 0.0,
-      "target_5_fe": 0.0,
-      "target_5_pb": 0.0
-    },
-    "target1_sideband_subtracted": 0.0,
-    "gate0_pass": false,
-    "gate1_pass": false,
-    "gate2_pass": false,
-    "unblinded": false,
-    "fail_closed_blinding_verified": true,
-    "gate1_metrics": {
-      "status": "awaiting_inclusive_spectrum"
-    },
-    "gate2_metrics": {
-      "status": "awaiting_geant4_response_matrix"
+    "quirk_diagnoses": [
+      {
+        "domain": "minerva",
+        "anomaly_summary": "MINERvA minervame1A milestone quirk: Gate 0 branch audit failed; Zero events in higher-resonance 1.4 <= W_exp < 1.8 GeV window",
+        "hypotheses": [
+          {
+            "hypothesis": "The empty WaterTarget_H2O condition in minervame1A playlist may have affected the expected event distribution.",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "high"
+          },
+          {
+            "hypothesis": "There might be an issue with the MC simulation or reweighting process for this playlist.",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "Empty WaterTarget_H2O in minervame1A playlist leads to insufficient neutrino interactions in the 1.4 <= W_exp < 1.8 GeV window.",
+            "classification": "genuine_physics_signal",
+            "likelihood": "high"
+          },
+          {
+            "hypothesis": "A bug in the Gate 0 branch selection logic is incorrectly excluding events in the 1.4 <= W_exp < 1.8 GeV window.",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "Calibration issue with the energy scale or reconstruction algorithms.",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "high"
+          },
+          {
+            "hypothesis": "Detector hardware quirk, possibly affecting the energy measurement.",
+            "classification": "detector_hardware_quirk",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "Data processing error, such as a misconfiguration or a bug in the event selection.",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "high"
+          },
+          {
+            "hypothesis": "Genuine physics signal, but with a low statistical significance.",
+            "classification": "genuine_physics_signal",
+            "likelihood": "low"
+          }
+        ],
+        "falsifiable_next_checks": [
+          "Verify the MC simulation and reweighting process for minervame1A against known good playlists.",
+          "Check the event distribution in subsequent playlists (1E/1F) to see if the anomaly persists or changes.",
+          "Compare the number of events in the 1.4 <= W_exp < 1.8 GeV window for minervame1A to later playlists (e.g., minervame1E/1F) with a filled WaterTarget_H2O.",
+          "Visually inspect the distribution of W_exp in minervame1A to check for any unexpected features or gaps in the 1.4 <= W_exp < 1.8 GeV window.",
+          "Review the Gate 0 branch selection logic in minervame1A to identify any potential bugs or inconsistencies.",
+          "Run a test with a simulated dataset that includes events in the 1.4 <= W_exp < 1.8 GeV window and verify that they pass Gate 0.",
+          "Re-run the analysis with a different energy calibration to check if the anomaly persists.",
+          "Inspect the detector hardware for any known issues that could affect energy measurements.",
+          "Verify the data processing pipeline for any errors or misconfigurations that could lead to zero events in the specified window.",
+          "Perform a control run with a known physics signal to see if the same issue occurs."
+        ],
+        "affected_gates": [
+          "Gate 0"
+        ],
+        "requires_human_review": true,
+        "overrides_gates": false,
+        "overrides_blinding": false
+      },
+      {
+        "domain": "astro",
+        "anomaly_summary": "TIC 294153481 (TIC 294153481, sector 1) passed Gate 0 (SNR=14.295767045738032, P=13.547125485923878d) but failed adversarial vetting: gate1:odd_even_depth_mismatch, gate2:tpf_difference_image_off_target_neb",
+        "hypotheses": [
+          {
+            "hypothesis": "Blended Eclipsing Binary (BEB) causing depth asymmetry and off-target photocenter centroid shift",
+            "classification": "astrophysical_false_positive",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "Systematic error in TESS photometry pipeline affecting depth measurements and centroid calculation",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "medium"
+          }
+        ],
+        "falsifiable_next_checks": [
+          "Observe additional sectors to confirm periodicity and depth consistency.",
+          "Check for known TESS reaction-wheel momentum dumps in the vicinity of the BLS peaks.",
+          "Perform a thorough inspection of the TPF for any signs of blending or off-target sources.",
+          "Examine light curves from other sectors for TIC 294153481 to check for consistency in depth asymmetry and centroid shift.",
+          "Compare the transit parameters (period, depth, etc.) of TIC 294153481 with those from other confirmed eclipsing binaries in the same field.",
+          "Investigate the TESS pipeline logs for any known issues or anomalies during the processing of sector 1 data.",
+          "Perform a detailed analysis of the TPF difference images to identify potential sources of off-target noise or artifacts.",
+          "Re-run the analysis with a different centroid calculation method.",
+          "Re-analyze the data with a different image processing pipeline.",
+          "Perform a blind analysis on a subset of the data to rule out BEB.",
+          "Check for known astrophysical phenomena in the region of interest."
+        ],
+        "affected_gates": [
+          "gate1:odd_even_depth_mismatch",
+          "gate2:tpf_difference_image_off_target_neb"
+        ],
+        "requires_human_review": true,
+        "overrides_gates": false,
+        "overrides_blinding": false
+      }
+    ],
+    "human_oversight": {
+      "overrides_gates": false,
+      "overrides_blinding": false,
+      "requires_human_review": true
     }
   }
 }
