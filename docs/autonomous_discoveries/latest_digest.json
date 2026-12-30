@@ -1,17 +1,17 @@
 {
-  "updated_at_utc": "2026-12-30T23:48:52.256876+00:00",
+  "updated_at_utc": "2026-12-30T23:51:44.900818+00:00",
   "latest_track": "fusion",
-  "latest_run_id": "fusion_strategy_20261230_234852_256",
+  "latest_run_id": "fusion_strategy_20261230_235144_900",
   "latest_title": "ACDSO Multi-Model LLM Fusion Scientific Strategy",
   "github_urls": {
     "repository": "https://github.com/oyesanyf/acdso",
     "publish_branch": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries",
     "main_branch": "https://github.com/oyesanyf/acdso/tree/main",
     "discovery_log": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/docs/autonomous_discoveries/DISCOVERY_LOG.md",
-    "report_tree": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_234852_256",
-    "report_readme": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_234852_256/README.md",
-    "report_summary_json": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_234852_256/summary.json",
-    "report_main_tree": "https://github.com/oyesanyf/acdso/tree/main/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_234852_256"
+    "report_tree": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_235144_900",
+    "report_readme": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_235144_900/README.md",
+    "report_summary_json": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_235144_900/summary.json",
+    "report_main_tree": "https://github.com/oyesanyf/acdso/tree/main/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_235144_900"
   },
   "summary": {
     "backend": "ollama_multi_model_fusion",
@@ -20,8 +20,8 @@
       "gemma2:9b",
       "glm4:9b"
     ],
-    "agreement_score": 0.4344,
-    "quirks_diagnosed": 3,
+    "agreement_score": 0.7901,
+    "quirks_diagnosed": 2,
     "directives_posted": [],
     "strategy": {
       "domain": "both",
@@ -30,35 +30,33 @@
           "rank": 1,
           "domain": "astro",
           "question": "Can the observed universal cutoff in the exoplanet mass-ratio distribution be explained by a physical mechanism such as tidal forces or dynamical interactions?",
-          "rationale": "The recent paper by 2612.45131v1 suggests a universal cutoff in the exoplanet mass-ratio distribution. Understanding the underlying physical mechanism would provide insights into planetary formation and evolution.",
-          "falsifiable_check": "Measure the mass-ratios of a statistically significant number of exoplanets and compare the distribution to the observed cutoff.",
+          "rationale": "The recent paper 'A Universal Cutoff in the Exoplanet Mass-Ratio Distribution from Gaia DR4' suggests a universal cutoff in the mass-ratio distribution of exoplanets. Understanding the physical mechanism behind this cutoff is crucial for our understanding of planetary formation and evolution.",
+          "falsifiable_check": "By comparing the observed cutoff with theoretical models of tidal forces and dynamical interactions, we can test the hypothesis that these mechanisms are responsible for the cutoff.",
           "recommended_directive": {
-            "target_agent": "TESS",
-            "directive": "Conduct a targeted survey to measure the mass-ratios of exoplanets in various star systems.",
+            "target_agent": "ACDSO Exoplanet Team",
+            "directive": "Run simulations of tidal forces and dynamical interactions on planetary systems to compare with the observed cutoff.",
             "payload": {
-              "sector": 83,
-              "priority": "high",
-              "observation_time": "6 months"
+              "simulation_type": "tidal_forces_and_dynamical_interactions",
+              "system_parameters": {
+                "mass_ratio_distribution": "observed_distribution",
+                "system_size": "1000"
+              }
             }
           }
         },
         {
           "rank": 2,
           "domain": "astro",
-          "question": "How do pre-main-sequence hot starts and ocean condensation around low-mass stars affect the habitability of exoplanets?",
-          "rationale": "The paper by 2612.44621v1 discusses the evolutionary habitable-zone histories of known exoplanets. This is crucial for understanding the long-term habitability of planets around low-mass stars.",
-          "falsifiable_check": "Simulate the climate and atmospheric conditions of exoplanets around low-mass stars with varying pre-main-sequence histories and ocean condensation.",
+          "question": "How do pre-main-sequence hot starts and ocean condensation around low-mass stars affect the habitability of exoplanets in their habitable zones?",
+          "rationale": "The paper 'Evolutionary habitable-zone histories of known exoplanets: pre-main-sequence hot starts and ocean condensation around low-mass stars' suggests that these factors can significantly impact the habitability of exoplanets. Further investigation is needed to understand their effects.",
+          "falsifiable_check": "By modeling the thermal evolution and ocean dynamics of exoplanets around low-mass stars, we can predict their habitability and compare it with observational data.",
           "recommended_directive": {
-            "target_agent": "Exoplanet Atmosphere Model",
-            "directive": "Run simulations to model the climate and atmospheric conditions of exoplanets around low-mass stars.",
+            "target_agent": "ACDSO Exoplanet Team",
+            "directive": "Conduct simulations of thermal evolution and ocean dynamics for exoplanets around low-mass stars.",
             "payload": {
-              "star_type": "M-dwarf",
-              "planet_types": [
-                "terrestrial",
-                "gas giant"
-              ],
-              "simulation_time": "1000 years",
-              "priority": "high"
+              "star_type": "low_mass",
+              "planet_type": "habitable_zone",
+              "simulation_type": "thermal_evolution_and_ocean_dynamics"
             }
           }
         },
@@ -66,108 +64,55 @@
           "rank": 3,
           "domain": "minerva",
           "question": "Can the observed transverse-mass distributions in $Λ(1405)$ decays be used to resolve the two-pole puzzle in particle physics?",
-          "rationale": "The paper by 2612.44487v1 discusses the transverse-mass distributions in $Λ(1405)$ decays. Resolving the two-pole puzzle would provide insights into the nature of the $Λ(1405)$ resonance.",
-          "falsifiable_check": "Analyze the transverse-mass distributions of $Λ(1405)$ decays in a larger dataset to see if they can resolve the two-pole puzzle.",
+          "rationale": "The paper 'Resolving the Two-Pole Puzzle through Transverse-Mass Distributions: The Case of $Λ(1405)$' suggests that the transverse-mass distributions can provide insights into the two-pole puzzle. Further analysis is needed to confirm this hypothesis.",
+          "falsifiable_check": "By analyzing the transverse-mass distributions in $Λ(1405)$ decays and comparing them with theoretical predictions, we can test the hypothesis that these distributions resolve the two-pole puzzle.",
           "recommended_directive": {
-            "target_agent": "LHCb",
-            "directive": "Analyze the transverse-mass distributions of $Λ(1405)$ decays in a larger dataset.",
+            "target_agent": "ACDSO Particle Physics Team",
+            "directive": "Analyze transverse-mass distributions in $Λ(1405)$ decays and compare with theoretical predictions.",
             "payload": {
-              "data_set": "2023 run",
-              "analysis_type": "transverse-mass distribution",
-              "priority": "high"
+              "decay_type": "Lambda_1405",
+              "analysis_type": "transverse_mass_distribution"
             }
           }
         },
         {
           "rank": 4,
           "domain": "minerva",
-          "question": "How do proton-tagged $Z$ plus invisible searches at the LHC contribute to the understanding of dark matter candidates?",
-          "rationale": "The paper by 2612.44486v1 discusses proton-tagged $Z$ plus invisible searches. These searches are crucial for understanding the nature of dark matter candidates.",
-          "falsifiable_check": "Conduct proton-tagged $Z$ plus invisible searches to look for signs of dark matter candidates.",
+          "question": "How do proton-tagged $Z$ plus invisible searches at the LHC contribute to our understanding of dark matter candidates?",
+          "rationale": "The paper 'Resonance and Recoil Mass Reconstruction in Proton-Tagged $Z$ plus Invisible Searches at the LHC' suggests that these searches can provide valuable information about dark matter candidates. Further investigation is needed to understand their significance.",
+          "falsifiable_check": "By analyzing the results of proton-tagged $Z$ plus invisible searches and comparing them with theoretical models of dark matter, we can test the hypothesis that these searches contribute to our understanding of dark matter candidates.",
           "recommended_directive": {
-            "target_agent": "CMS",
-            "directive": "Conduct proton-tagged $Z$ plus invisible searches to look for signs of dark matter candidates.",
+            "target_agent": "ACDSO Particle Physics Team",
+            "directive": "Analyze the results of proton-tagged $Z$ plus invisible searches and compare with theoretical models of dark matter.",
             "payload": {
-              "data_set": "2023 run",
-              "analysis_type": "proton-tagged $Z$ plus invisible searches",
-              "priority": "high"
+              "search_type": "proton_tagged_Z_invisible",
+              "comparison_type": "theoretical_models"
             }
           }
         },
         {
           "rank": 5,
-          "domain": "astro",
-          "question": "What are the implications of tidal forces and dynamical interactions on the formation and evolution of exoplanetary systems?",
-          "rationale": "The paper by 2612.45131v1 suggests a universal cutoff in the exoplanet mass-ratio distribution, which could be influenced by tidal forces and dynamical interactions. Understanding these effects would provide insights into the formation and evolution of exoplanetary systems.",
-          "falsifiable_check": "Simulate the formation and evolution of exoplanetary systems under the influence of tidal forces and dynamical interactions.",
+          "domain": "minerva",
+          "question": "What are the physics performance implications of fixed-target Xe+W collisions at $\\sqrt{s_{\\text{NN}}}=2.87$ GeV for the MPD experiment?",
+          "rationale": "The paper 'MPD physics performance studies in the fixed-target Xe+W collisions at $\\sqrt{s_{\\text{NN}}}=2.87$ GeV' suggests that these collisions can provide insights into the performance of the MPD experiment. Further analysis is needed to understand their implications.",
+          "falsifiable_check": "By studying the physics performance of fixed-target Xe+W collisions and comparing it with the expected performance of the MPD experiment, we can test the hypothesis that these collisions are relevant to the experiment.",
           "recommended_directive": {
-            "target_agent": "N-body Simulation",
-            "directive": "Simulate the formation and evolution of exoplanetary systems under the influence of tidal forces and dynamical interactions.",
+            "target_agent": "ACDSO Particle Physics Team",
+            "directive": "Study the physics performance of fixed-target Xe+W collisions and compare with the expected performance of the MPD experiment.",
             "payload": {
-              "system_types": [
-                "stellar cluster",
-                "isolated system"
-              ],
-              "simulation_time": "100 million years",
-              "priority": "high"
+              "collision_type": "fixed_target_Xe_W",
+              "comparison_type": "expected_performance"
             }
           }
         }
       ],
-      "plain_language_briefing": "The next steps in our research should focus on understanding the physical mechanisms behind the universal cutoff in exoplanet mass-ratios, the impact of tidal forces and dynamical interactions on exoplanetary systems, and the effects of pre-main-sequence hot starts and ocean condensation on exoplanet habitability. These questions are crucial for advancing our knowledge in both astrophysics and particle physics."
+      "plain_language_briefing": "The proposed questions cover a range of topics from exoplanet formation and habitability to particle physics and dark matter research. Each question is supported by recent scientific literature and includes a clear falsifiable check and a recommended directive for further investigation."
     },
     "quirk_diagnoses": [
       {
         "domain": "astro",
-        "anomaly_summary": "TIC 219791066 (TIC 219791066, sector 14) passed Gate 0 (SNR=13.929269117699748, P=13.946671484182215d) but failed adversarial vetting: gate1:odd_even_depth_mismatch, gate1:v_shaped_grazing_eb, gate1:single_transit_outlier_dominance, gate1:non_persistent_out_of_sample_sectors, gate2:tpf_difference_image_off_target_neb",
+        "anomaly_summary": "TIC 229970951 (TIC 229970951, sector 40) passed Gate 0 (SNR=7.63320895171095, P=16.781998209890354d) but failed adversarial vetting: gate1:odd_even_depth_mismatch, gate1:secondary_eclipse_detected, gate1:non_persistent_out_of_sample_sectors, gate2:tpf_difference_image_off_target_neb",
         "hypotheses": [
-          {
-            "hypothesis": "The transit depth shows an odd/even depth mismatch, suggesting a blended eclipsing binary (BEB) or a calibration artifact.",
-            "classification": "astrophysical_false_positive",
-            "likelihood": "medium"
-          },
-          {
-            "hypothesis": "The v-shaped grazing eclipse pattern indicates a blended eclipsing binary (BEB).",
-            "classification": "astrophysical_false_positive",
-            "likelihood": "high"
-          },
-          {
-            "hypothesis": "The single transit outlier dominance and non-persistent out-of-sample sectors suggest a transient or calibration issue.",
-            "classification": "calibration_or_software_artifact",
-            "likelihood": "medium"
-          },
-          {
-            "hypothesis": "The TPF difference image off-target nebula effect is a known issue and likely a detector hardware quirk.",
-            "classification": "detector_hardware_quirk",
-            "likelihood": "high"
-          }
-        ],
-        "falsifiable_next_checks": [
-          "Observe additional sectors to check for persistence of the transit signal.",
-          "Perform a detailed analysis of the transit shape and depth to confirm or rule out a BEB.",
-          "Review the TPF difference image for any known artifacts or patterns.",
-          "Run a cross-check with a different analysis pipeline to verify the results."
-        ],
-        "affected_gates": [
-          "gate1:odd_even_depth_mismatch",
-          "gate1:v_shaped_grazing_eb",
-          "gate1:single_transit_outlier_dominance",
-          "gate1:non_persistent_out_of_sample_sectors",
-          "gate2:tpf_difference_image_off_target_neb"
-        ],
-        "requires_human_review": true,
-        "overrides_gates": false,
-        "overrides_blinding": false
-      },
-      {
-        "domain": "astro",
-        "anomaly_summary": "TIC 233006203 (TIC 233006203, sector 15) passed Gate 0 (SNR=10.388594652600643, P=13.086930337116042d) but failed adversarial vetting: gate1:odd_even_depth_mismatch, gate1:eccentric_secondary_eclipse_detected, gate1:non_persistent_out_of_sample_sectors, gate2:tpf_difference_image_off_target_neb",
-        "hypotheses": [
-          {
-            "hypothesis": "Legacy/base GENIE anatuple carries unity central-value weight (mc_cvweight_totalXsec == 1.0) requiring explicit MnvTune-v1/2p2h/RPA reweighting.",
-            "classification": "calibration_or_software_artifact",
-            "likelihood": "high"
-          },
           {
             "hypothesis": "Blended background eclipsing binary (BEB) producing odd/even depth asymmetry or photocenter centroid shift.",
             "classification": "astrophysical_false_positive",
@@ -175,11 +120,9 @@
           }
         ],
         "falsifiable_next_checks": [
-          "Inspect inspect_mc_tune_branches() for RPA/2p2h/non-res-pion weight branches and verify flux-averaged normalization against published inclusive xsec.",
           "Inspect in-transit vs out-of-transit difference image centroid and odd/even depth sigma at 2x orbital period."
         ],
         "affected_gates": [
-          "Gate 0",
           "Gate 1",
           "Gate 2"
         ],
@@ -189,7 +132,7 @@
       },
       {
         "domain": "astro",
-        "anomaly_summary": "TIC 219897017 (TIC 219897017, sector 14) passed Gate 0 (SNR=20.50104059549622, P=14.131576539260925d) but failed adversarial vetting: gate1:odd_even_depth_mismatch, gate1:secondary_eclipse_detected, gate1:eccentric_secondary_eclipse_detected, gate1:non_persistent_out_of_sample_sectors, gate2:tpf_difference_image_off_target_neb",
+        "anomaly_summary": "TIC 219856191 (TIC 219856191, sector 73) passed Gate 0 (SNR=533.2963359539423, P=0.7937766870516327d) but failed adversarial vetting: gate1:odd_even_depth_mismatch, gate1:secondary_eclipse_detected, gate1:eccentric_secondary_eclipse_detected, gate1:sinusoidal_ellipsoidal_modulation, gate2:centroid_shift_exceeds_3sigma, gate2:injection_recovery_closure_failed",
         "hypotheses": [
           {
             "hypothesis": "Blended background eclipsing binary (BEB) producing odd/even depth asymmetry or photocenter centroid shift.",
