@@ -1,0 +1,153 @@
+{
+  "run_id": "fusion_strategy_20261230_232926_794",
+  "track": "fusion",
+  "title": "ACDSO Multi-Model LLM Fusion Scientific Strategy",
+  "published_at_utc": "2026-12-30T23:29:26.794579+00:00",
+  "local_report_dir": "C:\\dataset\\acdso_24x7\\reports\\fusion\\fusion_strategy_20261230_232926_794",
+  "repo_report_rel": "reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_232926_794",
+  "github_urls": {
+    "repository": "https://github.com/oyesanyf/acdso",
+    "publish_branch": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries",
+    "main_branch": "https://github.com/oyesanyf/acdso/tree/main",
+    "discovery_log": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/docs/autonomous_discoveries/DISCOVERY_LOG.md",
+    "report_tree": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_232926_794",
+    "report_readme": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_232926_794/README.md",
+    "report_summary_json": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_232926_794/summary.json",
+    "report_main_tree": "https://github.com/oyesanyf/acdso/tree/main/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_232926_794"
+  },
+  "figures": [],
+  "data": {
+    "backend": "ollama_multi_model_fusion",
+    "participating_models": [
+      "qwen2.5:7b",
+      "gemma2:9b",
+      "glm4:9b"
+    ],
+    "agreement_score": 0.6594,
+    "quirks_diagnosed": 1,
+    "directives_posted": [],
+    "strategy": {
+      "domain": "both",
+      "questions": [
+        {
+          "rank": 1,
+          "domain": "astro",
+          "question": "Can the observed universal cutoff in the exoplanet mass-ratio distribution be explained by a physical mechanism such as tidal forces or dynamical interactions?",
+          "rationale": "The recent paper by 2612.45131v1 presents a new finding that requires a deeper understanding of the underlying physical processes.",
+          "falsifiable_check": "Measure the mass ratios of a large sample of exoplanets and compare the distribution to theoretical models predicting tidal forces or dynamical interactions.",
+          "recommended_directive": {
+            "target_agent": "TESS",
+            "directive": "Conduct a targeted survey of exoplanet systems with a focus on high-precision mass measurements.",
+            "payload": {
+              "sectors": [
+                81
+              ],
+              "priority": "high"
+            }
+          }
+        },
+        {
+          "rank": 2,
+          "domain": "astro",
+          "question": "How do pre-main-sequence hot starts and ocean condensation around low-mass stars affect the habitability of exoplanets in their early stages?",
+          "rationale": "Understanding the early stages of exoplanet formation and evolution is crucial for assessing their potential habitability.",
+          "falsifiable_check": "Simulate the formation and evolution of exoplanets around low-mass stars using detailed astrophysical models and compare the results with observational data.",
+          "recommended_directive": {
+            "target_agent": "Exoplanet Modeling Software",
+            "directive": "Run simulations of exoplanet formation and evolution around low-mass stars.",
+            "payload": {
+              "star_masses": [
+                0.1,
+                0.2,
+                0.3
+              ],
+              "priority": "high"
+            }
+          }
+        },
+        {
+          "rank": 3,
+          "domain": "minerva",
+          "question": "Can the observed transverse-mass distributions help resolve the two-pole puzzle in the case of $Λ(1405)$?",
+          "rationale": "The recent paper by 2612.44487v1 suggests that transverse-mass distributions might provide insights into the puzzle.",
+          "falsifiable_check": "Analyze the transverse-mass distributions from $Λ(1405)$ decays and compare them with theoretical predictions.",
+          "recommended_directive": {
+            "target_agent": "MINERVA Collaboration",
+            "directive": "Perform a detailed analysis of $Λ(1405)$ decays focusing on transverse-mass distributions.",
+            "payload": {
+              "decay_channels": [
+                "Λ(1405) -> π + Λ"
+              ],
+              "analysis_type": "transverse-mass",
+              "priority": "high"
+            }
+          }
+        },
+        {
+          "rank": 4,
+          "domain": "minerva",
+          "question": "How do proton-tagged $Z$ plus invisible searches at the LHC contribute to the understanding of dark matter candidates?",
+          "rationale": "The recent paper by 2612.44486v1 discusses the potential of these searches to identify dark matter candidates.",
+          "falsifiable_check": "Analyze the data from proton-tagged $Z$ plus invisible searches for signatures of dark matter candidates.",
+          "recommended_directive": {
+            "target_agent": "LHC Collaboration",
+            "directive": "Conduct a dedicated analysis of proton-tagged $Z$ plus invisible searches for dark matter candidates.",
+            "payload": {
+              "search_channels": [
+                "invisible particles"
+              ],
+              "analysis_type": "proton-tagged Z",
+              "priority": "high"
+            }
+          }
+        },
+        {
+          "rank": 5,
+          "domain": "minerva",
+          "question": "What are the implications of the MPD physics performance studies in fixed-target Xe+W collisions for the search of dark matter particles?",
+          "rationale": "The recent paper by 2612.44263v1 provides insights into the performance of the MPD setup, which is crucial for dark matter searches.",
+          "falsifiable_check": "Evaluate the performance of the MPD setup in fixed-target Xe+W collisions and compare it with the expected performance for dark matter searches.",
+          "recommended_directive": {
+            "target_agent": "MPD Collaboration",
+            "directive": "Conduct a performance evaluation of the MPD setup in fixed-target Xe+W collisions.",
+            "payload": {
+              "collision_energy": 2.87,
+              "target_element": "Xe",
+              "analysis_type": "dark matter search",
+              "priority": "high"
+            }
+          }
+        }
+      ],
+      "plain_language_briefing": "The next steps involve investigating the physical mechanisms behind the observed exoplanet mass-ratio distribution, understanding the impact of pre-main-sequence hot starts and ocean condensation on exoplanet habitability, and analyzing specific particle physics data to better understand dark matter candidates. These questions are crucial for advancing our knowledge in both astrophysics and particle physics."
+    },
+    "quirk_diagnoses": [
+      {
+        "domain": "astro",
+        "anomaly_summary": "TIC 284562460 (TIC 284562460, sector 14) passed Gate 0 (SNR=11.936856603638892, P=14.862897982014008d) but failed adversarial vetting: gate1:v_shaped_grazing_eb, gate1:non_persistent_out_of_sample_sectors, gate2:tpf_difference_image_off_target_neb",
+        "hypotheses": [
+          {
+            "hypothesis": "Blended background eclipsing binary (BEB) producing odd/even depth asymmetry or photocenter centroid shift.",
+            "classification": "astrophysical_false_positive",
+            "likelihood": "high"
+          }
+        ],
+        "falsifiable_next_checks": [
+          "Inspect in-transit vs out-of-transit difference image centroid and odd/even depth sigma at 2x orbital period."
+        ],
+        "affected_gates": [
+          "Gate 1",
+          "Gate 2"
+        ],
+        "requires_human_review": true,
+        "overrides_gates": false,
+        "overrides_blinding": false
+      }
+    ],
+    "human_oversight": {
+      "overrides_gates": false,
+      "overrides_blinding": false,
+      "requires_human_review": true
+    }
+  }
+}
