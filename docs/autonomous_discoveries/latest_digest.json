@@ -1,62 +1,212 @@
 {
-  "updated_at_utc": "2026-12-30T03:55:36.021787+00:00",
-  "latest_track": "minerva",
-  "latest_run_id": "minervame1a_mc0_data58_20261230_035536_021",
-  "latest_title": "MINERvA minervame1A Analysis Milestone",
+  "updated_at_utc": "2026-12-30T04:06:03.102047+00:00",
+  "latest_track": "fusion",
+  "latest_run_id": "fusion_strategy_20261230_040603_101",
+  "latest_title": "ACDSO Multi-Model LLM Fusion Scientific Strategy",
   "github_urls": {
     "repository": "https://github.com/oyesanyf/acdso",
     "publish_branch": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries",
     "main_branch": "https://github.com/oyesanyf/acdso/tree/main",
     "discovery_log": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/docs/autonomous_discoveries/DISCOVERY_LOG.md",
-    "report_tree": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries/reports/runs/autonomous_24x7/minerva/minervame1a_mc0_data58_20261230_035536_021",
-    "report_readme": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/minerva/minervame1a_mc0_data58_20261230_035536_021/README.md",
-    "report_summary_json": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/minerva/minervame1a_mc0_data58_20261230_035536_021/summary.json",
-    "report_main_tree": "https://github.com/oyesanyf/acdso/tree/main/reports/runs/autonomous_24x7/minerva/minervame1a_mc0_data58_20261230_035536_021"
+    "report_tree": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_040603_101",
+    "report_readme": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_040603_101/README.md",
+    "report_summary_json": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_040603_101/summary.json",
+    "report_main_tree": "https://github.com/oyesanyf/acdso/tree/main/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_040603_101"
   },
   "summary": {
-    "playlist": "minervame1A",
-    "mc_subruns": 0,
-    "data_subruns": 58,
-    "total_pot_data": 2.263131546869597e+19,
-    "total_pot_mc": 0.0,
-    "events_selected_total": 698507,
-    "w_window_1p4_to_1p8_gev_events": 0,
-    "tracker_ch_events": 0,
-    "passive_target_counts": {
-      "target_1_fe": 0,
-      "target_1_pb": 0,
-      "target_2_fe": 0,
-      "target_2_pb": 0,
-      "target_3_c": 0,
-      "target_3_fe": 0,
-      "target_3_pb": 0,
-      "target_4_pb": 0,
-      "target_5_fe": 0,
-      "target_5_pb": 0
+    "backend": "ollama_multi_model_fusion",
+    "participating_models": [
+      "qwen2.5:7b",
+      "gemma2:9b",
+      "glm4:9b"
+    ],
+    "agreement_score": 0.5089,
+    "quirks_diagnosed": 1,
+    "directives_posted": [],
+    "strategy": {
+      "domain": "both",
+      "questions": [
+        {
+          "rank": 1,
+          "domain": "astro",
+          "question": "What is the prevalence of planets with masses between 10 and 20 Earth masses in the next TESS sector (Sector 66)?",
+          "rationale": "The recent paper 'A Universal Cutoff in the Exoplanet Mass-Ratio Distribution from Gaia DR4' suggests a cutoff in the mass distribution, but the exact prevalence of planets in the 10-20 Earth mass range is not well understood. This question can help refine our understanding of the mass distribution and potentially identify new trends.",
+          "falsifiable_check": "If the number of planets in this mass range is significantly different from the expected distribution based on current models, it would falsify the current understanding.",
+          "recommended_directive": {
+            "target_agent": "TESS",
+            "directive": "Monitor Sector 66 for planets in the 10-20 Earth mass range",
+            "payload": {
+              "sector": 66,
+              "mass_range": [
+                10,
+                20
+              ]
+            }
+          }
+        },
+        {
+          "rank": 2,
+          "domain": "minerva",
+          "question": "Can the LZ event be definitively linked to an astrophysical transient or is it likely due to background noise?",
+          "rationale": "The recent paper 'Could the LZ event be from an astrophysical transient?' suggests that the event could be due to background noise. This question aims to resolve this uncertainty by gathering more data or performing additional analysis.",
+          "falsifiable_check": "If the event is consistently observed in the same conditions and not observed in different conditions, it would be more likely due to background noise. Conversely, if the event is observed under different conditions, it could be linked to an astrophysical transient.",
+          "recommended_directive": {
+            "target_agent": "LZ",
+            "directive": "Perform additional background noise measurements and compare with astrophysical transient events",
+            "payload": {
+              "event_id": "LZ261242879",
+              "comparison_events": [
+                "Transient1",
+                "Transient2"
+              ]
+            }
+          }
+        },
+        {
+          "rank": 3,
+          "domain": "astro",
+          "question": "How do the evolutionary histories of exoplanets around low-mass stars compare to those around high-mass stars?",
+          "rationale": "The recent paper 'Evolutionary habitable-zone histories of known exoplanets: pre-main-sequence hot starts and ocean condensation around low-mass stars' provides insights into the evolution of exoplanets around low-mass stars. However, a direct comparison with high-mass stars is needed to understand the differences in their evolutionary paths.",
+          "falsifiable_check": "If the evolutionary histories show significant differences, it would support the need for separate models for low- and high-mass stars. If they are similar, it would suggest a unified model could be sufficient.",
+          "recommended_directive": {
+            "target_agent": "Simulations",
+            "directive": "Run comparative simulations of exoplanet evolution around low- and high-mass stars",
+            "payload": {
+              "star_masses": [
+                0.5,
+                1.5
+              ],
+              "planet_masses": [
+                1,
+                10
+              ]
+            }
+          }
+        },
+        {
+          "rank": 4,
+          "domain": "minerva",
+          "question": "What is the impact of proton tagging on the reconstruction of resonance and recoil mass in $Z$ plus invisible searches at the LHC?",
+          "rationale": "The recent papers 'Resonance and Recoil Mass Reconstruction in Proton-Tagged $Z$ plus Invisible Searches at the LHC' and 'MPD physics performance studies in the fixed-target Xe+W collisions at $\\sqrt{s_\\mathrm{NN}}=2.87$ GeV' suggest that proton tagging can improve mass reconstruction. This question aims to quantify this impact.",
+          "falsifiable_check": "If the mass reconstruction accuracy improves significantly with proton tagging, it would support the use of this technique. If there is no significant improvement, it would suggest alternative methods are needed.",
+          "recommended_directive": {
+            "target_agent": "LHC",
+            "directive": "Conduct experiments with and without proton tagging to compare mass reconstruction accuracy",
+            "payload": {
+              "tagging_methods": [
+                "proton_tagging",
+                "no_tagging"
+              ],
+              "event_samples": [
+                1000,
+                1000
+              ]
+            }
+          }
+        },
+        {
+          "rank": 5,
+          "domain": "astro",
+          "question": "How do the transverse mass distributions of $Λ(1405)$ particles compare between different astrophysical sources?",
+          "rationale": "The recent paper 'Resolving the Two-Pole Puzzle through Transverse-Mass Distributions: The Case of $Λ(1405)$' suggests that the transverse mass distributions can help resolve the two-pole puzzle. This question aims to extend this analysis to different astrophysical sources.",
+          "falsifiable_check": "If the transverse mass distributions differ significantly between sources, it would support the use of these distributions for source identification. If they are similar, it would suggest a need for additional distinguishing features.",
+          "recommended_directive": {
+            "target_agent": "Observatories",
+            "directive": "Collect data on $Λ(1405)$ particles from multiple astrophysical sources",
+            "payload": {
+              "sources": [
+                "galactic_center",
+                "supernova_remnant",
+                "quasar"
+              ],
+              "particle_type": "Lambda1405"
+            }
+          }
+        }
+      ],
+      "plain_language_briefing": "This briefing prioritizes questions that can provide significant insights in both astrophysical and particle physics domains. The questions are designed to be falsifiable and actionable, with clear directives for the relevant agents. They address recent research findings and include a mix of exoplanet formation and evolution, as well as particle interactions in astrophysical contexts."
     },
-    "passive_target_to_ch_ratios": {
-      "target_1_fe": 0.0,
-      "target_1_pb": 0.0,
-      "target_2_fe": 0.0,
-      "target_2_pb": 0.0,
-      "target_3_c": 0.0,
-      "target_3_fe": 0.0,
-      "target_3_pb": 0.0,
-      "target_4_pb": 0.0,
-      "target_5_fe": 0.0,
-      "target_5_pb": 0.0
-    },
-    "target1_sideband_subtracted": 0.0,
-    "gate0_pass": false,
-    "gate1_pass": false,
-    "gate2_pass": false,
-    "unblinded": false,
-    "fail_closed_blinding_verified": true,
-    "gate1_metrics": {
-      "status": "awaiting_inclusive_spectrum"
-    },
-    "gate2_metrics": {
-      "status": "awaiting_geant4_response_matrix"
+    "quirk_diagnoses": [
+      {
+        "domain": "minerva",
+        "anomaly_summary": "MINERvA minervame1A milestone quirk: Gate 0 branch audit failed; Zero events in higher-resonance 1.4 <= W_exp < 1.8 GeV window",
+        "hypotheses": [
+          {
+            "hypothesis": "Calibration or software artifact: The empty WaterTarget_H2O may have affected the expected event distribution.",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "Detector hardware quirk: There might be an issue with the detector's response to higher-resonance interactions.",
+            "classification": "detector_hardware_quirk",
+            "likelihood": "low"
+          },
+          {
+            "hypothesis": "Genuine physics signal: The absence of events could indicate a real change in the physics process.",
+            "classification": "genuine_physics_signal",
+            "likelihood": "low"
+          },
+          {
+            "hypothesis": "Gate 0 branch selection criteria are incorrectly configured for minervame1A, leading to exclusion of events in the 1.4 <= W_exp < 1.8 GeV window.",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "high"
+          },
+          {
+            "hypothesis": "MINERvA playlist minervame1A ran with a bug in the event selection logic that specifically targets events in the 1.4 <= W_exp < 1.8 GeV window.",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "A previously unknown physics phenomenon is suppressing neutrino interactions in the 1.4 <= W_exp < 1.8 GeV window.",
+            "classification": "genuine_physics_signal",
+            "likelihood": "low"
+          },
+          {
+            "hypothesis": "Calibration issue in the energy measurement of the detector.",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "high"
+          },
+          {
+            "hypothesis": "Software artifact in the event reconstruction or selection process.",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "high"
+          },
+          {
+            "hypothesis": "Detector hardware quirk affecting the energy measurement in the specified window.",
+            "classification": "detector_hardware_quirk",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "Genuine physics signal, possibly due to a new resonance or process not accounted for in the analysis.",
+            "classification": "genuine_physics_signal",
+            "likelihood": "low"
+          }
+        ],
+        "falsifiable_next_checks": [
+          "Compare the event distribution with the previous playlists (1E/1F) that had the WaterTarget_H2O filled.",
+          "Run a reweighting analysis using MnvTune-v1/2p2h/RPA to see if the expected events can be recovered.",
+          "Check for any recent software changes or calibration updates that might have affected the event selection.",
+          "Compare the Gate 0 branch selection criteria used in minervame1A to those used in subsequent playlists (e.g., minervame1E/1F) where the WaterTarget_H2O was filled.",
+          "Examine the event selection logic code for minervame1A, specifically focusing on any changes or modifications made compared to previous playlists.",
+          "Analyze the MC simulations for minervame1A, focusing on the expected number of events in the 1.4 <= W_exp < 1.8 GeV window.",
+          "Verify the energy calibration of the detector using known calibration sources.",
+          "Re-run the analysis with a different reconstruction algorithm to check for software artifacts.",
+          "Inspect the detector hardware in the energy measurement range for any anomalies.",
+          "Check for any changes in the data acquisition or processing parameters that could affect the energy measurement.",
+          "Conduct a blind analysis to rule out the presence of a genuine physics signal."
+        ],
+        "affected_gates": [
+          "Gate 0"
+        ],
+        "requires_human_review": true,
+        "overrides_gates": false,
+        "overrides_blinding": false
+      }
+    ],
+    "human_oversight": {
+      "overrides_gates": false,
+      "overrides_blinding": false,
+      "requires_human_review": true
     }
   }
 }
