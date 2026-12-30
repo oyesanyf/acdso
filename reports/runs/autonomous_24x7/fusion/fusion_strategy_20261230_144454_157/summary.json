@@ -1,0 +1,231 @@
+{
+  "run_id": "fusion_strategy_20261230_144454_157",
+  "track": "fusion",
+  "title": "ACDSO Multi-Model LLM Fusion Scientific Strategy",
+  "published_at_utc": "2026-12-30T14:44:54.157717+00:00",
+  "local_report_dir": "C:\\dataset\\acdso_24x7\\reports\\fusion\\fusion_strategy_20261230_144454_157",
+  "repo_report_rel": "reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_144454_157",
+  "github_urls": {
+    "repository": "https://github.com/oyesanyf/acdso",
+    "publish_branch": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries",
+    "main_branch": "https://github.com/oyesanyf/acdso/tree/main",
+    "discovery_log": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/docs/autonomous_discoveries/DISCOVERY_LOG.md",
+    "report_tree": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_144454_157",
+    "report_readme": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_144454_157/README.md",
+    "report_summary_json": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_144454_157/summary.json",
+    "report_main_tree": "https://github.com/oyesanyf/acdso/tree/main/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_144454_157"
+  },
+  "figures": [],
+  "data": {
+    "backend": "ollama_multi_model_fusion",
+    "participating_models": [
+      "qwen2.5:7b",
+      "gemma2:9b",
+      "glm4:9b"
+    ],
+    "agreement_score": 0.5855,
+    "quirks_diagnosed": 3,
+    "directives_posted": [],
+    "strategy": {
+      "domain": "both",
+      "questions": [
+        {
+          "rank": 1,
+          "domain": "astro",
+          "question": "Can the observed universal cutoff in the exoplanet mass-ratio distribution be explained by a physical mechanism, such as tidal interactions or dynamical processes?",
+          "rationale": "The recent paper 'A Universal Cutoff in the Exoplanet Mass-Ratio Distribution from Gaia DR4' suggests a universal cutoff in the mass-ratio distribution of exoplanets. Understanding the underlying physical mechanism could provide insights into planet formation and migration processes.",
+          "falsifiable_check": "By comparing the observed cutoff with theoretical models of tidal interactions or dynamical processes, and by observing a similar cutoff in future exoplanet surveys.",
+          "recommended_directive": {
+            "target_agent": "TESS",
+            "directive": "Monitor the next TESS sector (Sector 89) for exoplanets with mass ratios near the observed cutoff and compare their orbital dynamics.",
+            "payload": {
+              "sector": 89,
+              "parameters": [
+                "mass_ratio",
+                "orbital_dynamics"
+              ]
+            }
+          }
+        },
+        {
+          "rank": 2,
+          "domain": "astro",
+          "question": "How do pre-main-sequence hot starts and ocean condensation around low-mass stars affect the habitability of exoplanets?",
+          "rationale": "The paper 'Evolutionary habitable-zone histories of known exoplanets: pre-main-sequence hot starts and ocean condensation around low-mass stars' explores the impact of these factors on exoplanet habitability. Further investigation could refine our understanding of exoplanet habitability.",
+          "falsifiable_check": "By modeling the effects of pre-main-sequence hot starts and ocean condensation on exoplanet atmospheres and surface conditions, and comparing the models with observational data.",
+          "recommended_directive": {
+            "target_agent": "ACDSO",
+            "directive": "Run simulations to model the effects of pre-main-sequence hot starts and ocean condensation on exoplanet atmospheres and surface conditions.",
+            "payload": {
+              "models": [
+                "pre_main_sequence",
+                "ocean_condensation"
+              ],
+              "exoplanets": [
+                "low_mass"
+              ]
+            }
+          }
+        },
+        {
+          "rank": 3,
+          "domain": "minerva",
+          "question": "Can the $Λ(1405)$ particle's transverse-mass distribution help resolve the two-pole puzzle in the $D^0$-meson decay angular distribution?",
+          "rationale": "The paper 'Resolving the Two-Pole Puzzle through Transverse-Mass Distributions: The Case of $Λ(1405)$' suggests that the $Λ(1405)$ particle's transverse-mass distribution could help resolve the two-pole puzzle. Further investigation could confirm this hypothesis.",
+          "falsifiable_check": "By analyzing the transverse-mass distribution of $Λ(1405)$ particles in relevant experimental data and comparing it with the two-pole puzzle in $D^0$-meson decay angular distributions.",
+          "recommended_directive": {
+            "target_agent": "ACDSO",
+            "directive": "Analyze the transverse-mass distribution of $Λ(1405)$ particles in existing data to see if it can resolve the two-pole puzzle in $D^0$-meson decay angular distributions.",
+            "payload": {
+              "particles": [
+                "Λ(1405)"
+              ],
+              "decays": [
+                "D^0"
+              ]
+            }
+          }
+        },
+        {
+          "rank": 4,
+          "domain": "minerva",
+          "question": "How do proton-tagged $Z$ plus invisible searches at the LHC impact the search for dark matter particles?",
+          "rationale": "The paper 'Resonance and Recoil Mass Reconstruction in Proton-Tagged $Z$ plus Invisible Searches at the LHC' discusses the search for dark matter particles through proton-tagged $Z$ plus invisible searches. Further investigation could provide insights into the effectiveness of this search method.",
+          "falsifiable_check": "By comparing the results of proton-tagged $Z$ plus invisible searches with other dark matter search methods and analyzing the potential for detecting dark matter particles.",
+          "recommended_directive": {
+            "target_agent": "LHC",
+            "directive": "Conduct proton-tagged $Z$ plus invisible searches to test the effectiveness of this method in detecting dark matter particles.",
+            "payload": {
+              "search_method": "proton_tagged_Z_invisible",
+              "parameters": [
+                "dark_matter"
+              ]
+            }
+          }
+        },
+        {
+          "rank": 5,
+          "domain": "minerva",
+          "question": "What are the implications of the minimum peak specific charge for circular orbit reversal in a corotating dipole field for particle physics experiments?",
+          "rationale": "The paper 'Loops, cusps and minimum peak specific charge for circular orbit reversal in a corotating dipole field' discusses the implications of the minimum peak specific charge for circular orbit reversal. Further investigation could provide insights into the behavior of charged particles in magnetic fields.",
+          "falsifiable_check": "By conducting experiments to measure the minimum peak specific charge for circular orbit reversal in a corotating dipole field and comparing the results with theoretical predictions.",
+          "recommended_directive": {
+            "target_agent": "ACDSO",
+            "directive": "Conduct experiments to measure the minimum peak specific charge for circular orbit reversal in a corotating dipole field.",
+            "payload": {
+              "experiments": [
+                "circular_orbit_reversal"
+              ],
+              "parameters": [
+                "specific_charge"
+              ]
+            }
+          }
+        }
+      ],
+      "plain_language_briefing": "This briefing proposes five scientific questions across both astrophysics and particle physics. Each question is grounded in recent research and comes with a falsifiable check to ensure robust testing. The questions cover topics such as exoplanet formation, exoplanet habitability, particle physics experiments, and dark matter searches. The recommendations include specific directives for observational and experimental work to address these questions."
+    },
+    "quirk_diagnoses": [
+      {
+        "domain": "astro",
+        "anomaly_summary": "TIC 275691308 (TIC 275691308, sector 20) passed Gate 0 (SNR=12.77054047938396, P=16.57110449981893d) but failed adversarial vetting: gate1:odd_even_depth_mismatch, gate1:secondary_eclipse_detected, gate1:eccentric_secondary_eclipse_detected, gate1:non_persistent_out_of_sample_sectors, gate2:tpf_difference_image_off_target_neb",
+        "hypotheses": [
+          {
+            "hypothesis": "Blended background eclipsing binary (BEB) producing odd/even depth asymmetry or photocenter centroid shift.",
+            "classification": "astrophysical_false_positive",
+            "likelihood": "high"
+          }
+        ],
+        "falsifiable_next_checks": [
+          "Inspect in-transit vs out-of-transit difference image centroid and odd/even depth sigma at 2x orbital period."
+        ],
+        "affected_gates": [
+          "Gate 1",
+          "Gate 2"
+        ],
+        "requires_human_review": true,
+        "overrides_gates": false,
+        "overrides_blinding": false
+      },
+      {
+        "domain": "astro",
+        "anomaly_summary": "TIC 232610674 (TIC 232610674, sector 14) passed Gate 0 (SNR=12.497019713747783, P=12.585529659055819d) but failed adversarial vetting: gate1:odd_even_depth_mismatch, gate1:eccentric_secondary_eclipse_detected, gate1:non_persistent_out_of_sample_sectors, gate2:tpf_difference_image_off_target_neb",
+        "hypotheses": [
+          {
+            "hypothesis": "Odd/Even Depth Mismatch and Centroid Shift Indicate a Blended Eclipsing Binary (BEB)",
+            "classification": "astrophysical_false_positive",
+            "likelihood": "high"
+          },
+          {
+            "hypothesis": "Eccentric Secondary Eclipse Detected",
+            "classification": "astrophysical_false_positive",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "Systematic error in photometry leading to odd/even depth mismatch and centroid shift",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "Non-Persistent Out-of-Sample Sectors",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "TPF Difference Image Off-Target Nebula",
+            "classification": "astrophysical_false_positive",
+            "likelihood": "medium"
+          }
+        ],
+        "falsifiable_next_checks": [
+          "Observe additional sectors to confirm non-persistent out-of-sample behavior.",
+          "Check for known nebulae in the TESS field of view and their impact on the TPF.",
+          "Perform a detailed analysis of the transit depths and centroid shifts to determine if they are consistent with a BEB.",
+          "Visually inspect light curves for sector 14, focusing on odd/even depth discrepancies and secondary eclipse shape.",
+          "Compare light curves from sector 14 with previous and subsequent sectors for consistency.",
+          "Examine TPF difference images for sector 14, looking for off-target nebulosity that could be causing the 'tpf_difference_image_off_target_neb' flag.",
+          "Run simulations of blended eclipsing binaries with similar parameters to TIC 232610674 and compare to observed light curves.",
+          "Re-run the analysis with the reaction-wheel momentum dumps excluded from the data set to see if the anomalies persist.",
+          "Perform a cross-check with other TESS data to see if similar anomalies are present in other sectors.",
+          "Investigate the data processing pipeline for any known issues that could cause these anomalies.",
+          "Conduct a visual inspection of the TPF images to identify any potential off-target nebulae."
+        ],
+        "affected_gates": [
+          "gate1:odd_even_depth_mismatch",
+          "gate1:eccentric_secondary_eclipse_detected",
+          "gate1:non_persistent_out_of_sample_sectors",
+          "gate2:tpf_difference_image_off_target_neb"
+        ],
+        "requires_human_review": true,
+        "overrides_gates": false,
+        "overrides_blinding": false
+      },
+      {
+        "domain": "astro",
+        "anomaly_summary": "TIC 307987183 (TIC 307987183, sector 14) passed Gate 0 (SNR=15.101299056992179, P=18.60895044148021d) but failed adversarial vetting: gate1:odd_even_depth_mismatch, gate1:secondary_eclipse_detected, gate1:eccentric_secondary_eclipse_detected, gate1:non_persistent_out_of_sample_sectors",
+        "hypotheses": [
+          {
+            "hypothesis": "Blended background eclipsing binary (BEB) producing odd/even depth asymmetry or photocenter centroid shift.",
+            "classification": "astrophysical_false_positive",
+            "likelihood": "high"
+          }
+        ],
+        "falsifiable_next_checks": [
+          "Inspect in-transit vs out-of-transit difference image centroid and odd/even depth sigma at 2x orbital period."
+        ],
+        "affected_gates": [
+          "Gate 1",
+          "Gate 2"
+        ],
+        "requires_human_review": true,
+        "overrides_gates": false,
+        "overrides_blinding": false
+      }
+    ],
+    "human_oversight": {
+      "overrides_gates": false,
+      "overrides_blinding": false,
+      "requires_human_review": true
+    }
+  }
+}
