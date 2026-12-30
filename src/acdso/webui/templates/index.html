@@ -4,15 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%235b9dff'/%3E%3Ctext x='32' y='45' font-family='Arial,sans-serif' font-size='32' font-weight='700' fill='%230f1116' text-anchor='middle'%3EA%3C/text%3E%3C/svg%3E">
-<title>ACDSO &mdash; Workbench</title>
+<link rel="icon" href="/static/acdso.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="/static/acdso-icon.svg">
+<title>ACDSO &mdash; Workbench &amp; Discovery Console</title>
 <link rel="stylesheet" href="/static/workbench.css">
 </head>
 <body>
 <header>
-  <h1>ACDSO</h1>
-  <span class="sub">risk-aware AutoML &mdash; upload a dataset, pick a target, monitor live phases, inspect &amp; compare reports</span>
+  <div class="brand-lockup">
+    <img class="brand-icon" src="/static/acdso-icon.svg" alt="" width="30" height="30">
+    <h1>ACDSO</h1>
+  </div>
+  <span class="sub">risk-aware AutoML, 24/7 exoplanet hunter, MINERvA HEP &amp; full CLI workbench</span>
   <div class="header-tools">
+    <button type="button" id="headerSwarmBadge" class="sm swarm-header-pill" title="Open 24/7 Planet Hunter & Swarm console">Swarm: checking&hellip;</button>
     <span id="rustBadge" class="pill rust-badge" style="display:none"></span>
     <button type="button" id="denseModeBtn" class="sm" aria-pressed="false" title="Toggle compact TUI-style dense layout (d)">Dense Mode</button>
     <button type="button" id="shortcutsBtn" class="sm" title="Keyboard shortcuts (?)">Shortcuts <kbd>?</kbd></button>
@@ -20,8 +25,18 @@
   </div>
 </header>
 
+<nav class="workspace-nav" aria-label="ACDSO Workspaces">
+  <div id="workspaceTablist" class="workspace-tablist" role="tablist" aria-label="ACDSO Workspaces">
+    <button type="button" id="ws-tab-workbench" class="ws-tab" role="tab" data-workspace="workbench" aria-selected="true" tabindex="0">AutoML &amp; Physics Workbench</button>
+    <button type="button" id="ws-tab-swarm" class="ws-tab" role="tab" data-workspace="swarm" aria-selected="false" tabindex="-1">24/7 Planet Hunter &amp; Swarm</button>
+    <button type="button" id="ws-tab-candidates" class="ws-tab" role="tab" data-workspace="candidates" aria-selected="false" tabindex="-1">Exoplanet Candidates &amp; Deep-Vet</button>
+    <button type="button" id="ws-tab-cli" class="ws-tab" role="tab" data-workspace="cli" aria-selected="false" tabindex="-1">MINERvA, Fusion &amp; CLI Console</button>
+  </div>
+</nav>
+
 <div id="tableSortStatus" class="sr-only" role="status" aria-live="polite"></div>
 
+<div id="ws-panel-workbench" role="tabpanel" aria-labelledby="ws-tab-workbench" data-workspace-panel="workbench">
 <main>
   <!-- ─────────────────────────── left: guided workflow ─────────────────────────── -->
   <section>
@@ -693,6 +708,322 @@
     </div>
   </section>
 </main>
+</div>
+
+<!-- ═══════════════════ Tab 2: 24/7 Planet Hunter & Swarm ═══════════════════ -->
+<div id="ws-panel-swarm" role="tabpanel" aria-labelledby="ws-tab-swarm" data-workspace-panel="swarm" hidden="until-found">
+  <div class="workspace-panel-inner">
+    <div id="swarmMsg" class="msg" role="status" aria-live="polite"></div>
+
+    <div class="kpi-strip" id="swarmKpiStrip">
+      <div class="kpi-tile"><span class="kpi-label">24/7 Daemon</span><strong id="kpiDaemonState" class="kpi-value">&mdash;</strong><span id="kpiDaemonSub" class="hint"></span></div>
+      <div class="kpi-tile"><span class="kpi-label">Stars Audited</span><strong id="kpiAudited" class="kpi-value">0</strong><span id="kpiSectorSub" class="hint"></span></div>
+      <div class="kpi-tile"><span class="kpi-label">Promoted Planets</span><strong id="kpiPromoted" class="kpi-value">0</strong><span id="kpiNovelSub" class="hint"></span></div>
+      <div class="kpi-tile"><span class="kpi-label">Astro Queue</span><strong id="kpiQueue" class="kpi-value">0</strong><span id="kpiRetrySub" class="hint"></span></div>
+      <div class="kpi-tile"><span class="kpi-label">Disk Headroom</span><strong id="kpiDisk" class="kpi-value">&mdash;</strong><span id="kpiKeepAwakeSub" class="hint"></span></div>
+    </div>
+
+    <div class="workspace-grid">
+      <section>
+        <div class="card">
+          <div class="row" style="justify-content:space-between; margin-bottom:10px">
+            <h2 style="margin:0">24/7 Swarm Daemon Control</h2>
+            <button type="button" id="swarmRefreshBtn" class="sm">Refresh status</button>
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <label for="swarmTracks">Tracks <code class="inline">--tracks</code></label>
+              <select id="swarmTracks">
+                <option value="astro" selected>astro (Planet Hunter + Sentinel)</option>
+                <option value="both">both (Astro + MINERvA + Literature)</option>
+                <option value="all">all (All Discovery Tracks)</option>
+                <option value="minerva">minerva (MINERvA HEP)</option>
+                <option value="literature">literature (arXiv + LLM Fusion)</option>
+                <option value="strategist">strategist (LLM Strategist)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="swarmLocalRoot">Local Swarm Archive <code class="inline">--local-root</code></label>
+              <input type="text" id="swarmLocalRoot" value="" placeholder="Default: C:\dataset\acdso_24x7">
+            </div>
+            <div class="field">
+              <label for="swarmBatch">Stars / Cycle <code class="inline">--astro-batch</code></label>
+              <input type="number" id="swarmBatch" min="1" max="16" value="4">
+            </div>
+            <div class="field">
+              <label for="swarmWorkers">Worker Threads <code class="inline">--astro-workers</code></label>
+              <input type="number" id="swarmWorkers" min="1" max="8" value="4">
+            </div>
+          </div>
+          <div class="row" style="gap:16px; margin-bottom:12px">
+            <label class="row" style="font-weight:400; gap:6px; margin:0">
+              <input type="checkbox" id="swarmKeepAwake" checked> Keep Windows awake
+            </label>
+            <label class="row" style="font-weight:400; gap:6px; margin:0">
+              <input type="checkbox" id="swarmGitPush"> Auto git push (<code class="inline">autonomous/discoveries</code>)
+            </label>
+          </div>
+          <div class="row" style="gap:8px; margin-bottom:10px">
+            <button type="button" id="swarmStartBtn" class="primary">Start 24/7 Daemon</button>
+            <button type="button" id="swarmStopBtn" class="danger">Stop Daemon</button>
+            <button type="button" id="swarmRunOnceBtn">Run 1 Cycle (--once)</button>
+          </div>
+          <div class="row" style="gap:8px">
+            <button type="button" id="swarmInstallAutostartBtn" class="sm">Install Windows AtLogOn Autostart</button>
+            <button type="button" id="swarmRemoveAutostartBtn" class="sm">Remove Autostart</button>
+            <button type="button" id="swarmResetBreakersBtn" class="sm">Reset All Breakers</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Target Focus &amp; Queue Directives</h2>
+          <div class="grid-2">
+            <div class="field">
+              <label for="focusSectorMin">Sector Min</label>
+              <input type="number" id="focusSectorMin" min="1" max="99" value="72">
+            </div>
+            <div class="field">
+              <label for="focusSectorMax">Sector Max</label>
+              <input type="number" id="focusSectorMax" min="1" max="99" value="95">
+            </div>
+            <div class="field">
+              <label for="focusNextSector">Next Sector Cursor</label>
+              <input type="number" id="focusNextSector" min="1" max="99" placeholder="Keep current">
+            </div>
+            <div class="field">
+              <label for="focusTmagMax">Bright Star Cap (<code class="inline">Tmag &le;</code>)</label>
+              <input type="number" id="focusTmagMax" step="0.5" min="6" max="16" value="12.0">
+            </div>
+            <div class="field">
+              <label for="focusRstarMax">Max Star Radius (<code class="inline">R&#x2609; &le;</code>)</label>
+              <input type="number" id="focusRstarMax" step="0.1" min="0.2" max="10" value="2.0">
+            </div>
+            <div class="field" style="display:flex; flex-direction:column; justify-content:flex-end; gap:6px">
+              <label class="row" style="font-weight:400; gap:6px; margin:0">
+                <input type="checkbox" id="focusSkipKnown" checked> Skip already-known TOIs/planets
+              </label>
+              <label class="row" style="font-weight:400; gap:6px; margin:0">
+                <input type="checkbox" id="focusPurgeKnown"> Purge queued known TOIs
+              </label>
+            </div>
+          </div>
+          <button type="button" id="applyFocusBtn" class="sm primary">Apply Focus Settings</button>
+
+          <hr class="divider">
+          <div class="grid-2">
+            <div class="field" style="margin-bottom:0">
+              <label for="enqueueTicInput">Prioritize Specific Star (TIC ID)</label>
+              <input type="text" id="enqueueTicInput" placeholder="e.g. 150428135" inputmode="numeric" spellcheck="false">
+            </div>
+            <div class="field" style="margin-bottom:0">
+              <label for="enqueueTicName">Optional Label</label>
+              <input type="text" id="enqueueTicName" placeholder="e.g. TOI-700">
+            </div>
+          </div>
+          <div class="row" style="margin-top:8px">
+            <button type="button" id="enqueueTicBtn" class="sm">Queue Priority Star</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Agent Heartbeats &amp; Circuit Breakers</h2>
+          <div class="table-wrapper" tabindex="0" role="region" aria-label="Swarm agent heartbeats">
+            <table>
+              <thead>
+                <tr><th>Agent</th><th>Status</th><th>Cycles</th><th>Items</th><th>Updated (UTC)</th><th>Last Error</th></tr>
+              </thead>
+              <tbody id="swarmHeartbeatsBody"><tr><td colspan="6" class="hint">Loading&hellip;</td></tr></tbody>
+            </table>
+          </div>
+          <div id="swarmBreakersRow" class="pill-row" style="margin-top:10px"></div>
+        </div>
+      </section>
+
+      <section>
+        <div class="card">
+          <div class="row" style="justify-content:space-between; margin-bottom:8px">
+            <h2 style="margin:0">Live Foreground Cycle / Job Progress</h2>
+            <div class="row" style="gap:6px">
+              <span id="cliJobStatus" class="status" style="display:none"></span>
+              <span id="cliJobElapsed" class="hint" style="margin:0"></span>
+              <button type="button" id="cliJobStopBtn" class="sm danger" disabled>Stop Job</button>
+            </div>
+          </div>
+          <div class="progress-wrap" id="cliProgressWrap" style="display:block; margin-bottom:10px">
+            <div class="row" style="justify-content:space-between; margin-bottom:4px">
+              <span class="hint" id="cliProgressLabel" style="margin:0">Idle &mdash; click Run 1 Cycle, Deep-Vet, or Run CLI Command</span>
+              <span class="hint" id="cliProgressPct" style="margin:0">0%</span>
+            </div>
+            <div class="progress-track"><div id="cliProgressFill" class="progress-fill" style="width:0%"></div></div>
+          </div>
+          <pre class="log" id="cliLiveLog" style="block-size:240px">No foreground swarm/CLI job running yet.</pre>
+        </div>
+
+        <div class="card">
+          <div class="row" style="justify-content:space-between; margin-bottom:8px">
+            <h2 style="margin:0">Live 24/7 Daemon Log (<code class="inline">swarm_daemon.log</code>)</h2>
+            <div class="row" style="gap:8px">
+              <label class="row" style="font-weight:400; gap:5px; margin:0; font-size:12px">
+                <input type="checkbox" id="swarmLogAutoFollow" checked> Auto-refresh (4s)
+              </label>
+              <select id="swarmLogLines" aria-label="Log tail line count" style="width:auto; padding:3px 6px; font-size:12px">
+                <option value="60">60 lines</option>
+                <option value="120" selected>120 lines</option>
+                <option value="300">300 lines</option>
+              </select>
+              <button type="button" id="swarmLogRefreshBtn" class="sm">Refresh</button>
+            </div>
+          </div>
+          <pre class="log" id="swarmDaemonLog" style="block-size:340px">Loading swarm_daemon.log&hellip;</pre>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════ Tab 3: Exoplanet Candidates & Deep-Vetting ═══════════════════ -->
+<div id="ws-panel-candidates" role="tabpanel" aria-labelledby="ws-tab-candidates" data-workspace-panel="candidates" hidden="until-found">
+  <div class="workspace-panel-inner">
+    <div id="candMsg" class="msg" role="status" aria-live="polite"></div>
+
+    <div class="card">
+      <h2>One-Click Multi-Sector Observatory Deep-Vetting</h2>
+      <p class="hint" style="margin-top:0">Runs full multi-sector SPOC stitching, Leave-One-Out robustness, Out-of-Sample sector persistence, Gaia DR3 RUWE &amp; nearby-star dilution, V/U trapezoid fit, TPF difference-image centroids, and Gate 2 injection-recovery.</p>
+      <div class="row" style="align-items:flex-end; gap:10px">
+        <div style="flex:1 1 200px">
+          <label for="deepVetTicInput">TIC ID</label>
+          <input type="text" id="deepVetTicInput" placeholder="e.g. 150428135" inputmode="numeric" spellcheck="false">
+        </div>
+        <div style="flex:0 0 140px">
+          <label for="deepVetMaxSectors">Max Sectors</label>
+          <input type="number" id="deepVetMaxSectors" min="1" max="24" value="6">
+        </div>
+        <button type="button" id="deepVetRunBtn" class="primary">Run Deep-Vetting</button>
+      </div>
+      <div class="row" style="margin-top:8px; gap:6px">
+        <span class="hint" style="margin:0">Quick benchmarks:</span>
+        <button type="button" class="sm deep-vet-preset" data-tic="150428135">TOI-700 (150428135)</button>
+        <button type="button" class="sm deep-vet-preset" data-tic="261136679">Pi Mensae (261136679)</button>
+        <button type="button" class="sm deep-vet-preset" data-tic="307210830">L 98-59 (307210830)</button>
+        <button type="button" class="sm deep-vet-preset" data-tic="232541676">TIC 232541676</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row" style="justify-content:space-between; margin-bottom:10px">
+        <h2 style="margin:0">Audited Exoplanet Candidates</h2>
+        <div class="row" style="gap:6px">
+          <div class="segmented" role="group" aria-label="Filter planet candidates">
+            <button type="button" class="cand-filter-btn active" data-filter="all">All</button>
+            <button type="button" class="cand-filter-btn" data-filter="promoted">Promoted</button>
+            <button type="button" class="cand-filter-btn" data-filter="novel">Novel Only</button>
+            <button type="button" class="cand-filter-btn" data-filter="rejected">Rejected</button>
+          </div>
+          <input type="search" id="candSearchInput" aria-label="Search candidates" placeholder="Search TIC or name&hellip;" style="width:200px">
+          <button type="button" id="candRefreshBtn" class="sm">Refresh</button>
+        </div>
+      </div>
+
+      <div class="table-wrapper" tabindex="0" role="region" aria-label="Audited exoplanet candidates">
+        <table>
+          <thead>
+            <tr>
+              <th>TIC ID</th>
+              <th>Target</th>
+              <th>Sector(s)</th>
+              <th>Period (d)</th>
+              <th>Depth (ppm)</th>
+              <th>SNR</th>
+              <th>Transits</th>
+              <th>Gates</th>
+              <th>Status</th>
+              <th>Reason / Match</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="candidatesTableBody"><tr><td colspan="11" class="hint">Open this tab or click Refresh to load candidates&hellip;</td></tr></tbody>
+        </table>
+      </div>
+
+      <div id="candidateDetailBox" class="audit-detail-box" style="display:none; margin-top:14px">
+        <div class="row" style="justify-content:space-between; margin-bottom:8px">
+          <strong id="candidateDetailTitle">Candidate Audit Detail</strong>
+          <button type="button" id="candidateDetailCloseBtn" class="sm">Close</button>
+        </div>
+        <div id="candidateDetailSummary" class="pill-row" style="margin-bottom:8px"></div>
+        <pre class="log" id="candidateDetailJson" style="block-size:240px"></pre>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════ Tab 4: MINERvA HEP, Local Fusion & CLI Console ═══════════════════ -->
+<div id="ws-panel-cli" role="tabpanel" aria-labelledby="ws-tab-cli" data-workspace-panel="cli" hidden="until-found">
+  <div class="workspace-panel-inner">
+    <div id="cliMsg" class="msg" role="status" aria-live="polite"></div>
+
+    <div class="workspace-grid">
+      <section>
+        <div class="card">
+          <h2>Full ACDSO CLI Command Runner</h2>
+          <p class="hint" style="margin-top:0">Run any ACDSO CLI entrypoint with exact command-line arguments and live streamed SSE output (no shell injection; executes directly via Python with <code class="inline">PYTHONPATH=src</code>).</p>
+          <div class="field">
+            <label for="cliEntrypointSelect">ACDSO CLI Entrypoint</label>
+            <select id="cliEntrypointSelect"></select>
+          </div>
+          <div class="field">
+            <label for="cliArgsInput">CLI Arguments</label>
+            <input type="text" id="cliArgsInput" spellcheck="false" autocorrect="off" autocapitalize="none" placeholder="--once --tracks astro --astro-batch 4 --astro-workers 4 --no-git-push">
+          </div>
+          <div class="row" style="gap:8px; margin-bottom:10px">
+            <button type="button" id="cliRunBtn" class="primary">Run CLI Command</button>
+            <button type="button" id="cliConsoleStopBtn" class="danger" disabled>Stop</button>
+            <label class="row" style="font-weight:400; gap:5px; margin:0; font-size:12px">
+              <input type="checkbox" id="cliQueueIfBusy"> queue if busy
+            </label>
+          </div>
+          <div id="cliPresetsRow" class="cli-preset-row"></div>
+        </div>
+
+        <div class="card">
+          <div class="row" style="justify-content:space-between; margin-bottom:8px">
+            <h2 style="margin:0">MINERvA HEP Track &amp; Milestones</h2>
+            <button type="button" id="minervaRefreshBtn" class="sm">Refresh</button>
+          </div>
+          <div id="minervaSummaryPills" class="pill-row" style="margin-bottom:10px"></div>
+          <div class="table-wrapper" tabindex="0" role="region" aria-label="MINERvA milestones">
+            <table>
+              <thead>
+                <tr><th>Playlist</th><th>Events</th><th>W [1.4, 1.8)</th><th>Blinded</th><th>Created (UTC)</th></tr>
+              </thead>
+              <tbody id="minervaMilestonesBody"><tr><td colspan="5" class="hint">Loading&hellip;</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <div class="card">
+          <div class="row" style="justify-content:space-between; margin-bottom:8px">
+            <h2 style="margin:0">CLI Output Stream</h2>
+            <span id="cliConsoleStatus" class="status" style="display:none"></span>
+          </div>
+          <pre class="cmd" id="cliConsoleCmd" style="margin-bottom:8px">Select a command and click Run CLI Command</pre>
+          <pre class="log" id="cliConsoleLog" style="block-size:300px">Ready.</pre>
+        </div>
+
+        <div class="card">
+          <div class="row" style="justify-content:space-between; margin-bottom:8px">
+            <h2 style="margin:0">Local AI Fusion &amp; Ollama Telemetry</h2>
+            <button type="button" id="fusionRefreshBtn" class="sm">Probe Ollama</button>
+          </div>
+          <div id="fusionPills" class="pill-row" style="margin-bottom:8px"></div>
+          <div id="fusionBriefing" class="hint" style="margin:0">Click Probe Ollama or open this tab to inspect local models and the latest scientific briefing.</div>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
 
 <dialog id="shortcutsDialog" class="shortcuts-dialog" closedby="any" aria-labelledby="shortcutsTitle">
   <div class="shortcuts-header">
@@ -719,5 +1050,6 @@
 <script>window.__ACDSO_FLAG_META__ = {{ flag_meta | safe }};</script>
 <script src="/static/charts.js"></script>
 <script src="/static/workbench.js"></script>
+<script src="/static/cli_parity.js"></script>
 </body>
 </html>

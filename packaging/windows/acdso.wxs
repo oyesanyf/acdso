@@ -29,6 +29,9 @@
 
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
 
+    <Icon Id="AcdsoAppIcon.ico" SourceFile="$(var.StageDir)\packaging\assets\acdso.ico" />
+    <Property Id="ARPPRODUCTICON" Value="AcdsoAppIcon.ico" />
+
     <StandardDirectory Id="LocalAppDataFolder">
       <Directory Id="ProgramsDir" Name="Programs">
         <Directory Id="INSTALLFOLDER" Name="ACDSO" />
@@ -51,9 +54,10 @@
       <Component Id="StartMenuShortcutComponent" Directory="ApplicationProgramsFolder" Guid="A14B9C3D-7E2F-48A1-9B5C-2D3E4F5A6B71">
         <Shortcut Id="StartMenuAcdsoWebUI"
                   Name="ACDSO WebUI"
-                  Description="Launch ACDSO Risk-Optimized AutoML Workbench in your browser"
+                  Description="Launch ACDSO Risk-Optimized AutoML &amp; Discovery Workbench in your browser"
                   Target="[#AcdsoLauncherExe]"
                   Arguments="--web"
+                  Icon="AcdsoAppIcon.ico"
                   WorkingDirectory="INSTALLFOLDER" />
         <Shortcut Id="StartMenuUninstallAcdso"
                   Name="Uninstall ACDSO"
@@ -72,9 +76,10 @@
       <Component Id="DesktopShortcutComponent" Directory="DesktopFolder" Guid="B25C8D4E-6F1A-49B2-8C6D-3E4F5A6B7C82">
         <Shortcut Id="DesktopAcdsoWebUI"
                   Name="ACDSO WebUI"
-                  Description="Launch ACDSO Risk-Optimized AutoML Workbench in your browser"
+                  Description="Launch ACDSO Risk-Optimized AutoML &amp; Discovery Workbench in your browser"
                   Target="[#AcdsoLauncherExe]"
                   Arguments="--web"
+                  Icon="AcdsoAppIcon.ico"
                   WorkingDirectory="INSTALLFOLDER" />
         <RegistryValue Root="HKCU"
                        Key="Software\ACDSO"

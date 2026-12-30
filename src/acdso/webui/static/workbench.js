@@ -2500,6 +2500,8 @@
   globalScope.refreshCommand = refreshCommand;
   globalScope.syncTaskOptsVisibility = syncTaskOptsVisibility;
   globalScope.fmtVotes = fmtVotes;
+  globalScope.startJobTracking = startJobTracking;
+  globalScope.loadQueue = loadQueue;
 
   initWorkbench();
 })(typeof globalThis !== 'undefined' ? globalThis : window);

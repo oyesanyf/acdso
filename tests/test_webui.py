@@ -1388,3 +1388,186 @@ class TestWebUIFolderPhysicsAndAutoConfigure:
         ):
             assert token in wb_js, f"Missing JS token {token!r}"
 
+
+class TestWebUIIconsAndFullCliParity:
+    def test_custom_icons_security_headers_and_workspace_tabs(self, client):
+        resp = client.get("/")
+        assert resp.status_code == 200
+        assert resp.headers.get("X-Content-Type-Options") == "nosniff"
+        assert resp.headers.get("X-Frame-Options") == "SAMEORIGIN"
+        html = resp.get_data(as_text=True)
+        for token in (
+            "/static/acdso.ico",
+            "/static/acdso-icon.svg",
+            "/static/cli_parity.js",
+            'id="workspaceTablist"',
+            'id="ws-tab-swarm"',
+            'id="ws-tab-candidates"',
+            'id="ws-tab-cli"',
+            'id="swarmStartBtn"',
+            'id="swarmRunOnceBtn"',
+            'id="deepVetRunBtn"',
+            'id="cliRunBtn"',
+        ):
+            assert token in html, f"Missing CLI-parity HTML token {token!r}"
+
+        fav = client.get("/favicon.ico")
+        assert fav.status_code == 200
+        assert fav.data[:4] == b"\x00\x00\x01\x00"
+
+        svg_resp = client.get("/static/acdso-icon.svg")
+        assert svg_resp.status_code == 200
+        assert "<svg" in svg_resp.get_data(as_text=True)
+
+        cli_js_resp = client.get("/static/cli_parity.js")
+        assert cli_js_resp.status_code == 200
+        if NODE_EXE.is_file():
+            chk = subprocess.run(
+                [str(NODE_EXE), "--check", str(REPO_ROOT / "src" / "acdso" / "webui" / "static" / "cli_parity.js")],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                check=False,
+            )
+            assert chk.returncode == 0, chk.stderr
+
+    def test_swarm_candidates_directives_logs_minerva_and_cli_runner(self, client, tmp_path, monkeypatch):
+        from acdso.swarm.blackboard import SwarmBlackboard
+
+        swarm_root = tmp_path / "swarm_test_root"
+        swarm_root.mkdir(parents=True, exist_ok=True)
+        monkeypatch.setenv("ACDSO_SWARM_ROOT", str(swarm_root))
+
+        # Seed blackboard with 1 promoted benchmark and 1 rejected EB + log file
+        log_file = swarm_root / "logs" / "swarm_daemon.log"
+        log_file.parent.mkdir(parents=True, exist_ok=True)
+        log_file.write_text("[08:00:00] [ASTRO] Scanning TIC 150428135\n[08:00:10] [VET] PROMOTED\n", encoding="utf-8")
+
+        with SwarmBlackboard(swarm_root / "swarm_blackboard.sqlite3") as bb:
+            c1 = bb.record_planet_candidate(
+                {
+                    "tic_id": 150428135,
+                    "target_name": "TOI-700",
+                    "sector": 1,
+                    "period_days": 16.051,
+                    "depth_ppm": 650.0,
+                    "snr": 18.4,
+                    "n_transits": 4,
+                    "gate0_pass": True,
+                    "gate1_pass": True,
+                    "gate2_pass": True,
+                    "promoted": True,
+                    "novelty_status": "KNOWN_CONFIRMED",
+                    "exofop_match": "TOI-700 c",
+                    "audit_json": {"packet": {"tic_id": 150428135, "gaia_ruwe": 1.01}, "vetting": {"failure_reasons": []}},
+                }
+            )
+            bb.record_planet_candidate(
+                {
+                    "tic_id": 232541676,
+                    "target_name": "TIC 232541676",
+                    "sector": 14,
+                    "period_days": 14.37,
+                    "depth_ppm": 170.0,
+                    "snr": 10.7,
+                    "n_transits": 5,
+                    "gate0_pass": True,
+                    "gate1_pass": False,
+                    "gate2_pass": False,
+                    "promoted": False,
+                    "novelty_status": "FALSE_POSITIVE_SYSTEMATIC_NON_PERSISTENT",
+                    "audit_json": {
+                        "packet": {"tic_id": 232541676, "non_persistent_oos_flag": True},
+                        "vetting": {"failure_reasons": ["gate1:non_persistent_out_of_sample_sectors"]},
+                    },
+                }
+            )
+
+        # 1. Status + Logs
+        st = client.get("/api/swarm/status")
+        assert st.status_code == 200
+        st_data = st.get_json()
+        assert st_data["ok"] is True
+        assert st_data["blackboard"]["astro_summary"]["candidates_audited"] == 2
+
+        lg = client.get("/api/swarm/logs?lines=10")
+        assert lg.status_code == 200
+        assert lg.get_json()["count"] == 2
+
+        # 2. Candidates filtering & detail
+        all_c = client.get("/api/swarm/candidates?filter=all").get_json()
+        assert all_c["count"] == 2
+        prom_c = client.get("/api/swarm/candidates?filter=promoted").get_json()
+        assert prom_c["count"] == 1 and prom_c["candidates"][0]["tic_id"] == 150428135
+        rej_c = client.get("/api/swarm/candidates?filter=rejected&q=232541676").get_json()
+        assert rej_c["count"] == 1 and rej_c["candidates"][0]["non_persistent_oos_flag"] is True
+        det = client.get(f"/api/swarm/candidates/{c1}")
+        assert det.status_code == 200 and det.get_json()["candidate"]["tic_id"] == 150428135
+
+        # 3. Directives (focus_sector & vet_star) + breaker reset + dry-run autostart
+        d_resp = client.post(
+            "/api/swarm/directive",
+            json={
+                "target_agent": "astro_hunter",
+                "directive": "focus_sector",
+                "payload": {"sector_min": 75, "sector_max": 90, "tmag_max": 11.5, "skip_known_planets": True},
+            },
+        )
+        assert d_resp.status_code == 200
+        assert d_resp.get_json()["applied"]["focus_sector_min"] == 75
+
+        v_resp = client.post(
+            "/api/swarm/directive",
+            json={"target_agent": "astro_hunter", "directive": "vet_star", "payload": {"tic_id": 261136679}},
+        )
+        assert v_resp.status_code == 200
+        assert v_resp.get_json()["applied"]["enqueued_tic"] == 261136679
+
+        br_resp = client.post("/api/swarm/reset-breaker", json={"track": "all"})
+        assert br_resp.status_code == 200 and "astro" in br_resp.get_json()["reset"]
+
+        as_resp = client.post("/api/swarm/autostart", json={"action": "install", "dry_run": True})
+        assert as_resp.status_code == 200 and as_resp.get_json()["dry_run"] is True
+
+        # 4. MINERvA status & CLI entrypoints
+        m_resp = client.get("/api/swarm/minerva")
+        assert m_resp.status_code == 200 and m_resp.get_json()["ok"] is True
+
+        eps_resp = client.get("/api/cli/entrypoints")
+        assert eps_resp.status_code == 200
+        ep_ids = {e["id"] for e in eps_resp.get_json()["entrypoints"]}
+        assert "run_acdso.py" in ep_ids
+        assert "scripts/acdso_swarm_daemon.py" in ep_ids
+        assert "scripts/run_deep_vet.py" in ep_ids
+
+        # 5. CLI Runner rejects arbitrary/unallowlisted paths and invalid deep-vet TIC IDs
+        bad_ep = client.post("/api/cli/run", json={"entrypoint": "../evil.py", "args": ""})
+        assert bad_ep.status_code == 400
+        bad_tic = client.post("/api/astro/deep-vet", json={"tic_id": "not_a_number"})
+        assert bad_tic.status_code == 400
+
+        # 6. CLI Runner executes real allowlisted swarm status summary through JobManager
+        run_resp = client.post(
+            "/api/cli/run",
+            json={
+                "entrypoint": "scripts/acdso_swarm_daemon.py",
+                "args": f'--status --summary --local-root "{swarm_root}"',
+            },
+        )
+        assert run_resp.status_code == 200
+        jid = run_resp.get_json()["job_id"]
+        deadline = time.monotonic() + 20.0
+        final = None
+        while time.monotonic() < deadline:
+            jr = client.get(f"/api/job/{jid}").get_json()
+            if jr["status"] in ("finished", "failed", "cancelled"):
+                final = jr
+                break
+            time.sleep(0.15)
+        assert final is not None
+        assert final["status"] == "finished", final
+        assert final["returncode"] == 0
+        joined = "\n".join(final["lines"])
+        assert "ACDSO 24/7 Planet Hunter Status" in joined
+
+

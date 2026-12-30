@@ -42,10 +42,10 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
-from concurrent.futures import Future, ThreadPoolExecutor, wait as futures_wait
+from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait as futures_wait
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, List, Mapping, Optional, Sequence, Set, Tuple
+from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Set, Tuple
 
 import numpy as np
 
@@ -145,6 +145,7 @@ class SwarmAgentConfig:
     max_minerva_batch: int = 1
     auto_publish_reports: bool = True
     console_progress: bool = False
+    use_tqdm: bool = True
     fusion_tier: str = "fast_gpu"
     fusion_auto_post_directives: bool = True
     fusion_openai_base_url: Optional[str] = None
@@ -156,15 +157,123 @@ class SwarmAgentConfig:
 
 
 _CONSOLE_LOCK = threading.Lock()
+_ACTIVE_TQDM_BARS: int = 0
+_TQDM_CLASS_CACHE: Optional[Any] = None
+_TQDM_LOOKUP_DONE: bool = False
+
+
+def _get_tqdm_class() -> Optional[Any]:
+    """Lazily import ``tqdm.tqdm`` without requiring static stubs or hard-failing if absent."""
+    global _TQDM_CLASS_CACHE, _TQDM_LOOKUP_DONE
+    if not _TQDM_LOOKUP_DONE:
+        try:
+            tqdm_mod: Any = importlib.import_module("tqdm")
+            _TQDM_CLASS_CACHE = getattr(tqdm_mod, "tqdm", None)
+        except Exception:  # noqa: BLE001
+            _TQDM_CLASS_CACHE = None
+        _TQDM_LOOKUP_DONE = True
+    return _TQDM_CLASS_CACHE
+
+
+class SwarmProgressBar:
+    """Thread-safe ``tqdm`` progress bar wrapper that coordinates cleanly with ``_console_log``."""
+
+    def __init__(
+        self,
+        *,
+        total: Optional[int],
+        desc: str,
+        unit: str = "item",
+        enabled: bool = True,
+        leave: Optional[bool] = None,
+    ) -> None:
+        self._total = total
+        self._desc = sanitize_clean_text(desc)
+        self._unit = sanitize_clean_text(unit)
+        self._enabled = bool(enabled)
+        self._leave_opt = leave
+        self._bar: Optional[Any] = None
+        self._closed: bool = False
+
+    @property
+    def active(self) -> bool:
+        return self._bar is not None and not self._closed
+
+    def __enter__(self) -> SwarmProgressBar:
+        global _ACTIVE_TQDM_BARS
+        if not self._enabled:
+            return self
+        tqdm_cls = _get_tqdm_class()
+        if tqdm_cls is None:
+            return self
+        with _CONSOLE_LOCK:
+            pos = _ACTIVE_TQDM_BARS
+            leave_val = (pos == 0) if self._leave_opt is None else bool(self._leave_opt)
+            self._bar = tqdm_cls(
+                total=self._total,
+                desc=self._desc,
+                unit=self._unit,
+                file=sys.stderr,
+                dynamic_ncols=True,
+                position=pos,
+                leave=leave_val,
+                mininterval=0.25,
+                disable=False,
+            )
+            _ACTIVE_TQDM_BARS += 1
+        return self
+
+    def update(self, n: int = 1) -> None:
+        if self._bar is None or self._closed:
+            return
+        with _CONSOLE_LOCK:
+            if self._bar is not None and not self._closed:
+                self._bar.update(int(n))
+
+    def set_postfix_str(self, text: str, *, refresh: bool = True) -> None:
+        if self._bar is None or self._closed:
+            return
+        clean = sanitize_clean_text(text)
+        with _CONSOLE_LOCK:
+            if self._bar is not None and not self._closed:
+                self._bar.set_postfix_str(clean, refresh=bool(refresh))
+
+    def refresh(self) -> None:
+        if self._bar is None or self._closed:
+            return
+        with _CONSOLE_LOCK:
+            if self._bar is not None and not self._closed:
+                self._bar.refresh()
+
+    def close(self) -> None:
+        global _ACTIVE_TQDM_BARS
+        with _CONSOLE_LOCK:
+            if self._bar is not None and not self._closed:
+                try:
+                    self._bar.close()
+                finally:
+                    self._closed = True
+                    self._bar = None
+                    _ACTIVE_TQDM_BARS = max(0, _ACTIVE_TQDM_BARS - 1)
+
+    def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> None:
+        self.close()
 
 
 def _console_log(enabled: bool, message: str) -> None:
-    """Emit a flushed, thread-safe timestamped status line to stderr for interactive CLI runs."""
+    """Emit a flushed, thread-safe timestamped status line to stderr without breaking tqdm bars."""
     if not enabled:
         return
     ts = time.strftime("%H:%M:%S")
+    line = f"[{ts}] {sanitize_clean_text(message)}"
     with _CONSOLE_LOCK:
-        sys.stderr.write(f"[{ts}] {sanitize_clean_text(message)}\n")
+        if _ACTIVE_TQDM_BARS > 0:
+            tqdm_cls = _get_tqdm_class()
+            if tqdm_cls is not None and hasattr(tqdm_cls, "write"):
+                tqdm_cls.write(line, file=sys.stderr)
+                sys.stderr.flush()
+                return
+        sys.stderr.write(f"{line}\n")
         sys.stderr.flush()
 
 
@@ -1479,12 +1588,20 @@ class AstroHunterAgent(BaseSwarmAgent):
                     )
         return queued
 
-    def _process_target(self, target: Mapping[str, Any]) -> Dict[str, Any]:
+    def _process_target(
+        self,
+        target: Mapping[str, Any],
+        *,
+        on_stage: Optional[Callable[[int, str], None]] = None,
+    ) -> Dict[str, Any]:
         item_id = int(target["id"])
         tic_id = int(target["tic_id"])
         target_name = str(target["target_name"])
         sector = int(target.get("sector") or 0)
         raw_path_str = target.get("raw_fits_path")
+
+        if on_stage is not None:
+            on_stage(tic_id, "scanning")
 
         # 1. Local explicit lightcurve file (CSV or FITS) ALWAYS takes priority over remote MAST fetch
         if raw_path_str:
@@ -1651,6 +1768,8 @@ class AstroHunterAgent(BaseSwarmAgent):
                 and hasattr(astro_mod, "query_tic_and_gaia_dr3")
             ):
                 try:
+                    if on_stage is not None:
+                        on_stage(tic_id, "deep_vet")
                     _console_log(
                         self.config.console_progress,
                         f"[ASTRO] Deep-vetting TIC {tic_id} (P={p_days_val:.4f}d, "
@@ -1828,64 +1947,127 @@ class AstroHunterAgent(BaseSwarmAgent):
 
         outcomes: List[Dict[str, Any]] = []
         timeout_s = float(self.config.astro_target_timeout_sec)
+        use_bar = bool(self.config.console_progress and self.config.use_tqdm)
         if claimed:
             eff_workers = max(1, min(n_workers, len(claimed)))
             sem = threading.Semaphore(eff_workers)
+            stage_lock = threading.Lock()
+            star_stages: Dict[int, str] = {}
 
-            def _run_one(tgt: Dict[str, Any]) -> Dict[str, Any]:
-                with sem:
-                    try:
-                        return self._process_target(tgt)
-                    except Exception as exc:  # noqa: BLE001
+            with SwarmProgressBar(
+                total=len(claimed),
+                desc="ASTRO Scan",
+                unit="star",
+                enabled=use_bar,
+            ) as pbar:
+                def _format_scan_postfix(last_tic: Optional[int] = None) -> str:
+                    with stage_lock:
+                        scanning_n = sum(1 for v in star_stages.values() if v == "scanning")
+                        deep_n = sum(1 for v in star_stages.values() if v == "deep_vet")
+                        done_n = sum(1 for v in star_stages.values() if v == "done")
+                        err_n = sum(1 for v in star_stages.values() if v in ("error", "timeout"))
+                    parts = [f"scan={scanning_n}", f"deep_vet={deep_n}", f"done={done_n}"]
+                    if err_n > 0:
+                        parts.append(f"retry={err_n}")
+                    if last_tic is not None:
+                        parts.append(f"last=TIC {last_tic}")
+                    return ", ".join(parts)
+
+                def _on_stage(tid: int, stage: str) -> None:
+                    with stage_lock:
+                        star_stages[tid] = stage
+                    pbar.set_postfix_str(_format_scan_postfix(tid if stage == "done" else None))
+
+                def _run_one(tgt: Dict[str, Any]) -> Dict[str, Any]:
+                    with sem:
+                        tid = int(tgt["tic_id"])
+                        try:
+                            res_one_raw: Any = _call_with_accepted_kwargs(
+                                self._process_target,
+                                tgt,
+                                on_stage=_on_stage,
+                            )
+                            res_one: Dict[str, Any] = (
+                                dict(res_one_raw)
+                                if isinstance(res_one_raw, Mapping)
+                                else {"tic_id": tid, "status": "ok"}
+                            )
+                            _on_stage(tid, "done")
+                            return res_one
+                        except Exception as exc:  # noqa: BLE001
+                            item_id = int(tgt["id"])
+                            err_msg = sanitize_clean_text(str(exc))
+                            self.blackboard.complete_astro_target(
+                                item_id,
+                                status="retry",
+                                last_error=err_msg,
+                                retry_delay_sec=120.0,
+                            )
+                            _on_stage(tid, "error")
+                            return {"tic_id": tid, "status": "worker_error", "error": err_msg}
+
+                pool = ThreadPoolExecutor(max_workers=eff_workers, thread_name_prefix="acdso-astro")
+                try:
+                    fut_to_tgt: Dict[Future[Dict[str, Any]], Dict[str, Any]] = {
+                        pool.submit(_run_one, tgt): tgt for tgt in claimed
+                    }
+                    pending: Set[Future[Dict[str, Any]]] = set(fut_to_tgt.keys())
+                    deadline: Optional[float] = (time.monotonic() + timeout_s) if timeout_s > 0.0 else None
+                    while pending:
+                        step_wait: Optional[float]
+                        if deadline is not None:
+                            rem = deadline - time.monotonic()
+                            if rem <= 0.0:
+                                break
+                            step_wait = min(1.0, rem) if pbar.active else rem
+                        else:
+                            step_wait = 1.0 if pbar.active else None
+                        done_now, pending = futures_wait(
+                            pending,
+                            timeout=step_wait,
+                            return_when=FIRST_COMPLETED,
+                        )
+                        if not done_now:
+                            pbar.refresh()
+                            continue
+                        for fut in done_now:
+                            tgt = fut_to_tgt[fut]
+                            tic_id_done = int(tgt["tic_id"])
+                            try:
+                                outcomes.append(fut.result())
+                            except Exception as exc:  # noqa: BLE001
+                                item_id = int(tgt["id"])
+                                err_msg = sanitize_clean_text(str(exc))
+                                self.blackboard.complete_astro_target(
+                                    item_id,
+                                    status="retry",
+                                    last_error=err_msg,
+                                    retry_delay_sec=120.0,
+                                )
+                                _on_stage(tic_id_done, "error")
+                                outcomes.append({"tic_id": tic_id_done, "status": "worker_error", "error": err_msg})
+                            pbar.update(1)
+                            pbar.set_postfix_str(_format_scan_postfix(tic_id_done))
+
+                    for fut in pending:
+                        fut.cancel()
+                        tgt = fut_to_tgt[fut]
                         item_id = int(tgt["id"])
-                        tic_id = int(tgt["tic_id"])
-                        err_msg = sanitize_clean_text(str(exc))
+                        tic_id_to = int(tgt["tic_id"])
+                        err_msg = f"Astro worker timed out after {timeout_s:.1f}s"
                         self.blackboard.complete_astro_target(
                             item_id,
                             status="retry",
                             last_error=err_msg,
-                            retry_delay_sec=120.0,
+                            retry_delay_sec=180.0,
                         )
-                        return {"tic_id": tic_id, "status": "worker_error", "error": err_msg}
-
-            pool = ThreadPoolExecutor(max_workers=eff_workers, thread_name_prefix="acdso-astro")
-            try:
-                fut_to_tgt: Dict[Future[Dict[str, Any]], Dict[str, Any]] = {
-                    pool.submit(_run_one, tgt): tgt for tgt in claimed
-                }
-                wait_limit: Optional[float] = timeout_s if timeout_s > 0.0 else None
-                done, not_done = futures_wait(fut_to_tgt.keys(), timeout=wait_limit)
-                for fut in done:
-                    tgt = fut_to_tgt[fut]
-                    try:
-                        outcomes.append(fut.result())
-                    except Exception as exc:  # noqa: BLE001
-                        item_id = int(tgt["id"])
-                        tic_id = int(tgt["tic_id"])
-                        err_msg = sanitize_clean_text(str(exc))
-                        self.blackboard.complete_astro_target(
-                            item_id,
-                            status="retry",
-                            last_error=err_msg,
-                            retry_delay_sec=120.0,
-                        )
-                        outcomes.append({"tic_id": tic_id, "status": "worker_error", "error": err_msg})
-                for fut in not_done:
-                    fut.cancel()
-                    tgt = fut_to_tgt[fut]
-                    item_id = int(tgt["id"])
-                    tic_id = int(tgt["tic_id"])
-                    err_msg = f"Astro worker timed out after {timeout_s:.1f}s"
-                    self.blackboard.complete_astro_target(
-                        item_id,
-                        status="retry",
-                        last_error=err_msg,
-                        retry_delay_sec=180.0,
-                    )
-                    outcomes.append({"tic_id": tic_id, "status": "worker_timeout", "error": err_msg})
-            finally:
-                # Never block daemon shutdown on an orphaned socket thread
-                pool.shutdown(wait=False, cancel_futures=True)
+                        _on_stage(tic_id_to, "timeout")
+                        outcomes.append({"tic_id": tic_id_to, "status": "worker_timeout", "error": err_msg})
+                        pbar.update(1)
+                        pbar.set_postfix_str(_format_scan_postfix(tic_id_to))
+                finally:
+                    # Never block daemon shutdown on an orphaned socket thread
+                    pool.shutdown(wait=False, cancel_futures=True)
 
         processed = sum(1 for o in outcomes if o.get("status") == "candidate_dispatched")
         deferred_only = processed == 0
@@ -2113,41 +2295,94 @@ class AstroVetterAgent(BaseSwarmAgent):
 
         results: List[Dict[str, Any]] = []
         vet_timeout_s = max(30.0, float(self.config.astro_target_timeout_sec)) if self.config.astro_target_timeout_sec > 0.0 else 0.0
-        if len(work_packets) > 1 and n_workers > 1:
-            sem = threading.Semaphore(n_workers)
+        use_bar = bool(self.config.console_progress and self.config.use_tqdm)
+        if work_packets:
+            with SwarmProgressBar(
+                total=len(work_packets),
+                desc="ASTRO Vet ",
+                unit="cand",
+                enabled=use_bar,
+            ) as pbar:
+                promoted_n = 0
+                rejected_n = 0
+                if len(work_packets) > 1 and n_workers > 1:
+                    sem = threading.Semaphore(n_workers)
 
-            def _vet_one(pkt: Mapping[str, Any]) -> Dict[str, Any]:
-                with sem:
-                    return self._vet_and_record(pkt)
+                    def _vet_one(pkt: Mapping[str, Any]) -> Dict[str, Any]:
+                        with sem:
+                            return self._vet_and_record(pkt)
 
-            pool = ThreadPoolExecutor(max_workers=n_workers, thread_name_prefix="acdso-vet")
-            try:
-                fut_to_pkt: Dict[Future[Dict[str, Any]], Mapping[str, Any]] = {
-                    pool.submit(_vet_one, pkt): pkt for pkt in work_packets
-                }
-                wait_lim: Optional[float] = vet_timeout_s if vet_timeout_s > 0.0 else None
-                done, not_done = futures_wait(fut_to_pkt.keys(), timeout=wait_lim)
-                for fut in done:
-                    results.append(fut.result())
-                for fut in not_done:
-                    fut.cancel()
-                    pkt = fut_to_pkt[fut]
-                    results.append(
-                        {
-                            "candidate_id": None,
-                            "tic_id": int(pkt["tic_id"]),
-                            "target_name": str(pkt.get("target_name") or f"TIC {int(pkt['tic_id'])}"),
-                            "promoted": False,
-                            "novelty_status": "VETTER_TIMEOUT",
-                            "failure_reasons": [f"AstroVetter timed out after {vet_timeout_s:.1f}s"],
-                            "published": None,
+                    pool = ThreadPoolExecutor(max_workers=n_workers, thread_name_prefix="acdso-vet")
+                    try:
+                        fut_to_pkt: Dict[Future[Dict[str, Any]], Mapping[str, Any]] = {
+                            pool.submit(_vet_one, pkt): pkt for pkt in work_packets
                         }
-                    )
-            finally:
-                pool.shutdown(wait=False, cancel_futures=True)
-        else:
-            for pkt in work_packets:
-                results.append(self._vet_and_record(pkt))
+                        pending_v: Set[Future[Dict[str, Any]]] = set(fut_to_pkt.keys())
+                        deadline_v: Optional[float] = (
+                            (time.monotonic() + vet_timeout_s) if vet_timeout_s > 0.0 else None
+                        )
+                        while pending_v:
+                            step_v: Optional[float]
+                            if deadline_v is not None:
+                                rem_v = deadline_v - time.monotonic()
+                                if rem_v <= 0.0:
+                                    break
+                                step_v = min(1.0, rem_v) if pbar.active else rem_v
+                            else:
+                                step_v = 1.0 if pbar.active else None
+                            done_v, pending_v = futures_wait(
+                                pending_v,
+                                timeout=step_v,
+                                return_when=FIRST_COMPLETED,
+                            )
+                            if not done_v:
+                                pbar.refresh()
+                                continue
+                            for fut in done_v:
+                                res_v = fut.result()
+                                results.append(res_v)
+                                if bool(res_v.get("promoted")):
+                                    promoted_n += 1
+                                else:
+                                    rejected_n += 1
+                                pbar.update(1)
+                                pbar.set_postfix_str(
+                                    f"promoted={promoted_n}, rejected={rejected_n}, last=TIC {res_v['tic_id']}"
+                                )
+                        for fut in pending_v:
+                            fut.cancel()
+                            pkt = fut_to_pkt[fut]
+                            tid_v = int(pkt["tic_id"])
+                            results.append(
+                                {
+                                    "candidate_id": None,
+                                    "tic_id": tid_v,
+                                    "target_name": str(pkt.get("target_name") or f"TIC {tid_v}"),
+                                    "promoted": False,
+                                    "novelty_status": "VETTER_TIMEOUT",
+                                    "failure_reasons": [f"AstroVetter timed out after {vet_timeout_s:.1f}s"],
+                                    "published": None,
+                                }
+                            )
+                            rejected_n += 1
+                            pbar.update(1)
+                            pbar.set_postfix_str(
+                                f"promoted={promoted_n}, rejected={rejected_n}, timeout=TIC {tid_v}"
+                            )
+                    finally:
+                        pool.shutdown(wait=False, cancel_futures=True)
+                else:
+                    for pkt in work_packets:
+                        res_v = self._vet_and_record(pkt)
+                        results.append(res_v)
+                        if bool(res_v.get("promoted")):
+                            promoted_n += 1
+                        else:
+                            rejected_n += 1
+                        pbar.update(1)
+                        pbar.set_postfix_str(
+                            f"promoted={promoted_n}, rejected={rejected_n}, last=TIC {res_v['tic_id']}"
+                        )
 
         return {
             "task": "astro_vet",

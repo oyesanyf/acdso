@@ -51,7 +51,15 @@ class TestWindowsMsiInvariants:
         assert pkg.attrib.get("Scope") == "perUser"
         assert pkg.attrib.get("UpgradeCode")
 
-        # Verify Start Menu & Desktop shortcuts target acdso-launcher.exe
+        # Verify Start Menu & Desktop shortcuts target acdso-launcher.exe with real custom icon
+        icons = root.findall(".//w:Icon", ns)
+        assert any(ic.attrib.get("Id") == "AcdsoAppIcon.ico" for ic in icons)
+        props = root.findall(".//w:Property", ns)
+        assert any(
+            p.attrib.get("Id") == "ARPPRODUCTICON" and p.attrib.get("Value") == "AcdsoAppIcon.ico"
+            for p in props
+        )
+
         shortcuts = root.findall(".//w:Shortcut", ns)
         shortcut_ids = {s.attrib.get("Id") for s in shortcuts}
         assert "StartMenuAcdsoWebUI" in shortcut_ids
@@ -59,6 +67,7 @@ class TestWindowsMsiInvariants:
         for sid in ("StartMenuAcdsoWebUI", "DesktopAcdsoWebUI"):
             sc = next(s for s in shortcuts if s.attrib.get("Id") == sid)
             assert sc.attrib.get("Target") == "[#AcdsoLauncherExe]"
+            assert sc.attrib.get("Icon") == "AcdsoAppIcon.ico"
 
         # Verify automatic dependency bootstrapper AND browser launch in MSI
         cas = root.findall(".//w:CustomAction", ns)
@@ -116,9 +125,22 @@ class TestCrossOsPackagingAndBundle:
         assert (stage_out / "docs" / "requirements.txt").is_file()
         assert (stage_out / "docs" / "INSTALLATION.md").is_file()
         assert (stage_out / "packaging" / "bootstrap_deps.py").is_file()
+        assert (stage_out / "packaging" / "assets" / "acdso.ico").is_file()
+        assert (stage_out / "packaging" / "assets" / "acdso-256.png").is_file()
+        assert (stage_out / "scripts" / "acdso_swarm_daemon.py").is_file()
+        assert (stage_out / "scripts" / "run_deep_vet.py").is_file()
         assert (stage_out / "src" / "acdso" / "webui" / "templates" / "index.html").is_file()
+        assert (stage_out / "src" / "acdso" / "webui" / "static" / "acdso.ico").is_file()
+        assert (stage_out / "src" / "acdso" / "webui" / "static" / "cli_parity.js").is_file()
         assert (stage_out / "SHA256SUMS.txt").is_file()
         assert int(res["manifest_entries"]) > 20
+
+        # Verify multi-resolution ICO binary header (00 00 01 00 + >= 4 icon entries)
+        ico_bytes = (REPO_ROOT / "packaging" / "assets" / "acdso.ico").read_bytes()
+        assert ico_bytes[:4] == b"\x00\x00\x01\x00"
+        icon_count = int.from_bytes(ico_bytes[4:6], "little")
+        assert icon_count >= 4
+        assert (REPO_ROOT / "crates" / "acdso-launcher" / "build.rs").is_file()
 
     def test_docs_requirements_and_auto_bootstrap_hooks(self, monkeypatch):
         docs_req = REPO_ROOT / "docs" / "requirements.txt"
@@ -165,6 +187,7 @@ class TestCrossOsPackagingAndBundle:
         desktop = DESKTOP_FILE.read_text(encoding="utf-8")
         assert "[Desktop Entry]" in desktop
         assert "Exec=/opt/acdso/acdso-launcher --web" in desktop
+        assert "Icon=/opt/acdso/packaging/assets/acdso-256.png" in desktop
         assert "Terminal=false" in desktop
 
 

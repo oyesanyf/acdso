@@ -23,6 +23,21 @@ mkdir -p "${APP_BUNDLE}/Contents/MacOS" "${APP_BUNDLE}/Contents/Resources"
 cp -R "${STAGE_DIR}/." "${APP_BUNDLE}/Contents/MacOS/"
 chmod +x "${APP_BUNDLE}/Contents/MacOS/acdso-launcher"
 
+ICON_PNG="${REPO_ROOT}/packaging/assets/acdso-512.png"
+if [ -f "${ICON_PNG}" ]; then
+  cp "${ICON_PNG}" "${APP_BUNDLE}/Contents/Resources/acdso.png"
+  if command -v sips >/dev/null 2>&1 && command -v iconutil >/dev/null 2>&1; then
+    ICONSET_DIR="${REPO_ROOT}/dist/bundle/acdso.iconset"
+    rm -rf "${ICONSET_DIR}"
+    mkdir -p "${ICONSET_DIR}"
+    for sz in 16 32 64 128 256 512; do
+      sips -z "${sz}" "${sz}" "${ICON_PNG}" --out "${ICONSET_DIR}/icon_${sz}x${sz}.png" >/dev/null 2>&1 || true
+    done
+    iconutil -c icns "${ICONSET_DIR}" -o "${APP_BUNDLE}/Contents/Resources/acdso.icns" 2>/dev/null || true
+    rm -rf "${ICONSET_DIR}"
+  fi
+fi
+
 cat > "${APP_BUNDLE}/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -34,6 +49,8 @@ cat > "${APP_BUNDLE}/Contents/Info.plist" <<EOF
   <string>ACDSO</string>
   <key>CFBundleExecutable</key>
   <string>acdso-launcher</string>
+  <key>CFBundleIconFile</key>
+  <string>acdso.icns</string>
   <key>CFBundleIdentifier</key>
   <string>io.github.oyesanyf.acdso</string>
   <key>CFBundleInfoDictionaryVersion</key>
