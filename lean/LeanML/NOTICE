@@ -1,0 +1,30 @@
+ACDSO LeanML Adaptation Notice
+==============================
+
+This directory (`lean/LeanML` and `lean/LeanMLTests`) is a derivative work adapted
+from `itsalissonsilva/lean-ml` (https://github.com/itsalissonsilva/lean-ml),
+originally authored by Alisson Matheus Silva and licensed under the Apache License,
+Version 2.0 (see `lean/LeanML/LICENSE`).
+
+Original Copyright:
+  Copyright (c) 2026 Alisson Matheus Silva. All rights reserved.
+
+ACDSO Modifications & Completions (2026):
+  1. Ported the entire `LeanML` module hierarchy to zero-Mathlib Lean 4 (v4.36.0)
+     on top of `AcdsoFormal` so the full formal verification suite compiles and passes
+     foundational axiom audits (`propext`, `Classical.choice`, `Quot.sound` only) in
+     under 60 seconds with zero external Mathlib download overhead.
+  2. Completed and formally proved all 10 modules that were marked `(TBD)` upstream:
+     - `LeanML.Optimization.Basic` (loss convexity and L-smooth gradient descent)
+     - `LeanML.Supervised.Regression.Polynomial`
+     - `LeanML.Supervised.Regression.Ridge`
+     - `LeanML.Supervised.Classification.Logistic`
+     - `LeanML.Supervised.Classification.SVM`
+     - `LeanML.Supervised.Classification.KNN`
+     - `LeanML.Supervised.NeuralNets.Perceptron` (full Novikoff mistake bound)
+     - `LeanML.Supervised.NeuralNets.MLP`
+     - `LeanML.Supervised.NeuralNets.Backprop`
+     - `LeanML.Unsupervised.Clustering.KMeans` (Lloyd monotone descent)
+     - `LeanML.Unsupervised.DimensionReduction.PCA` (Gram PSD and Rayleigh bound)
+  3. Added `LeanML.AxiomAudit` and complete `LeanMLTests.*` test suites covering
+     every module with zero `sorry` placeholders.

@@ -250,6 +250,27 @@ class TestLeanToolchainProofBridgeAndHygiene:
         assert "AcdsoFormal/Unsupervised.lean" in report.files_checked
         assert "AcdsoFormal/ProofBridgeFixtures.lean" in report.files_checked
         assert "AcdsoFormal/AxiomAudit.lean" in report.files_checked
+        for leanml_file in (
+            "LeanML/Foundations/MetricSpaces.lean",
+            "LeanML/Foundations/VectorSpaces.lean",
+            "LeanML/Foundations/NormedSpaces.lean",
+            "LeanML/Optimization/Basic.lean",
+            "LeanML/Supervised/Regression/Linear/Origin.lean",
+            "LeanML/Supervised/Regression/Linear/Affine.lean",
+            "LeanML/Supervised/Regression/Polynomial.lean",
+            "LeanML/Supervised/Regression/Ridge.lean",
+            "LeanML/Supervised/Classification/Logistic.lean",
+            "LeanML/Supervised/Classification/SVM.lean",
+            "LeanML/Supervised/Classification/KNN.lean",
+            "LeanML/Supervised/NeuralNets/Perceptron.lean",
+            "LeanML/Supervised/NeuralNets/MLP.lean",
+            "LeanML/Supervised/NeuralNets/Backprop.lean",
+            "LeanML/Unsupervised/Clustering/KMeans.lean",
+            "LeanML/Unsupervised/DimensionReduction/PCA.lean",
+            "LeanML/AxiomAudit.lean",
+            "LeanMLTests.lean",
+        ):
+            assert leanml_file in report.files_checked, f"Missing adapted LeanML file: {leanml_file}"
         assert "acdso_formal_headline_soundness" in report.theorems_verified
         for pareto_thm in (
             "dominates_irrefl",
@@ -293,6 +314,11 @@ class TestLeanToolchainProofBridgeAndHygiene:
             "kmeans_mstep_centroid_optimal",
             "pca_gram_psd",
             "pca_rayleigh_upper_bound",
+            "gd_quadratic_multi_step_monotone",
+            "affine_ols_minimizes",
+            "polynomial_ols_minimizes",
+            "ridge_multivariate_minimizes",
+            "sigmoid_half_threshold",
         ):
             assert ml_thm in report.theorems_verified
 

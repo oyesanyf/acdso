@@ -35,7 +35,7 @@ jobs:
       PYTHONDONTWRITEBYTECODE: "1"
     steps:
       - uses: actions/checkout@v4
-      - name: Build Lean 4 formal proofs (AcdsoFormal)
+      - name: Build Lean 4 formal proofs (AcdsoFormal + LeanML + LeanMLTests)
         uses: leanprover/lean-action@v1
         with:
           lake-package-directory: "lean"
@@ -43,6 +43,7 @@ jobs:
         run: |
           cd lean
           lake env lean AcdsoFormal/AxiomAudit.lean
+          lake env lean LeanML/AxiomAudit.lean
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
