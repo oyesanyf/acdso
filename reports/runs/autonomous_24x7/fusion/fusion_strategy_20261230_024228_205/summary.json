@@ -1,0 +1,186 @@
+{
+  "run_id": "fusion_strategy_20261230_024228_205",
+  "track": "fusion",
+  "title": "ACDSO Multi-Model LLM Fusion Scientific Strategy",
+  "published_at_utc": "2026-12-30T02:42:28.205414+00:00",
+  "local_report_dir": "C:\\dataset\\acdso_24x7\\reports\\fusion\\fusion_strategy_20261230_024228_205",
+  "repo_report_rel": "reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_024228_205",
+  "github_urls": {
+    "repository": "https://github.com/oyesanyf/acdso",
+    "publish_branch": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries",
+    "main_branch": "https://github.com/oyesanyf/acdso/tree/main",
+    "discovery_log": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/docs/autonomous_discoveries/DISCOVERY_LOG.md",
+    "report_tree": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_024228_205",
+    "report_readme": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_024228_205/README.md",
+    "report_summary_json": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_024228_205/summary.json",
+    "report_main_tree": "https://github.com/oyesanyf/acdso/tree/main/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_024228_205"
+  },
+  "figures": [],
+  "data": {
+    "backend": "ollama_multi_model_fusion",
+    "participating_models": [
+      "qwen2.5:7b",
+      "glm4:9b"
+    ],
+    "agreement_score": 0.8158,
+    "quirks_diagnosed": 1,
+    "directives_posted": [],
+    "strategy": {
+      "domain": "both",
+      "questions": [
+        {
+          "rank": 1,
+          "domain": "astro",
+          "question": "Can the observed universal cutoff in the exoplanet mass-ratio distribution be explained by a physical mechanism such as tidal forces or dynamical interactions?",
+          "rationale": "The recent paper 'A Universal Cutoff in the Exoplanet Mass-Ratio Distribution from Gaia DR4' suggests a universal cutoff in the mass-ratio distribution of exoplanets. Understanding the physical mechanism behind this cutoff is crucial for our understanding of planetary formation and evolution.",
+          "falsifiable_check": "By analyzing the mass-ratio distribution of exoplanets in different star systems and comparing them with theoretical models of tidal forces and dynamical interactions.",
+          "recommended_directive": {
+            "target_agent": "Tess",
+            "directive": "Observe a diverse sample of exoplanet systems with varying star types and planetary compositions to test the proposed physical mechanisms.",
+            "payload": {
+              "sectors": [
+                2,
+                3,
+                4
+              ],
+              "filters": [
+                "transit",
+                "radial_velocity"
+              ],
+              "priority": "high"
+            }
+          }
+        },
+        {
+          "rank": 2,
+          "domain": "astro",
+          "question": "How do pre-main-sequence hot starts and ocean condensation around low-mass stars affect the habitability of exoplanets in their early stages?",
+          "rationale": "The paper 'Evolutionary habitable-zone histories of known exoplanets: pre-main-sequence hot starts and ocean condensation around low-mass stars' suggests that early stellar evolution can significantly impact the habitability of exoplanets. This question aims to understand the long-term effects of such processes.",
+          "falsifiable_check": "By modeling the thermal evolution of exoplanets around low-mass stars and comparing the results with observational data from exoplanet surveys.",
+          "recommended_directive": {
+            "target_agent": "Exoplanet Modeling Software",
+            "directive": "Run simulations of exoplanet thermal evolution around low-mass stars with varying initial conditions and compare the results with observational data.",
+            "payload": {
+              "star_types": [
+                "M-dwarf",
+                "L-dwarf"
+              ],
+              "planet_types": [
+                "rocky",
+                "gaseous"
+              ],
+              "time_frames": [
+                "pre-main-sequence",
+                "main-sequence"
+              ]
+            }
+          }
+        },
+        {
+          "rank": 3,
+          "domain": "minerva",
+          "question": "Can the observed transverse-mass distributions in $Λ(1405)$ decays provide insights into the nature of the $Λ(1405)$ particle?",
+          "rationale": "The paper 'Resolving the Two-Pole Puzzle through Transverse-Mass Distributions: The Case of $Λ(1405)$' suggests that the transverse-mass distributions can help resolve the two-pole puzzle in the $Λ(1405)$ particle. This question aims to explore the potential implications of these distributions.",
+          "falsifiable_check": "By analyzing the transverse-mass distributions from $Λ(1405)$ decays and comparing them with theoretical models of the particle's nature.",
+          "recommended_directive": {
+            "target_agent": "Minerva Experiment",
+            "directive": "Collect and analyze data on $Λ(1405)$ decays, focusing on transverse-mass distributions.",
+            "payload": {
+              "decay_channels": [
+                "$Λ(1405) → π + Λ",
+                "$Λ(1405) → K + Σ"
+              ],
+              "analysis_focus": "transverse-mass distributions"
+            }
+          }
+        },
+        {
+          "rank": 4,
+          "domain": "minerva",
+          "question": "How do proton-tagged $Z$ plus invisible searches at the LHC contribute to our understanding of dark matter candidates?",
+          "rationale": "The paper 'Resonance and Recoil Mass Reconstruction in Proton-Tagged $Z$ plus Invisible Searches at the LHC' suggests that these searches can provide valuable information about dark matter candidates. This question aims to explore the potential implications of these searches.",
+          "falsifiable_check": "By analyzing the data from proton-tagged $Z$ plus invisible searches and comparing the results with theoretical models of dark matter candidates.",
+          "recommended_directive": {
+            "target_agent": "LHC",
+            "directive": "Continue collecting and analyzing data from proton-tagged $Z$ plus invisible searches.",
+            "payload": {
+              "event_types": [
+                "proton-tagged Z + invisible"
+              ],
+              "analysis_focus": "dark matter candidates"
+            }
+          }
+        },
+        {
+          "rank": 5,
+          "domain": "minerva",
+          "question": "What are the specific charge and minimum peak specific charge for circular orbit reversal in a corotating dipole field, and how do they compare with theoretical predictions?",
+          "rationale": "The paper 'Loops, cusps and minimum peak specific charge for circular orbit reversal in a corotating dipole field' suggests that these parameters can provide insights into the behavior of charged particles in magnetic fields. This question aims to explore the specific charge and minimum peak specific charge for circular orbit reversal.",
+          "falsifiable_check": "By conducting experiments to measure the specific charge and minimum peak specific charge for circular orbit reversal in a corotating dipole field and comparing the results with theoretical predictions.",
+          "recommended_directive": {
+            "target_agent": "Minerva Experiment",
+            "directive": "Conduct experiments to measure the specific charge and minimum peak specific charge for circular orbit reversal in a corotating dipole field.",
+            "payload": {
+              "field_strengths": [
+                "low",
+                "medium",
+                "high"
+              ],
+              "particle_types": [
+                "protons",
+                "electrons"
+              ],
+              "analysis_focus": "specific charge and minimum peak specific charge"
+            }
+          }
+        }
+      ],
+      "plain_language_briefing": "This proposal focuses on understanding the physical mechanisms behind the universal cutoff in exoplanet mass-ratio distributions, the effects of early stellar evolution on exoplanet habitability, the nature of the $Λ(1405)$ particle, the role of proton-tagged $Z$ plus invisible searches in dark matter research, and the behavior of charged particles in magnetic fields. Each question is designed to be falsifiable and to contribute to our broader understanding of astrophysics and particle physics."
+    },
+    "quirk_diagnoses": [
+      {
+        "domain": "minerva",
+        "anomaly_summary": "MINERvA minervame1A milestone quirk: Gate 0 branch audit failed; Zero events in higher-resonance 1.4 <= W_exp < 1.8 GeV window",
+        "hypotheses": [
+          {
+            "hypothesis": "The empty WaterTarget_H2O condition might have affected the expected event distribution.",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "high"
+          },
+          {
+            "hypothesis": "Potential software or calibration issue in the MnvTune-v1/2p2h/RPA reweighting.",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "A systematic issue with the higher-resonance region of the detector.",
+            "classification": "detector_hardware_quirk",
+            "likelihood": "low"
+          }
+        ],
+        "falsifiable_next_checks": [
+          "Verify the reweighting factors for the MnvTune-v1/2p2h/RPA in the current tuple version.",
+          "Compare the event distribution in the W_exp window between this playlist and the previous one with a filled WaterTarget_H2O.",
+          "Check for any known issues or updates in the software that might affect the event counting in this window.",
+          "Verify WaterTarget_H2O status for minervame1A playlist in run logs.",
+          "Compare event distribution in 1.4 <= W_exp < 1.8 GeV window between minervame1A and a later playlist (e.g., 1E/1F) with filled WaterTarget_H2O.",
+          "Re-run the analysis on a playlist with WaterTarget_H2O filled to check if the anomaly persists.",
+          "Verify the event selection and processing code for any bugs or misconfigurations in the 1.4 <= W_exp < 1.8 GeV window.",
+          "Inspect the detector hardware in the 1.4 <= W_exp < 1.8 GeV energy range for any anomalies.",
+          "Compare the results with other playlists that used WaterTarget_H2O filled to see if the anomaly is specific to minervame1A."
+        ],
+        "affected_gates": [
+          "Gate 0"
+        ],
+        "requires_human_review": true,
+        "overrides_gates": false,
+        "overrides_blinding": false
+      }
+    ],
+    "human_oversight": {
+      "overrides_gates": false,
+      "overrides_blinding": false,
+      "requires_human_review": true
+    }
+  }
+}
