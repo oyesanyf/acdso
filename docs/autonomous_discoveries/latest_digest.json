@@ -1,36 +1,31 @@
 {
-  "updated_at_utc": "2026-12-30T03:33:47.447907+00:00",
+  "updated_at_utc": "2026-12-30T03:33:55.867805+00:00",
   "latest_track": "fusion",
-  "latest_run_id": "fusion_strategy_20261230_033347_447",
+  "latest_run_id": "fusion_strategy_20261230_033355_867",
   "latest_title": "ACDSO Multi-Model LLM Fusion Scientific Strategy",
   "github_urls": {
     "repository": "https://github.com/oyesanyf/acdso",
     "publish_branch": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries",
     "main_branch": "https://github.com/oyesanyf/acdso/tree/main",
     "discovery_log": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/docs/autonomous_discoveries/DISCOVERY_LOG.md",
-    "report_tree": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_033347_447",
-    "report_readme": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_033347_447/README.md",
-    "report_summary_json": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_033347_447/summary.json",
-    "report_main_tree": "https://github.com/oyesanyf/acdso/tree/main/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_033347_447"
+    "report_tree": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_033355_867",
+    "report_readme": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_033355_867/README.md",
+    "report_summary_json": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_033355_867/summary.json",
+    "report_main_tree": "https://github.com/oyesanyf/acdso/tree/main/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_033355_867"
   },
   "summary": {
     "backend": "deterministic_fallback",
     "participating_models": [],
     "agreement_score": 1.0,
-    "quirks_diagnosed": 1,
+    "quirks_diagnosed": 2,
     "directives_posted": [
       {
-        "directive_id": 51,
-        "target_agent": "minerva_physicist",
-        "directive": "analyze_milestone"
-      },
-      {
-        "directive_id": 52,
+        "directive_id": 54,
         "target_agent": "minerva_harvester",
         "directive": "queue_playlist"
       },
       {
-        "directive_id": 53,
+        "directive_id": 55,
         "target_agent": "astro_hunter",
         "directive": "focus_sector"
       }
@@ -73,7 +68,7 @@
           "rank": 3,
           "domain": "astro",
           "question": "Which bright (Tmag < 12.5) M- and K-dwarf targets in TESS Sector 2 exhibit multi-transit signals passing Gate 0-2 odd/even and centroid vetting?",
-          "rationale": "Audited 48 candidates so far; prioritizing bright red/orange dwarfs maximizes transit depth SNR and suppresses blended eclipsing binaries.",
+          "rationale": "Audited 49 candidates so far; prioritizing bright red/orange dwarfs maximizes transit depth SNR and suppresses blended eclipsing binaries.",
           "falsifiable_check": "Require SNR >= 7.1, SDE >= 6.5, odd/even < 3 sigma, centroid < 3 sigma.",
           "recommended_directive": {
             "target_agent": "astro_hunter",
@@ -93,65 +88,38 @@
         "anomaly_summary": "MINERvA minervame1A milestone quirk: Gate 0 branch audit failed; Zero events in higher-resonance 1.4 <= W_exp < 1.8 GeV window",
         "hypotheses": [
           {
-            "hypothesis": "The empty WaterTarget_H2O condition might have affected the expected event distribution.",
-            "classification": "calibration_or_software_artifact",
+            "hypothesis": "Blended background eclipsing binary (BEB) producing odd/even depth asymmetry or photocenter centroid shift.",
+            "classification": "astrophysical_false_positive",
             "likelihood": "high"
-          },
-          {
-            "hypothesis": "There might be an issue with the MC reweighting or tuning applied to the data.",
-            "classification": "calibration_or_software_artifact",
-            "likelihood": "medium"
-          },
-          {
-            "hypothesis": "The data might be affected by a software artifact or a bug in the analysis pipeline.",
-            "classification": "calibration_or_software_artifact",
-            "likelihood": "medium"
-          },
-          {
-            "hypothesis": "Empty WaterTarget_H2O in minervame1A playlist leads to reduced interactions in the 1.4-1.8 GeV W_exp window.",
-            "classification": "calibration_or_software_artifact",
-            "likelihood": "high"
-          },
-          {
-            "hypothesis": "GENIE anatuples with mc_cvweight_totalXsec == 1.0 are not properly reweighted for MnvTune-v1/2p2h/RPA, impacting event distribution.",
-            "classification": "calibration_or_software_artifact",
-            "likelihood": "medium"
-          },
-          {
-            "hypothesis": "Calibration issue with the energy scale affecting the W_exp measurement.",
-            "classification": "calibration_or_software_artifact",
-            "likelihood": "high"
-          },
-          {
-            "hypothesis": "Software artifact due to an error in the event reconstruction or selection process.",
-            "classification": "calibration_or_software_artifact",
-            "likelihood": "high"
-          },
-          {
-            "hypothesis": "Detector hardware quirk affecting the energy measurement in the specified window.",
-            "classification": "detector_hardware_quirk",
-            "likelihood": "medium"
-          },
-          {
-            "hypothesis": "Genuine physics signal, possibly indicating a new resonance or process.",
-            "classification": "genuine_physics_signal",
-            "likelihood": "low"
           }
         ],
         "falsifiable_next_checks": [
-          "Verify the MC reweighting and tuning parameters for the current playlist.",
-          "Check the event distribution in the WaterTarget_H2O filled playlists for consistency.",
-          "Run a similar analysis on a different milestone or playlist to see if the issue persists.",
-          "Compare event distribution in the 1.4-1.8 GeV W_exp window for minervame1A to later playlists (e.g., 1E/1F) with filled WaterTarget_H2O.",
-          "Re-run analysis with explicit MnvTune-v1/2p2h/RPA reweighting applied to minervame1A anatuples.",
-          "Verify the implementation of the W_exp calculation in the minervame1A playlist.",
-          "Re-run the analysis with a different energy calibration to check if the anomaly persists.",
-          "Check for software bugs in the event reconstruction and selection code that could affect the W_exp measurement.",
-          "Inspect the detector hardware in the energy measurement range for any known issues or anomalies.",
-          "Verify the data quality in the 1.4 <= W_exp < 1.8 GeV window by comparing with other energy ranges and known physics processes."
+          "Inspect in-transit vs out-of-transit difference image centroid and odd/even depth sigma at 2x orbital period."
         ],
         "affected_gates": [
-          "Gate 0"
+          "Gate 1",
+          "Gate 2"
+        ],
+        "requires_human_review": true,
+        "overrides_gates": false,
+        "overrides_blinding": false
+      },
+      {
+        "domain": "astro",
+        "anomaly_summary": "TIC 234280617 (TIC 234280617, sector 1) passed Gate 0 (SNR=16.426186167177296, P=12.410231129312281d) but failed adversarial vetting: gate1:secondary_eclipse_detected, gate1:eccentric_secondary_eclipse_detected, gate2:tpf_difference_image_off_target_neb",
+        "hypotheses": [
+          {
+            "hypothesis": "Blended background eclipsing binary (BEB) producing odd/even depth asymmetry or photocenter centroid shift.",
+            "classification": "astrophysical_false_positive",
+            "likelihood": "high"
+          }
+        ],
+        "falsifiable_next_checks": [
+          "Inspect in-transit vs out-of-transit difference image centroid and odd/even depth sigma at 2x orbital period."
+        ],
+        "affected_gates": [
+          "Gate 1",
+          "Gate 2"
         ],
         "requires_human_review": true,
         "overrides_gates": false,
