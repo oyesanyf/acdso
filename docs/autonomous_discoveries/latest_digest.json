@@ -1,190 +1,62 @@
 {
-  "updated_at_utc": "2026-12-30T03:10:25.416189+00:00",
-  "latest_track": "fusion",
-  "latest_run_id": "fusion_strategy_20261230_031025_416",
-  "latest_title": "ACDSO Multi-Model LLM Fusion Scientific Strategy",
+  "updated_at_utc": "2026-12-30T03:10:51.123645+00:00",
+  "latest_track": "minerva",
+  "latest_run_id": "minervame1a_mc0_data47_20261230_031051_123",
+  "latest_title": "MINERvA minervame1A Analysis Milestone",
   "github_urls": {
     "repository": "https://github.com/oyesanyf/acdso",
     "publish_branch": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries",
     "main_branch": "https://github.com/oyesanyf/acdso/tree/main",
     "discovery_log": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/docs/autonomous_discoveries/DISCOVERY_LOG.md",
-    "report_tree": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_031025_416",
-    "report_readme": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_031025_416/README.md",
-    "report_summary_json": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_031025_416/summary.json",
-    "report_main_tree": "https://github.com/oyesanyf/acdso/tree/main/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_031025_416"
+    "report_tree": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries/reports/runs/autonomous_24x7/minerva/minervame1a_mc0_data47_20261230_031051_123",
+    "report_readme": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/minerva/minervame1a_mc0_data47_20261230_031051_123/README.md",
+    "report_summary_json": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/minerva/minervame1a_mc0_data47_20261230_031051_123/summary.json",
+    "report_main_tree": "https://github.com/oyesanyf/acdso/tree/main/reports/runs/autonomous_24x7/minerva/minervame1a_mc0_data47_20261230_031051_123"
   },
   "summary": {
-    "backend": "ollama_multi_model_fusion",
-    "participating_models": [
-      "qwen2.5:7b",
-      "glm4:9b"
-    ],
-    "agreement_score": 0.5413,
-    "quirks_diagnosed": 1,
-    "directives_posted": [],
-    "strategy": {
-      "domain": "both",
-      "questions": [
-        {
-          "rank": 1,
-          "domain": "astro",
-          "question": "What is the prevalence of exoplanets with masses just below the universal cutoff observed in Gaia DR4?",
-          "rationale": "Understanding the distribution of exoplanet masses can provide insights into the formation and evolution processes of planets.",
-          "falsifiable_check": "Analyze the mass distribution of exoplanets detected in the next TESS sector for a similar cutoff.",
-          "recommended_directive": {
-            "target_agent": "TESS",
-            "directive": "monitor_exoplanet_masses",
-            "payload": {
-              "sectors": [
-                2
-              ],
-              "mass_range": [
-                0.5,
-                1.5
-              ]
-            }
-          }
-        },
-        {
-          "rank": 2,
-          "domain": "astro",
-          "question": "How do the evolutionary habitable-zone histories of known exoplanets relate to the potential for life on these planets?",
-          "rationale": "Understanding the habitable-zone histories can help predict the conditions under which life could have emerged or been extinguished.",
-          "falsifiable_check": "Observe the current and past habitable-zone positions of exoplanets using high-resolution spectroscopy and compare them with the conditions required for life.",
-          "recommended_directive": {
-            "target_agent": "ACDSO 24/7 swarm",
-            "directive": "Perform high-resolution spectroscopic observations of exoplanets",
-            "payload": {
-              "wavelengths": [
-                "UV",
-                "optical",
-                "IR"
-              ],
-              "stellar_population": [
-                "young",
-                "old",
-                "metal-rich",
-                "metal-poor"
-              ]
-            }
-          }
-        },
-        {
-          "rank": 3,
-          "domain": "minerva",
-          "question": "Can the LZ event be definitively linked to an astrophysical transient or is it a background fluctuation?",
-          "rationale": "This question is crucial for understanding the nature of the event and the performance of the LZ detector.",
-          "falsifiable_check": "Perform a detailed analysis of the event's characteristics and compare them with known astrophysical transient data.",
-          "recommended_directive": {
-            "target_agent": "LZ",
-            "directive": "analyze_event",
-            "payload": {
-              "event_id": "LZ261242879",
-              "comparison_sources": [
-                "Gaia DR4",
-                "ATLAS"
-              ]
-            }
-          }
-        },
-        {
-          "rank": 4,
-          "domain": "astro",
-          "question": "What is the impact of pre-main-sequence hot starts on the formation and evolution of exoplanets around low-mass stars?",
-          "rationale": "This can provide insights into the early stages of planetary formation and the potential for habitable planets.",
-          "falsifiable_check": "Simulate the formation of exoplanets around low-mass stars with and without pre-main-sequence hot starts.",
-          "recommended_directive": {
-            "target_agent": "Simulations",
-            "directive": "simulate_planetary_formation",
-            "payload": {
-              "star_masses": [
-                0.5
-              ],
-              "hot_starts": [
-                true,
-                false
-              ]
-            }
-          }
-        },
-        {
-          "rank": 5,
-          "domain": "minerva",
-          "question": "How do the properties of the $Λ_c\\bar{N}$ system vary with different quark model parameters?",
-          "rationale": "This can help in refining the theoretical models of hadronic systems and their interactions.",
-          "falsifiable_check": "Conduct a series of simulations using different quark model parameters and compare the results.",
-          "recommended_directive": {
-            "target_agent": "Simulation software",
-            "directive": "run_quark_model_simulations",
-            "payload": {
-              "model_parameters": [
-                "ModelA",
-                "ModelB",
-                "ModelC"
-              ],
-              "system": "Λ_c\\bar{N}"
-            }
-          }
-        }
-      ],
-      "plain_language_briefing": "The next steps in our research will focus on understanding the mass distribution of exoplanets, their habitable-zone histories, the nature of the LZ event, the impact of pre-main-sequence hot starts, and the properties of the $Λ_c\\bar{N}$ system. These questions are designed to be falsifiable and will guide our next experiments and simulations."
+    "playlist": "minervame1A",
+    "mc_subruns": 0,
+    "data_subruns": 47,
+    "total_pot_data": 2.0063917113471013e+19,
+    "total_pot_mc": 0.0,
+    "events_selected_total": 618905,
+    "w_window_1p4_to_1p8_gev_events": 0,
+    "tracker_ch_events": 0,
+    "passive_target_counts": {
+      "target_1_fe": 0,
+      "target_1_pb": 0,
+      "target_2_fe": 0,
+      "target_2_pb": 0,
+      "target_3_c": 0,
+      "target_3_fe": 0,
+      "target_3_pb": 0,
+      "target_4_pb": 0,
+      "target_5_fe": 0,
+      "target_5_pb": 0
     },
-    "quirk_diagnoses": [
-      {
-        "domain": "minerva",
-        "anomaly_summary": "MINERvA minervame1A milestone quirk: Gate 0 branch audit failed; Zero events in higher-resonance 1.4 <= W_exp < 1.8 GeV window",
-        "hypotheses": [
-          {
-            "hypothesis": "The empty WaterTarget_H2O condition might have affected the expected event distribution.",
-            "classification": "calibration_or_software_artifact",
-            "likelihood": "medium"
-          },
-          {
-            "hypothesis": "An issue with the Gate 0 branch selection logic is incorrectly excluding events in the 1.4 <= W_exp < 1.8 GeV window.",
-            "classification": "calibration_or_software_artifact",
-            "likelihood": "medium"
-          },
-          {
-            "hypothesis": "Calibration issue with the WaterTarget_H2O setup, leading to zero events in the specified energy window.",
-            "classification": "calibration_or_software_artifact",
-            "likelihood": "high"
-          },
-          {
-            "hypothesis": "Software artifact in the event reconstruction or analysis process, causing the absence of events in the specified window.",
-            "classification": "calibration_or_software_artifact",
-            "likelihood": "high"
-          },
-          {
-            "hypothesis": "Detector hardware quirk affecting the energy measurement, possibly causing the absence of events in the specified window.",
-            "classification": "detector_hardware_quirk",
-            "likelihood": "medium"
-          },
-          {
-            "hypothesis": "Genuine physics signal, such as a resonance not previously known or accounted for, which is not being detected due to a systematic error.",
-            "classification": "genuine_physics_signal",
-            "likelihood": "low"
-          }
-        ],
-        "falsifiable_next_checks": [
-          "Verify the MC simulation and reweighting using MnvTune-v1/2p2h/RPA for the empty WaterTarget_H2O condition.",
-          "Compare the event distribution in the 1.4 <= W_exp < 1.8 GeV window for minervame1A to later playlists (e.g., 1E/1F) with a filled WaterTarget_H2O.",
-          "Re-run the analysis on a different subset of the data or with a different analysis configuration to check for reproducibility.",
-          "Verify the calibration of the detector using known sources and compare with previous data.",
-          "Check for any updates or changes in the software that could affect event reconstruction.",
-          "Inspect the detector hardware for any signs of malfunction or damage."
-        ],
-        "affected_gates": [
-          "Gate 0"
-        ],
-        "requires_human_review": true,
-        "overrides_gates": false,
-        "overrides_blinding": false
-      }
-    ],
-    "human_oversight": {
-      "overrides_gates": false,
-      "overrides_blinding": false,
-      "requires_human_review": true
+    "passive_target_to_ch_ratios": {
+      "target_1_fe": 0.0,
+      "target_1_pb": 0.0,
+      "target_2_fe": 0.0,
+      "target_2_pb": 0.0,
+      "target_3_c": 0.0,
+      "target_3_fe": 0.0,
+      "target_3_pb": 0.0,
+      "target_4_pb": 0.0,
+      "target_5_fe": 0.0,
+      "target_5_pb": 0.0
+    },
+    "target1_sideband_subtracted": 0.0,
+    "gate0_pass": false,
+    "gate1_pass": false,
+    "gate2_pass": false,
+    "unblinded": false,
+    "fail_closed_blinding_verified": true,
+    "gate1_metrics": {
+      "status": "awaiting_inclusive_spectrum"
+    },
+    "gate2_metrics": {
+      "status": "awaiting_geant4_response_matrix"
     }
   }
 }
