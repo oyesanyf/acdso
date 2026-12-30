@@ -1,0 +1,206 @@
+{
+  "run_id": "fusion_strategy_20261230_065618_992",
+  "track": "fusion",
+  "title": "ACDSO Multi-Model LLM Fusion Scientific Strategy",
+  "published_at_utc": "2026-12-30T06:56:18.992832+00:00",
+  "local_report_dir": "C:\\dataset\\acdso_24x7\\reports\\fusion\\fusion_strategy_20261230_065618_992",
+  "repo_report_rel": "reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_065618_992",
+  "github_urls": {
+    "repository": "https://github.com/oyesanyf/acdso",
+    "publish_branch": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries",
+    "main_branch": "https://github.com/oyesanyf/acdso/tree/main",
+    "discovery_log": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/docs/autonomous_discoveries/DISCOVERY_LOG.md",
+    "report_tree": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_065618_992",
+    "report_readme": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_065618_992/README.md",
+    "report_summary_json": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_065618_992/summary.json",
+    "report_main_tree": "https://github.com/oyesanyf/acdso/tree/main/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_065618_992"
+  },
+  "figures": [],
+  "data": {
+    "backend": "ollama_multi_model_fusion",
+    "participating_models": [
+      "qwen2.5:7b",
+      "glm4:9b"
+    ],
+    "agreement_score": 0.3802,
+    "quirks_diagnosed": 2,
+    "directives_posted": [],
+    "strategy": {
+      "domain": "both",
+      "questions": [
+        {
+          "rank": 1,
+          "domain": "astro",
+          "question": "What is the distribution of exoplanet masses in the newly discovered sector 70 of the TESS mission, and how does it compare to the mass distribution in sectors 1-69?",
+          "rationale": "Understanding the mass distribution in new sectors can provide insights into the formation and evolution of exoplanets. Comparing this to existing data can reveal trends or anomalies.",
+          "falsifiable_check": "The TESS mission should provide a statistically significant number of exoplanet candidates in sector 70, allowing for a comparison with the known mass distribution.",
+          "recommended_directive": {
+            "target_agent": "TESS",
+            "directive": "Observe Sector 70",
+            "payload": {
+              "duration": "3 months",
+              "priority": "high"
+            }
+          }
+        },
+        {
+          "rank": 2,
+          "domain": "minerva",
+          "question": "Can the MPD (Minimum Peak Specific Charge) for circular orbit reversal in a corotating dipole field be experimentally verified using Xe+W collisions at 2.87 GeV?",
+          "rationale": "This question addresses the theoretical predictions of particle behavior in strong magnetic fields, which could have implications for both astrophysics and particle physics.",
+          "falsifiable_check": "The MPD should be observed in the Xe+W collisions if the theoretical predictions are correct.",
+          "recommended_directive": {
+            "target_agent": "LHC",
+            "directive": "Conduct Xe+W Collisions",
+            "payload": {
+              "energy": "2.87 GeV",
+              "number_of_events": "10000",
+              "priority": "high"
+            }
+          }
+        },
+        {
+          "rank": 3,
+          "domain": "astro",
+          "question": "Does the observed universal cutoff in the exoplanet mass-ratio distribution from Gaia DR4 indicate a fundamental physical process in planetary formation?",
+          "rationale": "The cutoff in the mass-ratio distribution could be a signature of a physical process that affects the dynamics of planetary systems.",
+          "falsifiable_check": "Conduct a statistical analysis of a larger sample of exoplanets to determine if the cutoff is a persistent feature or an artifact of the data.",
+          "recommended_directive": {
+            "target_agent": "ACDSO 24/7 swarm",
+            "directive": "Conduct a comprehensive statistical analysis of the mass-ratio distribution of exoplanets from various telescopes.",
+            "payload": {
+              "parameters": {
+                "exoplanet_samples": "Gaia DR4, TESS, Kepler",
+                "statistical_tests": [
+                  "chi-squared test",
+                  "Kolmogorov-Smirnov test"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "rank": 4,
+          "domain": "minerva",
+          "question": "Can the $Λ_c\\bar{N}$ system be experimentally confirmed using chiral quark model predictions?",
+          "rationale": "This question tests the validity of chiral quark models in predicting the behavior of baryon-antibaryon systems, which is important for understanding hadronic interactions.",
+          "falsifiable_check": "The $Λ_c\\bar{N}$ system should be observed if the chiral quark model predictions are correct.",
+          "recommended_directive": {
+            "target_agent": "LHC",
+            "directive": "Search for $Λ_c\\bar{N}$ System",
+            "payload": {
+              "priority": "medium",
+              "number_of_events": "5000"
+            }
+          }
+        },
+        {
+          "rank": 5,
+          "domain": "astro",
+          "question": "How do the evolutionary histories of exoplanets around low-mass stars differ from those around higher-mass stars, and what are the implications for their habitability?",
+          "rationale": "This question addresses the habitability of exoplanets, which is a key focus in astrobiology. Understanding the differences in evolutionary histories can provide insights into the potential for life.",
+          "falsifiable_check": "Observations of exoplanets around low-mass and high-mass stars should show distinct patterns in their evolutionary histories.",
+          "recommended_directive": {
+            "target_agent": "TESS",
+            "directive": "Conduct Detailed Observations",
+            "payload": {
+              "star_mass_range": "0.1-0.5 solar masses, 1-2 solar masses",
+              "duration": "6 months",
+              "priority": "medium"
+            }
+          }
+        }
+      ],
+      "plain_language_briefing": "The next steps involve observing new sectors of the TESS mission to understand exoplanet mass distributions, conducting experiments at the LHC to verify theoretical predictions, and analyzing exoplanet data to test physical models. These steps will help us better understand the formation and evolution of exoplanets and the underlying physics of their detection."
+    },
+    "quirk_diagnoses": [
+      {
+        "domain": "astro",
+        "anomaly_summary": "TIC 300867625 (TIC 300867625, sector 1) passed Gate 0 (SNR=12.328527582673056, P=14.986934887749888d) but failed adversarial vetting: gate1:odd_even_depth_mismatch, gate1:eccentric_secondary_eclipse_detected",
+        "hypotheses": [
+          {
+            "hypothesis": "Blended background eclipsing binary (BEB) producing odd/even depth asymmetry or photocenter centroid shift.",
+            "classification": "astrophysical_false_positive",
+            "likelihood": "high"
+          }
+        ],
+        "falsifiable_next_checks": [
+          "Inspect in-transit vs out-of-transit difference image centroid and odd/even depth sigma at 2x orbital period."
+        ],
+        "affected_gates": [
+          "Gate 1",
+          "Gate 2"
+        ],
+        "requires_human_review": true,
+        "overrides_gates": false,
+        "overrides_blinding": false
+      },
+      {
+        "domain": "astro",
+        "anomaly_summary": "TIC 294981403 (TIC 294981403, sector 61) passed Gate 0 (SNR=15.690842373479226, P=19.50470230185806d) but failed adversarial vetting: gate1:odd_even_depth_mismatch, gate1:eccentric_secondary_eclipse_detected, gate2:tpf_difference_image_off_target_neb",
+        "hypotheses": [
+          {
+            "hypothesis": "Odd/Even Depth Mismatch Indicates a Blended Eclipsing Binary (BEB) causing depth asymmetry and eccentric secondary eclipse",
+            "classification": "genuine_physics_signal",
+            "likelihood": "high"
+          },
+          {
+            "hypothesis": "Instrumental artifact or systematic error affecting depth measurements and transit shape",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "Eccentric Secondary Eclipse Suggests a Non-Circular Orbit",
+            "classification": "astrophysical_false_positive",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "The odd/even depth mismatch could be due to a calibration issue with the transit photometry pipeline.",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "high"
+          },
+          {
+            "hypothesis": "The detection of an eccentric secondary eclipse might be a false positive due to noise or a minor instrumental artifact.",
+            "classification": "astrophysical_false_positive",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "The off-target nebula detection could be a genuine astrophysical signal if the target is a blended system.",
+            "classification": "genuine_physics_signal",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "TPF Difference Image Off-Target Nebula Suggests a Hardware Issue",
+            "classification": "detector_hardware_quirk",
+            "likelihood": "low"
+          }
+        ],
+        "falsifiable_next_checks": [
+          "Observe additional transits to confirm or refute the odd/even depth mismatch and eccentric secondary eclipse hypotheses.",
+          "Cross-verify the TPF difference image with other sectors to check for consistency.",
+          "Perform a thorough review of the TESS data processing pipeline for any known issues.",
+          "Visually inspect the light curve for TIC 294981403 in sector 61, focusing on the odd/even depth mismatch and secondary eclipse shape.",
+          "Compare the light curve of TIC 294981403 to other transiting objects in the same field of view to rule out common instrumental effects.",
+          "Analyze the TPF difference image for potential off-target sources or artifacts.",
+          "Investigate the instrumental configuration and data processing pipeline for sector 61 to identify potential systematic errors.",
+          "Re-run the transit photometry analysis with a different calibration pipeline to check for consistency.",
+          "Perform a cross-validation with multiple sectors to see if the eccentric secondary eclipse is a consistent feature.",
+          "Conduct a detailed analysis of the target's spectrum to rule out the presence of a nebula or other astrophysical features."
+        ],
+        "affected_gates": [
+          "gate1:odd_even_depth_mismatch",
+          "gate1:eccentric_secondary_eclipse_detected",
+          "gate2:tpf_difference_image_off_target_neb"
+        ],
+        "requires_human_review": true,
+        "overrides_gates": false,
+        "overrides_blinding": false
+      }
+    ],
+    "human_oversight": {
+      "overrides_gates": false,
+      "overrides_blinding": false,
+      "requires_human_review": true
+    }
+  }
+}
