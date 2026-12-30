@@ -1,0 +1,200 @@
+{
+  "run_id": "fusion_strategy_20261230_082622_611",
+  "track": "fusion",
+  "title": "ACDSO Multi-Model LLM Fusion Scientific Strategy",
+  "published_at_utc": "2026-12-30T08:26:22.611584+00:00",
+  "local_report_dir": "C:\\dataset\\acdso_24x7\\reports\\fusion\\fusion_strategy_20261230_082622_611",
+  "repo_report_rel": "reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_082622_611",
+  "github_urls": {
+    "repository": "https://github.com/oyesanyf/acdso",
+    "publish_branch": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries",
+    "main_branch": "https://github.com/oyesanyf/acdso/tree/main",
+    "discovery_log": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/docs/autonomous_discoveries/DISCOVERY_LOG.md",
+    "report_tree": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_082622_611",
+    "report_readme": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_082622_611/README.md",
+    "report_summary_json": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_082622_611/summary.json",
+    "report_main_tree": "https://github.com/oyesanyf/acdso/tree/main/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_082622_611"
+  },
+  "figures": [],
+  "data": {
+    "backend": "ollama_multi_model_fusion",
+    "participating_models": [
+      "qwen2.5:7b",
+      "gemma2:9b",
+      "glm4:9b"
+    ],
+    "agreement_score": 0.5379,
+    "quirks_diagnosed": 2,
+    "directives_posted": [],
+    "strategy": {
+      "domain": "both",
+      "questions": [
+        {
+          "rank": 1,
+          "domain": "astro",
+          "question": "Can the observed universal cutoff in the exoplanet mass-ratio distribution be explained by a physical mechanism such as tidal forces or dynamical interactions?",
+          "rationale": "The recent paper 'A Universal Cutoff in the Exoplanet Mass-Ratio Distribution from Gaia DR4' suggests a universal cutoff in the mass-ratio distribution of exoplanets. Understanding the physical mechanism behind this cutoff is crucial for exoplanet formation theories.",
+          "falsifiable_check": "By comparing the observed cutoff with predictions from tidal forces or dynamical interactions models, we can test the validity of these mechanisms.",
+          "recommended_directive": {
+            "target_agent": "Gaia",
+            "directive": "Perform additional high-precision astrometric measurements of exoplanet systems to test the predictions of tidal forces or dynamical interactions models.",
+            "payload": {
+              "parameters": {
+                "exoplanet_systems": 10,
+                "precision": "high",
+                "duration": "1 year"
+              }
+            }
+          }
+        },
+        {
+          "rank": 2,
+          "domain": "astro",
+          "question": "How do pre-main-sequence hot starts and ocean condensation around low-mass stars affect the habitability of exoplanets?",
+          "rationale": "The paper 'Evolutionary habitable-zone histories of known exoplanets: pre-main-sequence hot starts and ocean condensation around low-mass stars' suggests that these factors can significantly impact exoplanet habitability. Further research is needed to understand their full implications.",
+          "falsifiable_check": "By modeling the thermal evolution of exoplanets around low-mass stars and comparing the results with observational data, we can test the impact of these factors on habitability.",
+          "recommended_directive": {
+            "target_agent": "Exoplanet Modeling Software",
+            "directive": "Run simulations of exoplanet thermal evolution around low-mass stars with and without pre-main-sequence hot starts and ocean condensation.",
+            "payload": {
+              "parameters": {
+                "exoplanet_systems": 5,
+                "simulation_duration": "1000 years",
+                "conditions": [
+                  "hot start",
+                  "no hot start",
+                  "ocean condensation",
+                  "no ocean condensation"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "rank": 3,
+          "domain": "minerva",
+          "question": "Can the observed transverse-mass distributions in $Λ(1405)$ decays be used to resolve the two-pole puzzle?",
+          "rationale": "The paper 'Resolving the Two-Pole Puzzle through Transverse-Mass Distributions: The Case of $Λ(1405)$' suggests that transverse-mass distributions can provide insights into the two-pole puzzle. Further analysis is needed to confirm this.",
+          "falsifiable_check": "By analyzing the transverse-mass distributions in $Λ(1405)$ decays and comparing them with theoretical predictions, we can test the resolution of the two-pole puzzle.",
+          "recommended_directive": {
+            "target_agent": "LHCb",
+            "directive": "Analyze the transverse-mass distributions of $Λ(1405)$ decays in the LHCb dataset.",
+            "payload": {
+              "parameters": {
+                "decay_channels": [
+                  "Λ(1405) -> pπ-"
+                ],
+                "analysis_type": "transverse-mass distribution",
+                "data_set": "LHCb Run 2"
+              }
+            }
+          }
+        },
+        {
+          "rank": 4,
+          "domain": "minerva",
+          "question": "What are the implications of resonance and recoil mass reconstruction in proton-tagged $Z$ plus invisible searches at the LHC?",
+          "rationale": "The paper 'Resonance and Recoil Mass Reconstruction in Proton-Tagged $Z$ plus Invisible Searches at the LHC' suggests that these techniques can provide new insights into particle physics. Further research is needed to understand their full implications.",
+          "falsifiable_check": "By applying resonance and recoil mass reconstruction techniques to LHC data and comparing the results with theoretical predictions, we can test the implications of these methods.",
+          "recommended_directive": {
+            "target_agent": "ATLAS",
+            "directive": "Apply resonance and recoil mass reconstruction techniques to LHC data and analyze the results.",
+            "payload": {
+              "parameters": {
+                "data_set": "ATLAS Run 2",
+                "analysis_type": "resonance and recoil mass reconstruction",
+                "channels": [
+                  "Z + invisible"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "rank": 5,
+          "domain": "minerva",
+          "question": "How does the specific charge of charged particles in circular orbits in a corotating dipole field affect the reversal of circular orbits?",
+          "rationale": "The paper 'Loops, cusps and minimum peak specific charge for circular orbit reversal in a corotating dipole field' suggests that the specific charge of charged particles can affect the reversal of circular orbits. Further research is needed to understand the underlying physics.",
+          "falsifiable_check": "By performing simulations of charged particles in circular orbits in a corotating dipole field and comparing the results with theoretical predictions, we can test the impact of specific charge on orbit reversal.",
+          "recommended_directive": {
+            "target_agent": "Simulation Software",
+            "directive": "Run simulations of charged particles in circular orbits in a corotating dipole field and analyze the results.",
+            "payload": {
+              "parameters": {
+                "particle_types": [
+                  "protons",
+                  "electrons"
+                ],
+                "field_strength": "varied",
+                "orbit_radius": "varied"
+              }
+            }
+          }
+        }
+      ],
+      "plain_language_briefing": "This proposal focuses on understanding the physical mechanisms behind the universal cutoff in exoplanet mass-ratio distributions, the effects of pre-main-sequence hot starts and ocean condensation on exoplanet habitability, the implications of resonance and recoil mass reconstruction techniques in particle physics, and the impact of specific charge on the reversal of circular orbits in a corotating dipole field. Each question is designed to be falsifiable and includes recommended directives for specific experiments and simulations."
+    },
+    "quirk_diagnoses": [
+      {
+        "domain": "astro",
+        "anomaly_summary": "TIC 55849142 (TIC 55849142, sector 1) passed Gate 0 (SNR=9.498576028296279, P=13.7182582548821d) but failed adversarial vetting: gate1:odd_even_depth_mismatch, gate2:tpf_difference_image_off_target_neb",
+        "hypotheses": [
+          {
+            "hypothesis": "Blended background eclipsing binary (BEB) producing odd/even depth asymmetry or photocenter centroid shift.",
+            "classification": "astrophysical_false_positive",
+            "likelihood": "high"
+          }
+        ],
+        "falsifiable_next_checks": [
+          "Inspect in-transit vs out-of-transit difference image centroid and odd/even depth sigma at 2x orbital period."
+        ],
+        "affected_gates": [
+          "Gate 1",
+          "Gate 2"
+        ],
+        "requires_human_review": true,
+        "overrides_gates": false,
+        "overrides_blinding": false
+      },
+      {
+        "domain": "astro",
+        "anomaly_summary": "TIC 33877402 (TIC 33877402, sector 1) passed Gate 0 (SNR=13.114616070467559, P=18.615710094894567d) but failed adversarial vetting: gate1:eccentric_secondary_eclipse_detected, gate2:tpf_difference_image_off_target_neb",
+        "hypotheses": [
+          {
+            "hypothesis": "The detected eccentric secondary eclipse is a calibration or software artifact due to an error in the image processing or analysis pipeline.",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "high"
+          },
+          {
+            "hypothesis": "The detected eccentric secondary eclipse is a genuine astrophysical signal, possibly indicating a complex system or a blending event.",
+            "classification": "genuine_physics_signal",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "The detected eccentric secondary eclipse is an ambiguous case that requires further investigation and human review.",
+            "classification": "ambiguous_requires_human_review",
+            "likelihood": "medium"
+          }
+        ],
+        "falsifiable_next_checks": [
+          "Re-process the data with a different image processing pipeline to check for consistency.",
+          "Perform a visual inspection of the light curve to identify any potential artifacts or anomalies.",
+          "Conduct a follow-up observation to confirm the presence of the secondary eclipse.",
+          "Check for known astrophysical events or transients that could explain the observed signal."
+        ],
+        "affected_gates": [
+          "gate1",
+          "gate2"
+        ],
+        "requires_human_review": true,
+        "overrides_gates": false,
+        "overrides_blinding": false
+      }
+    ],
+    "human_oversight": {
+      "overrides_gates": false,
+      "overrides_blinding": false,
+      "requires_human_review": true
+    }
+  }
+}
