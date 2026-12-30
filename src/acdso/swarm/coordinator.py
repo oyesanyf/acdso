@@ -149,6 +149,8 @@ class SwarmConfig:
     backoff_max_sec: float = 60.0
     min_free_disk_gb: float = 25.0
     max_workers: int = 0
+    astro_batch: int = 1
+    astro_workers: int = 1
     keep_awake: bool = True
     auto_git_commit: bool = True
     auto_git_push: bool = True
@@ -587,6 +589,8 @@ class SwarmCoordinator:
             local_root=self.local_root,
             repo_root=self.repo_root,
             min_free_disk_gb=self.config.min_free_disk_gb,
+            max_astro_batch=max(1, int(self.config.astro_batch)),
+            astro_workers=max(1, int(self.config.astro_workers)),
         )
         self.agent_config: SwarmAgentConfig = agent_cfg
 
