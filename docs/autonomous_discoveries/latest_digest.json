@@ -1,125 +1,62 @@
 {
-  "updated_at_utc": "2026-12-30T02:55:31.610361+00:00",
-  "latest_track": "fusion",
-  "latest_run_id": "fusion_strategy_20261230_025531_610",
-  "latest_title": "ACDSO Multi-Model LLM Fusion Scientific Strategy",
+  "updated_at_utc": "2026-12-30T02:55:53.737564+00:00",
+  "latest_track": "minerva",
+  "latest_run_id": "minervame1a_mc0_data43_20261230_025553_737",
+  "latest_title": "MINERvA minervame1A Analysis Milestone",
   "github_urls": {
     "repository": "https://github.com/oyesanyf/acdso",
     "publish_branch": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries",
     "main_branch": "https://github.com/oyesanyf/acdso/tree/main",
     "discovery_log": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/docs/autonomous_discoveries/DISCOVERY_LOG.md",
-    "report_tree": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_025531_610",
-    "report_readme": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_025531_610/README.md",
-    "report_summary_json": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_025531_610/summary.json",
-    "report_main_tree": "https://github.com/oyesanyf/acdso/tree/main/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_025531_610"
+    "report_tree": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries/reports/runs/autonomous_24x7/minerva/minervame1a_mc0_data43_20261230_025553_737",
+    "report_readme": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/minerva/minervame1a_mc0_data43_20261230_025553_737/README.md",
+    "report_summary_json": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/minerva/minervame1a_mc0_data43_20261230_025553_737/summary.json",
+    "report_main_tree": "https://github.com/oyesanyf/acdso/tree/main/reports/runs/autonomous_24x7/minerva/minervame1a_mc0_data43_20261230_025553_737"
   },
   "summary": {
-    "backend": "ollama_multi_model_fusion",
-    "participating_models": [
-      "qwen2.5:7b",
-      "gemma2:9b",
-      "glm4:9b"
-    ],
-    "agreement_score": 0.5533,
-    "quirks_diagnosed": 1,
-    "directives_posted": [],
-    "strategy": {
-      "domain": "both",
-      "questions": [
-        {
-          "rank": 1,
-          "domain": "astro",
-          "question": "What is the distribution of exoplanet masses in the habitable zone of M-dwarf stars, and how does it compare to the distribution in the habitable zones of G-dwarf stars?",
-          "rationale": "Understanding the mass distribution of exoplanets in the habitable zones of different types of stars can provide insights into the potential for life and the prevalence of habitable planets.",
-          "falsifiable_check": "Compare the mass distribution of exoplanets in the habitable zones of M-dwarf stars to those in G-dwarf stars using data from TESS and other exoplanet surveys.",
-          "recommended_directive": {
-            "target_agent": "TESS",
-            "directive": "Conduct a focused survey of M-dwarf and G-dwarf stars in the habitable zone for exoplanets",
-            "payload": {
-              "star_types": [
-                "M-dwarf",
-                "G-dwarf"
-              ],
-              "habitable_zone": "yes",
-              "survey_duration": "1 year"
-            }
-          }
-        },
-        {
-          "rank": 2,
-          "domain": "minerva",
-          "question": "Can the observed events in the MINERvA experiment be explained by known physics processes, or do they suggest new physics beyond the Standard Model?",
-          "rationale": "MINERvA data could reveal anomalies that point to new physics, such as dark matter interactions or new particles.",
-          "falsifiable_check": "Analyze the MINERvA data for events that cannot be explained by known physics processes and compare them to background expectations.",
-          "recommended_directive": {
-            "target_agent": "MINERvA",
-            "directive": "Perform a detailed analysis of potential new physics signals in the data",
-            "payload": {
-              "analysis_type": "anomaly detection",
-              "focus_events": "unexplained events"
-            }
-          }
-        },
-        {
-          "rank": 3,
-          "domain": "astro",
-          "question": "Does the universal mass-ratio cutoff observed in Gaia DR4 apply to exoplanets detected by TESS in sector 2?",
-          "rationale": "The recent arXiv paper 'A Universal Cutoff in the Exoplanet Mass-Ratio Distribution from Gaia DR4' presents a compelling hypothesis. Testing this hypothesis in a different exoplanet dataset (TESS sector 2) would strengthen or refute the universal applicability of the cutoff.",
-          "falsifiable_check": "Analyze the mass-ratio distribution of exoplanets detected by TESS in sector 2 to see if it exhibits a similar cutoff as observed in Gaia DR4.",
-          "recommended_directive": {
-            "target_agent": "TESS",
-            "directive": "Conduct a focused analysis of the mass-ratio distribution of exoplanets in sector 2",
-            "payload": {
-              "analysis_type": "mass-ratio distribution",
-              "focus_on": "exoplanets in TESS sector 2"
-            }
-          }
-        },
-        {
-          "rank": 4,
-          "domain": "minerva",
-          "question": "Are there any correlations between the observed events in the MINERvA experiment and the cosmic ray flux, which could indicate new physics interactions?",
-          "rationale": "Cosmic ray flux variations could provide a temporal context for the observed events, potentially revealing new physics interactions.",
-          "falsifiable_check": "Cross-correlate MINERvA event data with cosmic ray flux data to look for any temporal correlations.",
-          "recommended_directive": {
-            "target_agent": "Cosmic Ray Monitoring Team",
-            "directive": "Provide cosmic ray flux data for cross-correlation analysis",
-            "payload": {
-              "data_type": "cosmic ray flux",
-              "time_window": "1 year"
-            }
-          }
-        }
-      ],
-      "plain_language_briefing": "Both proposals agree on the importance of studying exoplanets and their habitable zones, as well as the potential for new physics in MINERvA data. The questions are designed to be falsifiable and will help us advance our understanding of the universe."
+    "playlist": "minervame1A",
+    "mc_subruns": 0,
+    "data_subruns": 43,
+    "total_pot_data": 1.8058756620036583e+19,
+    "total_pot_mc": 0.0,
+    "events_selected_total": 556399,
+    "w_window_1p4_to_1p8_gev_events": 0,
+    "tracker_ch_events": 0,
+    "passive_target_counts": {
+      "target_1_fe": 0,
+      "target_1_pb": 0,
+      "target_2_fe": 0,
+      "target_2_pb": 0,
+      "target_3_c": 0,
+      "target_3_fe": 0,
+      "target_3_pb": 0,
+      "target_4_pb": 0,
+      "target_5_fe": 0,
+      "target_5_pb": 0
     },
-    "quirk_diagnoses": [
-      {
-        "domain": "minerva",
-        "anomaly_summary": "MINERvA minervame1A milestone quirk: Gate 0 branch audit failed; Zero events in higher-resonance 1.4 <= W_exp < 1.8 GeV window",
-        "hypotheses": [
-          {
-            "hypothesis": "Blended background eclipsing binary (BEB) producing odd/even depth asymmetry or photocenter centroid shift.",
-            "classification": "astrophysical_false_positive",
-            "likelihood": "high"
-          }
-        ],
-        "falsifiable_next_checks": [
-          "Inspect in-transit vs out-of-transit difference image centroid and odd/even depth sigma at 2x orbital period."
-        ],
-        "affected_gates": [
-          "Gate 1",
-          "Gate 2"
-        ],
-        "requires_human_review": true,
-        "overrides_gates": false,
-        "overrides_blinding": false
-      }
-    ],
-    "human_oversight": {
-      "overrides_gates": false,
-      "overrides_blinding": false,
-      "requires_human_review": true
+    "passive_target_to_ch_ratios": {
+      "target_1_fe": 0.0,
+      "target_1_pb": 0.0,
+      "target_2_fe": 0.0,
+      "target_2_pb": 0.0,
+      "target_3_c": 0.0,
+      "target_3_fe": 0.0,
+      "target_3_pb": 0.0,
+      "target_4_pb": 0.0,
+      "target_5_fe": 0.0,
+      "target_5_pb": 0.0
+    },
+    "target1_sideband_subtracted": 0.0,
+    "gate0_pass": false,
+    "gate1_pass": false,
+    "gate2_pass": false,
+    "unblinded": false,
+    "fail_closed_blinding_verified": true,
+    "gate1_metrics": {
+      "status": "awaiting_inclusive_spectrum"
+    },
+    "gate2_metrics": {
+      "status": "awaiting_geant4_response_matrix"
     }
   }
 }
