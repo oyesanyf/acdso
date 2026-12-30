@@ -1,17 +1,17 @@
 {
-  "updated_at_utc": "2026-12-30T22:21:24.317698+00:00",
+  "updated_at_utc": "2026-12-30T22:25:46.221458+00:00",
   "latest_track": "fusion",
-  "latest_run_id": "fusion_strategy_20261230_222124_317",
+  "latest_run_id": "fusion_strategy_20261230_222546_221",
   "latest_title": "ACDSO Multi-Model LLM Fusion Scientific Strategy",
   "github_urls": {
     "repository": "https://github.com/oyesanyf/acdso",
     "publish_branch": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries",
     "main_branch": "https://github.com/oyesanyf/acdso/tree/main",
     "discovery_log": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/docs/autonomous_discoveries/DISCOVERY_LOG.md",
-    "report_tree": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_222124_317",
-    "report_readme": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_222124_317/README.md",
-    "report_summary_json": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_222124_317/summary.json",
-    "report_main_tree": "https://github.com/oyesanyf/acdso/tree/main/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_222124_317"
+    "report_tree": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_222546_221",
+    "report_readme": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_222546_221/README.md",
+    "report_summary_json": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_222546_221/summary.json",
+    "report_main_tree": "https://github.com/oyesanyf/acdso/tree/main/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_222546_221"
   },
   "summary": {
     "backend": "ollama_multi_model_fusion",
@@ -20,8 +20,8 @@
       "gemma2:9b",
       "glm4:9b"
     ],
-    "agreement_score": 0.5678,
-    "quirks_diagnosed": 2,
+    "agreement_score": 0.6228,
+    "quirks_diagnosed": 1,
     "directives_posted": [],
     "strategy": {
       "domain": "both",
@@ -29,19 +29,23 @@
         {
           "rank": 1,
           "domain": "astro",
-          "question": "Can the observed universal cutoff in the exoplanet mass-ratio distribution be explained by a physical mechanism such as tidal forces or planet-planet interactions?",
-          "rationale": "The recent paper 'A Universal Cutoff in the Exoplanet Mass-Ratio Distribution from Gaia DR4' suggests a universal cutoff in the mass-ratio distribution of exoplanets. Understanding the physical mechanism behind this cutoff could provide insights into planetary formation and evolution.",
-          "falsifiable_check": "By comparing the observed cutoff with predictions from numerical simulations of planet formation and evolution, we can test the hypothesis that tidal forces or planet-planet interactions are responsible for the cutoff.",
+          "question": "Can the observed universal cutoff in the exoplanet mass-ratio distribution be explained by a physical mechanism such as tidal disruption or dynamical scattering?",
+          "rationale": "The recent paper 'A Universal Cutoff in the Exoplanet Mass-Ratio Distribution from Gaia DR4' suggests a universal cutoff in the mass-ratio distribution of exoplanets. Understanding the physical mechanism behind this cutoff is crucial for our understanding of planetary formation and evolution.",
+          "falsifiable_check": "By analyzing the orbital dynamics and tidal interactions in known exoplanetary systems, we can test whether the observed cutoff can be attributed to tidal disruption or dynamical scattering.",
           "recommended_directive": {
             "target_agent": "ACDSO Exoplanet Team",
-            "directive": "Run simulations of planet formation and evolution, varying the parameters of tidal forces and planet-planet interactions, and compare the results with the observed cutoff.",
+            "directive": "Analyze tidal disruption and dynamical scattering scenarios in known exoplanetary systems",
             "payload": {
-              "parameters": [
-                "tidal_force_strength",
-                "planet_formation_rate",
-                "planet_formation_distance"
+              "systems": [
+                "Kepler-90",
+                "Trappist-1",
+                "HD 10180"
               ],
-              "comparison_metric": "mass_ratio_distribution"
+              "parameters": [
+                "orbital elements",
+                "stellar mass",
+                "planet mass"
+              ]
             }
           }
         },
@@ -49,18 +53,24 @@
           "rank": 2,
           "domain": "astro",
           "question": "How do pre-main-sequence hot starts and ocean condensation around low-mass stars affect the habitability of exoplanets in their early stages?",
-          "rationale": "The paper 'Evolutionary habitable-zone histories of known exoplanets: pre-main-sequence hot starts and ocean condensation around low-mass stars' discusses the impact of early stellar evolution on exoplanet habitability. This is crucial for understanding the early stages of exoplanet development and potential habitability.",
-          "falsifiable_check": "By modeling the thermal evolution of exoplanets around low-mass stars and comparing the results with observational data, we can test the hypothesis that pre-main-sequence hot starts and ocean condensation significantly affect early exoplanet habitability.",
+          "rationale": "The paper 'Evolutionary habitable-zone histories of known exoplanets: pre-main-sequence hot starts and ocean condensation around low-mass stars' suggests that the early evolution of low-mass stars can significantly impact the habitability of their exoplanets. This is a critical question for understanding the early stages of planetary habitability.",
+          "falsifiable_check": "By modeling the thermal evolution of exoplanets around low-mass stars and comparing the results with observed exoplanet properties, we can test the hypothesis that pre-main-sequence hot starts and ocean condensation play a significant role in early planetary habitability.",
           "recommended_directive": {
             "target_agent": "ACDSO Exoplanet Team",
-            "directive": "Develop and run models of exoplanet thermal evolution around low-mass stars, incorporating pre-main-sequence hot starts and ocean condensation, and compare the results with observational data.",
+            "directive": "Model the thermal evolution of exoplanets around low-mass stars",
             "payload": {
-              "stellar_mass": "0.1-0.5 solar_mass",
-              "planet_distance": "0.1-1 AU",
-              "model_parameters": [
-                "initial_temperature",
-                "ocean_formation_time",
-                "ocean_thermal_capacity"
+              "stars": [
+                "M-dwarfs",
+                "L-dwarfs"
+              ],
+              "planets": [
+                "Super-Earths",
+                "Mini-Neptunes"
+              ],
+              "parameters": [
+                "initial temperature",
+                "ocean mass",
+                "stellar luminosity"
               ]
             }
           }
@@ -69,19 +79,19 @@
           "rank": 3,
           "domain": "minerva",
           "question": "Can the observed transverse-mass distributions in $Λ(1405)$ decays be used to resolve the two-pole puzzle in particle physics?",
-          "rationale": "The paper 'Resolving the Two-Pole Puzzle through Transverse-Mass Distributions: The Case of $Λ(1405)$' suggests that the transverse-mass distributions can provide insights into the two-pole puzzle. This could lead to a deeper understanding of the $Λ(1405)$ resonance and its role in particle interactions.",
-          "falsifiable_check": "By analyzing the transverse-mass distributions from experimental data and comparing them with theoretical predictions, we can test the hypothesis that the two-pole puzzle can be resolved through these distributions.",
+          "rationale": "The paper 'Resolving the Two-Pole Puzzle through Transverse-Mass Distributions: The Case of $Λ(1405)$' suggests that the transverse-mass distributions can provide insights into the two-pole puzzle. This is a critical question for resolving a long-standing issue in particle physics.",
+          "falsifiable_check": "By analyzing the transverse-mass distributions in $Λ(1405)$ decays and comparing them with theoretical predictions, we can test whether the observed distributions can resolve the two-pole puzzle.",
           "recommended_directive": {
             "target_agent": "ACDSO Particle Physics Team",
-            "directive": "Analyze the transverse-mass distributions from $Λ(1405)$ decays and compare them with theoretical predictions to test the hypothesis that the two-pole puzzle can be resolved.",
+            "directive": "Analyze transverse-mass distributions in $Λ(1405)$ decays",
             "payload": {
-              "decay_channels": [
-                "π+π-",
-                "π0π0"
+              "decays": [
+                "$Λ(1405) \to K^-$",
+                "$Λ(1405) \to nK^+$"
               ],
-              "theoretical_models": [
-                "two-pole model",
-                "single-pole model"
+              "parameters": [
+                "transverse momentum",
+                "angular distribution"
               ]
             }
           }
@@ -89,154 +99,80 @@
         {
           "rank": 4,
           "domain": "minerva",
-          "question": "How do proton-tagged $Z$ plus invisible searches at the LHC impact the search for dark matter particles?",
-          "rationale": "The paper 'Resonance and Recoil Mass Reconstruction in Proton-Tagged $Z$ plus Invisible Searches at the LHC' discusses the potential for using these searches to detect dark matter particles. This could provide new avenues for dark matter detection and understanding.",
-          "falsifiable_check": "By analyzing the data from proton-tagged $Z$ plus invisible searches and comparing the results with predictions from dark matter models, we can test the hypothesis that these searches can be used to detect dark matter particles.",
+          "question": "How do proton-tagged $Z$ plus invisible searches at the LHC constrain the properties of dark matter particles?",
+          "rationale": "The paper 'Resonance and Recoil Mass Reconstruction in Proton-Tagged $Z$ plus Invisible Searches at the LHC' suggests that these searches can provide constraints on dark matter particles. This is a critical question for understanding the nature of dark matter.",
+          "falsifiable_check": "By analyzing the data from proton-tagged $Z$ plus invisible searches at the LHC and comparing the results with theoretical predictions, we can test the hypothesis that these searches can constrain the properties of dark matter particles.",
           "recommended_directive": {
             "target_agent": "ACDSO Particle Physics Team",
-            "directive": "Analyze the data from proton-tagged $Z$ plus invisible searches and compare the results with predictions from dark matter models to test the hypothesis that these searches can be used to detect dark matter particles.",
+            "directive": "Analyze data from proton-tagged $Z$ plus invisible searches at the LHC",
             "payload": {
-              "search_channels": [
-                "proton-tagged Z",
-                "invisible particles"
+              "experiments": [
+                "ATLAS",
+                "CMS"
               ],
-              "dark_matter_models": [
-                "WIMP model",
-                "axion model"
+              "parameters": [
+                "recoil mass",
+                "missing energy"
               ]
             }
           }
         }
       ],
-      "plain_language_briefing": "The proposed scientific questions are designed to address key areas in both astrophysics and particle physics, as highlighted by recent research. These questions are structured to be testable through experimental or theoretical means, ensuring they remain within the scope of the ACDSO's current research focus. The questions have been revised to ensure they are specific and testable, with clear numeric values where applicable, addressing the limitations identified in the critic's audit."
+      "plain_language_briefing": "This proposal focuses on key questions in both astrophysics and particle physics, grounded in recent research findings. The questions are designed to be testable with existing or planned experiments, and the proposed directives provide clear steps for further investigation."
     },
     "quirk_diagnoses": [
       {
         "domain": "astro",
-        "anomaly_summary": "TIC 167304735 (TIC 167304735, sector 1) passed Gate 0 (SNR=2716.2756964281316, P=16.874033242399527d) but failed adversarial vetting: gate1:odd_even_depth_mismatch, gate1:secondary_eclipse_detected, gate1:eccentric_secondary_eclipse_detected, gate1:non_persistent_out_of_sample_sectors",
+        "anomaly_summary": "TIC 36765037 (TIC 36765037, sector 35) passed Gate 0 (SNR=48.40262722881861, P=10.223402052989982d) but failed adversarial vetting: gate1:odd_even_depth_mismatch",
         "hypotheses": [
           {
-            "hypothesis": "Odd/Even Depth Mismatch Indicates a Blended Eclipsing Binary (BEB)",
+            "hypothesis": "The transit depth shows an odd/even depth mismatch, which is a characteristic of blended eclipsing binaries (BEBs).",
             "classification": "astrophysical_false_positive",
             "likelihood": "high"
           },
           {
-            "hypothesis": "Secondary Eclipse Detected Suggests a Hot Jupiter",
-            "classification": "genuine_physics_signal",
-            "likelihood": "medium"
-          },
-          {
-            "hypothesis": "Eccentric Secondary Eclipse Detected Implies a Non-circular Orbit",
-            "classification": "genuine_physics_signal",
-            "likelihood": "medium"
-          },
-          {
-            "hypothesis": "Non-Persistent Out of Sample Sectors Suggests a False Positive",
-            "classification": "astrophysical_false_positive",
-            "likelihood": "low"
-          },
-          {
-            "hypothesis": "Blended Eclipsing Binary (BEB) causing depth asymmetry and eccentric secondary eclipse",
+            "hypothesis": "The transit depth asymmetry is due to a blended eclipsing binary (BEB) system.",
             "classification": "genuine_physics_signal",
             "likelihood": "high"
           },
           {
-            "hypothesis": "Data noise or systematic error in photometry leading to spurious secondary eclipse signals",
-            "classification": "astrophysical_false_positive",
-            "likelihood": "medium"
-          },
-          {
-            "hypothesis": "The observed odd/even depth mismatch could be due to a calibration issue with the TESS photometer.",
+            "hypothesis": "Calibration or software artifact: The odd/even depth mismatch could be due to an error in the data processing or calibration.",
             "classification": "calibration_or_software_artifact",
             "likelihood": "high"
           },
           {
-            "hypothesis": "The secondary eclipse detection might be a false positive due to noise or a minor instrumental artifact.",
+            "hypothesis": "Detector hardware quirk: An issue with the detector hardware could be causing the odd/even depth mismatch.",
+            "classification": "detector_hardware_quirk",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "Astrophysical false positive: The odd/even depth mismatch could be a false positive due to a non-eclipsing event or a complex system.",
             "classification": "astrophysical_false_positive",
             "likelihood": "medium"
           },
           {
-            "hypothesis": "The eccentric secondary eclipse detection could indicate a genuine astrophysical signal, possibly a blended system.",
+            "hypothesis": "Genuine physics signal: The odd/even depth mismatch could indicate a genuine astrophysical signal, such as a blended eclipsing binary.",
             "classification": "genuine_physics_signal",
-            "likelihood": "medium"
+            "likelihood": "low"
           },
           {
-            "hypothesis": "Non-persistent out-of-sample sectors could be a sign of a genuine astrophysical signal or a calibration issue.",
+            "hypothesis": "Ambiguous requires human review: The cause of the odd/even depth mismatch is unclear and requires further investigation.",
             "classification": "ambiguous_requires_human_review",
             "likelihood": "high"
           }
         ],
         "falsifiable_next_checks": [
-          "Observe additional sectors to confirm the non-persistent nature of the signal.",
-          "Perform a thorough analysis of the transit depths and timing to rule out BEB.",
-          "Check for consistent secondary eclipse signatures across multiple sectors.",
-          "Examine light curves from multiple sectors for consistency in depth asymmetry and secondary eclipse characteristics.",
-          "Compare photometry from different TESS channels to assess potential instrumental biases.",
-          "Investigate the target's spectral type and known binary companions to rule out known BEB systems.",
-          "Perform a detailed analysis of the out-of-sample sectors flagged by the 'non_persistent_out_of_sample_sectors' check.",
-          "Re-examine the photometric data for systematic errors or calibration issues.",
-          "Conduct a visual inspection of the light curve to identify any potential artifacts or anomalies.",
-          "Perform a cross-validation with other TESS data or independent observations to confirm the signal.",
-          "Check for known issues with the TESS reaction wheel and its impact on data quality."
+          "Re-run the data through a different analysis pipeline to check for consistency.",
+          "Perform a blind analysis on a subset of the data to rule out calibration or software artifacts.",
+          "Inspect the detector hardware for any signs of malfunction.",
+          "Observe the target with a different instrument to confirm the astrophysical nature of the signal.",
+          "Examine the light curve for additional features suggestive of a BEB, such as a secondary transit or variations in the depth of the primary transit.",
+          "Compare the transit parameters (period, depth, etc.) to known BEB systems in the literature.",
+          "Perform a spectral analysis of the host star to search for evidence of multiple stellar components.",
+          "Observe the transit light curve for additional sectors to confirm the periodicity and depth consistency."
         ],
         "affected_gates": [
-          "gate1:odd_even_depth_mismatch",
-          "gate1:secondary_eclipse_detected",
-          "gate1:eccentric_secondary_eclipse_detected",
-          "gate1:non_persistent_out_of_sample_sectors"
-        ],
-        "requires_human_review": true,
-        "overrides_gates": false,
-        "overrides_blinding": false
-      },
-      {
-        "domain": "astro",
-        "anomaly_summary": "TIC 149990098 (TIC 149990098, sector 1) passed Gate 0 (SNR=18.630079494245027, P=12.163940200682843d) but failed adversarial vetting: gate1:eccentric_secondary_eclipse_detected, gate1:non_persistent_out_of_sample_sectors",
-        "hypotheses": [
-          {
-            "hypothesis": "The secondary eclipse is eccentric, causing the 'eccentric_secondary_eclipse_detected' flag to be triggered.",
-            "classification": "genuine_physics_signal",
-            "likelihood": "medium"
-          },
-          {
-            "hypothesis": "The transit signal is not persistent across all sectors, leading to the 'non_persistent_out_of_sample_sectors' flag.",
-            "classification": "genuine_physics_signal",
-            "likelihood": "medium"
-          },
-          {
-            "hypothesis": "The detected eccentric secondary eclipse is a calibration or software artifact, possibly due to an error in the centroiding algorithm.",
-            "classification": "calibration_or_software_artifact",
-            "likelihood": "high"
-          },
-          {
-            "hypothesis": "The non-persistent out-of-sample sectors issue could be a result of a detector hardware quirk or an anomaly in the data acquisition system.",
-            "classification": "detector_hardware_quirk",
-            "likelihood": "medium"
-          },
-          {
-            "hypothesis": "The observed behavior could be an astrophysical false positive, such as a blended system with a complex light curve.",
-            "classification": "astrophysical_false_positive",
-            "likelihood": "medium"
-          },
-          {
-            "hypothesis": "The anomaly could be a genuine physics signal, indicating an unusual transit event or an unexpected stellar behavior.",
-            "classification": "genuine_physics_signal",
-            "likelihood": "low"
-          }
-        ],
-        "falsifiable_next_checks": [
-          "Visually inspect the light curve for TIC 149990098 in sector 1, focusing on the secondary eclipse.",
-          "Compare the light curve of TIC 149990098 to other transits in the same field to assess the persistence of the signal.",
-          "Examine the TESS data processing pipeline logs for any errors or warnings related to TIC 149990098.",
-          "Run simulations with known eccentric transits to assess the sensitivity of the 'eccentric_secondary_eclipse_detected' flag.",
-          "Re-run the analysis with a different centroiding algorithm to check for consistency.",
-          "Inspect the data acquisition system for any anomalies during the period of the detected sectors.",
-          "Observe the target with a different instrument to confirm the presence of the transit.",
-          "Conduct a thorough analysis of the light curve to identify any patterns that could explain the observed behavior."
-        ],
-        "affected_gates": [
-          "gate1:eccentric_secondary_eclipse_detected",
-          "gate1:non_persistent_out_of_sample_sectors"
+          "gate1"
         ],
         "requires_human_review": true,
         "overrides_gates": false,
