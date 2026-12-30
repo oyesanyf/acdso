@@ -1,17 +1,17 @@
 {
-  "updated_at_utc": "2026-12-30T12:32:36.425679+00:00",
+  "updated_at_utc": "2026-12-30T12:42:05.410388+00:00",
   "latest_track": "fusion",
-  "latest_run_id": "fusion_strategy_20261230_123236_425",
+  "latest_run_id": "fusion_strategy_20261230_124205_410",
   "latest_title": "ACDSO Multi-Model LLM Fusion Scientific Strategy",
   "github_urls": {
     "repository": "https://github.com/oyesanyf/acdso",
     "publish_branch": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries",
     "main_branch": "https://github.com/oyesanyf/acdso/tree/main",
     "discovery_log": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/docs/autonomous_discoveries/DISCOVERY_LOG.md",
-    "report_tree": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_123236_425",
-    "report_readme": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_123236_425/README.md",
-    "report_summary_json": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_123236_425/summary.json",
-    "report_main_tree": "https://github.com/oyesanyf/acdso/tree/main/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_123236_425"
+    "report_tree": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_124205_410",
+    "report_readme": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_124205_410/README.md",
+    "report_summary_json": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_124205_410/summary.json",
+    "report_main_tree": "https://github.com/oyesanyf/acdso/tree/main/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_124205_410"
   },
   "summary": {
     "backend": "deterministic_fallback",
@@ -20,7 +20,7 @@
     "quirks_diagnosed": 3,
     "directives_posted": [
       {
-        "directive_id": 74,
+        "directive_id": 75,
         "target_agent": "astro_hunter",
         "directive": "focus_sector"
       }
@@ -63,7 +63,7 @@
           "rank": 3,
           "domain": "astro",
           "question": "Which bright (Tmag < 12.5) M- and K-dwarf targets in TESS Sector 76 exhibit multi-transit signals passing Gate 0-2 odd/even and centroid vetting?",
-          "rationale": "Audited 243 candidates so far; prioritizing bright red/orange dwarfs maximizes transit depth SNR and suppresses blended eclipsing binaries.",
+          "rationale": "Audited 255 candidates so far; prioritizing bright red/orange dwarfs maximizes transit depth SNR and suppresses blended eclipsing binaries.",
           "falsifiable_check": "Require SNR >= 7.1, SDE >= 6.5, odd/even < 3 sigma, centroid < 3 sigma.",
           "recommended_directive": {
             "target_agent": "astro_hunter",
@@ -80,7 +80,7 @@
     "quirk_diagnoses": [
       {
         "domain": "astro",
-        "anomaly_summary": "TIC 273867774 (TIC 273867774, sector 41) passed Gate 0 (SNR=14.137205185552414, P=14.445615471521062d) but failed adversarial vetting: gate1:odd_even_depth_mismatch, gate1:eccentric_secondary_eclipse_detected, gate1:v_shaped_grazing_eb",
+        "anomaly_summary": "TIC 159191044 (TIC 159191044, sector 15) passed Gate 0 (SNR=773.2595756624239, P=0.6009044613347302d) but failed adversarial vetting: gate1:odd_even_depth_mismatch, gate1:secondary_eclipse_detected, gate1:eccentric_secondary_eclipse_detected, gate1:sinusoidal_ellipsoidal_modulation, gate2:tpf_difference_image_off_target_neb, gate2:injection_recovery_closure_failed",
         "hypotheses": [
           {
             "hypothesis": "Blended background eclipsing binary (BEB) producing odd/even depth asymmetry or photocenter centroid shift.",
@@ -101,7 +101,7 @@
       },
       {
         "domain": "astro",
-        "anomaly_summary": "TIC 467159546 (TIC 467159546, sector 47) passed Gate 0 (SNR=12.240237308644346, P=8.531455999620672d) but failed adversarial vetting: gate1:odd_even_depth_mismatch, gate1:secondary_eclipse_detected, gate1:eccentric_secondary_eclipse_detected, gate2:tpf_difference_image_off_target_neb, gate2:injection_recovery_closure_failed",
+        "anomaly_summary": "TIC 157272202 (TIC 157272202, sector 15) passed Gate 0 (SNR=118.79392369837497, P=13.484587694547596d) but failed adversarial vetting: gate1:odd_even_depth_mismatch, gate1:secondary_eclipse_detected, gate1:v_shaped_grazing_eb",
         "hypotheses": [
           {
             "hypothesis": "Blended background eclipsing binary (BEB) producing odd/even depth asymmetry or photocenter centroid shift.",
@@ -122,20 +122,40 @@
       },
       {
         "domain": "astro",
-        "anomaly_summary": "TIC 236767786 (TIC 236767786, sector 14) passed Gate 0 (SNR=10.169619453572432, P=12.15465024410996d) but failed adversarial vetting: gate1:secondary_eclipse_detected, gate1:eccentric_secondary_eclipse_detected",
+        "anomaly_summary": "TIC 138618021 (TIC 138618021, sector 15) passed Gate 0 (SNR=57.44502592966009, P=11.422179641338175d) but failed adversarial vetting: gate1:odd_even_depth_mismatch, gate1:secondary_eclipse_detected, gate1:eccentric_secondary_eclipse_detected, gate2:tpf_difference_image_off_target_neb",
         "hypotheses": [
           {
-            "hypothesis": "Blended background eclipsing binary (BEB) producing odd/even depth asymmetry or photocenter centroid shift.",
+            "hypothesis": "The transit depth shows an odd/even depth mismatch, indicating a blended eclipsing binary (BEB).",
             "classification": "astrophysical_false_positive",
-            "likelihood": "high"
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "A secondary eclipse is detected, suggesting a companion planet or another source of light.",
+            "classification": "astrophysical_false_positive",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "An eccentric secondary eclipse is detected, which could be due to a misalignment in the transit path.",
+            "classification": "astrophysical_false_positive",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "The TPF difference image shows the target is off-target, possibly due to a hardware quirk or a calibration issue.",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "medium"
           }
         ],
         "falsifiable_next_checks": [
-          "Inspect in-transit vs out-of-transit difference image centroid and odd/even depth sigma at 2x orbital period."
+          "Observe additional transits to confirm the odd/even depth mismatch pattern.",
+          "Conduct a thorough analysis of the secondary eclipse signal to determine its nature.",
+          "Review the TPF difference image for any known hardware or software issues.",
+          "Check for any known TESS reaction-wheel momentum dumps that could have caused aliasing."
         ],
         "affected_gates": [
-          "Gate 1",
-          "Gate 2"
+          "gate1:odd_even_depth_mismatch",
+          "gate1:secondary_eclipse_detected",
+          "gate1:eccentric_secondary_eclipse_detected",
+          "gate2:tpf_difference_image_off_target_neb"
         ],
         "requires_human_review": true,
         "overrides_gates": false,
