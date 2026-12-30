@@ -1,0 +1,160 @@
+{
+  "run_id": "fusion_strategy_20261230_044243_307",
+  "track": "fusion",
+  "title": "ACDSO Multi-Model LLM Fusion Scientific Strategy",
+  "published_at_utc": "2026-12-30T04:42:43.307831+00:00",
+  "local_report_dir": "C:\\dataset\\acdso_24x7\\reports\\fusion\\fusion_strategy_20261230_044243_307",
+  "repo_report_rel": "reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_044243_307",
+  "github_urls": {
+    "repository": "https://github.com/oyesanyf/acdso",
+    "publish_branch": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries",
+    "main_branch": "https://github.com/oyesanyf/acdso/tree/main",
+    "discovery_log": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/docs/autonomous_discoveries/DISCOVERY_LOG.md",
+    "report_tree": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_044243_307",
+    "report_readme": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_044243_307/README.md",
+    "report_summary_json": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_044243_307/summary.json",
+    "report_main_tree": "https://github.com/oyesanyf/acdso/tree/main/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_044243_307"
+  },
+  "figures": [],
+  "data": {
+    "backend": "ollama_multi_model_fusion",
+    "participating_models": [
+      "qwen2.5:7b",
+      "gemma2:9b",
+      "glm4:9b"
+    ],
+    "agreement_score": 0.4781,
+    "quirks_diagnosed": 1,
+    "directives_posted": [],
+    "strategy": {
+      "domain": "both",
+      "questions": [
+        {
+          "rank": 1,
+          "domain": "astro",
+          "question": "What is the frequency of exoplanets with masses between 10 and 20 Earth masses in the next TESS sector (Sector 67)?",
+          "rationale": "The recent paper 'A Universal Cutoff in the Exoplanet Mass-Ratio Distribution from Gaia DR4' suggests a potential cutoff in the mass distribution of exoplanets. Investigating the frequency of planets in the 10-20 Earth mass range can provide insights into the validity of this cutoff and the underlying formation mechanisms.",
+          "falsifiable_check": "If the frequency of exoplanets in the 10-20 Earth mass range is significantly lower than expected based on current models, it would falsify the hypothesis of a universal cutoff.",
+          "recommended_directive": {
+            "target_agent": "TESS",
+            "directive": "Focus on observing and characterizing exoplanets in the 10-20 Earth mass range in Sector 67.",
+            "payload": {
+              "sector": 67,
+              "mass_range": {
+                "min": 10,
+                "max": 20
+              }
+            }
+          }
+        },
+        {
+          "rank": 2,
+          "domain": "minerva",
+          "question": "Can the LZ event be attributed to an astrophysical transient, and if so, what is the nature of this transient?",
+          "rationale": "The recent paper 'Could the LZ event be from an astrophysical transient?' suggests that the event observed by the LZ experiment might be due to an astrophysical transient. Further investigation can help determine the nature of this transient and its implications for astrophysical studies.",
+          "falsifiable_check": "If the event is found to be consistent with known astrophysical transients, it would support the hypothesis that the LZ event is not due to dark matter. Conversely, if the event does not match any known transient, it would suggest a dark matter origin.",
+          "recommended_directive": {
+            "target_agent": "LZ",
+            "directive": "Conduct a detailed analysis of the event to determine if it can be attributed to an astrophysical transient.",
+            "payload": {}
+          }
+        },
+        {
+          "rank": 3,
+          "domain": "astro",
+          "question": "How do the evolutionary habitable-zone histories of known exoplanets compare with theoretical models, particularly those around low-mass stars?",
+          "rationale": "The recent paper 'Evolutionary habitable-zone histories of known exoplanets: pre-main-sequence hot starts and ocean condensation around low-mass stars' provides insights into the evolution of exoplanets. Comparing these histories with theoretical models can validate or refine our understanding of exoplanet formation and habitability.",
+          "falsifiable_check": "If the observed histories do not match theoretical predictions, it would suggest that current models need refinement. Conversely, if they do match, it would support the current models.",
+          "recommended_directive": {
+            "target_agent": "Exoplanet Observatories",
+            "directive": "Collect data on the evolutionary histories of known exoplanets, especially those around low-mass stars, for comparison with theoretical models.",
+            "payload": {
+              "star_type": "low-mass",
+              "observatory": "TESS, TMT, JWST"
+            }
+          }
+        },
+        {
+          "rank": 4,
+          "domain": "minerva",
+          "question": "What is the impact of proton tagging on the reconstruction of resonance and recoil mass in $Z$ plus invisible searches at the LHC?",
+          "rationale": "The recent papers 'Resonance and Recoil Mass Reconstruction in Proton-Tagged $Z$ plus Invisible Searches at the LHC' and 'MPD physics performance studies in the fixed-target Xe+W collisions at $\\sqrt{s_\\mathrm{NN}}=2.87$ GeV' suggest that proton tagging can improve the accuracy of mass reconstructions. Investigating this impact can enhance the precision of LHC searches for new physics.",
+          "falsifiable_check": "If proton tagging does not significantly improve the accuracy of mass reconstructions, it would suggest that alternative methods are needed. Conversely, if it does improve accuracy, it would support the use of proton tagging in future analyses.",
+          "recommended_directive": {
+            "target_agent": "LHC",
+            "directive": "Conduct a study to assess the impact of proton tagging on the reconstruction of resonance and recoil mass in $Z$ plus invisible searches.",
+            "payload": {
+              "tagging_method": "proton",
+              "search_type": "resonance and recoil mass"
+            }
+          }
+        },
+        {
+          "rank": 5,
+          "domain": "astro",
+          "question": "How do the transverse mass distributions of $Λ(1405)$ particles compare with theoretical predictions, and what does this tell us about the underlying physics?",
+          "rationale": "The recent paper 'Resolving the Two-Pole Puzzle through Transverse-Mass Distributions: The Case of $Λ(1405)$' suggests that transverse mass distributions can provide insights into the two-pole puzzle of $Λ(1405)$ particles. Comparing these distributions with theoretical predictions can validate or refine our understanding of the underlying physics.",
+          "falsifiable_check": "If the observed transverse mass distributions do not match theoretical predictions, it would suggest that current models need refinement. Conversely, if they do match, it would support the current models.",
+          "recommended_directive": {
+            "target_agent": "Particle Physics Experiments",
+            "directive": "Analyze the transverse mass distributions of $Λ(1405)$ particles and compare them with theoretical predictions.",
+            "payload": {}
+          }
+        }
+      ],
+      "plain_language_briefing": "This proposal focuses on refining our understanding of exoplanet formation and habitability, as well as the underlying physics of particle interactions. The questions are designed to be falsifiable and directly testable with the available data, ensuring that they contribute to the advancement of both astrophysics and particle physics."
+    },
+    "quirk_diagnoses": [
+      {
+        "domain": "astro",
+        "anomaly_summary": "TIC 376986714 (TIC 376986714, sector 1) passed Gate 0 (SNR=30.887550562019374, P=15.175174957393988d) but failed adversarial vetting: gate1:odd_even_depth_mismatch, gate1:secondary_eclipse_detected, gate1:eccentric_secondary_eclipse_detected, gate1:v_shaped_grazing_eb, gate2:tpf_difference_image_off_target_neb",
+        "hypotheses": [
+          {
+            "hypothesis": "Calibration or software artifact causing the odd/even depth mismatch and secondary eclipse detection.",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "high"
+          },
+          {
+            "hypothesis": "Detector hardware quirk causing the observed anomalies.",
+            "classification": "detector_hardware_quirk",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "Astrophysical false positive due to a blended eclipsing binary (BEB) with eccentricity causing the secondary eclipse and centroid shift.",
+            "classification": "astrophysical_false_positive",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "Genuine physics signal from an unusual transit event.",
+            "classification": "genuine_physics_signal",
+            "likelihood": "low"
+          },
+          {
+            "hypothesis": "Ambiguous signal requiring human review.",
+            "classification": "ambiguous_requires_human_review",
+            "likelihood": "high"
+          }
+        ],
+        "falsifiable_next_checks": [
+          "Re-run the analysis with a different calibration version to check for calibration artifact.",
+          "Perform a blind analysis on a subset of the data to rule out software bias.",
+          "Inspect the detector hardware for any anomalies or misalignments.",
+          "Observe the target with a different instrument to confirm the astrophysical nature of the signal.",
+          "Conduct a detailed analysis of the light curve to identify patterns consistent with a BEB."
+        ],
+        "affected_gates": [
+          "gate1",
+          "gate2"
+        ],
+        "requires_human_review": true,
+        "overrides_gates": false,
+        "overrides_blinding": false
+      }
+    ],
+    "human_oversight": {
+      "overrides_gates": false,
+      "overrides_blinding": false,
+      "requires_human_review": true
+    }
+  }
+}
