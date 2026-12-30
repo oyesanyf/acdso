@@ -1,0 +1,251 @@
+{
+  "run_id": "fusion_strategy_20261230_045511_560",
+  "track": "fusion",
+  "title": "ACDSO Multi-Model LLM Fusion Scientific Strategy",
+  "published_at_utc": "2026-12-30T04:55:11.560933+00:00",
+  "local_report_dir": "C:\\dataset\\acdso_24x7\\reports\\fusion\\fusion_strategy_20261230_045511_560",
+  "repo_report_rel": "reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_045511_560",
+  "github_urls": {
+    "repository": "https://github.com/oyesanyf/acdso",
+    "publish_branch": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries",
+    "main_branch": "https://github.com/oyesanyf/acdso/tree/main",
+    "discovery_log": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/docs/autonomous_discoveries/DISCOVERY_LOG.md",
+    "report_tree": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_045511_560",
+    "report_readme": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_045511_560/README.md",
+    "report_summary_json": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_045511_560/summary.json",
+    "report_main_tree": "https://github.com/oyesanyf/acdso/tree/main/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_045511_560"
+  },
+  "figures": [],
+  "data": {
+    "backend": "ollama_multi_model_fusion",
+    "participating_models": [
+      "qwen2.5:7b",
+      "gemma2:9b",
+      "glm4:9b"
+    ],
+    "agreement_score": 0.5493,
+    "quirks_diagnosed": 3,
+    "directives_posted": [],
+    "strategy": {
+      "domain": "both",
+      "questions": [
+        {
+          "rank": 1,
+          "domain": "astro",
+          "question": "Can the observed universal cutoff in the exoplanet mass-ratio distribution be explained by a physical mechanism such as tidal forces or dynamical interactions?",
+          "rationale": "The recent paper 'A Universal Cutoff in the Exoplanet Mass-Ratio Distribution from Gaia DR4' suggests a universal cutoff in the mass-ratio distribution of exoplanets. Understanding the physical mechanism behind this cutoff could provide insights into the formation and evolution of planetary systems.",
+          "falsifiable_check": "By comparing the observed cutoff with theoretical models of tidal forces and dynamical interactions, we can test the hypothesis that these mechanisms are responsible for the cutoff.",
+          "recommended_directive": {
+            "target_agent": "ACDSO Exoplanet Team",
+            "directive": "Run simulations of tidal forces and dynamical interactions on exoplanet systems to compare with the observed cutoff.",
+            "payload": {
+              "simulation_type": "tidal_forces_and_dynamical_interactions",
+              "exoplanet_systems": [
+                "systems_with_known_mass_ratios"
+              ]
+            }
+          }
+        },
+        {
+          "rank": 2,
+          "domain": "astro",
+          "question": "How do pre-main-sequence hot starts and ocean condensation around low-mass stars affect the habitability of exoplanets in their early stages?",
+          "rationale": "The paper 'Evolutionary habitable-zone histories of known exoplanets: pre-main-sequence hot starts and ocean condensation around low-mass stars' suggests that early stellar evolution can significantly impact the habitability of exoplanets. This question aims to understand the specific effects of these processes.",
+          "falsifiable_check": "By modeling the thermal evolution of exoplanets around low-mass stars with and without pre-main-sequence hot starts and ocean condensation, we can determine the impact on habitability.",
+          "recommended_directive": {
+            "target_agent": "ACDSO Exoplanet Team",
+            "directive": "Conduct simulations of thermal evolution of exoplanets around low-mass stars with and without pre-main-sequence hot starts and ocean condensation.",
+            "payload": {
+              "star_type": "low_mass",
+              "exoplanet_types": [
+                "rocky",
+                "gas_giant"
+              ],
+              "processes": [
+                "pre_main_sequence_hot_starts",
+                "ocean_condensation"
+              ]
+            }
+          }
+        },
+        {
+          "rank": 3,
+          "domain": "minerva",
+          "question": "Can the observed transverse-mass distributions in $Λ(1405)$ decays be used to resolve the two-pole puzzle in particle physics?",
+          "rationale": "The paper 'Resolving the Two-Pole Puzzle through Transverse-Mass Distributions: The Case of $Λ(1405)$' suggests that transverse-mass distributions can provide insights into the two-pole puzzle. This question aims to explore the potential of these distributions in resolving the puzzle.",
+          "falsifiable_check": "By analyzing the transverse-mass distributions in $Λ(1405)$ decays and comparing them with theoretical models, we can test the hypothesis that these distributions can resolve the two-pole puzzle.",
+          "recommended_directive": {
+            "target_agent": "ACDSO Particle Physics Team",
+            "directive": "Analyze transverse-mass distributions in $Λ(1405)$ decays and compare with theoretical models.",
+            "payload": {
+              "decay_type": "Lambda_1405",
+              "theoretical_models": [
+                "two_pole_model"
+              ]
+            }
+          }
+        },
+        {
+          "rank": 4,
+          "domain": "minerva",
+          "question": "How do proton-tagged $Z$ plus invisible searches at the LHC impact the search for dark matter particles?",
+          "rationale": "The paper 'Resonance and Recoil Mass Reconstruction in Proton-Tagged $Z$ plus Invisible Searches at the LHC' suggests that these searches can provide insights into dark matter particles. This question aims to understand the impact of these searches on dark matter detection.",
+          "falsifiable_check": "By analyzing the results of proton-tagged $Z$ plus invisible searches and comparing them with dark matter models, we can test the hypothesis that these searches are effective in detecting dark matter particles.",
+          "recommended_directive": {
+            "target_agent": "ACDSO Particle Physics Team",
+            "directive": "Analyze results of proton-tagged $Z$ plus invisible searches and compare with dark matter models.",
+            "payload": {
+              "search_type": "proton_tagged_Z_invisible",
+              "dark_matter_models": [
+                "WIMP",
+                "axion"
+              ]
+            }
+          }
+        }
+      ],
+      "plain_language_briefing": "This proposal focuses on understanding the physical mechanisms behind observed phenomena in both astrophysics and particle physics. It includes questions on the universal cutoff in the exoplanet mass-ratio distribution, the effects of pre-main-sequence hot starts and ocean condensation on exoplanet habitability, and the potential of transverse-mass distributions in resolving the two-pole puzzle in particle physics. The proposal also addresses the impact of proton-tagged $Z$ plus invisible searches at the LHC on the search for dark matter particles."
+    },
+    "quirk_diagnoses": [
+      {
+        "domain": "astro",
+        "anomaly_summary": "TIC 382038829 (TIC 382038829, sector 66) passed Gate 0 (SNR=11.99990522537308, P=12.303045035701091d) but failed adversarial vetting: gate1:odd_even_depth_mismatch, gate1:secondary_eclipse_detected, gate1:eccentric_secondary_eclipse_detected, gate2:tpf_difference_image_off_target_neb",
+        "hypotheses": [
+          {
+            "hypothesis": "The transit depth shows an odd/even depth mismatch, suggesting a blended eclipsing binary (BEB).",
+            "classification": "genuine_physics_signal",
+            "likelihood": "high"
+          },
+          {
+            "hypothesis": "The secondary eclipse is detected, indicating a potential false positive due to a nearby companion star.",
+            "classification": "astrophysical_false_positive",
+            "likelihood": "high"
+          },
+          {
+            "hypothesis": "The TPF difference image shows the target is off-target, possibly due to a hardware quirk or software artifact.",
+            "classification": "detector_hardware_quirk",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "The odd/even depth mismatch could be due to a calibration issue with the TESS instrument, possibly related to the reaction-wheel momentum dumps.",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "high"
+          }
+        ],
+        "falsifiable_next_checks": [
+          "Observe additional transits to confirm the odd/even depth mismatch and secondary eclipse detection.",
+          "Conduct a detailed inspection of the TPF difference image to verify the off-target position.",
+          "Cross-verify the transit depth and secondary eclipse detection using different analysis methods.",
+          "Re-examine the data from TIC 382038829 during the reaction-wheel momentum dump intervals to see if the odd/even depth mismatch persists.",
+          "Perform a cross-check with other TESS sectors to see if the secondary eclipse detection is consistent across multiple observations.",
+          "Conduct a visual inspection of the light curve to identify any potential sources of noise or artifacts.",
+          "Check the instrument calibration and alignment for any anomalies that could cause the tpf_difference_image_off_target_neb issue."
+        ],
+        "affected_gates": [
+          "gate1:odd_even_depth_mismatch",
+          "gate1:secondary_eclipse_detected",
+          "gate1:eccentric_secondary_eclipse_detected",
+          "gate2:tpf_difference_image_off_target_neb"
+        ],
+        "requires_human_review": true,
+        "overrides_gates": false,
+        "overrides_blinding": false
+      },
+      {
+        "domain": "astro",
+        "anomaly_summary": "TIC 31852073 (TIC 31852073, sector 1) passed Gate 0 (SNR=25.912809760803817, P=16.393347546084733d) but failed adversarial vetting: gate1:odd_even_depth_mismatch, gate1:secondary_eclipse_detected, gate1:eccentric_secondary_eclipse_detected, gate1:v_shaped_grazing_eb, gate2:tpf_difference_image_off_target_neb",
+        "hypotheses": [
+          {
+            "hypothesis": "The transit depth shows odd/even depth mismatch, which could be due to a blended eclipsing binary (BEB) or a calibration artifact.",
+            "classification": "astrophysical_false_positive",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "The secondary eclipse is detected, which could indicate a blended eclipsing binary (BEB) or a software artifact.",
+            "classification": "astrophysical_false_positive",
+            "likelihood": "high"
+          },
+          {
+            "hypothesis": "The v-shaped grazing EB is detected, which could indicate a blended eclipsing binary (BEB) or a software artifact.",
+            "classification": "astrophysical_false_positive",
+            "likelihood": "high"
+          },
+          {
+            "hypothesis": "The TPF difference image is off-target, which could indicate a detector hardware quirk or a software artifact.",
+            "classification": "detector_hardware_quirk",
+            "likelihood": "medium"
+          }
+        ],
+        "falsifiable_next_checks": [
+          "Observe additional sectors to confirm the periodicity and depth consistency.",
+          "Perform a thorough inspection of the TPF difference image for any off-target artifacts.",
+          "Check for any known software bugs or calibration issues that could cause these anomalies.",
+          "Visually inspect the light curve for TIC 31852073 in sector 1, focusing on the secondary eclipse region for signs of asymmetry and eccentricity.",
+          "Compare the light curve of TIC 31852073 to similar eclipsing binaries in the TESS catalog to assess the plausibility of a BEB.",
+          "Investigate the photometry pipeline for potential systematic errors that could be contributing to the false positives.",
+          "Run simulations of blended eclipsing binaries with varying parameters to compare to the observed light curve of TIC 31852073."
+        ],
+        "affected_gates": [
+          "gate1:odd_even_depth_mismatch",
+          "gate1:secondary_eclipse_detected",
+          "gate1:eccentric_secondary_eclipse_detected",
+          "gate1:v_shaped_grazing_eb",
+          "gate2:tpf_difference_image_off_target_neb"
+        ],
+        "requires_human_review": true,
+        "overrides_gates": false,
+        "overrides_blinding": false
+      },
+      {
+        "domain": "astro",
+        "anomaly_summary": "TIC 404268426 (TIC 404268426, sector 27) passed Gate 0 (SNR=15.94553997401093, P=19.2212069173203d) but failed adversarial vetting: gate1:eccentric_secondary_eclipse_detected, gate2:tpf_difference_image_off_target_neb",
+        "hypotheses": [
+          {
+            "hypothesis": "The detected eccentric secondary eclipse is a calibration or software artifact due to an error in the image processing or analysis pipeline.",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "high"
+          },
+          {
+            "hypothesis": "The detected eccentric secondary eclipse is a result of a detector hardware quirk, possibly affecting the image formation or analysis.",
+            "classification": "detector_hardware_quirk",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "The detected eccentric secondary eclipse is an astrophysical false positive, possibly due to a blended system or instrumental artifact.",
+            "classification": "astrophysical_false_positive",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "The detected eccentric secondary eclipse is a genuine physics signal, indicating a unique astrophysical phenomenon.",
+            "classification": "genuine_physics_signal",
+            "likelihood": "low"
+          },
+          {
+            "hypothesis": "The detected eccentric secondary eclipse is ambiguous and requires further investigation and human review.",
+            "classification": "ambiguous_requires_human_review",
+            "likelihood": "high"
+          }
+        ],
+        "falsifiable_next_checks": [
+          "Reanalyze the data with a different image processing pipeline to check for consistent results.",
+          "Perform a blind analysis on a subset of the data to see if the anomaly persists.",
+          "Observe the target with a different instrument to confirm the anomaly.",
+          "Check for systematic errors in the TPF difference image analysis.",
+          "Conduct a thorough review of the data acquisition and analysis parameters."
+        ],
+        "affected_gates": [
+          "gate1",
+          "gate2"
+        ],
+        "requires_human_review": true,
+        "overrides_gates": false,
+        "overrides_blinding": false
+      }
+    ],
+    "human_oversight": {
+      "overrides_gates": false,
+      "overrides_blinding": false,
+      "requires_human_review": true
+    }
+  }
+}
