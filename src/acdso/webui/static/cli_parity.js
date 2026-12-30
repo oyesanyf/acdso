@@ -523,6 +523,9 @@
     if (!box || !pre) return;
     box.style.display = 'block';
     pre.textContent = 'Loading full observatory audit...';
+    if (typeof box.scrollIntoView === 'function') {
+      try { box.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (_) {}
+    }
     const r = await apiJson(withRoot('/api/swarm/candidates/' + encodeURIComponent(candidateId)));
     if (!r.ok || !r.data) {
       pre.textContent = 'Error: ' + (r.error || 'Could not load audit.');
@@ -635,12 +638,16 @@
       return;
     }
     tbody.innerHTML = ms.map((m) => {
-      const ts = m.created_at ? esc(String(m.created_at).replace('T', ' ').slice(0, 19)) : '-';
+      const ts = (m.recorded_at || m.created_at) ? esc(String(m.recorded_at || m.created_at).replace('T', ' ').slice(0, 19)) : '-';
+      const subruns = (m.data_subruns != null || m.mc_subruns != null)
+        ? (esc(m.data_subruns || 0) + ' / ' + esc(m.mc_subruns || 0))
+        : '-';
+      const blindLabel = m.unblinded ? 'Unblinded' : 'Blinded';
       return '<tr>' +
         '<th>' + esc(m.playlist || m.run_id || '-') + '</th>' +
-        '<td>' + esc(m.selected_events != null ? m.selected_events : '-') + '</td>' +
+        '<td>' + subruns + '</td>' +
         '<td>' + esc(m.w_window_events != null ? m.w_window_events : '-') + '</td>' +
-        '<td>' + (m.blinded ? 'Blinded' : 'Unblinded') + '</td>' +
+        '<td>' + blindLabel + '</td>' +
         '<td>' + ts + '</td>' +
         '</tr>';
     }).join('');
@@ -665,12 +672,15 @@
       (ol.free_vram_mb != null ? '<span class="pill">Free VRAM: ' + fmtNum(ol.free_vram_mb, 0) + ' MB</span>' : '');
 
     const lb = r.data.latest_briefing;
+    const modelNames = models
+      .map((m) => (typeof m === 'string' ? m : (m && (m.name || m.model)) || ''))
+      .filter(Boolean);
     if (lb && typeof lb === 'object') {
       const txt = (lb.fusion_output && lb.fusion_output.plain_language_briefing) || lb.plain_language_briefing || JSON.stringify(lb).slice(0, 500);
       brief.textContent = String(txt);
     } else {
-      brief.textContent = models.length
-        ? ('Installed local models: ' + models.slice(0, 8).join(', ') + (models.length > 8 ? ' ...' : ''))
+      brief.textContent = modelNames.length
+        ? ('Installed local models: ' + modelNames.slice(0, 8).join(', ') + (modelNames.length > 8 ? ' ...' : ''))
         : 'Ollama probe complete (no local models found or server stopped).';
     }
   }

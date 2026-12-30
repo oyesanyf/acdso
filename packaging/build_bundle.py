@@ -153,6 +153,11 @@ def build_bundle(
         "scripts/acdso_swarm_daemon.py",
         "scripts/run_deep_vet.py",
         "scripts/astro_transit_benchmark.py",
+        "scripts/minerva_multiplicity_report.py",
+        "scripts/minerva_phase2_mc_check.py",
+        "scripts/run_minerva_technote_crosschecks.py",
+        "scripts/run_root6_mat_parity_and_nuisance.py",
+        "scripts/verify_root6_harvester_docker.py",
     ):
         fp = REPO_ROOT / rel_file
         if fp.is_file():
