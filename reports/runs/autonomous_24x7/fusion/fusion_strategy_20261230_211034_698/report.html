@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang='en'>
+<head>
+  <meta charset='utf-8'/>
+  <meta name='viewport' content='width=device-width, initial-scale=1'/>
+  <title>ACDSO Multi-Model LLM Fusion Scientific Strategy — ACDSO 24/7 Discovery Swarm</title>
+  <style>
+    :root { color-scheme: dark; --bg: #0d1117; --card: #161b22; --fg: #e6edf3; --muted: #8b949e; --accent: #58a6ff; --border: #30363d; }
+    body { margin: 0; padding: 2rem; font-family: system-ui, -apple-system, Segoe UI, sans-serif; background: var(--bg); color: var(--fg); line-height: 1.55; }
+    main { max-width: 1080px; margin: 0 auto; }
+    header { border-bottom: 1px solid var(--border); padding-bottom: 1rem; margin-bottom: 1.5rem; }
+    .meta { color: var(--muted); font-size: 0.9rem; }
+    .badge { display: inline-block; padding: 0.15rem 0.55rem; border-radius: 999px; background: #1f6feb33; color: var(--accent); font-weight: 600; font-size: 0.8rem; margin-right: 0.5rem; }
+    .gh-links { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 0.75rem; }
+    .gh-link { display: inline-block; padding: 0.3rem 0.7rem; border-radius: 6px; border: 1px solid var(--border); background: var(--card); color: var(--accent); text-decoration: none; font-size: 0.85rem; font-weight: 500; }
+    .gh-link:hover { border-color: var(--accent); text-decoration: underline; }
+    section { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 1.25rem; margin-bottom: 1.25rem; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: 0.45rem 0.65rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { color: var(--muted); width: 28%; }
+    pre { background: #090d12; border: 1px solid var(--border); border-radius: 8px; padding: 1rem; overflow-x: auto; white-space: pre-wrap; }
+    .figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1rem; }
+    figure { margin: 0; background: #090d12; padding: 0.75rem; border-radius: 8px; border: 1px solid var(--border); }
+    figure img { max-width: 100%; height: auto; display: block; border-radius: 4px; }
+    figcaption { color: var(--muted); font-size: 0.85rem; margin-top: 0.4rem; }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div><span class='badge'>fusion</span><span class='meta'>Run ID: fusion_strategy_20261230_211034_698 | UTC: 2026-12-30T21:10:34.698367+00:00</span></div>
+    <h1>ACDSO Multi-Model LLM Fusion Scientific Strategy</h1>
+    <nav class='gh-links'><a class='gh-link' href='https://github.com/oyesanyf/acdso' target='_blank' rel='noopener noreferrer'>GitHub Repository</a><a class='gh-link' href='https://github.com/oyesanyf/acdso/tree/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_211034_698' target='_blank' rel='noopener noreferrer'>Published Report on GitHub</a><a class='gh-link' href='https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_211034_698/README.md' target='_blank' rel='noopener noreferrer'>Report README</a><a class='gh-link' href='https://github.com/oyesanyf/acdso/tree/main/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_211034_698' target='_blank' rel='noopener noreferrer'>Main Branch Path</a><a class='gh-link' href='https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/docs/autonomous_discoveries/DISCOVERY_LOG.md' target='_blank' rel='noopener noreferrer'>Discovery Log</a></nav>
+  </header>
+  <section>
+    <h2>Key Scientific Metrics</h2>
+    <table><tbody><tr><th>backend</th><td><code>&quot;ollama_multi_model_fusion&quot;</code></td></tr>
+<tr><th>participating_models</th><td><code>[&quot;qwen2.5:7b&quot;, &quot;gemma2:9b&quot;, &quot;glm4:9b&quot;]</code></td></tr>
+<tr><th>agreement_score</th><td><code>0.5616</code></td></tr>
+<tr><th>quirks_diagnosed</th><td><code>4</code></td></tr>
+<tr><th>directives_posted</th><td><code>[]</code></td></tr>
+<tr><th>human_oversight</th><td><code>{&quot;overrides_gates&quot;: false, &quot;overrides_blinding&quot;: false, &quot;requires_human_review&quot;: true}</code></td></tr></tbody></table>
+  </section>
+  
+  <section>
+    <h2>Narrative Report</h2>
+    <pre>## Multi-Model LLM Fusion Strategy &amp; Quirk Briefing
+
+- **Backend**: ollama_multi_model_fusion
+- **Participating Models**: qwen2.5:7b, gemma2:9b, glm4:9b
+- **Agreement Score**: 0.5616
+- **Directives Posted**: 0
+- **Quirks Diagnosed**: 4
+- **Governance Invariant**: Overrides Gates 0-2 = False; Overrides Blinding = False
+
+### Plain-Language Briefing
+The next steps in our research will focus on understanding the physical mechanisms behind the universal cutoff in exoplanet mass-ratio distributions, the impact of pre-main-sequence hot starts and ocean condensation on exoplanet habitability, the resolution of the two-pole puzzle in particle physics, the impact of proton-tagged $Z$ plus invisible searches at the LHC on dark matter and particle physics, and the behavior of charged particles in corotating dipole fields. These questions are crucial for advancing our knowledge in both astrophysics and particle physics.
+
+### Prioritized Scientific Questions
+- **Q1 [astro]**: Can the observed universal cutoff in the exoplanet mass-ratio distribution be explained by a physical mechanism such as tidal forces or dynamical interactions?
+- **Q2 [astro]**: How do pre-main-sequence hot starts and ocean condensation around low-mass stars affect the habitability of exoplanets in their habitable zones?
+- **Q3 [minerva]**: Can the observed transverse-mass distributions in $Λ(1405)$ decays be used to resolve the two-pole puzzle in particle physics?
+- **Q4 [minerva]**: How do proton-tagged $Z$ plus invisible searches at the LHC impact our understanding of dark matter and particle physics?
+- **Q5 [astro]**: How do corotating dipole fields affect the circular orbit reversal of charged particles?
+
+### Detector / Data-Quality Quirk Diagnoses (Requires Human Review)
+- **[astro]** TIC 382032987 (TIC 382032987, sector 1) passed Gate 0 (SNR=13.665315453214424, P=15.782316071990973d) but failed adversarial vetting: gate1:secondary_eclipse_detected, gate1:eccentric_secondary_eclipse_detected, gate1:non_persistent_out_of_sample_sectors, gate2:tpf_difference_image_off_target_neb (agreement=0.7591, requires_human_review=True)
+- **[astro]** TIC 287584993 (TIC 287584993, sector 2) passed Gate 0 (SNR=54.172000619653595, P=16.47351099907221d) but failed adversarial vetting: gate1:odd_even_depth_mismatch, gate1:secondary_eclipse_detected, gate1:eccentric_secondary_eclipse_detected, gate1:single_transit_outlier_dominance, gate1:non_persistent_out_of_sample_sectors, gate2:tpf_difference_image_off_target_neb, gate2:injection_recovery_closure_failed (agreement=0.5936, requires_human_review=True)
+- **[astro]** TIC 348839966 (TIC 348839966, sector 27) passed Gate 0 (SNR=12.313894341293635, P=17.532338779997797d) but failed adversarial vetting: gate1:odd_even_depth_mismatch, gate1:secondary_eclipse_detected, gate1:eccentric_secondary_eclipse_detected, gate1:v_shaped_grazing_eb, gate1:single_transit_outlier_dominance, gate1:non_persistent_out_of_sample_sectors, gate2:tpf_difference_image_off_target_neb (agreement=0.5757, requires_human_review=True)
+- **[astro]** TIC 350432444 (TIC 350432444, sector 1) passed Gate 0 (SNR=15.597076599005264, P=16.54140882141465d) but failed adversarial vetting: gate1:odd_even_depth_mismatch, gate1:secondary_eclipse_detected, gate1:eccentric_secondary_eclipse_detected, gate1:single_transit_outlier_dominance, gate1:non_persistent_out_of_sample_sectors (agreement=0.5592, requires_human_review=True)</pre>
+  </section>
+  <section>
+    <h2>Strict RFC 8259 JSON Payload</h2>
+    <pre>{
+  &quot;backend&quot;: &quot;ollama_multi_model_fusion&quot;,
+  &quot;participating_models&quot;: [
+    &quot;qwen2.5:7b&quot;,
+    &quot;gemma2:9b&quot;,
+    &quot;glm4:9b&quot;
+  ],
+  &quot;agreement_score&quot;: 0.5616,
+  &quot;quirks_diagnosed&quot;: 4,
+  &quot;directives_posted&quot;: [],
+  &quot;strategy&quot;: {
+    &quot;domain&quot;: &quot;both&quot;,
+    &quot;questions&quot;: [
+      {
+        &quot;rank&quot;: 1,
+        &quot;domain&quot;: &quot;astro&quot;,
+        &quot;question&quot;: &quot;Can the observed universal cutoff in the exoplanet mass-ratio distribution be explained by a physical mechanism such as tidal forces or dynamical interactions?&quot;,
+        &quot;rationale&quot;: &quot;The recent paper &#x27;A Universal Cutoff in the Exoplanet Mass-Ratio Distribution from Gaia DR4&#x27; suggests a universal cutoff in the mass-ratio distribution of exoplanets. Understanding the physical mechanism behind this cutoff is crucial for our understanding of planetary formation and evolution.&quot;,
+        &quot;falsifiable_check&quot;: &quot;By analyzing the tidal forces and dynamical interactions in known exoplanetary systems, we can test if these mechanisms can produce a universal cutoff in the mass-ratio distribution.&quot;,
+        &quot;recommended_directive&quot;: {
+          &quot;target_agent&quot;: &quot;ACDSO 24/7 swarm&quot;,
+          &quot;directive&quot;: &quot;Analyze tidal forces and dynamical interactions in known exoplanetary systems to test if they can produce a universal cutoff in the mass-ratio distribution.&quot;,
+          &quot;payload&quot;: {
+            &quot;exoplanet_systems&quot;: [
+              &quot;Kepler-36&quot;,
+              &quot;Trappist-1&quot;,
+              &quot;HD 10180&quot;
+            ],
+            &quot;simulation_parameters&quot;: {
+              &quot;time_step&quot;: &quot;100000 years&quot;,
+              &quot;duration&quot;: &quot;1000000000 years&quot;,
+              &quot;resolution&quot;: &quot;high&quot;
+            }
+          }
+        }
+      },
+      {
+        &quot;rank&quot;: 2,
+        &quot;domain&quot;: &quot;astro&quot;,
+        &quot;question&quot;: &quot;How do pre-main-sequence hot starts and ocean condensation around low-mass stars affect the habitability of exoplanets in their habitable zones?&quot;,
+        &quot;rationale&quot;: &quot;The paper &#x27;Evolutionary habitable-zone histories of known exoplanets: pre-main-sequence hot starts and ocean condensation around low-mass stars&#x27; suggests that pre-main-sequence hot starts and ocean condensation can significantly impact the habitability of exoplanets. This is a critical question for understanding the potential for life on exoplanets.&quot;,
+        &quot;falsifiable_check&quot;: &quot;By modeling the thermal evolution and ocean condensation of exoplanets around low-mass stars, we can determine the impact of these factors on the habitability of exoplanets in their habitable zones.&quot;,
+        &quot;recommended_directive&quot;: {
+          &quot;target_agent&quot;: &quot;ACDSO 24/7 swarm&quot;,
+          &quot;directive&quot;: &quot;Model the thermal evolution and ocean condensation of exoplanets around low-mass stars to determine the impact on their habitability.&quot;,
+          &quot;payload&quot;: {
+            &quot;star_types&quot;: [
+              &quot;M-dwarf&quot;,
+              &quot;L-dwarf&quot;
+            ],
+            &quot;planet_types&quot;: [
+              &quot;super-Earth&quot;,
+              &quot;mini-Neptune&quot;
+            ],
+            &quot;simulation_parameters&quot;: {
+              &quot;time_step&quot;: &quot;1000000 years&quot;,
+              &quot;duration&quot;: &quot;10000000000 years&quot;,
+              &quot;resolution&quot;: &quot;high&quot;
+            }
+          }
+        }
+      },
+      {
+        &quot;rank&quot;: 3,
+        &quot;domain&quot;: &quot;minerva&quot;,
+        &quot;question&quot;: &quot;Can the observed transverse-mass distributions in $Λ(1405)$ decays be used to resolve the two-pole puzzle in particle physics?&quot;,
+        &quot;rationale&quot;: &quot;The paper &#x27;Resolving the Two-Pole Puzzle through Transverse-Mass Distributions: The Case of $Λ(1405)$&#x27; suggests that the transverse-mass distributions can provide insights into the two-pole puzzle. This is a critical question for resolving a long-standing issue in particle physics.&quot;,
+        &quot;falsifiable_check&quot;: &quot;By analyzing the transverse-mass distributions in $Λ(1405)$ decays, we can determine if they can resolve the two-pole puzzle.&quot;,
+        &quot;recommended_directive&quot;: {
+          &quot;target_agent&quot;: &quot;ACDSO 24/7 swarm&quot;,
+          &quot;directive&quot;: &quot;Analyze the transverse-mass distributions in $Λ(1405)$ decays to determine if they can resolve the two-pole puzzle.&quot;,
+          &quot;payload&quot;: {
+            &quot;decay_channels&quot;: [
+              &quot;$Λ(1405) \to π + Λ$&quot;
+            ],
+            &quot;analysis_parameters&quot;: {
+              &quot;resolution&quot;: &quot;high&quot;,
+              &quot;statistical_significance&quot;: &quot;5 sigma&quot;
+            }
+          }
+        }
+      },
+      {
+        &quot;rank&quot;: 4,
+        &quot;domain&quot;: &quot;minerva&quot;,
+        &quot;question&quot;: &quot;How do proton-tagged $Z$ plus invisible searches at the LHC impact our understanding of dark matter and particle physics?&quot;,
+        &quot;rationale&quot;: &quot;The paper &#x27;Resonance and Recoil Mass Reconstruction in Proton-Tagged $Z$ plus Invisible Searches at the LHC&#x27; suggests that these searches can provide insights into dark matter and particle physics. This is a critical question for advancing our understanding of these areas.&quot;,
+        &quot;falsifiable_check&quot;: &quot;By analyzing the proton-tagged $Z$ plus invisible searches at the LHC, we can determine the impact on our understanding of dark matter and particle physics.&quot;,
+        &quot;recommended_directive&quot;: {
+          &quot;target_agent&quot;: &quot;ACDSO 24/7 swarm&quot;,
+          &quot;directive&quot;: &quot;Analyze the proton-tagged $Z$ plus invisible searches at the LHC to determine the impact on our understanding of dark matter and particle physics.&quot;,
+          &quot;payload&quot;: {
+            &quot;search_channels&quot;: [
+              &quot;$Z + invisible$&quot;
+            ],
+            &quot;analysis_parameters&quot;: {
+              &quot;resolution&quot;: &quot;high&quot;,
+              &quot;statistical_significance&quot;: &quot;5 sigma&quot;
+            }
+          }
+        }
+      },
+      {
+        &quot;rank&quot;: 5,
+        &quot;domain&quot;: &quot;astro&quot;,
+        &quot;question&quot;: &quot;How do corotating dipole fields affect the circular orbit reversal of charged particles?&quot;,
+        &quot;rationale&quot;: &quot;The paper &#x27;Loops, cusps and minimum peak specific charge for circular orbit reversal in a corotating dipole field&#x27; suggests that corotating dipole fields can affect the circular orbit reversal of charged particles. This is a critical question for understanding the behavior of charged particles in space.&quot;,
+        &quot;falsifiable_check&quot;: &quot;By simulating the behavior of charged particles in corotating dipole fields, we can determine the conditions under which circular orbit reversal occurs.&quot;,
+        &quot;recommended_directive&quot;: {
+          &quot;target_agent&quot;: &quot;ACDSO 24/7 swarm&quot;,
+          &quot;directive&quot;: &quot;Simulate the behavior of charged particles in corotating dipole fields to determine the conditions under which circular orbit reversal occurs.&quot;,
+          &quot;payload&quot;: {
+            &quot;particle_types&quot;: [
+              &quot;protons&quot;,
+              &quot;electrons&quot;
+            ],
+            &quot;field_strengths&quot;: [
+              &quot;100 nT&quot;,
+              &quot;500 nT&quot;
+            ],
+            &quot;simulation_parameters&quot;: {
+              &quot;time_step&quot;: &quot;10000000000 years&quot;,
+              &quot;duration&quot;: &quot;10000000000000 years&quot;,
+              &quot;resolution&quot;: &quot;high&quot;
+            }
+          }
+        }
+      }
+    ],
+    &quot;plain_language_briefing&quot;: &quot;The next steps in our research will focus on understanding the physical mechanisms behind the universal cutoff in exoplanet mass-ratio distributions, the impact of pre-main-sequence hot starts and ocean condensation on exoplanet habitability, the resolution of the two-pole puzzle in particle physics, the impact of proton-tagged $Z$ plus invisible searches at the LHC on dark matter and particle physics, and the behavior of charged particles in corotating dipole fields. These questions are crucial for advancing our knowledge in both astrophysics and particle physics.&quot;
+  },
+  &quot;quirk_diagnoses&quot;: [
+    {
+      &quot;domain&quot;: &quot;astro&quot;,
+      &quot;anomaly_summary&quot;: &quot;TIC 382032987 (TIC 382032987, sector 1) passed Gate 0 (SNR=13.665315453214424, P=15.782316071990973d) but failed adversarial vetting: gate1:secondary_eclipse_detected, gate1:eccentric_secondary_eclipse_detected, gate1:non_persistent_out_of_sample_sectors, gate2:tpf_difference_image_off_target_neb&quot;,
+      &quot;hypotheses&quot;: [
+        {
+          &quot;hypothesis&quot;: &quot;The transit is likely a false positive due to a blended eclipsing binary (BEB).&quot;,
+          &quot;classification&quot;: &quot;astrophysical_false_positive&quot;,
+          &quot;likelihood&quot;: &quot;high&quot;
+        },
+        {
+          &quot;hypothesis&quot;: &quot;The secondary eclipse detection and eccentricity are spurious due to noise or instrumental artifacts.&quot;,
+          &quot;classification&quot;: &quot;calibration_or_software_artifact&quot;,
+          &quot;likelihood&quot;: &quot;medium&quot;
+        },
+        {
+          &quot;hypothesis&quot;: &quot;The detected secondary eclipse is a genuine astrophysical signal, possibly indicating a blended eclipsing binary (BEB).&quot;,
+          &quot;classification&quot;: &quot;genuine_physics_signal&quot;,
+          &quot;likelihood&quot;: &quot;medium&quot;
+        },
+        {
+          &quot;hypothesis&quot;: &quot;The detected secondary eclipse is a detector hardware quirk, possibly caused by instrumental issues.&quot;,
+          &quot;classification&quot;: &quot;detector_hardware_quirk&quot;,
+          &quot;likelihood&quot;: &quot;low&quot;
+        },
+        {
+          &quot;hypothesis&quot;: &quot;The detected secondary eclipse is ambiguous and requires further investigation.&quot;,
+          &quot;classification&quot;: &quot;ambiguous_requires_human_review&quot;,
+          &quot;likelihood&quot;: &quot;medium&quot;
+        }
+      ],
+      &quot;falsifiable_next_checks&quot;: [
+        &quot;Observe additional sectors to confirm the non-persistent nature of the transit.&quot;,
+        &quot;Perform a detailed light curve analysis to check for odd/even transit depth asymmetry or photocenter centroid shift.&quot;,
+        &quot;Cross-verify with other transit detection algorithms or pipelines.&quot;,
+        &quot;Examine the light curve for other potential eclipses or periodic variations.&quot;,
+        &quot;Compare the transit parameters (period, depth, etc.) with other sectors of the same target.&quot;,
+        &quot;Investigate the TPF difference images for potential off-target sources or artifacts.&quot;,
+        &quot;Perform a detailed analysis of the photocenter centroid shift to rule out instrumental effects.&quot;,
+        &quot;Re-run the data analysis with a different algorithm for eclipse detection.&quot;,
+        &quot;Perform a visual inspection of the light curve to check for any anomalies in the data.&quot;,
+        &quot;Check for any known instrumental issues or software bugs that could cause such a detection.&quot;,
+        &quot;Conduct a follow-up observation to confirm the presence of the secondary eclipse.&quot;
+      ],
+      &quot;affected_gates&quot;: [
+        &quot;gate1:secondary_eclipse_detected&quot;,
+        &quot;gate1:eccentric_secondary_eclipse_detected&quot;,
+        &quot;gate1:non_persistent_out_of_sample_sectors&quot;,
+        &quot;gate2:tpf_difference_image_off_target_neb&quot;
+      ],
+      &quot;requires_human_review&quot;: true,
+      &quot;overrides_gates&quot;: false,
+      &quot;overrides_blinding&quot;: false
+    },
+    {
+      &quot;domain&quot;: &quot;astro&quot;,
+      &quot;anomaly_summary&quot;: &quot;TIC 287584993 (TIC 287584993, sector 2) passed Gate 0 (SNR=54.172000619653595, P=16.47351099907221d) but failed adversarial vetting: gate1:odd_even_depth_mismatch, gate1:secondary_eclipse_detected, gate1:eccentric_secondary_eclipse_detected, gate1:single_transit_outlier_dominance, gate1:non_persistent_out_of_sample_sectors, gate2:tpf_difference_image_off_target_neb, gate2:injection_recovery_closure_failed&quot;,
+      &quot;hypotheses&quot;: [
+        {
+          &quot;hypothesis&quot;: &quot;Odd/even transit depth asymmetry and secondary eclipse detection suggest a blended eclipsing binary (BEB).&quot;,
+          &quot;classification&quot;: &quot;astrophysical_false_positive&quot;,
+          &quot;likelihood&quot;: &quot;high&quot;
+        },
+        {
+          &quot;hypothesis&quot;: &quot;Calibration or software artifact: The observed anomalies could be due to a software bug or incorrect calibration.&quot;,
+          &quot;classification&quot;: &quot;calibration_or_software_artifact&quot;,
+          &quot;likelihood&quot;: &quot;high&quot;
+        },
+        {
+          &quot;hypothesis&quot;: &quot;Detector hardware quirk: The anomalies could be caused by a hardware issue in the detector.&quot;,
+          &quot;classification&quot;: &quot;detector_hardware_quirk&quot;,
+          &quot;likelihood&quot;: &quot;medium&quot;
+        },
+        {
+          &quot;hypothesis&quot;: &quot;TIC 287584993 is a blended eclipsing binary (BEB) with complex transit light curves.&quot;,
+          &quot;classification&quot;: &quot;genuine_physics_signal&quot;,
+          &quot;likelihood&quot;: &quot;high&quot;
+        },
+        {
+          &quot;hypothesis&quot;: &quot;Genuine physics signal: The anomalies could indicate a new astrophysical phenomenon.&quot;,
+          &quot;classification&quot;: &quot;genuine_physics_signal&quot;,
+          &quot;likelihood&quot;: &quot;low&quot;
+        },
+        {
+          &quot;hypothesis&quot;: &quot;Ambiguous requires human review: The anomalies are not clearly classified and require further investigation.&quot;,
+          &quot;classification&quot;: &quot;ambiguous_requires_human_review&quot;,
+          &quot;likelihood&quot;: &quot;high&quot;
+        }
+      ],
+      &quot;falsifiable_next_checks&quot;: [
+        &quot;Observe additional transits in the same sector to confirm or disprove the BEB hypothesis.&quot;,
+        &quot;Run additional tests on the transit photometry pipeline to verify its robustness and accuracy.&quot;,
+        &quot;Check for any recent software updates or calibration changes that might affect the detection of transits.&quot;,
+        &quot;Visually inspect the light curve for TIC 287584993 in sector 2, paying attention to the shape of the transit and any potential secondary eclipses.&quot;,
+        &quot;Compare the light curve of TIC 287584993 to similar objects in the TESS catalog to identify potential outliers.&quot;,
+        &quot;Run the photometry pipeline on a subset of the data with known good quality to assess the impact of systematic errors.&quot;,
+        &quot;Investigate the TPF difference image and injection recovery closure failures in gate2 for potential artifacts.&quot;
+      ],
+      &quot;affected_gates&quot;: [
+        &quot;gate1:odd_even_depth_mismatch&quot;,
+        &quot;gate1:secondary_eclipse_detected&quot;,
+        &quot;gate1:eccentric_secondary_eclipse_detected&quot;,
+        &quot;gate1:single_transit_outlier_dominance&quot;,
+        &quot;gate1:non_persistent_out_of_sample_sectors&quot;,
+        &quot;gate2:tpf_difference_image_off_target_neb&quot;,
+        &quot;gate2:injection_recovery_closure_failed&quot;
+      ],
+      &quot;requires_human_review&quot;: true,
+      &quot;overrides_gates&quot;: false,
+      &quot;overrides_blinding&quot;: false
+    },
+    {
+      &quot;domain&quot;: &quot;astro&quot;,
+      &quot;anomaly_summary&quot;: &quot;TIC 348839966 (TIC 348839966, sector 27) passed Gate 0 (SNR=12.313894341293635, P=17.532338779997797d) but failed adversarial vetting: gate1:odd_even_depth_mismatch, gate1:secondary_eclipse_detected, gate1:eccentric_secondary_eclipse_detected, gate1:v_shaped_grazing_eb, gate1:single_transit_outlier_dominance, gate1:non_persistent_out_of_sample_sectors, gate2:tpf_difference_image_off_target_neb&quot;,
+      &quot;hypotheses&quot;: [
+        {
+          &quot;hypothesis&quot;: &quot;The anomaly is due to calibration or software artifacts.&quot;,
+          &quot;classification&quot;: &quot;calibration_or_software_artifact&quot;,
+          &quot;likelihood&quot;: &quot;high&quot;
+        },
+        {
+          &quot;hypothesis&quot;: &quot;The anomaly is a detector hardware quirk.&quot;,
+          &quot;classification&quot;: &quot;detector_hardware_quirk&quot;,
+          &quot;likelihood&quot;: &quot;medium&quot;
+        },
+        {
+          &quot;hypothesis&quot;: &quot;The anomaly is an astrophysical false positive, such as a blended eclipsing binary (BEB).&quot;,
+          &quot;classification&quot;: &quot;astrophysical_false_positive&quot;,
+          &quot;likelihood&quot;: &quot;medium&quot;
+        },
+        {
+          &quot;hypothesis&quot;: &quot;The anomaly is a genuine physics signal.&quot;,
+          &quot;classification&quot;: &quot;genuine_physics_signal&quot;,
+          &quot;likelihood&quot;: &quot;medium&quot;
+        }
+      ],
+      &quot;falsifiable_next_checks&quot;: [
+        &quot;Perform a thorough visual inspection of the light curve for any signs of blending or artifacts.&quot;,
+        &quot;Run the data through a different software pipeline to see if the results are consistent.&quot;,
+        &quot;Check for any known issues in the data processing pipeline that could cause these false positives.&quot;,
+        &quot;Verify the transit depth and SNR using a different set of reference stars to ensure consistency.&quot;,
+        &quot;Visually inspect the light curve for TIC 348839966 in sector 27, focusing on the transit and secondary eclipse regions.&quot;,
+        &quot;Compare the light curve with other sectors for consistency in transit depth and secondary eclipse features.&quot;,
+        &quot;Run the transit model on the light curve with different assumptions about the binary system (e.g., varying orbital parameters, component sizes).&quot;,
+        &quot;Investigate the photometry pipeline for potential biases or systematic errors that could lead to false positives in secondary eclipse detection.&quot;
+      ],
+      &quot;affected_gates&quot;: [
+        &quot;gate1&quot;,
+        &quot;gate2&quot;
+      ],
+      &quot;requires_human_review&quot;: true,
+      &quot;overrides_gates&quot;: false,
+      &quot;overrides_blinding&quot;: false
+    },
+    {
+      &quot;domain&quot;: &quot;astro&quot;,
+      &quot;anomaly_summary&quot;: &quot;TIC 350432444 (TIC 350432444, sector 1) passed Gate 0 (SNR=15.597076599005264, P=16.54140882141465d) but failed adversarial vetting: gate1:odd_even_depth_mismatch, gate1:secondary_eclipse_detected, gate1:eccentric_secondary_eclipse_detected, gate1:single_transit_outlier_dominance, gate1:non_persistent_out_of_sample_sectors&quot;,
+      &quot;hypotheses&quot;: [
+        {
+          &quot;hypothesis&quot;: &quot;The observed anomalies could be due to calibration or software artifacts.&quot;,
+          &quot;classification&quot;: &quot;calibration_or_software_artifact&quot;,
+          &quot;likelihood&quot;: &quot;high&quot;
+        },
+        {
+          &quot;hypothesis&quot;: &quot;The anomalies might be caused by detector hardware quirk, such as cosmic rays or background radiation.&quot;,
+          &quot;classification&quot;: &quot;detector_hardware_quirk&quot;,
+          &quot;likelihood&quot;: &quot;medium&quot;
+        },
+        {
+          &quot;hypothesis&quot;: &quot;The anomalies could be astrophysical false positives, such as a blended eclipsing binary (BEB).&quot;,
+          &quot;classification&quot;: &quot;astrophysical_false_positive&quot;,
+          &quot;likelihood&quot;: &quot;medium&quot;
+        },
+        {
+          &quot;hypothesis&quot;: &quot;The anomalies could be a genuine physics signal, possibly related to the transit of an exoplanet with unusual properties.&quot;,
+          &quot;classification&quot;: &quot;genuine_physics_signal&quot;,
+          &quot;likelihood&quot;: &quot;low&quot;
+        }
+      ],
+      &quot;falsifiable_next_checks&quot;: [
+        &quot;Re-run the data analysis with a different calibration routine to check for calibration artifacts.&quot;,
+        &quot;Perform a background subtraction to rule out detector hardware issues.&quot;,
+        &quot;Conduct a visual inspection of the light curve to identify any potential sources of the anomalies.&quot;,
+        &quot;Observe the target at different wavelengths to determine if the anomalies are consistent across different bands.&quot;,
+        &quot;Examine light curve for additional transits in sector 1 and surrounding sectors to assess persistence of the anomaly.&quot;,
+        &quot;Compare photometry from different TESS channels to check for consistency and potential instrumental artifacts.&quot;,
+        &quot;Investigate the target star&#x27;s properties (e.g., spectral type, variability) for known characteristics that could mimic a BEB.&quot;,
+        &quot;Perform a detailed analysis of the transit shape and depth variations across multiple sectors to rule out instrumental effects.&quot;
+      ],
+      &quot;affected_gates&quot;: [
+        &quot;gate1:odd_even_depth_mismatch&quot;,
+        &quot;gate1:secondary_eclipse_detected&quot;,
+        &quot;gate1:eccentric_secondary_eclipse_detected&quot;,
+        &quot;gate1:single_transit_outlier_dominance&quot;,
+        &quot;gate1:non_persistent_out_of_sample_sectors&quot;
+      ],
+      &quot;requires_human_review&quot;: true,
+      &quot;overrides_gates&quot;: false,
+      &quot;overrides_blinding&quot;: false
+    }
+  ],
+  &quot;human_oversight&quot;: {
+    &quot;overrides_gates&quot;: false,
+    &quot;overrides_blinding&quot;: false,
+    &quot;requires_human_review&quot;: true
+  }
+}</pre>
+  </section>
+</main>
+</body>
+</html>
