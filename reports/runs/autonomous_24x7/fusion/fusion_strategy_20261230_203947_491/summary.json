@@ -1,0 +1,198 @@
+{
+  "run_id": "fusion_strategy_20261230_203947_491",
+  "track": "fusion",
+  "title": "ACDSO Multi-Model LLM Fusion Scientific Strategy",
+  "published_at_utc": "2026-12-30T20:39:47.491878+00:00",
+  "local_report_dir": "C:\\dataset\\acdso_24x7\\reports\\fusion\\fusion_strategy_20261230_203947_491",
+  "repo_report_rel": "reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_203947_491",
+  "github_urls": {
+    "repository": "https://github.com/oyesanyf/acdso",
+    "publish_branch": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries",
+    "main_branch": "https://github.com/oyesanyf/acdso/tree/main",
+    "discovery_log": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/docs/autonomous_discoveries/DISCOVERY_LOG.md",
+    "report_tree": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_203947_491",
+    "report_readme": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_203947_491/README.md",
+    "report_summary_json": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_203947_491/summary.json",
+    "report_main_tree": "https://github.com/oyesanyf/acdso/tree/main/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_203947_491"
+  },
+  "figures": [],
+  "data": {
+    "backend": "ollama_multi_model_fusion",
+    "participating_models": [
+      "qwen2.5:7b",
+      "gemma2:9b",
+      "glm4:9b"
+    ],
+    "agreement_score": 0.5694,
+    "quirks_diagnosed": 2,
+    "directives_posted": [],
+    "strategy": {
+      "domain": "both",
+      "questions": [
+        {
+          "rank": 1,
+          "domain": "astro",
+          "question": "What is the distribution of exoplanet masses around low-mass stars, and how does it compare to the mass distribution around solar-type stars?",
+          "rationale": "Understanding the mass distribution of exoplanets around different types of stars can provide insights into the formation and evolution of planetary systems.",
+          "falsifiable_check": "Compare the mass distribution of exoplanets found in the next TESS sector (Sector 88) with the known mass distribution of exoplanets around solar-type stars.",
+          "recommended_directive": {
+            "target_agent": "TESS",
+            "directive": "Monitor and collect data on exoplanet candidates in Sector 88",
+            "payload": {
+              "sector": 88,
+              "parameters": [
+                "mass",
+                "star_type"
+              ]
+            }
+          }
+        },
+        {
+          "rank": 2,
+          "domain": "astro",
+          "question": "Does the observed mass-ratio cutoff in exoplanets (as per arXiv:2612.45131v1) hold across different stellar types and orbital configurations?",
+          "rationale": "This question builds upon the recent finding of a universal mass-ratio cutoff in exoplanets. Investigating its dependence on stellar properties and orbital characteristics could reveal underlying formation mechanisms.",
+          "falsifiable_check": "Observe exoplanets around different stellar types (e.g., M dwarfs, K dwarfs) and compare their mass-ratio distributions. If the cutoff is not universal, it would challenge the proposed formation model.",
+          "recommended_directive": {
+            "target_agent": "ACDSO Astro",
+            "directive": "Prioritize observation of exoplanets around diverse stellar types",
+            "payload": {
+              "stellar_types": [
+                "M dwarfs",
+                "K dwarfs"
+              ]
+            }
+          }
+        },
+        {
+          "rank": 3,
+          "domain": "astro",
+          "question": "How do the evolutionary habitable-zone histories of known exoplanets with pre-main-sequence hot starts compare to those with normal stellar evolution?",
+          "rationale": "Understanding the habitable-zone histories can provide insights into the potential for life on exoplanets with different stellar evolution paths.",
+          "falsifiable_check": "Analyze the habitable-zone histories of exoplanets with pre-main-sequence hot starts and compare them with those of exoplanets with normal stellar evolution.",
+          "recommended_directive": {
+            "target_agent": "Astronomical Observatories",
+            "directive": "Collect data on exoplanets with pre-main-sequence hot starts and their stellar evolution",
+            "payload": {
+              "exoplanets": [
+                "pre-main-sequence",
+                "normal_stellar_evolution"
+              ]
+            }
+          }
+        },
+        {
+          "rank": 4,
+          "domain": "minerva",
+          "question": "What is the specific charge of particles that can cause circular orbit reversal in a corotating dipole field, and how does it vary with the field strength?",
+          "rationale": "Understanding the specific charge and its variation can help in designing experiments to study particle behavior in magnetic fields.",
+          "falsifiable_check": "Conduct experiments with different specific charges and field strengths to determine the conditions under which circular orbit reversal occurs.",
+          "recommended_directive": {
+            "target_agent": "LHC",
+            "directive": "Perform proton-tagged Z plus invisible searches at varying field strengths",
+            "payload": {
+              "field_strengths": [
+                0.1,
+                0.5,
+                1.0,
+                2.0,
+                3.0
+              ],
+              "particle_types": [
+                "protons",
+                "antiprotons"
+              ]
+            }
+          }
+        },
+        {
+          "rank": 5,
+          "domain": "minerva",
+          "question": "How do the mass reconstruction methods in proton-tagged Z plus invisible searches at the LHC compare to those used in fixed-target Xe+W collisions?",
+          "rationale": "Comparing the methods can provide insights into the robustness and accuracy of mass reconstruction techniques.",
+          "falsifiable_check": "Apply the mass reconstruction methods from fixed-target Xe+W collisions to proton-tagged Z plus invisible searches and compare the results.",
+          "recommended_directive": {
+            "target_agent": "LHC",
+            "directive": "Apply fixed-target Xe+W collision mass reconstruction methods to proton-tagged Z plus invisible searches",
+            "payload": {
+              "methods": [
+                "fixed-target",
+                "proton-tagged"
+              ]
+            }
+          }
+        }
+      ],
+      "plain_language_briefing": "The next steps in our research will focus on understanding the mass distribution of exoplanets, the behavior of particles in magnetic fields, and the habitable-zone histories of exoplanets. These questions are designed to be falsifiable and will help us gather more data to support or refute our hypotheses."
+    },
+    "quirk_diagnoses": [
+      {
+        "domain": "astro",
+        "anomaly_summary": "TIC 389961462 (TIC 389961462, sector 14) passed Gate 0 (SNR=9.701136374242127, P=18.94272558720192d) but failed adversarial vetting: gate1:odd_even_depth_mismatch, gate1:single_transit_outlier_dominance, gate1:non_persistent_out_of_sample_sectors, gate2:tpf_difference_image_off_target_neb",
+        "hypotheses": [
+          {
+            "hypothesis": "Blended background eclipsing binary (BEB) producing odd/even depth asymmetry or photocenter centroid shift.",
+            "classification": "astrophysical_false_positive",
+            "likelihood": "high"
+          }
+        ],
+        "falsifiable_next_checks": [
+          "Inspect in-transit vs out-of-transit difference image centroid and odd/even depth sigma at 2x orbital period."
+        ],
+        "affected_gates": [
+          "Gate 1",
+          "Gate 2"
+        ],
+        "requires_human_review": true,
+        "overrides_gates": false,
+        "overrides_blinding": false
+      },
+      {
+        "domain": "astro",
+        "anomaly_summary": "TIC 233612467 (TIC 233612467, sector 14) passed Gate 0 (SNR=14.512428833668503, P=19.712130065603596d) but failed adversarial vetting: gate1:non_persistent_out_of_sample_sectors, gate2:tpf_difference_image_off_target_neb",
+        "hypotheses": [
+          {
+            "hypothesis": "The TIC 233612467 transit passed Gate 0 but failed adversarial vetting due to potential issues in out-of-sample sectors and TPF difference image analysis, with a possibility of a blended eclipsing binary (BEB) causing the transit signal.",
+            "classification": "astrophysical_false_positive",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "Out-of-sample sectors in TIC 233612467 sector 14 are causing a false positive in the non-persistent signal detection.",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "Systematic errors in the TPF difference image analysis are misidentifying noise as a target signal.",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "A blended eclipsing binary (BEB) is present, causing the transit signal to appear inconsistent with a single-star system.",
+            "classification": "astrophysical_false_positive",
+            "likelihood": "low"
+          }
+        ],
+        "falsifiable_next_checks": [
+          "Visually inspect the out-of-sample sectors flagged by gate1 for TIC 233612467 sector 14.",
+          "Compare the TPF difference images for TIC 233612467 sector 14 to similar systems with confirmed single-star transits.",
+          "Analyze the light curve for TIC 233612467 sector 14 for signs of a secondary transit or other variations consistent with a BEB.",
+          "Observe the transit in multiple sectors to check for consistency.",
+          "Perform a photometric follow-up with a higher cadence to resolve the transit shape.",
+          "Cross-verify with other transit detection algorithms to see if the signal is robust."
+        ],
+        "affected_gates": [
+          "gate1:non_persistent_out_of_sample_sectors",
+          "gate2:tpf_difference_image_off_target_neb"
+        ],
+        "requires_human_review": true,
+        "overrides_gates": false,
+        "overrides_blinding": false
+      }
+    ],
+    "human_oversight": {
+      "overrides_gates": false,
+      "overrides_blinding": false,
+      "requires_human_review": true
+    }
+  }
+}
