@@ -1,62 +1,216 @@
 {
-  "updated_at_utc": "2026-12-30T03:44:59.529136+00:00",
-  "latest_track": "minerva",
-  "latest_run_id": "minervame1a_mc0_data55_20261230_034459_529",
-  "latest_title": "MINERvA minervame1A Analysis Milestone",
+  "updated_at_utc": "2026-12-30T03:50:02.224399+00:00",
+  "latest_track": "fusion",
+  "latest_run_id": "fusion_strategy_20261230_035002_224",
+  "latest_title": "ACDSO Multi-Model LLM Fusion Scientific Strategy",
   "github_urls": {
     "repository": "https://github.com/oyesanyf/acdso",
     "publish_branch": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries",
     "main_branch": "https://github.com/oyesanyf/acdso/tree/main",
     "discovery_log": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/docs/autonomous_discoveries/DISCOVERY_LOG.md",
-    "report_tree": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries/reports/runs/autonomous_24x7/minerva/minervame1a_mc0_data55_20261230_034459_529",
-    "report_readme": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/minerva/minervame1a_mc0_data55_20261230_034459_529/README.md",
-    "report_summary_json": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/minerva/minervame1a_mc0_data55_20261230_034459_529/summary.json",
-    "report_main_tree": "https://github.com/oyesanyf/acdso/tree/main/reports/runs/autonomous_24x7/minerva/minervame1a_mc0_data55_20261230_034459_529"
+    "report_tree": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_035002_224",
+    "report_readme": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_035002_224/README.md",
+    "report_summary_json": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_035002_224/summary.json",
+    "report_main_tree": "https://github.com/oyesanyf/acdso/tree/main/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_035002_224"
   },
   "summary": {
-    "playlist": "minervame1A",
-    "mc_subruns": 0,
-    "data_subruns": 55,
-    "total_pot_data": 2.1263898081295344e+19,
-    "total_pot_mc": 0.0,
-    "events_selected_total": 655833,
-    "w_window_1p4_to_1p8_gev_events": 0,
-    "tracker_ch_events": 0,
-    "passive_target_counts": {
-      "target_1_fe": 0,
-      "target_1_pb": 0,
-      "target_2_fe": 0,
-      "target_2_pb": 0,
-      "target_3_c": 0,
-      "target_3_fe": 0,
-      "target_3_pb": 0,
-      "target_4_pb": 0,
-      "target_5_fe": 0,
-      "target_5_pb": 0
+    "backend": "ollama_multi_model_fusion",
+    "participating_models": [
+      "qwen2.5:7b",
+      "gemma2:9b",
+      "glm4:9b"
+    ],
+    "agreement_score": 0.4251,
+    "quirks_diagnosed": 2,
+    "directives_posted": [],
+    "strategy": {
+      "domain": "both",
+      "questions": [
+        {
+          "rank": 1,
+          "domain": "astro",
+          "question": "What is the distribution of exoplanet masses in the habitable zone of low-mass stars, and how does it compare to that of higher-mass stars?",
+          "rationale": "Understanding the mass distribution of exoplanets in the habitable zones of different types of stars is crucial for identifying potential habitable worlds. This question builds on the recent work on the universal cutoff in the exoplanet mass-ratio distribution and could provide insights into the formation and evolution of exoplanets.",
+          "falsifiable_check": "By comparing the mass distributions of exoplanets found in the habitable zones of low-mass and high-mass stars, we can test the hypothesis that the mass distribution is universal or if there are significant differences.",
+          "recommended_directive": {
+            "target_agent": "TESS",
+            "directive": "Monitor exoplanet candidates in the habitable zones of low-mass and high-mass stars",
+            "payload": {
+              "sectors": [
+                3,
+                4,
+                5
+              ],
+              "priority": "high"
+            }
+          }
+        },
+        {
+          "rank": 2,
+          "domain": "astro",
+          "question": "How do the transverse mass distributions of exoplanets relate to their formation mechanisms and orbital dynamics?",
+          "rationale": "The transverse mass distribution can provide insights into the formation and dynamical evolution of exoplanets. This question builds on the recent work on the $Λ(1405)$ and could help us understand the underlying physics of exoplanet formation.",
+          "falsifiable_check": "By analyzing the transverse mass distributions of exoplanets, we can test the hypothesis that certain formation mechanisms or orbital dynamics lead to specific mass distributions.",
+          "recommended_directive": {
+            "target_agent": "GAIA",
+            "directive": "Analyze the transverse mass distribution of exoplanets",
+            "payload": {
+              "parameters": [
+                "mass",
+                "transverse_velocity"
+              ],
+              "time_period": "2023-2025"
+            }
+          }
+        },
+        {
+          "rank": 3,
+          "domain": "minerva",
+          "question": "What are the specific characteristics of the $Λ_c\\bar{N}$ system that can be studied using chiral quark models, and how do these characteristics compare to theoretical predictions?",
+          "rationale": "The $Λ_c\\bar{N}$ system is a key object in hadronic physics, and understanding its properties can provide insights into the underlying quark interactions. This question builds on the recent work on the $Λ_c\\bar{N}$ system and could help refine our theoretical models.",
+          "falsifiable_check": "By comparing the experimental results with theoretical predictions, we can test the accuracy of chiral quark models and refine our understanding of the $Λ_c\\bar{N}$ system.",
+          "recommended_directive": {
+            "target_agent": "MINERVA",
+            "directive": "Perform a detailed study of the $Λ_c\\bar{N}$ system",
+            "payload": {
+              "parameters": [
+                "mass",
+                "width",
+                "decay_channels"
+              ],
+              "repetition_count": 1000
+            }
+          }
+        },
+        {
+          "rank": 4,
+          "domain": "minerva",
+          "question": "How do the recoil and resonance effects in proton-tagged $Z$ plus invisible searches at the LHC impact the performance of MPD physics studies?",
+          "rationale": "Understanding the effects of recoil and resonance in proton-tagged $Z$ plus invisible searches is crucial for accurate physics studies. This question builds on the recent work on resonance and recoil mass reconstruction and could help improve the performance of MPD physics studies.",
+          "falsifiable_check": "By analyzing the data from proton-tagged $Z$ plus invisible searches, we can test the hypothesis that certain recoil and resonance effects significantly impact the performance of MPD physics studies.",
+          "recommended_directive": {
+            "target_agent": "LHC",
+            "directive": "Conduct additional proton-tagged $Z$ plus invisible searches",
+            "payload": {
+              "event_count": 100000,
+              "repetition_count": 5
+            }
+          }
+        }
+      ],
+      "plain_language_briefing": "The next steps in our research will focus on understanding the mass distribution of exoplanets in the habitable zones of different types of stars, the characteristics of the $Λ_c\\bar{N}$ system, the effects of recoil and resonance in proton-tagged $Z$ plus invisible searches, and the prevalence of exoplanets with transverse mass distributions that deviate significantly from the universal cutoff observed in Gaia DR4."
     },
-    "passive_target_to_ch_ratios": {
-      "target_1_fe": 0.0,
-      "target_1_pb": 0.0,
-      "target_2_fe": 0.0,
-      "target_2_pb": 0.0,
-      "target_3_c": 0.0,
-      "target_3_fe": 0.0,
-      "target_3_pb": 0.0,
-      "target_4_pb": 0.0,
-      "target_5_fe": 0.0,
-      "target_5_pb": 0.0
-    },
-    "target1_sideband_subtracted": 0.0,
-    "gate0_pass": false,
-    "gate1_pass": false,
-    "gate2_pass": false,
-    "unblinded": false,
-    "fail_closed_blinding_verified": true,
-    "gate1_metrics": {
-      "status": "awaiting_inclusive_spectrum"
-    },
-    "gate2_metrics": {
-      "status": "awaiting_geant4_response_matrix"
+    "quirk_diagnoses": [
+      {
+        "domain": "minerva",
+        "anomaly_summary": "MINERvA minervame1A milestone quirk: Gate 0 branch audit failed; Zero events in higher-resonance 1.4 <= W_exp < 1.8 GeV window",
+        "hypotheses": [
+          {
+            "hypothesis": "The empty WaterTarget_H2O condition in this playlist may have affected the expected event distribution.",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "high"
+          },
+          {
+            "hypothesis": "There might be an issue with the MC simulation or reweighting process for this playlist.",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "Empty WaterTarget_H2O in minervame1A playlist leads to no interactions in the 1.4 <= W_exp < 1.8 GeV window.",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "high"
+          },
+          {
+            "hypothesis": "GENIE anatuples with mc_cvweight_totalXsec == 1.0 are not properly reweighted for this energy window.",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "Calibration issue with the WaterTarget_H2O configuration",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "high"
+          },
+          {
+            "hypothesis": "Software artifact in the event reconstruction or analysis process",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "high"
+          },
+          {
+            "hypothesis": "Detector hardware quirk affecting the higher-resonance energy range",
+            "classification": "detector_hardware_quirk",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "Genuine physics signal, possibly indicating a new resonance or process",
+            "classification": "genuine_physics_signal",
+            "likelihood": "low"
+          }
+        ],
+        "falsifiable_next_checks": [
+          "Verify the MC simulation and reweighting process for this playlist.",
+          "Compare the event distribution in this playlist with previous playlists that used the WaterTarget_H2O.",
+          "Check the tracker channel (tracker_ch) events for any unexpected patterns or artifacts.",
+          "Compare event distributions in minervame1A with later playlists (e.g., 1E/1F) that have a filled WaterTarget_H2O.",
+          "Re-run the analysis with explicit MnvTune-v1/2p2h/RPA reweighting applied to the 1.4 <= W_exp < 1.8 GeV window.",
+          "Verify the branch names used for W_exp and other relevant variables in minervame1A anatuples against the expected naming conventions.",
+          "Re-run the analysis with a different playlist that used a filled WaterTarget_H2O to check for calibration consistency.",
+          "Verify the event reconstruction and analysis software versions used in minervame1A.",
+          "Inspect the detector hardware in the higher-resonance energy range for any anomalies.",
+          "Perform a control run with a known physics process to ensure the analysis pipeline is functioning correctly."
+        ],
+        "affected_gates": [
+          "Gate 0"
+        ],
+        "requires_human_review": true,
+        "overrides_gates": false,
+        "overrides_blinding": false
+      },
+      {
+        "domain": "astro",
+        "anomaly_summary": "TIC 201289521 (TIC 201289521, sector 1) passed Gate 0 (SNR=48.03677477397939, P=17.301647696939266d) but failed adversarial vetting: gate1:odd_even_depth_mismatch, gate1:secondary_eclipse_detected, gate1:eccentric_secondary_eclipse_detected, gate2:tpf_difference_image_off_target_neb",
+        "hypotheses": [
+          {
+            "hypothesis": "Odd/Even Depth Mismatch Indicates a Blended Eclipsing Binary (BEB)",
+            "classification": "astrophysical_false_positive",
+            "likelihood": "high"
+          },
+          {
+            "hypothesis": "Secondary Eclipse Detected Suggests a Hot Jupiter",
+            "classification": "genuine_physics_signal",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "Eccentric Secondary Eclipse Detected Implies an Eccentric Orbit",
+            "classification": "genuine_physics_signal",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "TPF Difference Image Off-Target Nebula Indicates Contamination",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "medium"
+          }
+        ],
+        "falsifiable_next_checks": [
+          "Observe additional transits to confirm the depth and period consistency.",
+          "Perform a detailed analysis of the TPF to identify the source of the off-target nebula.",
+          "Cross-verify the secondary eclipse detection with other transit data or models.",
+          "Check for known artifacts in the data pipeline that could cause odd/even depth mismatches."
+        ],
+        "affected_gates": [
+          "gate1:odd_even_depth_mismatch",
+          "gate1:secondary_eclipse_detected",
+          "gate1:eccentric_secondary_eclipse_detected",
+          "gate2:tpf_difference_image_off_target_neb"
+        ],
+        "requires_human_review": true,
+        "overrides_gates": false,
+        "overrides_blinding": false
+      }
+    ],
+    "human_oversight": {
+      "overrides_gates": false,
+      "overrides_blinding": false,
+      "requires_human_review": true
     }
   }
 }
