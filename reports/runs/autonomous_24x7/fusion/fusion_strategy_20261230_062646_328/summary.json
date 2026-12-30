@@ -1,0 +1,137 @@
+{
+  "run_id": "fusion_strategy_20261230_062646_328",
+  "track": "fusion",
+  "title": "ACDSO Multi-Model LLM Fusion Scientific Strategy",
+  "published_at_utc": "2026-12-30T06:26:46.328873+00:00",
+  "local_report_dir": "C:\\dataset\\acdso_24x7\\reports\\fusion\\fusion_strategy_20261230_062646_328",
+  "repo_report_rel": "reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_062646_328",
+  "github_urls": {
+    "repository": "https://github.com/oyesanyf/acdso",
+    "publish_branch": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries",
+    "main_branch": "https://github.com/oyesanyf/acdso/tree/main",
+    "discovery_log": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/docs/autonomous_discoveries/DISCOVERY_LOG.md",
+    "report_tree": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_062646_328",
+    "report_readme": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_062646_328/README.md",
+    "report_summary_json": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_062646_328/summary.json",
+    "report_main_tree": "https://github.com/oyesanyf/acdso/tree/main/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_062646_328"
+  },
+  "figures": [],
+  "data": {
+    "backend": "deterministic_fallback",
+    "participating_models": [],
+    "agreement_score": 1.0,
+    "quirks_diagnosed": 1,
+    "directives_posted": [
+      {
+        "directive_id": 65,
+        "target_agent": "astro_hunter",
+        "directive": "focus_sector"
+      }
+    ],
+    "strategy": {
+      "domain": "both",
+      "questions": [
+        {
+          "rank": 1,
+          "domain": "minerva",
+          "question": "Does proton-multiplicity migration in the higher-resonance window (1.4 <= W_exp < 1.8 GeV) remain stable across Wiener-SVD (+A_C) and D'Agostini unfolding as Playlist 1A-1B MC statistics accumulate?",
+          "rationale": "Current MC POT=0.000e+00, DATA POT=2.263e+19; checking W-window closure while blinded protects Gate 2 before any data unblinding.",
+          "falsifiable_check": "Run split-half closure & alternate FSI reweight chi2/ndf < 1.5.",
+          "recommended_directive": {
+            "target_agent": "minerva_physicist",
+            "directive": "analyze_milestone",
+            "payload": {
+              "playlist": "minervame1A",
+              "focus": "w_window_1p4_1p8_closure"
+            }
+          }
+        },
+        {
+          "rank": 2,
+          "domain": "minerva",
+          "question": "Are passive nuclear Targets 1-5 (Fe, Pb, C) plastic-sideband subtraction scale factors consistent between upstream and downstream CH scintillator planes?",
+          "rationale": "Nuclear-target bleed-through systematics dominate A-dependence ratios.",
+          "falsifiable_check": "Compare US vs DS plastic sideband normalization across Targets 1-5.",
+          "recommended_directive": {
+            "target_agent": "minerva_harvester",
+            "directive": "queue_playlist",
+            "payload": {
+              "playlist": "minervame1B",
+              "stream_type": "MC",
+              "max_subruns": 10
+            }
+          }
+        },
+        {
+          "rank": 3,
+          "domain": "astro",
+          "question": "Which bright (Tmag < 12.5) M- and K-dwarf targets in TESS Sector 69 exhibit multi-transit signals passing Gate 0-2 odd/even and centroid vetting?",
+          "rationale": "Audited 140 candidates so far; prioritizing bright red/orange dwarfs maximizes transit depth SNR and suppresses blended eclipsing binaries.",
+          "falsifiable_check": "Require SNR >= 7.1, SDE >= 6.5, odd/even < 3 sigma, centroid < 3 sigma.",
+          "recommended_directive": {
+            "target_agent": "astro_hunter",
+            "directive": "focus_sector",
+            "payload": {
+              "sector": 69,
+              "tmag_max": 12.5
+            }
+          }
+        }
+      ],
+      "plain_language_briefing": "Prioritizing blinded MINERvA 1.4-1.8 GeV higher-resonance unfolding closure, passive nuclear target sideband verification, and bright TESS multi-transit vetting."
+    },
+    "quirk_diagnoses": [
+      {
+        "domain": "astro",
+        "anomaly_summary": "TIC 421873120 (TIC 421873120, sector 1) passed Gate 0 (SNR=12.209774429557156, P=16.09717489872025d) but failed adversarial vetting: gate1:odd_even_depth_mismatch, gate1:secondary_eclipse_detected, gate1:eccentric_secondary_eclipse_detected, gate1:v_shaped_grazing_eb, gate2:tpf_difference_image_off_target_neb",
+        "hypotheses": [
+          {
+            "hypothesis": "Odd/Even Depth Mismatch and Secondary Eclipse Indicate a Blended Eclipsing Binary (BEB)",
+            "classification": "astrophysical_false_positive",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "Secondary Eclipse Detected is a Calibration Artifact",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "Eccentric Secondary Eclipse Detected is a Software Artifact",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "V-Shaped Grazing EB is a Detector Hardware Quirk",
+            "classification": "detector_hardware_quirk",
+            "likelihood": "low"
+          },
+          {
+            "hypothesis": "TPF Difference Image Off-Target Nebula is a Blinding Lock Override",
+            "classification": "genuine_physics_signal",
+            "likelihood": "low"
+          }
+        ],
+        "falsifiable_next_checks": [
+          "Observe additional sectors to confirm the periodicity and depth consistency.",
+          "Perform a detailed analysis of the TPF to check for any known artifacts or biases.",
+          "Check for any recent changes in the calibration or software that might have introduced these artifacts.",
+          "Review the TPF for any signs of a blended eclipsing binary, such as odd/even depth mismatch and secondary eclipse."
+        ],
+        "affected_gates": [
+          "gate1:odd_even_depth_mismatch",
+          "gate1:secondary_eclipse_detected",
+          "gate1:eccentric_secondary_eclipse_detected",
+          "gate2:tpf_difference_image_off_target_neb"
+        ],
+        "requires_human_review": true,
+        "overrides_gates": false,
+        "overrides_blinding": false
+      }
+    ],
+    "human_oversight": {
+      "overrides_gates": false,
+      "overrides_blinding": false,
+      "requires_human_review": true
+    }
+  }
+}
