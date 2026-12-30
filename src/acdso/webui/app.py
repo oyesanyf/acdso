@@ -288,6 +288,36 @@ FLAGS: tuple[Flag, ...] = (
         "Comma-separated image file path columns for vision/multimodal transfer learning.",
         group="Transfer Learning", tier="advanced",
     ),
+    # --- Formally Verified Autoresearch Ratchet --------------------------
+    Flag(
+        "autoresearch", "--autoresearch", "bool", "Enable Autoresearch ratchet",
+        "Run bounded OS-contained ACDSO Autoresearch trials and compete the verified champion on the Pareto front.",
+        default=False, group="Autoresearch", tier="advanced",
+    ),
+    Flag(
+        "autoresearch_trials", "--autoresearch-trials", "int", "Autoresearch trials",
+        "Number of autonomous mutation trials (>= 1) when --autoresearch is enabled.",
+        default=3, group="Autoresearch", tier="advanced", depends_on="autoresearch",
+    ),
+    Flag(
+        "autoresearch_time_budget", "--autoresearch-time-budget", "float", "Per-trial budget (s)",
+        "Fixed per-trial wall/train budget in seconds (>= 5.0) for Autoresearch.",
+        default=20.0, group="Autoresearch", tier="advanced", depends_on="autoresearch",
+    ),
+    Flag(
+        "autoresearch_proposer", "--autoresearch-proposer", "choice", "Autoresearch proposer",
+        "Candidate proposal driver: auto (Local Ollama Fusion -> mutator), llm_fusion, or deterministic_mutator.",
+        default="auto",
+        choices=("auto", "llm_fusion", "deterministic_mutator"),
+        group="Autoresearch", tier="advanced", depends_on="autoresearch",
+    ),
+    Flag(
+        "autoresearch_ratchet", "--autoresearch-ratchet", "choice", "Autoresearch ratchet",
+        "Formally verified Lean 4 ratchet mode.",
+        default="pareto_dominance",
+        choices=("pareto_dominance", "scalar_constrained", "frontier_knee"),
+        group="Autoresearch", tier="advanced", depends_on="autoresearch",
+    ),
     # --- Clustering ------------------------------------------------------
     Flag(
         "cluster_algo", "--cluster-algo", "choice", "Cluster algorithm",

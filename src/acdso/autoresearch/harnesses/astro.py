@@ -7,7 +7,7 @@ import math
 import time
 import tracemalloc
 from pathlib import Path
-from typing import Any, Dict, List, Mapping, Sequence, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 import numpy as np
 
@@ -313,3 +313,87 @@ class AstroDetrendHarness(DomainHarness):
             "holdout_completeness": completeness,
             "holdout_median_abs_depth_bias": med_abs_bias,
         }
+
+
+def load_verified_astro_detrend_champion(
+    local_root: Path,
+) -> Optional[Tuple[Any, Dict[str, Any]]]:
+    """Fail-closed loader for the best sealed-holdout-verified ``astro_detrend`` champion.
+
+    Returns ``(detrend_callable, metadata)`` ONLY when an exported ``astro_detrend``
+    champion exists under ``local_root/autoresearch/sessions/*/champion_export.json``,
+    passed sealed-holdout Gate 2 (``holdout_gate2_pass is True``) AND Pandera ledger
+    validation, passes strict AST policy validation (``domain="astro_detrend"``), and
+    defines callable ``detrend_candidate(lc)``. Returns ``None`` otherwise (fail-closed).
+    """
+    import hashlib
+    import importlib.util
+    import tempfile
+
+    from acdso.autoresearch.ast_policy import validate_experiment_code_ast
+
+    sessions_dir = Path(local_root).resolve() / "autoresearch" / "sessions"
+    if not sessions_dir.is_dir():
+        return None
+
+    best_score: float = float("-inf")
+    best_code: Optional[str] = None
+    best_meta: Optional[Dict[str, Any]] = None
+
+    for exp_path in sorted(sessions_dir.glob("*/champion_export.json")):
+        try:
+            payload = json.loads(exp_path.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        if str(payload.get("domain") or "").strip().lower() != "astro_detrend":
+            continue
+        holdout = payload.get("sealed_holdout") or {}
+        ledger = payload.get("ledger_validation") or {}
+        if not bool(holdout.get("holdout_gate2_pass", False)):
+            continue
+        if not bool(ledger.get("passed", False)):
+            continue
+        code = str(payload.get("champion_code") or "")
+        if not code.strip():
+            continue
+        score_raw = holdout.get("sealed_holdout_score")
+        if score_raw is None:
+            continue
+        score = float(score_raw)
+        if not math.isfinite(score):
+            continue
+        if score > best_score:
+            best_score = score
+            best_code = code
+            best_meta = {
+                "session_id": str(payload.get("session_id") or exp_path.parent.name),
+                "best_trial_id": payload.get("best_trial_id"),
+                "best_commit_sha": str(payload.get("best_commit_sha") or ""),
+                "sealed_holdout_score": score,
+                "code_sha256": hashlib.sha256(code.encode("utf-8")).hexdigest(),
+                "export_path": str(exp_path),
+            }
+
+    if best_code is None or best_meta is None:
+        return None
+
+    ast_res = validate_experiment_code_ast(best_code, domain="astro_detrend")
+    if not ast_res.valid:
+        return None
+
+    with tempfile.TemporaryDirectory(prefix="acdso_astro_champ_", ignore_cleanup_errors=True) as td:
+        mod_file = Path(td) / "experiment.py"
+        mod_file.write_text(best_code, encoding="utf-8")
+        spec = importlib.util.spec_from_file_location(
+            f"_acdso_astro_champ_{ast_res.code_sha256[:12]}",
+            str(mod_file),
+        )
+        if spec is None or spec.loader is None:
+            return None
+        mod = importlib.util.module_from_spec(spec)
+        loader: Any = spec.loader
+        loader.exec_module(mod)
+        fn = getattr(mod, "detrend_candidate", None)
+        if not callable(fn):
+            return None
+        return fn, best_meta

@@ -51,6 +51,10 @@ DOMAIN_ALLOWED_IMPORTS: Dict[str, FrozenSet[str]] = {
     "minerva_mc_unfolding": BASE_ALLOWED_IMPORTS | frozenset({"acdso"}),
     "llm_nano": BASE_ALLOWED_IMPORTS | frozenset({"torch"}),
     "formal_lean": frozenset(),
+    "anomaly": BASE_ALLOWED_IMPORTS | frozenset({"sklearn", "acdso"}),
+    "clustering": BASE_ALLOWED_IMPORTS | frozenset({"sklearn", "acdso"}),
+    "ranking": BASE_ALLOWED_IMPORTS | frozenset({"sklearn", "acdso"}),
+    "decision_causal": BASE_ALLOWED_IMPORTS | frozenset({"sklearn", "acdso"}),
 }
 
 # Allowed acdso submodules per domain (anything else inside acdso.* is rejected)
@@ -63,6 +67,10 @@ DOMAIN_ALLOWED_ACDSO_PREFIXES: Dict[str, Tuple[str, ...]] = {
     "minerva_mc_unfolding": ("acdso.physics.unfolding",),
     "llm_nano": (),
     "formal_lean": (),
+    "anomaly": ("acdso.anomaly", "acdso.utils"),
+    "clustering": ("acdso.clustering", "acdso.utils"),
+    "ranking": ("acdso.ranking", "acdso.utils"),
+    "decision_causal": ("acdso.decision", "acdso.utils"),
 }
 
 DOMAIN_REQUIRED_ENTRYPOINTS: Dict[str, str] = {
@@ -74,6 +82,10 @@ DOMAIN_REQUIRED_ENTRYPOINTS: Dict[str, str] = {
     "minerva_mc_unfolding": "build_unfolding_strategy",
     "llm_nano": "build_nano_config_and_model",
     "formal_lean": "",
+    "anomaly": "build_anomaly_detector",
+    "clustering": "build_clusterer",
+    "ranking": "build_ranker",
+    "decision_causal": "build_causal_estimator",
 }
 
 FORBIDDEN_SUBMODULE_PREFIXES: Tuple[str, ...] = (

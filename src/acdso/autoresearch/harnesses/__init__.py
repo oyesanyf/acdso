@@ -1,15 +1,19 @@
-"""Registry of all 7 ACDSO Autoresearch domain tracks (8 selectable domain keys)."""
+"""Registry of all ACDSO Autoresearch domain tracks (12 selectable domain keys)."""
 
 from __future__ import annotations
 
 from typing import Dict, Type
 
+from acdso.autoresearch.harnesses.anomaly import AnomalyHarness
 from acdso.autoresearch.harnesses.astro import AstroDetrendHarness
 from acdso.autoresearch.harnesses.base import DomainHarness, load_default_program_md
+from acdso.autoresearch.harnesses.clustering import ClusteringHarness
+from acdso.autoresearch.harnesses.decision import DecisionCausalHarness
 from acdso.autoresearch.harnesses.formal_lean import FormalLeanHarness
 from acdso.autoresearch.harnesses.llm_nano import LlmNanoHarness
 from acdso.autoresearch.harnesses.minerva_mc import MinervaMCUnfoldingHarness
 from acdso.autoresearch.harnesses.physics import PhysicsPinnHarness, PhysicsSymbolicHarness
+from acdso.autoresearch.harnesses.ranking import RankingHarness
 from acdso.autoresearch.harnesses.tabular import TabularHarness
 from acdso.autoresearch.harnesses.timeseries import TimeSeriesHarness
 
@@ -22,6 +26,10 @@ _HARNESS_REGISTRY: Dict[str, Type[DomainHarness]] = {
     "minerva_mc_unfolding": MinervaMCUnfoldingHarness,
     "formal_lean": FormalLeanHarness,
     "llm_nano": LlmNanoHarness,
+    "anomaly": AnomalyHarness,
+    "clustering": ClusteringHarness,
+    "ranking": RankingHarness,
+    "decision_causal": DecisionCausalHarness,
 }
 
 
@@ -44,6 +52,10 @@ __all__ = [
     "MinervaMCUnfoldingHarness",
     "FormalLeanHarness",
     "LlmNanoHarness",
+    "AnomalyHarness",
+    "ClusteringHarness",
+    "RankingHarness",
+    "DecisionCausalHarness",
     "get_domain_harness",
     "load_default_program_md",
 ]

@@ -607,3 +607,224 @@ def build_pipeline(context):
     assert r_det.status_code == 200
     data_det = r_det.get_json()
     assert data_det["ok"] is True and len(data_det["trials"]) >= 2
+
+    # Test WebUI /api/autoresearch/enqueue directive endpoint
+    r_enq = client.post(
+        "/api/autoresearch/enqueue",
+        json={
+            "domain": "anomaly",
+            "trials": 2,
+            "time_budget_s": 20.0,
+            "proposer_mode": "deterministic_mutator",
+            "local_root": str(local_root),
+        },
+    )
+    assert r_enq.status_code == 200
+    enq_data = r_enq.get_json()
+    assert enq_data["ok"] is True and enq_data["domain"] == "anomaly" and enq_data["directive_id"] > 0
+
+
+# ---------------------------------------------------------------------------
+# 10. Specialized ML Harnesses (anomaly, clustering, ranking, decision_causal)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "domain",
+    ["anomaly", "clustering", "ranking", "decision_causal"],
+)
+def test_specialized_ml_domain_tracks_run_end_to_end(tmp_path: Path, domain: str) -> None:
+    local_root = tmp_path / f"root_{domain}"
+    cfg = AutoresearchConfig(
+        domain=domain,
+        local_root=local_root,
+        budget=BudgetLimits(
+            time_budget_s=25.0,
+            max_train_time_s=25.0,
+            max_peak_mem_mb=2048.0,
+            max_latency_ms_per_row=500.0,
+            max_risk_penalty=1.0,
+            max_robustness_drop=1.0,
+        ),
+        max_trials=2,
+        ratchet_mode="scalar_constrained",
+        proposer_mode="deterministic_mutator",
+    )
+    eng = AutoresearchEngine(cfg)
+    init_res = eng.init_session(run_baseline=True)
+    assert init_res["baseline_trial"]["status"] == "baseline"
+    loop_res = eng.run_loop(n_trials=2)
+    assert loop_res["trials_run"] == 2
+    assert loop_res["best_metric"] is not None
+    exp = eng.export_champion(publish_to_repo=False)
+    assert exp["ledger_validation"]["passed"] is True
+    assert "sealed_holdout_score" in exp["sealed_holdout"]
+
+
+# ---------------------------------------------------------------------------
+# 11. Full Stack Wiring: Core AutoML, CLI, TUI, Strategist, Verified Astro Loader & Rust Parity
+# ---------------------------------------------------------------------------
+
+
+def test_core_classifier_regressor_tui_strategist_astro_champion_and_rust_parity(tmp_path: Path) -> None:
+    from sklearn.datasets import load_breast_cancer, load_diabetes
+
+    from acdso.autoresearch.cli import build_parser, main as ar_cli_main
+    from acdso.autoresearch.harnesses.astro import load_verified_astro_detrend_champion
+    from acdso.autoresearch.ratchet import dominates_fixed_point, frontier_indices_fixed_point
+    from acdso.core import ACDSOClassifier, ACDSORegressor
+    from acdso.swarm.agents import ScientificStrategistAgent, SwarmAgentConfig
+    from acdso.swarm.blackboard import SwarmBlackboard
+    from acdso.tui.app import build_cli_command
+    from acdso.webui.app import FLAGS
+
+    # 11a. ACDSOClassifier & ACDSORegressor with enable_autoresearch=True
+    bc = load_breast_cancer(as_frame=True)
+    clf = ACDSOClassifier(
+        scorer="f1",
+        cv=2,
+        max_candidates=2,
+        enable_stacking=False,
+        enable_autoresearch=True,
+        autoresearch_trials=1,
+        autoresearch_time_budget_s=15.0,
+        autoresearch_proposer="deterministic_mutator",
+        random_state=42,
+    )
+    clf.fit(bc.data.iloc[:120], bc.target.iloc[:120])
+    assert clf.audit_trail_ is not None
+    assert clf.audit_trail_["autoresearch"]["enabled"] is True
+    assert len(clf.audit_trail_["autoresearch"]["candidates_injected"]) >= 1
+    preds_clf = clf.predict(bc.data.iloc[120:135])
+    assert len(preds_clf) == 15
+
+    diab = load_diabetes(as_frame=True)
+    reg = ACDSORegressor(
+        scorer="r2",
+        cv=2,
+        max_candidates=2,
+        enable_stacking=False,
+        enable_autoresearch=True,
+        autoresearch_trials=1,
+        autoresearch_time_budget_s=15.0,
+        autoresearch_proposer="deterministic_mutator",
+        random_state=42,
+    )
+    reg.fit(diab.data.iloc[:120], diab.target.iloc[:120])
+    assert reg.audit_trail_ is not None
+    assert reg.audit_trail_["autoresearch"]["enabled"] is True
+    preds_reg = reg.predict(diab.data.iloc[120:135])
+    assert len(preds_reg) == 15
+
+    # 11b. Console CLI parser & TUI command builder + WebUI FLAGS
+    p = build_parser()
+    ns = p.parse_args(["--domain", "anomaly", "--trials", "2", "--proposer", "deterministic_mutator"])
+    assert ns.domain == "anomaly" and ns.trials == 2
+    rc = ar_cli_main(
+        [
+            "--domain",
+            "clustering",
+            "--trials",
+            "1",
+            "--time-budget",
+            "20",
+            "--proposer",
+            "deterministic_mutator",
+            "--local-root",
+            str(tmp_path / "cli_root"),
+            "--no-git-push",
+            "--quiet",
+        ]
+    )
+    assert rc == 0
+
+    argv = build_cli_command(
+        "data.csv",
+        "y",
+        autoresearch=True,
+        autoresearch_trials=4,
+        autoresearch_time_budget=25.0,
+        autoresearch_proposer="deterministic_mutator",
+        autoresearch_ratchet="frontier_knee",
+    )
+    assert "--autoresearch" in argv
+    assert "--autoresearch-trials" in argv and "4" in argv
+    assert "--autoresearch-time-budget" in argv and "25.0" in argv
+    assert "--autoresearch-proposer" in argv and "deterministic_mutator" in argv
+    assert "--autoresearch-ratchet" in argv and "frontier_knee" in argv
+
+    flag_names = {f.name for f in FLAGS}
+    assert {"autoresearch", "autoresearch_trials", "autoresearch_time_budget", "autoresearch_proposer", "autoresearch_ratchet"}.issubset(flag_names)
+
+    # 11c. ScientificStrategistAgent safe autoresearch directive routing (blocks forbidden directives)
+    bb = SwarmBlackboard(tmp_path / "strat_bb.sqlite3")
+    strat = ScientificStrategistAgent(
+        bb,
+        config=SwarmAgentConfig(local_root=tmp_path, allow_ollama=False, allow_remote_astro=False),
+    )
+    posted = strat._safe_post_directives(
+        [
+            {
+                "question": "Optimize transit detrending completeness",
+                "recommended_directive": {
+                    "target_agent": "autoresearch_agent",
+                    "directive": "run_session",
+                    "payload": {"domain": "astro_detrend", "n_trials": 99, "time_budget_s": 999.0},
+                },
+            },
+            {
+                "question": "Forbidden unblind attempt",
+                "recommended_directive": {
+                    "target_agent": "autoresearch_agent",
+                    "directive": "unblind",
+                    "payload": {"domain": "minerva_mc_unfolding"},
+                },
+            },
+        ]
+    )
+    assert len(posted) == 1 and posted[0]["target_agent"] == "autoresearch_agent"
+    consumed = bb.consume_directives("autoresearch_agent", limit=5)
+    assert len(consumed) == 1
+    assert consumed[0]["payload"]["n_trials"] == 5  # Capped safely <= 5
+    assert consumed[0]["payload"]["time_budget_s"] == 60.0  # Capped safely <= 60s
+
+    # 11d. Fail-closed verified astro_detrend champion loader
+    astro_root = tmp_path / "astro_champ_root"
+    assert load_verified_astro_detrend_champion(astro_root) is None
+    astro_cfg = AutoresearchConfig(
+        domain="astro_detrend",
+        local_root=astro_root,
+        budget=BudgetLimits(
+            time_budget_s=25.0,
+            max_train_time_s=25.0,
+            max_peak_mem_mb=2048.0,
+            max_latency_ms_per_row=500.0,
+            max_risk_penalty=1.0,
+            max_robustness_drop=1.0,
+        ),
+        max_trials=1,
+        ratchet_mode="scalar_constrained",
+        proposer_mode="deterministic_mutator",
+    )
+    a_eng = AutoresearchEngine(astro_cfg)
+    a_eng.init_session(run_baseline=True)
+    a_eng.run_loop(n_trials=1)
+    a_exp = a_eng.export_champion(publish_to_repo=False)
+    loaded = load_verified_astro_detrend_champion(astro_root)
+    if a_exp["sealed_holdout"].get("holdout_gate2_pass"):
+        assert loaded is not None and callable(loaded[0])
+        # Tamper champion code with forbidden `import os` -> loader MUST fail closed (return None)
+        exp_file = a_eng.session_dir / "champion_export.json"
+        tampered = json.loads(exp_file.read_text(encoding="utf-8"))
+        tampered["champion_code"] = "import os\ndef detrend_candidate(lc): return lc\n"
+        exp_file.write_text(json.dumps(tampered), encoding="utf-8")
+        assert load_verified_astro_detrend_champion(astro_root) is None
+
+    # 11e. Rust / Python fixed-point dominance & frontier parity
+    p0 = {"metric": 900_000, "trainTime": 1_000_000, "peakMem": 50_000_000, "latency": 500_000, "riskPenalty": 100_000, "robustnessDrop": 20_000}
+    p1 = {"metric": 850_000, "trainTime": 1_500_000, "peakMem": 60_000_000, "latency": 800_000, "riskPenalty": 150_000, "robustnessDrop": 40_000}
+    p2 = {"metric": 950_000, "trainTime": 5_000_000, "peakMem": 80_000_000, "latency": 900_000, "riskPenalty": 120_000, "robustnessDrop": 30_000}
+    assert dominates_fixed_point(p0, p1) is True
+    assert dominates_fixed_point(p1, p0) is False
+    assert dominates_fixed_point(p0, p0) is False
+    assert frontier_indices_fixed_point([p0, p1, p2]) == [0, 2]

@@ -340,6 +340,11 @@ def build_cli_command(
     transfer_strategy: str | None = None,
     transfer_epochs: int | None = None,
     image_cols: str | list[str] | tuple[str, ...] | None = None,
+    autoresearch: bool = False,
+    autoresearch_trials: int | None = None,
+    autoresearch_time_budget: float | None = None,
+    autoresearch_proposer: str | None = None,
+    autoresearch_ratchet: str | None = None,
 ) -> list[str]:
     """Construct exact ``run_acdso.py`` argv matching CLI and WebUI contracts."""
     argv = [sys.executable, "-u", str(RUNNER), "--file", str(file_path)]
@@ -361,6 +366,8 @@ def build_cli_command(
         argv.append("--force")
     if transfer_learning:
         argv.append("--transfer-learning")
+    if autoresearch:
+        argv.append("--autoresearch")
 
     str_flags: tuple[tuple[str, str | None], ...] = (
         ("--group-col", group_col),
@@ -381,6 +388,8 @@ def build_cli_command(
         ("--transfer-backend", transfer_backend),
         ("--transfer-backbone", transfer_backbone),
         ("--transfer-strategy", transfer_strategy),
+        ("--autoresearch-proposer", autoresearch_proposer),
+        ("--autoresearch-ratchet", autoresearch_ratchet),
     )
     for flag, raw_val in str_flags:
         if raw_val is not None and str(raw_val).strip():
@@ -406,6 +415,10 @@ def build_cli_command(
         argv.extend(["--horizon", str(int(horizon))])
     if transfer_epochs is not None and not isinstance(transfer_epochs, bool):
         argv.extend(["--transfer-epochs", str(int(transfer_epochs))])
+    if autoresearch_trials is not None and not isinstance(autoresearch_trials, bool):
+        argv.extend(["--autoresearch-trials", str(int(autoresearch_trials))])
+    if autoresearch_time_budget is not None and not isinstance(autoresearch_time_budget, bool):
+        argv.extend(["--autoresearch-time-budget", f"{float(autoresearch_time_budget):.1f}"])
 
     return argv
 
@@ -514,6 +527,9 @@ class FallbackTerminalUI:
         self.rating_col: str = ""
         self.chunk_size: int | None = None
         self.scale_mode: str = "auto"
+        self.autoresearch: bool = False
+        self.autoresearch_trials: int = 3
+        self.autoresearch_time_budget: float = 20.0
         self.last_summary: dict[str, Any] | None = None
         self._input = input_fn
         self._out = output_fn
@@ -653,6 +669,9 @@ class FallbackTerminalUI:
             rating_col=self.rating_col or None,
             chunk_size=self.chunk_size,
             scale_mode=self.scale_mode if self.scale_mode != "auto" else None,
+            autoresearch=self.autoresearch,
+            autoresearch_trials=self.autoresearch_trials if self.autoresearch else None,
+            autoresearch_time_budget=self.autoresearch_time_budget if self.autoresearch else None,
         )
         env = dict(os.environ)
         env["PYTHONUNBUFFERED"] = "1"
@@ -907,6 +926,7 @@ def create_textual_app(initial_file: str | None = None):
                                     yield Checkbox("Quick (--simple)", value=True, id="chk-simple")
                                     yield Checkbox("Skip Bench", value=True, id="chk-skip-bench")
                                     yield Checkbox("Best Score", value=False, id="chk-best-score")
+                                    yield Checkbox("Autoresearch", value=False, id="chk-autoresearch")
                             with TabPane("CV / NLP / Scale", id="tab-cfg-cv"):
                                 with Horizontal(classes="row"):
                                     yield Input(placeholder="Group col (--group-col)", id="group-col-input")
@@ -1108,6 +1128,7 @@ def create_textual_app(initial_file: str | None = None):
                 simple=self.query_one("#chk-simple", Checkbox).value,
                 skip_benchmark=self.query_one("#chk-skip-bench", Checkbox).value,
                 best_score=self.query_one("#chk-best-score", Checkbox).value,
+                autoresearch=self.query_one("#chk-autoresearch", Checkbox).value,
                 task=task_val,
                 group_col=group_col or None,
                 cv_strategy=cv_strategy if cv_strategy != "auto" else None,

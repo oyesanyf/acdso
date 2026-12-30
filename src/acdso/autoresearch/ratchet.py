@@ -27,6 +27,7 @@ from __future__ import annotations
 import math
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
+from acdso._rust_accel import get_rust_core
 from acdso.autoresearch.spec import (
     FIXED_POINT_SCALE,
     BudgetLimits,
@@ -37,11 +38,34 @@ from acdso.autoresearch.spec import (
 )
 
 
+def _fp_tuple(fp: Mapping[str, int]) -> List[int]:
+    return [
+        int(fp["metric"]),
+        int(fp["trainTime"]),
+        int(fp["peakMem"]),
+        int(fp["latency"]),
+        int(fp["riskPenalty"]),
+        int(fp["robustnessDrop"]),
+    ]
+
+
 def dominates_fixed_point(
     a_fp: Mapping[str, int],
     b_fp: Mapping[str, int],
 ) -> bool:
-    """Exact 6-objective Pareto dominance matching ``AcdsoFormal.Pareto.dominatesBool``."""
+    """Exact 6-objective Pareto dominance matching ``AcdsoFormal.Pareto.dominatesBool``.
+
+    Delegates to ``acdso._rust_core.autoresearch_dominates_fp`` when compiled, with
+    a bit-exact Python fallback.
+    """
+    rs = get_rust_core()
+    if rs is not None:
+        rs_fn = getattr(rs, "autoresearch_dominates_fp", None)
+        if callable(rs_fn):
+            try:
+                return bool(rs_fn(_fp_tuple(a_fp), _fp_tuple(b_fp)))
+            except Exception:
+                pass
     weakly_better = (
         b_fp["metric"] <= a_fp["metric"]
         and a_fp["trainTime"] <= b_fp["trainTime"]
@@ -60,6 +84,27 @@ def dominates_fixed_point(
         or a_fp["riskPenalty"] < b_fp["riskPenalty"]
         or a_fp["robustnessDrop"] < b_fp["robustnessDrop"]
     )
+
+
+def frontier_indices_fixed_point(points_fp: Sequence[Mapping[str, int]]) -> List[int]:
+    """Return indices of non-dominated fixed-point points (Rust Rayon-accelerated when available)."""
+    n = len(points_fp)
+    if n == 0:
+        return []
+    rs = get_rust_core()
+    if rs is not None:
+        rs_fn: Any = getattr(rs, "autoresearch_frontier_indices_fp", None)
+        if rs_fn is not None:
+            try:
+                raw: Any = rs_fn([_fp_tuple(p) for p in points_fp])
+                return [int(i) for i in raw]
+            except Exception:
+                pass
+    front: List[int] = []
+    for i in range(n):
+        if not any(i != j and dominates_fixed_point(points_fp[j], points_fp[i]) for j in range(n)):
+            front.append(i)
+    return front
 
 
 def _metrics_to_candidate_result(name: str, m: TrialMetrics) -> Any:
