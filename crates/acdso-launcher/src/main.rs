@@ -361,6 +361,12 @@ fn run_bootstrap_deps(
         cmd.arg("--quiet");
     }
     apply_process_scoped_python_env(&mut cmd, app_root);
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
 
     let status = cmd
         .status()
@@ -466,6 +472,32 @@ fn is_healthy_response(http_text: &str) -> bool {
         .filter(|c| !c.is_ascii_whitespace())
         .collect();
     compact.contains("\"ok\":true") && compact.contains("\"runner_present\":")
+}
+
+/// Probe `preferred..=preferred+20` for an already-healthy ACDSO WebUI instance
+/// so double-clicking the launcher reuses an active instance even when `preferred`
+/// (e.g. 5000) is occupied by another application.
+fn find_running_acdso_port(host: &str, preferred: u16) -> Option<u16> {
+    let bind_host = if host == "localhost" {
+        "127.0.0.1"
+    } else {
+        host
+    };
+    for offset in 0..=20u16 {
+        if let Some(p) = preferred.checked_add(offset) {
+            if p == 0 {
+                continue;
+            }
+            // Fast skip: if port is freely bindable, nothing is listening on it
+            if TcpListener::bind((bind_host, p)).is_ok() {
+                continue;
+            }
+            if probe_acdso_health(host, p) {
+                return Some(p);
+            }
+        }
+    }
+    None
 }
 
 /// Pick `preferred` if bindable, otherwise scan up to `preferred + 20`, then OS ephemeral port.
@@ -624,6 +656,34 @@ fn run_health_check(app_root: &Path, exe_path: &Path) -> ExitCode {
     ExitCode::SUCCESS
 }
 
+#[cfg(target_os = "windows")]
+fn hide_standalone_console_window() {
+    use std::ffi::c_void;
+    const SW_HIDE: i32 = 0;
+
+    extern "system" {
+        fn GetConsoleWindow() -> *mut c_void;
+        fn GetConsoleProcessList(lpdw_process_list: *mut u32, dw_process_count: u32) -> u32;
+    }
+    #[link(name = "user32")]
+    extern "system" {
+        fn ShowWindow(h_wnd: *mut c_void, n_cmd_show: i32) -> i32;
+    }
+
+    // Only hide the console when launched standalone (e.g. double-clicking the Desktop shortcut),
+    // never hiding a user's existing PowerShell/cmd terminal window.
+    unsafe {
+        let mut pids = [0u32; 4];
+        let count = GetConsoleProcessList(pids.as_mut_ptr(), pids.len() as u32);
+        if count == 1 {
+            let hwnd = GetConsoleWindow();
+            if !hwnd.is_null() {
+                let _ = ShowWindow(hwnd, SW_HIDE);
+            }
+        }
+    }
+}
+
 fn main() -> ExitCode {
     let raw_args: Vec<String> = env::args().skip(1).collect();
     let exe_path = env::current_exe().unwrap_or_else(|_| PathBuf::from("acdso-launcher"));
@@ -670,9 +730,14 @@ fn main() -> ExitCode {
             no_auto_install,
             file: _file,
         } => {
-            // Single-instance reuse: if ACDSO is already healthy on target host:port, just open browser
-            if probe_acdso_health(&host, port) {
-                let url = build_webui_url(&host, port);
+            #[cfg(target_os = "windows")]
+            if !no_browser {
+                hide_standalone_console_window();
+            }
+
+            // Single-instance reuse: if ACDSO is already healthy on port..=port+20, just open browser
+            if let Some(existing_port) = find_running_acdso_port(&host, port) {
+                let url = build_webui_url(&host, existing_port);
                 println!("[acdso-launcher] ACDSO WebUI already running at {url}");
                 if !no_browser {
                     if let Err(e) = open_browser(&url) {

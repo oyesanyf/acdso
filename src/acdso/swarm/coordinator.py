@@ -32,6 +32,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple, Union
 
+from acdso._subprocess import no_window_creationflags
 from acdso.swarm.agents import (
     AstroHunterAgent,
     AstroVetterAgent,
@@ -40,7 +41,9 @@ from acdso.swarm.agents import (
     MinervaPhysicistAgent,
     ScientificStrategistAgent,
     SwarmAgentConfig,
+    SwarmProgressBar,
     SwarmSentinelAgent,
+    _console_log,
 )
 from acdso.swarm.blackboard import (
     DEFAULT_LOCAL_SWARM_ROOT,
@@ -153,6 +156,7 @@ class SwarmConfig:
     astro_workers: int = 1
     track_timeout_sec: float = 600.0
     console_progress: bool = False
+    use_tqdm: bool = True
     keep_awake: bool = True
     auto_git_commit: bool = True
     auto_git_push: bool = True
@@ -364,6 +368,7 @@ def spawn_daemon_process(
         py,
         str(daemon_script),
         "--run-forever",
+        "--no-tqdm",
         "--local-root",
         str(root),
         "--repo-root",
@@ -495,6 +500,7 @@ def install_windows_autostart(
         encoding="utf-8",
         errors="replace",
         timeout=30.0,
+        creationflags=no_window_creationflags(),
     )
     ok = proc.returncode == 0
     return {
@@ -542,6 +548,7 @@ def remove_windows_autostart(
         encoding="utf-8",
         errors="replace",
         timeout=30.0,
+        creationflags=no_window_creationflags(),
     )
     ok = proc.returncode == 0
     return {
@@ -600,6 +607,7 @@ class SwarmCoordinator:
             max_astro_batch=max(1, int(self.config.astro_batch)),
             astro_workers=max(1, int(self.config.astro_workers)),
             console_progress=bool(self.config.console_progress),
+            use_tqdm=bool(self.config.use_tqdm),
         )
         self.agent_config: SwarmAgentConfig = agent_cfg
 
@@ -812,7 +820,13 @@ class SwarmCoordinator:
 
         keep_awake = KeepAwakeGuard(enabled=self.config.keep_awake)
         try:
-            with keep_awake:
+            with keep_awake, SwarmProgressBar(
+                total=int(max_cycles) if max_cycles is not None else None,
+                desc="ACDSO Swarm",
+                unit="cycle",
+                enabled=bool(self.config.console_progress and self.config.use_tqdm),
+                leave=True,
+            ) as cycle_bar:
                 _write_daemon_state(
                     self.local_root,
                     {
@@ -873,16 +887,22 @@ class SwarmCoordinator:
                         snap_live = self.blackboard.snapshot(recent_limit=1)
                         astro_s = snap_live.get("astro_summary", {})
                         astro_q = snap_live.get("queues", {}).get("astro", {})
-                        ts_now = time.strftime("%H:%M:%S")
-                        sys.stderr.write(
-                            f"[{ts_now}] [CYCLE {cycles_completed}] Done in {cycle_res['elapsed_sec']:.1f}s | "
-                            f"Audited={astro_s.get('candidates_audited', 0)} | "
-                            f"Promoted={astro_s.get('candidates_promoted', 0)} "
-                            f"(novel={astro_s.get('novel_promoted', 0)}) | "
-                            f"Queued={astro_q.get('queued', 0)} | "
-                            f"Next Sector={astro_s.get('next_tess_sector', '?')}\n"
+                        audited_n = int(astro_s.get("candidates_audited", 0) or 0)
+                        promoted_n = int(astro_s.get("candidates_promoted", 0) or 0)
+                        novel_n = int(astro_s.get("novel_promoted", 0) or 0)
+                        queued_n = int(astro_q.get("queued", 0) or 0)
+                        next_sec = astro_s.get("next_tess_sector", "?")
+                        cycle_bar.update(1)
+                        cycle_bar.set_postfix_str(
+                            f"audited={audited_n}, promoted={promoted_n}, novel={novel_n}, "
+                            f"queued={queued_n}, sector={next_sec}"
                         )
-                        sys.stderr.flush()
+                        _console_log(
+                            True,
+                            f"[CYCLE {cycles_completed}] Done in {cycle_res['elapsed_sec']:.1f}s | "
+                            f"Audited={audited_n} | Promoted={promoted_n} (novel={novel_n}) | "
+                            f"Queued={queued_n} | Next Sector={next_sec}",
+                        )
 
                     _write_daemon_state(
                         self.local_root,

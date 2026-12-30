@@ -142,7 +142,23 @@ def build_bundle(
         if fp.is_file():
             shutil.copy2(fp, output_dir / top_file)
 
-    for rel_file in ("docs/requirements.txt", "docs/INSTALLATION.md", "packaging/bootstrap_deps.py"):
+    for rel_file in (
+        "docs/requirements.txt",
+        "docs/INSTALLATION.md",
+        "packaging/bootstrap_deps.py",
+        "packaging/assets/acdso.ico",
+        "packaging/assets/acdso-256.png",
+        "packaging/assets/acdso-512.png",
+        "packaging/assets/acdso.svg",
+        "scripts/acdso_swarm_daemon.py",
+        "scripts/run_deep_vet.py",
+        "scripts/astro_transit_benchmark.py",
+        "scripts/minerva_multiplicity_report.py",
+        "scripts/minerva_phase2_mc_check.py",
+        "scripts/run_minerva_technote_crosschecks.py",
+        "scripts/run_root6_mat_parity_and_nuisance.py",
+        "scripts/verify_root6_harvester_docker.py",
+    ):
         fp = REPO_ROOT / rel_file
         if fp.is_file():
             dst_f = output_dir / rel_file

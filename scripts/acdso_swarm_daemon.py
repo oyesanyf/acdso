@@ -137,7 +137,12 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--quiet",
         action="store_true",
-        help="Suppress live console progress lines on stderr during --once / --run-forever.",
+        help="Suppress live console progress lines and tqdm bars on stderr during --once / --run-forever.",
+    )
+    parser.add_argument(
+        "--no-tqdm",
+        action="store_true",
+        help="Disable tqdm progress bars while keeping timestamped status lines on stderr.",
     )
     parser.add_argument(
         "--summary",
@@ -233,6 +238,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         return 0 if (bool(res.get("removed")) or bool(args.dry_run)) else 1
 
     show_console = not bool(args.quiet)
+    use_tqdm = show_console and (not bool(args.no_tqdm))
     cfg = SwarmConfig(
         local_root=local_root,
         repo_root=repo_root,
@@ -241,6 +247,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         astro_batch=max(1, int(args.astro_batch)),
         astro_workers=max(1, int(args.astro_workers)),
         console_progress=show_console,
+        use_tqdm=use_tqdm,
         keep_awake=keep_awake,
         auto_git_commit=git_push,
         auto_git_push=git_push,

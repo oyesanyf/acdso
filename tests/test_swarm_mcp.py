@@ -1971,5 +1971,96 @@ def test_astro_hunter_real_acdso_astro_bls_contract(tmp_path: Path, monkeypatch:
         assert pkt["raw_fits_path"] == str(fake_fits)
 
 
+def test_swarm_tqdm_progress_bars_and_cli_flags(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Verify live thread-safe tqdm progress bars on stderr, --no-tqdm suppression, and clean bar teardown."""
+    from acdso.swarm import SwarmProgressBar
+    from acdso.swarm import agents as swarm_agents
+
+    # 1. Nested SwarmProgressBar + _console_log coordination leaves zero leaked active bars
+    with SwarmProgressBar(total=2, desc="Outer Test", unit="cycle", enabled=True) as outer:
+        assert outer.active is True
+        with SwarmProgressBar(total=3, desc="Inner Test", unit="star", enabled=True) as inner:
+            assert inner.active is True
+            swarm_agents._console_log(True, "[ASTRO] Inside nested bar")
+            inner.update(2)
+            inner.set_postfix_str("scan=1, done=2")
+            inner.update(1)
+        outer.update(2)
+    assert swarm_agents._ACTIVE_TQDM_BARS == 0
+    captured_nested = capsys.readouterr()
+    assert "Outer Test" in captured_nested.err
+    assert "Inner Test" in captured_nested.err
+    assert "[ASTRO] Inside nested bar" in captured_nested.err
+
+    # 2. End-to-end AstroHunterAgent -> AstroVetterAgent with console_progress=True, use_tqdm=True
+    repo_dir = tmp_path / "repo_tqdm"
+    _init_temp_git_repo(repo_dir)
+    local_root = tmp_path / "local_tqdm"
+    lc_csv = local_root / "curves" / "tic_777001.csv"
+    lc_csv.parent.mkdir(parents=True, exist_ok=True)
+    rng = np.random.default_rng(123)
+    t = np.linspace(2000.0, 2027.0, 1200, dtype=np.float64)
+    flux = 1.0 + rng.normal(0.0, 0.00015, size=t.size)
+    cycles = np.round((t - 2001.0) / 3.5).astype(np.int64)
+    flux[np.abs(t - (2001.0 + cycles * 3.5)) <= 0.07] -= 0.003
+    with lc_csv.open("w", encoding="utf-8", newline="") as fh:
+        writer = csv.writer(fh)
+        writer.writerow(["time", "flux"])
+        for tv, fv in zip(t, flux):
+            writer.writerow([f"{tv:.6f}", f"{fv:.8f}"])
+
+    with SwarmBlackboard(local_root / "tqdm_swarm.sqlite3") as bb:
+        bb.set_kv("astro_benchmarks_seeded", True)
+        bb.enqueue_astro_target(
+            tic_id=777001,
+            target_name="TIC 777001",
+            mission="TESS",
+            sector=12,
+            priority=500,
+            raw_fits_path=str(lc_csv),
+        )
+        pub = SwarmReportPublisher(local_root=local_root, repo_root=repo_dir, auto_git_commit=False, auto_git_push=False)
+        cfg = SwarmAgentConfig(
+            local_root=local_root,
+            repo_root=repo_dir,
+            allow_remote_astro=False,
+            allow_remote_minerva=False,
+            allow_remote_arxiv=False,
+            allow_ollama=False,
+            auto_publish_reports=False,
+            console_progress=True,
+            use_tqdm=True,
+        )
+        hunter = AstroHunterAgent(bb, pub, cfg)
+        vetter = AstroVetterAgent(bb, pub, cfg)
+        h_res = hunter.run_cycle()
+        v_res = vetter.run_cycle()
+        assert h_res["items_processed"] == 1
+        assert v_res["items_processed"] == 1
+
+    captured_run = capsys.readouterr()
+    assert "ASTRO Scan" in captured_run.err
+    assert "ASTRO Vet" in captured_run.err
+    assert swarm_agents._ACTIVE_TQDM_BARS == 0
+
+    # 3. CLI parser accepts --no-tqdm and --quiet cleanly
+    import importlib.util
+
+    daemon_script = Path(__file__).resolve().parents[1] / "scripts" / "acdso_swarm_daemon.py"
+    spec = importlib.util.spec_from_file_location("acdso_swarm_daemon_cli_test", daemon_script)
+    assert spec is not None and spec.loader is not None
+    cli_mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(cli_mod)
+    parsed_default = cli_mod._build_parser().parse_args(["--once", "--tracks", "astro"])
+    assert parsed_default.quiet is False
+    assert parsed_default.no_tqdm is False
+    parsed_no_tqdm = cli_mod._build_parser().parse_args(["--once", "--tracks", "astro", "--no-tqdm"])
+    assert parsed_no_tqdm.no_tqdm is True
+
+
+
 
 

@@ -1127,8 +1127,13 @@ class JobManager:
         env = dict(os.environ)
         env["PYTHONUNBUFFERED"] = "1"
         env["PYTHONIOENCODING"] = "utf-8"
+        src_dir = str(REPO_ROOT / "src")
+        prev_py = env.get("PYTHONPATH", "")
+        if src_dir not in prev_py.split(os.pathsep):
+            env["PYTHONPATH"] = f"{src_dir}{os.pathsep}{prev_py}" if prev_py else src_dir
 
-        creationflags = subprocess.CREATE_NEW_PROCESS_GROUP if sys.platform == "win32" else 0
+        no_window = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)
+        creationflags = (subprocess.CREATE_NEW_PROCESS_GROUP | no_window) if sys.platform == "win32" else 0
 
         with self._lock:
             with job._lock:
@@ -1218,6 +1223,7 @@ class JobManager:
                     capture_output=True,
                     timeout=5,
                     check=False,
+                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000),
                 )
             except Exception:
                 pass
@@ -1240,6 +1246,9 @@ class JobManager:
         """Drain the child's stdout into the job log until it exits."""
         proc = job.proc
         assert proc is not None and proc.stdout is not None
+        swarm_batch_total = 0
+        swarm_done = 0
+        swarm_vet = 0
         try:
             with job.log_path.open("w", encoding="utf-8", errors="replace") as log:
                 log.write(f"$ {job.command}\n")
@@ -1254,6 +1263,60 @@ class JobManager:
                         display_line = _format_progress_line(prog)
                     else:
                         display_line = line
+                        # Also synthesize live progress bars from Swarm CLI output lines
+                        if "[ACDSO] Starting" in line and "astro_batch=" in line:
+                            m_b = re.search(r"astro_batch=(\d+)", line)
+                            if m_b:
+                                swarm_batch_total = max(1, int(m_b.group(1)))
+                                job.set_progress(
+                                    {
+                                        "phase": 0,
+                                        "total": swarm_batch_total * 2,
+                                        "name": "Swarm Planet Hunter",
+                                        "status": "running",
+                                        "percent": 5,
+                                        "detail": f"Batch of {swarm_batch_total} stars started",
+                                    }
+                                )
+                        elif "[ASTRO] Done " in line:
+                            swarm_done += 1
+                            denom = max(1, swarm_batch_total * 2 if swarm_batch_total > 0 else swarm_done + 1)
+                            pct = min(85, round((swarm_done / denom) * 100))
+                            job.set_progress(
+                                {
+                                    "phase": swarm_done,
+                                    "total": denom,
+                                    "name": "ASTRO Scan & Deep-Vet",
+                                    "status": "running",
+                                    "percent": pct,
+                                    "detail": line.split("] ", 1)[-1][:120],
+                                }
+                            )
+                        elif "[VET] " in line:
+                            swarm_vet += 1
+                            denom = max(1, swarm_batch_total * 2 if swarm_batch_total > 0 else swarm_done + swarm_vet)
+                            pct = min(98, round(((swarm_done + swarm_vet) / denom) * 100))
+                            job.set_progress(
+                                {
+                                    "phase": swarm_done + swarm_vet,
+                                    "total": denom,
+                                    "name": "Adversarial Vetting",
+                                    "status": "running",
+                                    "percent": pct,
+                                    "detail": line.split("] ", 1)[-1][:120],
+                                }
+                            )
+                        elif "[ACDSO] Cycle finished" in line:
+                            job.set_progress(
+                                {
+                                    "phase": 1,
+                                    "total": 1,
+                                    "name": "Swarm Cycle Complete",
+                                    "status": "done",
+                                    "percent": 100,
+                                    "detail": line,
+                                }
+                            )
                     job.append(display_line)
                     log.write(display_line + "\n")
                     log.flush()
@@ -2217,6 +2280,7 @@ def create_app() -> Flask:
                 errors="replace",
                 timeout=120,
                 check=False,
+                creationflags=(getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000) if sys.platform == "win32" else 0),
             )
         except subprocess.TimeoutExpired:
             return jsonify(error="Folder picker timed out; paste the folder path directly instead."), 408
@@ -3303,6 +3367,10 @@ def create_app() -> Flask:
             orig = getattr(exc, "original_exception", exc)
             return jsonify(error=f"Internal server error: {orig}"), 500
         return exc
+
+    from .cli_parity import register_cli_parity_routes
+
+    register_cli_parity_routes(app, manager, _invalidate_reports_cache)
 
     return app
 
