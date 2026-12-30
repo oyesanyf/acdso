@@ -1,0 +1,200 @@
+{
+  "run_id": "fusion_strategy_20261230_073847_309",
+  "track": "fusion",
+  "title": "ACDSO Multi-Model LLM Fusion Scientific Strategy",
+  "published_at_utc": "2026-12-30T07:38:47.309493+00:00",
+  "local_report_dir": "C:\\dataset\\acdso_24x7\\reports\\fusion\\fusion_strategy_20261230_073847_309",
+  "repo_report_rel": "reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_073847_309",
+  "github_urls": {
+    "repository": "https://github.com/oyesanyf/acdso",
+    "publish_branch": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries",
+    "main_branch": "https://github.com/oyesanyf/acdso/tree/main",
+    "discovery_log": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/docs/autonomous_discoveries/DISCOVERY_LOG.md",
+    "report_tree": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_073847_309",
+    "report_readme": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_073847_309/README.md",
+    "report_summary_json": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_073847_309/summary.json",
+    "report_main_tree": "https://github.com/oyesanyf/acdso/tree/main/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_073847_309"
+  },
+  "figures": [],
+  "data": {
+    "backend": "ollama_multi_model_fusion",
+    "participating_models": [
+      "qwen2.5:7b",
+      "gemma2:9b",
+      "glm4:9b"
+    ],
+    "agreement_score": 0.5233,
+    "quirks_diagnosed": 1,
+    "directives_posted": [],
+    "strategy": {
+      "domain": "both",
+      "questions": [
+        {
+          "rank": 1,
+          "domain": "astro",
+          "question": "Can the observed universal cutoff in the exoplanet mass-ratio distribution be explained by a physical mechanism such as tidal forces or dynamical interactions?",
+          "rationale": "The recent paper by 2612.45131v1 suggests a universal cutoff in the exoplanet mass-ratio distribution, which could be due to various physical mechanisms. Further investigation could provide insights into the formation and evolution of planetary systems.",
+          "falsifiable_check": "Measure the mass-ratio distribution in a larger sample of exoplanets and compare it with the observed cutoff. Look for deviations that could indicate different formation mechanisms.",
+          "recommended_directive": {
+            "target_agent": "Tess",
+            "directive": "Monitor exoplanet mass-ratio distribution in upcoming sectors, focusing on a diverse range of planetary systems.",
+            "payload": {
+              "sectors": [
+                70,
+                71,
+                72
+              ],
+              "parameters": [
+                "mass_ratio_distribution"
+              ]
+            }
+          }
+        },
+        {
+          "rank": 2,
+          "domain": "astro",
+          "question": "How do pre-main-sequence hot starts and ocean condensation around low-mass stars affect the habitability of exoplanets in their early stages?",
+          "rationale": "The paper by 2612.44621v1 discusses the evolutionary habitable-zone histories of exoplanets, which is crucial for understanding the long-term habitability of planets around low-mass stars.",
+          "falsifiable_check": "Simulate the early evolution of exoplanets around low-mass stars using models that include pre-main-sequence hot starts and ocean condensation. Compare the simulated outcomes with observational data.",
+          "recommended_directive": {
+            "target_agent": "Exoplanet Modeling Team",
+            "directive": "Run simulations of exoplanet evolution around low-mass stars, incorporating pre-main-sequence hot starts and ocean condensation.",
+            "payload": {
+              "star_masses": [
+                0.1,
+                0.2,
+                0.3
+              ],
+              "planet_masses": [
+                1,
+                5,
+                10
+              ],
+              "simulation_parameters": [
+                "hot_starts",
+                "ocean_condensation"
+              ]
+            }
+          }
+        },
+        {
+          "rank": 3,
+          "domain": "minerva",
+          "question": "Can the observed transverse-mass distributions in $Λ(1405)$ decays provide insights into the nature of the $Λ(1405)$ particle?",
+          "rationale": "The paper by 2612.44487v1 discusses the transverse-mass distributions in $Λ(1405)$ decays, which could help resolve the two-pole puzzle. Further analysis could provide a clearer understanding of the particle's properties.",
+          "falsifiable_check": "Analyze the transverse-mass distributions in $Λ(1405)$ decays from recent experiments and compare them with theoretical predictions. Look for deviations that could indicate different particle properties.",
+          "recommended_directive": {
+            "target_agent": "LHCb",
+            "directive": "Analyze transverse-mass distributions in $Λ(1405)$ decays from recent data.",
+            "payload": {
+              "decay_channels": [
+                "Λ(1405) -> π + Λ"
+              ],
+              "analysis_parameters": [
+                "transverse_mass"
+              ]
+            }
+          }
+        },
+        {
+          "rank": 4,
+          "domain": "minerva",
+          "question": "How do proton-tagged $Z$ plus invisible searches at the LHC contribute to the understanding of dark matter candidates?",
+          "rationale": "The paper by 2612.44486v1 discusses searches for dark matter candidates using proton-tagged $Z$ decays. These searches could provide valuable insights into the nature of dark matter.",
+          "falsifiable_check": "Analyze the results of proton-tagged $Z$ plus invisible searches for dark matter candidates and compare them with theoretical predictions. Look for signals that could indicate the presence of dark matter particles.",
+          "recommended_directive": {
+            "target_agent": "ATLAS",
+            "directive": "Analyze proton-tagged $Z$ plus invisible searches for dark matter candidates.",
+            "payload": {
+              "decay_channels": [
+                "Z -> invisible + proton"
+              ],
+              "analysis_parameters": [
+                "dark_matter_signals"
+              ]
+            }
+          }
+        },
+        {
+          "rank": 5,
+          "domain": "astro",
+          "question": "What are the implications of tidal forces on the formation and evolution of exoplanets in multi-planet systems?",
+          "rationale": "Tidal forces play a significant role in the dynamics of multi-planet systems. Understanding their impact could provide insights into the formation and evolution of exoplanets.",
+          "falsifiable_check": "Simulate the formation and evolution of exoplanets in multi-planet systems, incorporating tidal forces. Compare the simulated outcomes with observational data.",
+          "recommended_directive": {
+            "target_agent": "Exoplanet Modeling Team",
+            "directive": "Simulate the formation and evolution of exoplanets in multi-planet systems, incorporating tidal forces.",
+            "payload": {
+              "planet_systems": [
+                3,
+                4,
+                5
+              ],
+              "simulation_parameters": [
+                "tidal_forces"
+              ]
+            }
+          }
+        }
+      ],
+      "plain_language_briefing": "The next steps in our research will focus on understanding the formation and evolution of exoplanets, particularly in the context of tidal forces and the early stages of planetary systems. We will also investigate the nature of the $Λ(1405)$ particle and the search for dark matter candidates using advanced experimental techniques. These questions are crucial for advancing our knowledge in both astrophysics and particle physics."
+    },
+    "quirk_diagnoses": [
+      {
+        "domain": "astro",
+        "anomaly_summary": "TIC 183584486 (TIC 183584486, sector 2) passed Gate 0 (SNR=14.263126622225784, P=13.220006610113472d) but failed adversarial vetting: gate1:eccentric_secondary_eclipse_detected, gate2:tpf_difference_image_off_target_neb",
+        "hypotheses": [
+          {
+            "hypothesis": "The detected eccentric secondary eclipse is a calibration or software artifact due to an error in the image processing or analysis pipeline.",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "high"
+          },
+          {
+            "hypothesis": "The secondary eclipse is eccentric, causing the 'eccentric_secondary_eclipse_detected' flag to trigger.",
+            "classification": "genuine_physics_signal",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "The target star is blended with another star, leading to the 'tpf_difference_image_off_target_neb' flag.",
+            "classification": "astrophysical_false_positive",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "The detected eccentric secondary eclipse is a genuine astrophysical signal, possibly indicating a blended system with a different period or an intrinsic eccentricity.",
+            "classification": "genuine_physics_signal",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "The tpf_difference_image_off_target_neb issue is a detector hardware quirk or a systematic error in the telescope pointing or image alignment.",
+            "classification": "detector_hardware_quirk",
+            "likelihood": "medium"
+          }
+        ],
+        "falsifiable_next_checks": [
+          "Obtain additional transit observations to confirm the periodicity and depth of the transit.",
+          "Conduct a detailed analysis of the TPF difference image to identify the source of the off-target nebula.",
+          "Cross-reference with other transit surveys to check for similar signatures.",
+          "Examine the light curve for a clear secondary eclipse with an eccentric shape.",
+          "Visual inspect the target star's image for signs of blending with another star.",
+          "Compare the transit depth and shape in different sectors to see if they are consistent.",
+          "Re-image the target with a higher precision and check for consistent results.",
+          "Perform a blind analysis on a separate dataset to see if the same issues are present.",
+          "Inspect the image processing pipeline for known bugs or errors that could cause such artifacts.",
+          "Check the telescope's pointing accuracy and image alignment to rule out hardware issues."
+        ],
+        "affected_gates": [
+          "gate1",
+          "gate2"
+        ],
+        "requires_human_review": true,
+        "overrides_gates": false,
+        "overrides_blinding": false
+      }
+    ],
+    "human_oversight": {
+      "overrides_gates": false,
+      "overrides_blinding": false,
+      "requires_human_review": true
+    }
+  }
+}
