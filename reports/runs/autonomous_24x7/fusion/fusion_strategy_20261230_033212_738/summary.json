@@ -1,0 +1,204 @@
+{
+  "run_id": "fusion_strategy_20261230_033212_738",
+  "track": "fusion",
+  "title": "ACDSO Multi-Model LLM Fusion Scientific Strategy",
+  "published_at_utc": "2026-12-30T03:32:12.738899+00:00",
+  "local_report_dir": "C:\\dataset\\acdso_24x7\\reports\\fusion\\fusion_strategy_20261230_033212_738",
+  "repo_report_rel": "reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_033212_738",
+  "github_urls": {
+    "repository": "https://github.com/oyesanyf/acdso",
+    "publish_branch": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries",
+    "main_branch": "https://github.com/oyesanyf/acdso/tree/main",
+    "discovery_log": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/docs/autonomous_discoveries/DISCOVERY_LOG.md",
+    "report_tree": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_033212_738",
+    "report_readme": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_033212_738/README.md",
+    "report_summary_json": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_033212_738/summary.json",
+    "report_main_tree": "https://github.com/oyesanyf/acdso/tree/main/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_033212_738"
+  },
+  "figures": [],
+  "data": {
+    "backend": "ollama_multi_model_fusion",
+    "participating_models": [
+      "qwen2.5:7b",
+      "glm4:9b"
+    ],
+    "agreement_score": 0.564,
+    "quirks_diagnosed": 2,
+    "directives_posted": [],
+    "strategy": {
+      "domain": "both",
+      "questions": [
+        {
+          "rank": 1,
+          "domain": "astro",
+          "question": "Can the observed universal cutoff in the exoplanet mass-ratio distribution be explained by a physical mechanism such as tidal disruption or dynamical interactions?",
+          "rationale": "The recent paper 'A Universal Cutoff in the Exoplanet Mass-Ratio Distribution from Gaia DR4' suggests a universal cutoff in the mass-ratio distribution of exoplanets. Understanding the physical mechanism behind this cutoff is crucial for our understanding of planetary formation and evolution.",
+          "falsifiable_check": "Identify and analyze systems with known formation histories (e.g., binary systems) to see if tidal disruption or dynamical interactions can reproduce the observed cutoff.",
+          "recommended_directive": {
+            "target_agent": "TESS",
+            "directive": "Monitor specific binary star systems for signs of tidal disruption or dynamical interactions that could affect exoplanet formation.",
+            "payload": {
+              "systems": [
+                "binary star systems within the TESS field of view"
+              ]
+            }
+          }
+        },
+        {
+          "rank": 2,
+          "domain": "astro",
+          "question": "How do pre-main-sequence hot starts and ocean condensation around low-mass stars affect the habitability of exoplanets in their early stages?",
+          "rationale": "The paper 'Evolutionary habitable-zone histories of known exoplanets: pre-main-sequence hot starts and ocean condensation around low-mass stars' explores the impact of early stellar evolution on exoplanet habitability. This is important for understanding the potential for life on exoplanets.",
+          "falsifiable_check": "Simulate the early evolution of low-mass stars and their exoplanets using stellar and planetary formation models to predict the impact on habitability.",
+          "recommended_directive": {
+            "target_agent": "stellar and planetary formation models",
+            "directive": "Run simulations of low-mass stars and their exoplanets during the pre-main-sequence phase to predict the impact on habitability.",
+            "payload": {
+              "star_masses": [
+                0.1,
+                0.2,
+                0.3
+              ],
+              "planet_masses": [
+                1,
+                5,
+                10
+              ]
+            }
+          }
+        },
+        {
+          "rank": 3,
+          "domain": "minerva",
+          "question": "Can the observed transverse-mass distributions in $Λ(1405)$ decays provide insights into the nature of the $Λ(1405)$ particle?",
+          "rationale": "The paper 'Resolving the Two-Pole Puzzle through Transverse-Mass Distributions: The Case of $Λ(1405)$' suggests that the transverse-mass distributions can help resolve the two-pole puzzle in $Λ(1405)$ decays. This could provide new insights into the particle's nature.",
+          "falsifiable_check": "Analyze the transverse-mass distributions from the $Λ(1405)$ decays to see if they support a two-pole structure or suggest a different interpretation.",
+          "recommended_directive": {
+            "target_agent": "LHCb",
+            "directive": "Analyze the transverse-mass distributions from $Λ(1405)$ decays to test the hypothesis of a two-pole structure.",
+            "payload": {
+              "decay_channels": [
+                "Λ(1405) -> pK-"
+              ]
+            }
+          }
+        },
+        {
+          "rank": 4,
+          "domain": "minerva",
+          "question": "How do proton-tagged $Z$ plus invisible searches at the LHC contribute to our understanding of dark matter candidates?",
+          "rationale": "The paper 'Resonance and Recoil Mass Reconstruction in Proton-Tagged $Z$ plus Invisible Searches at the LHC' discusses the search for dark matter candidates through proton-tagged $Z$ plus invisible searches. This could provide new insights into the nature of dark matter.",
+          "falsifiable_check": "Analyze the data from proton-tagged $Z$ plus invisible searches to see if any dark matter candidates are detected or ruled out.",
+          "recommended_directive": {
+            "target_agent": "ATLAS or CMS",
+            "directive": "Analyze the data from proton-tagged $Z$ plus invisible searches for signs of dark matter candidates.",
+            "payload": {
+              "search_channels": [
+                "proton-tagged Z + invisible"
+              ]
+            }
+          }
+        },
+        {
+          "rank": 5,
+          "domain": "minerva",
+          "question": "What are the specific charge and loop dynamics of charged particles in a corotating dipole field, and how do they affect the reversal of circular orbits?",
+          "rationale": "The paper 'Loops, cusps and minimum peak specific charge for circular orbit reversal in a corotating dipole field' explores the dynamics of charged particles in a corotating dipole field. Understanding these dynamics is important for various applications in particle physics.",
+          "falsifiable_check": "Run simulations and experiments to determine the specific charge and loop dynamics of charged particles in a corotating dipole field and their impact on circular orbit reversal.",
+          "recommended_directive": {
+            "target_agent": "particle accelerator",
+            "directive": "Conduct experiments to measure the specific charge and loop dynamics of charged particles in a corotating dipole field.",
+            "payload": {
+              "field_strengths": [
+                0.1,
+                0.5,
+                1.0
+              ]
+            }
+          }
+        }
+      ],
+      "plain_language_briefing": "The next steps in our research will focus on understanding the physical mechanisms behind the universal cutoff in exoplanet mass-ratios, the impact of early stellar evolution on exoplanet habitability, and the dynamics of charged particles in a corotating dipole field. These investigations will help us gain deeper insights into planetary formation, stellar evolution, and particle physics."
+    },
+    "quirk_diagnoses": [
+      {
+        "domain": "minerva",
+        "anomaly_summary": "MINERvA minervame1A milestone quirk: Gate 0 branch audit failed; Zero events in higher-resonance 1.4 <= W_exp < 1.8 GeV window",
+        "hypotheses": [
+          {
+            "hypothesis": "Blended background eclipsing binary (BEB) producing odd/even depth asymmetry or photocenter centroid shift.",
+            "classification": "astrophysical_false_positive",
+            "likelihood": "high"
+          }
+        ],
+        "falsifiable_next_checks": [
+          "Inspect in-transit vs out-of-transit difference image centroid and odd/even depth sigma at 2x orbital period."
+        ],
+        "affected_gates": [
+          "Gate 1",
+          "Gate 2"
+        ],
+        "requires_human_review": true,
+        "overrides_gates": false,
+        "overrides_blinding": false
+      },
+      {
+        "domain": "astro",
+        "anomaly_summary": "TIC 300704368 (TIC 300704368, sector 1) passed Gate 0 (SNR=8.909627432445799, P=4.3460057634014975d) but failed adversarial vetting: gate2:tpf_difference_image_off_target_neb",
+        "hypotheses": [
+          {
+            "hypothesis": "The TPF difference image off-target nebulae check failed due to a transient nebula or background source affecting the TESS image.",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "Non-stellar light source (e.g., background star, reflection) contaminating the target pixel, causing an artificial transit signal.",
+            "classification": "astrophysical_false_positive",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "Systematic error in the TPF calculation, leading to an inaccurate assessment of the transit signal.",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "The failure could be a detector hardware quirk, possibly affecting the image registration or the off-target nebular processing.",
+            "classification": "detector_hardware_quirk",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "The failure might indicate an astrophysical false positive, such as a transient event or a non-standard transit event.",
+            "classification": "astrophysical_false_positive",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "The failure could be a genuine physics signal, such as a rare event or a new type of astrophysical phenomenon.",
+            "classification": "genuine_physics_signal",
+            "likelihood": "low"
+          }
+        ],
+        "falsifiable_next_checks": [
+          "Observe the TESS image for the affected sector to identify any transient sources or nebulae that could have caused the off-target nebulae check to fail.",
+          "Compare the TESS image with archival data or other TESS sectors to see if the same or similar transient sources are present.",
+          "Run the same analysis on a known astrophysical false positive to see if the same failure occurs.",
+          "Examine the light curve for TIC 300704368 in the sector around the transit event for any potential contaminating sources.",
+          "Compare the TPF used for vetting with TPFs generated using different algorithms or data sets.",
+          "Inspect the detector hardware for any signs of malfunction or misalignment.",
+          "Conduct a control run with a similar target to compare the results.",
+          "Analyze the light curve for any periodic events or transients that could explain the anomaly."
+        ],
+        "affected_gates": [
+          "gate2:tpf_difference_image_off_target_neb"
+        ],
+        "requires_human_review": true,
+        "overrides_gates": false,
+        "overrides_blinding": false
+      }
+    ],
+    "human_oversight": {
+      "overrides_gates": false,
+      "overrides_blinding": false,
+      "requires_human_review": true
+    }
+  }
+}
