@@ -9,3 +9,11 @@ package acdso_formal where
 @[default_target]
 lean_lib AcdsoFormal where
   srcDir := "."
+
+@[default_target]
+lean_lib LeanML where
+  srcDir := "."
+
+@[default_target]
+lean_lib LeanMLTests where
+  srcDir := "."
