@@ -152,6 +152,7 @@ class SwarmConfig:
     astro_batch: int = 1
     astro_workers: int = 1
     track_timeout_sec: float = 600.0
+    console_progress: bool = False
     keep_awake: bool = True
     auto_git_commit: bool = True
     auto_git_push: bool = True
@@ -598,6 +599,7 @@ class SwarmCoordinator:
             min_free_disk_gb=self.config.min_free_disk_gb,
             max_astro_batch=max(1, int(self.config.astro_batch)),
             astro_workers=max(1, int(self.config.astro_workers)),
+            console_progress=bool(self.config.console_progress),
         )
         self.agent_config: SwarmAgentConfig = agent_cfg
 
@@ -866,6 +868,21 @@ class SwarmCoordinator:
                     cycle_res = self.run_once(tracks=due_tracks)
                     cycles_completed += 1
                     total_items += int(cycle_res["total_items_processed"])
+
+                    if self.config.console_progress:
+                        snap_live = self.blackboard.snapshot(recent_limit=1)
+                        astro_s = snap_live.get("astro_summary", {})
+                        astro_q = snap_live.get("queues", {}).get("astro", {})
+                        ts_now = time.strftime("%H:%M:%S")
+                        sys.stderr.write(
+                            f"[{ts_now}] [CYCLE {cycles_completed}] Done in {cycle_res['elapsed_sec']:.1f}s | "
+                            f"Audited={astro_s.get('candidates_audited', 0)} | "
+                            f"Promoted={astro_s.get('candidates_promoted', 0)} "
+                            f"(novel={astro_s.get('novel_promoted', 0)}) | "
+                            f"Queued={astro_q.get('queued', 0)} | "
+                            f"Next Sector={astro_s.get('next_tess_sector', '?')}\n"
+                        )
+                        sys.stderr.flush()
 
                     _write_daemon_state(
                         self.local_root,

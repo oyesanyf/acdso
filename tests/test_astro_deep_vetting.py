@@ -628,3 +628,115 @@ class TestTurboDwarfPlanetHunter:
         finally:
             release.set()
             bb.close()
+
+    def test_individual_transit_robustness_flags_single_event_outlier_and_passes_real_planet(self):
+        from acdso.astro.deep_vetting import analyze_individual_transit_robustness
+
+        rng = np.random.default_rng(77)
+        t = np.linspace(1690.0, 1790.0, 15000, dtype=np.float64)
+        period = 18.0
+        t0 = 1697.0
+        dur = 0.15
+        err = np.full_like(t, 300e-6)
+
+        # Case A: Genuine uniform 1000 ppm planet across 5 transits -> must PASS
+        f_real = inject_trapezoid_transit(
+            t, np.ones_like(t), period=period, t0=t0, duration=dur, depth=1000e-6, ingress_frac=0.15
+        ) + rng.normal(0.0, 300e-6, size=t.size)
+        res_real = analyze_individual_transit_robustness(
+            t, f_real, err, period_days=period, t0_btjd=t0, duration_days=dur
+        )
+        assert res_real["n_epochs"] >= 5
+        assert res_real["single_transit_dominance_flag"] is False
+        assert res_real["momentum_dump_artifact_flag"] is False
+        assert res_real["leave_one_out_snr"] > 10.0
+
+        # Case B: Single huge outlier dip at epoch 3 (TIC 232541676-style glitch) -> must FLAG
+        f_glitch = 1.0 + rng.normal(0.0, 300e-6, size=t.size)
+        tc_outlier = t0 + 2 * period
+        f_glitch[np.abs(t - tc_outlier) <= 0.5 * dur] -= 1500e-6
+        res_glitch = analyze_individual_transit_robustness(
+            t, f_glitch, err, period_days=period, t0_btjd=t0, duration_days=dur
+        )
+        assert res_glitch["single_transit_dominance_flag"] is True
+
+        # Case C: Dips coincident with spacecraft momentum dumps -> must FLAG
+        f_md = 1.0 + rng.normal(0.0, 300e-6, size=t.size)
+        md_times = np.array([t0 + 0.05, t0 + period + 0.04, t0 + 2 * period - 0.06], dtype=np.float64)
+        for tc_m in (t0, t0 + period, t0 + 2 * period):
+            f_md[np.abs(t - tc_m) <= 0.5 * dur] -= 600e-6
+        res_md = analyze_individual_transit_robustness(
+            t, f_md, err, period_days=period, t0_btjd=t0, duration_days=dur, momentum_dump_times=md_times
+        )
+        assert res_md["momentum_dump_artifact_flag"] is True
+
+    def test_fail_closed_vetter_rejects_single_event_md_and_non_persistent_oos_flags(self):
+        base_pkt = {
+            "period_days": 18.17,
+            "duration_days": 0.15,
+            "depth_ppm": 250.0,
+            "snr": 10.8,
+            "sde": 8.4,
+            "n_transits": 5,
+            "odd_even_sigma": 0.1,
+            "secondary_snr": 1.2,
+            "centroid_sigma": 0.9,
+            "v_shape_ratio": 0.4,
+            "implied_rp_rjup": 0.22,
+            "gate2_injection_passed": True,
+        }
+        assert vet_transit_candidate_fail_closed(base_pkt)["promoted"] is True
+
+        for flag_key, expected_tag in (
+            ("single_transit_dominance_flag", "gate1:single_transit_outlier_dominance"),
+            ("momentum_dump_artifact_flag", "gate1:momentum_dump_coincident_artifact"),
+            ("non_persistent_oos_flag", "gate1:non_persistent_out_of_sample_sectors"),
+        ):
+            pkt = {**base_pkt, flag_key: True}
+            verdict = vet_transit_candidate_fail_closed(pkt)
+            assert verdict["promoted"] is False
+            assert verdict["gate1_pass"] is False
+            assert expected_tag in verdict["failure_reasons"]
+
+    def test_console_progress_emits_live_status_to_stderr(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]):
+        from acdso.swarm.agents import AstroVetterAgent, SwarmAgentConfig
+        from acdso.swarm.blackboard import SwarmBlackboard
+
+        bb = SwarmBlackboard(tmp_path / "console_test.sqlite3")
+        try:
+            cfg = SwarmAgentConfig(
+                local_root=tmp_path,
+                repo_root=tmp_path,
+                allow_remote_astro=False,
+                auto_publish_reports=False,
+                console_progress=True,
+            )
+            vetter = AstroVetterAgent(bb, None, cfg)
+            vetter.step(
+                [
+                    {
+                        "directive": "vet_packet",
+                        "payload": {
+                            "tic_id": 232541676,
+                            "target_name": "TIC 232541676",
+                            "sector": 14,
+                            "period_days": 18.17,
+                            "duration_days": 0.15,
+                            "depth_ppm": 170.1,
+                            "snr": 10.75,
+                            "sde": 8.38,
+                            "n_transits": 5,
+                            "odd_even_sigma": 0.04,
+                            "secondary_snr": 3.49,
+                            "centroid_sigma": 0.99,
+                            "single_transit_dominance_flag": True,
+                        },
+                    }
+                ]
+            )
+            captured = capsys.readouterr()
+            assert "[VET] TIC 232541676" in captured.err
+            assert "REJECTED" in captured.err
+            assert "single_transit_outlier_dominance" in captured.err
+        finally:
+            bb.close()

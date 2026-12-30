@@ -144,6 +144,7 @@ class SwarmAgentConfig:
     astro_target_timeout_sec: float = 180.0
     max_minerva_batch: int = 1
     auto_publish_reports: bool = True
+    console_progress: bool = False
     fusion_tier: str = "fast_gpu"
     fusion_auto_post_directives: bool = True
     fusion_openai_base_url: Optional[str] = None
@@ -152,6 +153,19 @@ class SwarmAgentConfig:
 
     def resolved_repo_root(self) -> Path:
         return self.repo_root.resolve() if self.repo_root is not None else resolve_default_repo_root()
+
+
+_CONSOLE_LOCK = threading.Lock()
+
+
+def _console_log(enabled: bool, message: str) -> None:
+    """Emit a flushed, thread-safe timestamped status line to stderr for interactive CLI runs."""
+    if not enabled:
+        return
+    ts = time.strftime("%H:%M:%S")
+    with _CONSOLE_LOCK:
+        sys.stderr.write(f"[{ts}] {sanitize_clean_text(message)}\n")
+        sys.stderr.flush()
 
 
 def _extract_attr_or_key(obj: Any, *names: str, default: Any = None) -> Any:
@@ -617,6 +631,9 @@ def vet_transit_candidate_fail_closed(candidate_packet: Mapping[str, Any]) -> Di
     eccentric_sec_flag = bool(candidate_packet.get("eccentric_secondary_flag", False))
     tpf_off_target_flag = bool(candidate_packet.get("tpf_off_target_centroid_flag", False))
     single_sec_fail = bool(candidate_packet.get("single_sector_non_persistent", False))
+    single_transit_dom_flag = bool(candidate_packet.get("single_transit_dominance_flag", False))
+    md_artifact_flag = bool(candidate_packet.get("momentum_dump_artifact_flag", False))
+    oos_non_persistent_flag = bool(candidate_packet.get("non_persistent_oos_flag", False))
     gate2_inj_passed = candidate_packet.get("gate2_injection_passed")
     external_cat_status = str(candidate_packet.get("external_catalog_status") or "")
 
@@ -663,6 +680,15 @@ def vet_transit_candidate_fail_closed(candidate_packet: Mapping[str, Any]) -> Di
     if single_sec_fail:
         gate1_pass = False
         reasons.append("gate1:single_sector_non_persistent")
+    if single_transit_dom_flag:
+        gate1_pass = False
+        reasons.append("gate1:single_transit_outlier_dominance")
+    if md_artifact_flag:
+        gate1_pass = False
+        reasons.append("gate1:momentum_dump_coincident_artifact")
+    if oos_non_persistent_flag:
+        gate1_pass = False
+        reasons.append("gate1:non_persistent_out_of_sample_sectors")
     if external_cat_status == "KNOWN_EB_OR_FP":
         gate1_pass = False
         reasons.append("gate1:known_catalog_eb_or_fp")
@@ -1362,6 +1388,13 @@ class AstroHunterAgent(BaseSwarmAgent):
                 source_used = "none_skip_known_enforced"
 
         inserted = self.blackboard.enqueue_astro_targets_bulk(new_targets) if new_targets else 0
+        queued_after = self.blackboard.count_astro_queue("queued")
+        if inserted > 0:
+            _console_log(
+                self.config.console_progress,
+                f"[ASTRO] Replenished {inserted} bright dwarfs from TESS Sector {sector} "
+                f"(source={source_used}, filtered_known={filtered_known_count}, queued={queued_after})",
+            )
         return {
             "replenished": inserted,
             "sector": sector,
@@ -1369,7 +1402,7 @@ class AstroHunterAgent(BaseSwarmAgent):
             "source": source_used,
             "filtered_known_planets": filtered_known_count,
             "error": last_error,
-            "queued_now": self.blackboard.count_astro_queue("queued"),
+            "queued_now": queued_after,
         }
 
     def _apply_directives(self, directives: Sequence[Dict[str, Any]]) -> int:
@@ -1509,6 +1542,10 @@ class AstroHunterAgent(BaseSwarmAgent):
                 return {"tic_id": tic_id, "status": "deferred_low_disk"}
 
             # Multi-sector stitching across up to 4 TESS SPOC sectors via bounded-timeout STScI REST first
+            _console_log(
+                self.config.console_progress,
+                f"[ASTRO] Scanning {target_name} (TIC {tic_id}, Sector {sector})...",
+            )
             http_to = max(10.0, min(30.0, float(self.config.http_timeout_sec)))
             lc = _call_with_accepted_kwargs(
                 astro_mod.fetch_mast_lightcurve,
@@ -1614,7 +1651,52 @@ class AstroHunterAgent(BaseSwarmAgent):
                 and hasattr(astro_mod, "query_tic_and_gaia_dr3")
             ):
                 try:
+                    _console_log(
+                        self.config.console_progress,
+                        f"[ASTRO] Deep-vetting TIC {tic_id} (P={p_days_val:.4f}d, "
+                        f"depth={depth_ppm_val or 0.0:.0f}ppm, SNR={snr_val:.1f}, n_tr={n_tr_val})...",
+                    )
                     dv_timeout = max(8.0, min(25.0, float(self.config.http_timeout_sec)))
+
+                    # Leave-One-Out individual-transit robustness & momentum-dump coincidence audit
+                    if hasattr(astro_mod, "analyze_individual_transit_robustness"):
+                        rob = astro_mod.analyze_individual_transit_robustness(
+                            det_lc.time,
+                            det_lc.flux,
+                            det_lc.flux_err,
+                            period_days=p_days_val,
+                            t0_btjd=t0_val,
+                            duration_days=dur_val,
+                            momentum_dump_times=getattr(det_lc, "momentum_dump_times", None),
+                        )
+                        packet["transit_robustness"] = rob
+                        packet["leave_one_out_snr"] = rob.get("leave_one_out_snr")
+                        packet["single_transit_dominance_flag"] = bool(
+                            rob.get("single_transit_dominance_flag", False)
+                        )
+                        packet["momentum_dump_artifact_flag"] = bool(
+                            rob.get("momentum_dump_artifact_flag", False)
+                        )
+
+                    # Out-of-sample multi-sector persistence check if additional SPOC sectors exist
+                    if hasattr(astro_mod, "check_out_of_sample_sector_persistence"):
+                        oos_res = _call_with_accepted_kwargs(
+                            astro_mod.check_out_of_sample_sector_persistence,
+                            tic_id,
+                            discovery_sectors=sectors_list or ([resolved_sector] if resolved_sector > 0 else []),
+                            period_days=p_days_val,
+                            t0_btjd=t0_val,
+                            duration_days=dur_val,
+                            discovery_depth=depth_frac_val,
+                            cache_dir=self.config.local_root / "fits_cache",
+                            max_extra_sectors=6,
+                            timeout_s=dv_timeout,
+                        )
+                        packet["out_of_sample_persistence"] = oos_res
+                        packet["non_persistent_oos_flag"] = bool(
+                            oos_res.get("non_persistent_oos_flag", False)
+                        )
+
                     gaia_res = _call_with_accepted_kwargs(
                         astro_mod.query_tic_and_gaia_dr3,
                         tic_id,
@@ -1709,6 +1791,12 @@ class AstroHunterAgent(BaseSwarmAgent):
                 item_id,
                 status="completed",
                 raw_fits_path=str(saved_fits) if saved_fits is not None else None,
+            )
+            _console_log(
+                self.config.console_progress,
+                f"[ASTRO] Done TIC {tic_id}: sectors={sectors_list or [resolved_sector]} "
+                f"P={p_days_val or 0.0:.4f}d depth={depth_ppm_val or 0.0:.0f}ppm "
+                f"SNR={snr_val or 0.0:.1f} n_tr={n_tr_val}",
             )
             return {"tic_id": tic_id, "status": "candidate_dispatched", "message_id": msg_id, "engine": "acdso.astro"}
 
@@ -1964,6 +2052,20 @@ class AstroVetterAgent(BaseSwarmAgent):
                         "failure_reasons": vet["failure_reasons"],
                     },
                 },
+            )
+
+        if promoted:
+            _console_log(
+                self.config.console_progress,
+                f"[VET] *** PROMOTED [{novelty_status}] {target_name} (TIC {tic_id}): "
+                f"P={period_days or 0.0:.4f}d depth={candidate_row['depth_ppm'] or 0.0:.0f}ppm "
+                f"SNR={candidate_row['snr'] or 0.0:.1f} ***",
+            )
+        else:
+            short_reasons = ", ".join(vet["failure_reasons"][:3]) or "gate_failed"
+            _console_log(
+                self.config.console_progress,
+                f"[VET] TIC {tic_id} ({target_name}) -> REJECTED ({short_reasons})",
             )
 
         return {
