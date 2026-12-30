@@ -1,36 +1,235 @@
 {
-  "updated_at_utc": "2026-12-30T08:46:09.834738+00:00",
-  "latest_track": "astro",
-  "latest_run_id": "tic_65212867_s34_20261230_084609_834",
-  "latest_title": "Exoplanet Candidate TIC 65212867 (TOI-1007.01)",
+  "updated_at_utc": "2026-12-30T08:49:57.117498+00:00",
+  "latest_track": "fusion",
+  "latest_run_id": "fusion_strategy_20261230_084957_117",
+  "latest_title": "ACDSO Multi-Model LLM Fusion Scientific Strategy",
   "github_urls": {
     "repository": "https://github.com/oyesanyf/acdso",
     "publish_branch": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries",
     "main_branch": "https://github.com/oyesanyf/acdso/tree/main",
     "discovery_log": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/docs/autonomous_discoveries/DISCOVERY_LOG.md",
-    "report_tree": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries/reports/runs/autonomous_24x7/astro/tic_65212867_s34_20261230_084609_834",
-    "report_readme": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/astro/tic_65212867_s34_20261230_084609_834/README.md",
-    "report_summary_json": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/astro/tic_65212867_s34_20261230_084609_834/summary.json",
-    "report_main_tree": "https://github.com/oyesanyf/acdso/tree/main/reports/runs/autonomous_24x7/astro/tic_65212867_s34_20261230_084609_834"
+    "report_tree": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_084957_117",
+    "report_readme": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_084957_117/README.md",
+    "report_summary_json": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_084957_117/summary.json",
+    "report_main_tree": "https://github.com/oyesanyf/acdso/tree/main/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_084957_117"
   },
   "summary": {
-    "candidate_id": 206,
-    "tic_id": 65212867,
-    "target_name": "TOI-1007.01",
-    "sector": 34,
-    "period_days": 6.998559077337509,
-    "depth_ppm": 2033.7944742531145,
-    "snr": 57.929781768174834,
-    "sde": 10.804195048234893,
-    "n_transits": 3,
-    "odd_even_sigma": 0.29000702419281454,
-    "secondary_snr": 3.25054554852318,
-    "centroid_sigma": 0.7908884115271166,
-    "gate0_pass": true,
-    "gate1_pass": true,
-    "gate2_pass": true,
-    "promoted": true,
-    "novelty_status": "KNOWN_TOI",
-    "exofop_match": "TOI-1007.01"
+    "backend": "ollama_multi_model_fusion",
+    "participating_models": [
+      "qwen2.5:7b",
+      "gemma2:9b",
+      "glm4:9b"
+    ],
+    "agreement_score": 0.5325,
+    "quirks_diagnosed": 2,
+    "directives_posted": [],
+    "strategy": {
+      "domain": "both",
+      "questions": [
+        {
+          "rank": 1,
+          "domain": "astro",
+          "question": "Can the observed universal cutoff in the exoplanet mass-ratio distribution be explained by a physical mechanism such as tidal forces or dynamical interactions?",
+          "rationale": "The recent paper 'A Universal Cutoff in the Exoplanet Mass-Ratio Distribution from Gaia DR4' suggests a universal cutoff in the mass-ratio distribution of exoplanets. Understanding the physical mechanism behind this cutoff is crucial for our understanding of planetary formation and evolution.",
+          "falsifiable_check": "By comparing the observed cutoff with theoretical models of tidal forces and dynamical interactions, we can test the hypothesis.",
+          "recommended_directive": {
+            "target_agent": "ACDSO Exoplanet Team",
+            "directive": "Run simulations of tidal forces and dynamical interactions on exoplanet formation models and compare the results with the observed cutoff.",
+            "payload": {
+              "models": [
+                "tidal_forces",
+                "dynamical_interactions"
+              ],
+              "comparison": "Gaia DR4 exoplanet mass-ratio distribution"
+            }
+          }
+        },
+        {
+          "rank": 2,
+          "domain": "astro",
+          "question": "How do pre-main-sequence hot starts and ocean condensation around low-mass stars affect the habitability of exoplanets in their early stages?",
+          "rationale": "The paper 'Evolutionary habitable-zone histories of known exoplanets: pre-main-sequence hot starts and ocean condensation around low-mass stars' suggests that early stellar evolution can significantly impact the habitability of exoplanets. This is a critical question for understanding the early stages of planetary habitability.",
+          "falsifiable_check": "By modeling the thermal evolution of exoplanets around low-mass stars and comparing the results with observational data, we can test the hypothesis.",
+          "recommended_directive": {
+            "target_agent": "ACDSO Exoplanet Team",
+            "directive": "Develop and run simulations of thermal evolution for exoplanets around low-mass stars with pre-main-sequence hot starts and ocean condensation.",
+            "payload": {
+              "stars": [
+                "low-mass",
+                "pre-main-sequence"
+              ],
+              "planets": [
+                "with_oceans",
+                "without_oceans"
+              ],
+              "comparison": "Habitable-zone histories from Gaia DR4"
+            }
+          }
+        },
+        {
+          "rank": 3,
+          "domain": "minerva",
+          "question": "Can the observed transverse-mass distributions in $Λ(1405)$ decays be explained by a two-pole structure or is there a need for a new theoretical framework?",
+          "rationale": "The paper 'Resolving the Two-Pole Puzzle through Transverse-Mass Distributions: The Case of $Λ(1405)$' suggests that the two-pole structure might not be sufficient to explain the observed transverse-mass distributions. This is a critical question for understanding the nature of the $Λ(1405)$ resonance.",
+          "falsifiable_check": "By comparing the observed transverse-mass distributions with predictions from a two-pole model and other theoretical frameworks, we can test the hypothesis.",
+          "recommended_directive": {
+            "target_agent": "ACDSO Particle Physics Team",
+            "directive": "Run simulations of transverse-mass distributions for $Λ(1405)$ decays using both a two-pole model and other theoretical frameworks.",
+            "payload": {
+              "resonance": "Λ(1405)",
+              "models": [
+                "two_pole",
+                "alternative_theoretical_frameworks"
+              ],
+              "comparison": "Observed transverse-mass distributions"
+            }
+          }
+        },
+        {
+          "rank": 4,
+          "domain": "minerva",
+          "question": "What are the implications of the resonance and recoil mass reconstruction in proton-tagged $Z$ plus invisible searches at the LHC for dark matter candidates?",
+          "rationale": "The paper 'Resonance and Recoil Mass Reconstruction in Proton-Tagged $Z$ plus Invisible Searches at the LHC' suggests that the results from these searches could have implications for dark matter candidates. This is a critical question for understanding the nature of dark matter.",
+          "falsifiable_check": "By comparing the reconstructed resonance and recoil masses with predictions from dark matter models, we can test the hypothesis.",
+          "recommended_directive": {
+            "target_agent": "ACDSO Particle Physics Team",
+            "directive": "Analyze the resonance and recoil mass data from proton-tagged $Z$ plus invisible searches at the LHC and compare with predictions from dark matter models.",
+            "payload": {
+              "searches": [
+                "proton_tagged_Z"
+              ],
+              "comparison": "Dark matter models predictions"
+            }
+          }
+        },
+        {
+          "rank": 5,
+          "domain": "minerva",
+          "question": "How do the results from fixed-target Xe+W collisions at $oldsymbol{\root s_{\rm NN} oldsymbol{= 2.87}$ GeV} impact our understanding of MPD physics?",
+          "rationale": "The paper 'MPD physics performance studies in the fixed-target Xe+W collisions at $oldsymbol{\root s_{\rm NN} oldsymbol{= 2.87}$ GeV}' suggests that the results from these collisions could provide insights into MPD physics. This is a critical question for understanding the performance of MPD physics in high-energy collisions.",
+          "falsifiable_check": "By comparing the results from fixed-target Xe+W collisions with theoretical predictions, we can test the hypothesis.",
+          "recommended_directive": {
+            "target_agent": "ACDSO Particle Physics Team",
+            "directive": "Analyze the results from fixed-target Xe+W collisions at $oldsymbol{\root s_{\rm NN} oldsymbol{= 2.87}$ GeV} and compare with theoretical predictions.",
+            "payload": {
+              "collisions": [
+                "Xe+W"
+              ],
+              "comparison": "Theoretical predictions"
+            }
+          }
+        }
+      ],
+      "plain_language_briefing": "The proposed scientific questions are based on recent research findings and are designed to test specific hypotheses. The questions are actionable and will guide the ACDSO teams in running simulations, developing models, and analyzing data to further our understanding of exoplanet formation, stellar evolution, particle physics, and dark matter. The recommendations are clear and will help the teams focus their efforts on specific areas of research."
+    },
+    "quirk_diagnoses": [
+      {
+        "domain": "astro",
+        "anomaly_summary": "TIC 31858843 (TOI-1069.01, sector 13) passed Gate 0 (SNR=375.64852866619395, P=2.9776459419485897d) but failed adversarial vetting: gate1:odd_even_depth_mismatch, gate2:injection_recovery_closure_failed",
+        "hypotheses": [
+          {
+            "hypothesis": "The transit depth shows odd/even depth mismatch, which is a known indicator of a blended eclipsing binary (BEB).",
+            "classification": "astrophysical_false_positive",
+            "likelihood": "high"
+          },
+          {
+            "hypothesis": "Blended Eclipsing Binary (BEB) with asymmetric transit depths and photocenter centroid shift",
+            "classification": "genuine_physics_signal",
+            "likelihood": "high"
+          },
+          {
+            "hypothesis": "Calibration or software artifact in the data processing pipeline leading to incorrect odd/even depth mismatch and injection recovery closure failure.",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "high"
+          },
+          {
+            "hypothesis": "Detector hardware quirk causing inconsistent signal detection, leading to the observed mismatches.",
+            "classification": "detector_hardware_quirk",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "Genuine physics signal, possibly related to a new type of exoplanet transit or atmospheric effects.",
+            "classification": "genuine_physics_signal",
+            "likelihood": "low"
+          },
+          {
+            "hypothesis": "Ambiguous signal requiring further investigation and human review.",
+            "classification": "ambiguous_requires_human_review",
+            "likelihood": "medium"
+          }
+        ],
+        "falsifiable_next_checks": [
+          "Perform a thorough visual inspection of the light curve to confirm the presence of a BEB.",
+          "Run additional simulations to verify the injection recovery process.",
+          "Check for any recent software updates or changes in the data processing pipeline that could have affected the injection recovery.",
+          "Examine the light curve for TIC 31858843 in sector 13 for any additional features or patterns that might indicate a blended eclipsing binary.",
+          "Compare the transit depth and centroid shift measurements with those from previous sectors to see if there is any consistency.",
+          "Investigate the quality flags for the photometry data in sector 13 to rule out any instrumental issues.",
+          "Re-run the data analysis with a different calibration pipeline to check for consistent results.",
+          "Perform a blind analysis on a subset of the data to see if the mismatches persist.",
+          "Conduct a cross-correlation analysis with other TESS sectors to see if the issue is sector-specific.",
+          "Check for known issues in the TESS data processing pipeline that could cause such mismatches.",
+          "Observe the target with a different telescope to confirm the nature of the signal."
+        ],
+        "affected_gates": [
+          "gate1:odd_even_depth_mismatch",
+          "gate2:injection_recovery_closure_failed"
+        ],
+        "requires_human_review": true,
+        "overrides_gates": false,
+        "overrides_blinding": false
+      },
+      {
+        "domain": "astro",
+        "anomaly_summary": "TIC 220417892 (TIC 220417892, sector 62) passed Gate 0 (SNR=48.8216031333039, P=7.034078318115087d) but failed adversarial vetting: gate1:secondary_eclipse_detected, gate2:tpf_difference_image_off_target_neb",
+        "hypotheses": [
+          {
+            "hypothesis": "The secondary eclipse is not detected due to noise or instrumental effects.",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "The tpf_difference_image_off_target_neb failure might be due to an off-target nebula or an issue with the target pointing precision, which could be a detector hardware quirk.",
+            "classification": "detector_hardware_quirk",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "The observed odd/even transit depth asymmetry or centroid shift could indicate a blended eclipsing binary, which would be an astrophysical false positive.",
+            "classification": "astrophysical_false_positive",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "The combination of the above could be a genuine physics signal, such as a rare astrophysical event or a new type of exoplanet system.",
+            "classification": "genuine_physics_signal",
+            "likelihood": "low"
+          }
+        ],
+        "falsifiable_next_checks": [
+          "Observe the transit light curve for additional sectors to confirm the periodicity and depth consistency.",
+          "Perform a detailed analysis of the TPF difference image to identify the source of the off-target nebula.",
+          "Cross-verify the transit depth with other transit surveys or follow-up observations.",
+          "Examine the light curve around the secondary eclipse for noise spikes or artifacts.",
+          "Visually inspect the TPF difference image for potential sources of noise or artifacts.",
+          "Compare the light curve of TIC 220417892 to similar systems in the TESS catalog.",
+          "Perform a spectral analysis of the target star to rule out binary companions.",
+          "Re-run the analysis with adjusted secondary eclipse detection thresholds.",
+          "Check the pointing precision and alignment of the telescope.",
+          "Perform a blind analysis to see if the off-target nebula signal persists.",
+          "Observe the target with a different instrument or at a different wavelength to confirm the nature of the signal."
+        ],
+        "affected_gates": [
+          "gate1:secondary_eclipse_detected",
+          "gate2:tpf_difference_image_off_target_neb"
+        ],
+        "requires_human_review": true,
+        "overrides_gates": false,
+        "overrides_blinding": false
+      }
+    ],
+    "human_oversight": {
+      "overrides_gates": false,
+      "overrides_blinding": false,
+      "requires_human_review": true
+    }
   }
 }
