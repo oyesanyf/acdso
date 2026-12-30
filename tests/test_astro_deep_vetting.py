@@ -299,3 +299,161 @@ class TestDeepVettingPhysicsAndMorphology:
         r_eb = vet_transit_candidate_fail_closed({**base_pkt, "external_catalog_status": "KNOWN_EB_OR_FP"})
         assert r_eb["promoted"] is False
         assert any("known_catalog_eb_or_fp" in r for r in r_eb["failure_reasons"])
+
+
+class TestTurboDwarfPlanetHunter:
+    """Tests for bright dwarf pre-filtering, Sectors 65-95 directives, concurrent workers, and superseding demotion."""
+
+    def test_dwarf_filter_rejects_red_giants_crowded_and_known_hosts_and_ranks_dwarfs_first(self):
+        from acdso.swarm.agents import filter_and_rank_dwarf_tic_rows
+
+        rows = [
+            {"ID": 278831202, "Tmag": 9.01, "rad": 20.99, "contratio": 0.01},  # Red giant -> REJECT
+            {"ID": 100000001, "Tmag": 13.50, "rad": 0.45, "contratio": 0.01},  # Too faint -> REJECT
+            {"ID": 100000002, "Tmag": 9.50, "rad": 0.80, "contratio": 0.92},   # Too blended -> REJECT
+            {"ID": 307210830, "Tmag": 9.40, "rad": 0.31, "contratio": 0.01},   # Known planet host -> REJECT
+            {"ID": 200000001, "Tmag": 11.20, "rad": 1.40, "contratio": 0.05},  # F-dwarf -> KEEP (#2)
+            {"ID": 200000002, "Tmag": 9.80, "rad": 0.42, "contratio": 0.02},   # Bright M-dwarf -> KEEP (#1)
+            {"ID": 200000003, "Tmag": 10.50, "rad": None, "contratio": 0.03},  # Unknown radius -> KEEP (#3)
+        ]
+        ranked = filter_and_rank_dwarf_tic_rows(
+            rows,
+            max_tmag=12.0,
+            max_rstar_rsun=2.0,
+            max_contratio=0.5,
+            exclude_tics={307210830},
+        )
+        ids = [r["tic_id"] for r in ranked]
+        assert ids == [200000002, 200000001, 200000003]
+
+    def test_focus_sector_directive_updates_window_purges_old_queue_and_runs_concurrent_workers(
+        self, tmp_path: Path
+    ):
+        from acdso.swarm.agents import AstroHunterAgent, AstroVetterAgent, SwarmAgentConfig
+        from acdso.swarm.blackboard import SwarmBlackboard
+
+        bb = SwarmBlackboard(tmp_path / "swarm.sqlite3")
+        try:
+            bb.set_kv("astro_benchmarks_seeded", True)
+            # Stale low-priority Sector 1 & 2 targets plus a high-priority user target
+            bb.enqueue_astro_target(tic_id=111, target_name="Old S1", sector=1, priority=140)
+            bb.enqueue_astro_target(tic_id=222, target_name="Old S2", sector=2, priority=140)
+            bb.enqueue_astro_target(tic_id=333, target_name="Pinned User Star", sector=1, priority=950)
+
+            # Create 4 real synthetic transit lightcurves for concurrent worker verification
+            rng = np.random.default_rng(123)
+            t = np.linspace(1325.0, 1352.0, 4000, dtype=np.float64)
+            csv_paths = []
+            for idx in range(4):
+                p = 2.5 + 0.4 * idx
+                f = inject_trapezoid_transit(
+                    t,
+                    np.ones_like(t),
+                    period=p,
+                    t0=1326.0,
+                    duration=0.10,
+                    depth=2500e-6,
+                    ingress_frac=0.15,
+                ) + rng.normal(0.0, 150e-6, size=t.size)
+                c = rng.normal(0.0, 0.01, size=t.size)
+                csv_p = tmp_path / f"dwarf_{idx}.csv"
+                lines = ["time,flux,centroid"] + [
+                    f"{t[k]:.6f},{f[k]:.6f},{c[k]:.6f}" for k in range(0, t.size, 4)
+                ]
+                csv_p.write_text("\n".join(lines), encoding="utf-8")
+                csv_paths.append(csv_p)
+                bb.enqueue_astro_target(
+                    tic_id=900001 + idx,
+                    target_name=f"Dwarf-{idx}",
+                    sector=65 + idx,
+                    priority=800 + idx,
+                    raw_fits_path=str(csv_p),
+                )
+
+            cfg = SwarmAgentConfig(
+                local_root=tmp_path,
+                repo_root=tmp_path,
+                allow_remote_astro=False,
+                auto_publish_reports=False,
+            )
+            hunter = AstroHunterAgent(bb, None, cfg)
+            vetter = AstroVetterAgent(bb, None, cfg)
+
+            directives = [
+                {
+                    "directive": "focus_sector",
+                    "payload": {
+                        "sector_min": 65,
+                        "sector_max": 95,
+                        "tmag_max": 12.0,
+                        "max_rstar_rsun": 2.0,
+                        "skip_known_planets": True,
+                        "astro_batch": 4,
+                        "astro_workers": 4,
+                        "clear_old_queued": True,
+                    },
+                }
+            ]
+            hunt_out = hunter.step(directives)
+            assert bb.get_kv("focus_sector_min") == 65
+            assert bb.get_kv("focus_sector_max") == 95
+            assert bb.get_kv("focus_max_rstar_rsun") == 2.0
+            assert bb.get_kv("astro_batch_size") == 4
+            assert bb.get_kv("astro_workers") == 4
+            assert hunt_out["batch_size"] == 4
+            assert hunt_out["workers"] == 4
+            # Pinned user star (333) had no local file & remote disabled (deferred), while 3 dwarfs dispatched
+            assert hunt_out["items_processed"] >= 3
+
+            # Drain and vet concurrently via AstroVetterAgent
+            vet_out = vetter.step([])
+            assert vet_out["items_processed"] == hunt_out["items_processed"]
+        finally:
+            bb.close()
+
+    def test_demote_superseded_tic_demotes_stale_pre_upgrade_false_positive(self, tmp_path: Path):
+        from acdso.swarm.blackboard import SwarmBlackboard
+
+        bb = SwarmBlackboard(tmp_path / "demote.sqlite3")
+        try:
+            old_id = bb.record_planet_candidate(
+                {
+                    "tic_id": 147131328,
+                    "target_name": "TIC 147131328",
+                    "sector": 1,
+                    "period_days": 4.1911,
+                    "depth_ppm": 4471.0,
+                    "snr": 8.92,
+                    "gate0_pass": True,
+                    "gate1_pass": True,
+                    "gate2_pass": True,
+                    "promoted": True,
+                    "novelty_status": "NOVEL_CANDIDATE",
+                }
+            )
+            new_id = bb.record_planet_candidate(
+                {
+                    "tic_id": 147131328,
+                    "target_name": "TIC 147131328",
+                    "sector": 1,
+                    "period_days": 4.1911,
+                    "depth_ppm": 4471.0,
+                    "snr": 8.92,
+                    "gate0_pass": True,
+                    "gate1_pass": False,
+                    "gate2_pass": False,
+                    "promoted": False,
+                    "novelty_status": "FALSE_POSITIVE_NEB",
+                }
+            )
+            demoted = bb.demote_superseded_tic(
+                147131328,
+                keep_candidate_id=new_id,
+                novelty_status="FALSE_POSITIVE_NEB",
+                reason="Gaia DR3 6578740224923049856 NEB under 5.84 sigma TPF centroid",
+            )
+            assert demoted == 1
+            promoted_rows = bb.list_planet_candidates(promoted_only=True)
+            assert all(int(r["id"]) != old_id for r in promoted_rows)
+        finally:
+            bb.close()

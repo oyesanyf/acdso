@@ -966,6 +966,85 @@ class SwarmBlackboard:
                 (now, int(item_id)),
             )
 
+    def purge_queued_astro_targets(
+        self,
+        *,
+        max_sector_below: Optional[int] = None,
+        max_priority: int = 499,
+    ) -> int:
+        """Delete stale low-priority ``queued`` astro targets (e.g., when shifting focus sectors)."""
+        with self._write_tx() as conn:
+            if max_sector_below is not None:
+                cur = conn.execute(
+                    """
+                    DELETE FROM astro_queue
+                    WHERE status = 'queued'
+                      AND priority <= ?
+                      AND sector < ?
+                    """,
+                    (int(max_priority), int(max_sector_below)),
+                )
+            else:
+                cur = conn.execute(
+                    """
+                    DELETE FROM astro_queue
+                    WHERE status = 'queued'
+                      AND priority <= ?
+                    """,
+                    (int(max_priority),),
+                )
+            return int(cur.rowcount or 0)
+
+    def demote_superseded_tic(
+        self,
+        tic_id: int,
+        *,
+        keep_candidate_id: Optional[int] = None,
+        novelty_status: str = "FALSE_POSITIVE_SUPERSEDED",
+        reason: str = "",
+    ) -> int:
+        """Demote older promoted rows for ``tic_id`` after deep vetting proves a false positive."""
+        clean_status = sanitize_clean_text(str(novelty_status)) or "FALSE_POSITIVE_SUPERSEDED"
+        clean_reason = sanitize_clean_text(str(reason))
+        with self._write_tx() as conn:
+            if keep_candidate_id is not None:
+                rows = conn.execute(
+                    "SELECT id, audit_json FROM planet_candidates WHERE tic_id = ? AND promoted = 1 AND id != ?",
+                    (int(tic_id), int(keep_candidate_id)),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    "SELECT id, audit_json FROM planet_candidates WHERE tic_id = ? AND promoted = 1",
+                    (int(tic_id),),
+                ).fetchall()
+            demoted = 0
+            for row in rows:
+                cid = int(row["id"])
+                try:
+                    audit_obj = json.loads(str(row["audit_json"]))
+                    if not isinstance(audit_obj, dict):
+                        audit_obj = {"prior_audit": audit_obj}
+                except (ValueError, TypeError):
+                    audit_obj = {}
+                audit_obj["superseded_by_deep_vetting"] = {
+                    "demoted_at_utc": utc_now_iso(),
+                    "superseded_by_candidate_id": keep_candidate_id,
+                    "new_novelty_status": clean_status,
+                    "reason": clean_reason,
+                }
+                conn.execute(
+                    """
+                    UPDATE planet_candidates
+                    SET promoted = 0,
+                        novelty_status = ?,
+                        audit_json = ?
+                    WHERE id = ?
+                    """,
+                    (clean_status, strict_json_dumps(audit_obj), cid),
+                )
+                demoted += 1
+            return demoted
+
     def record_planet_candidate(self, candidate: Mapping[str, Any]) -> int:
         now = str(candidate.get("discovered_at") or utc_now_iso())
         audit_payload = candidate.get("audit_json")

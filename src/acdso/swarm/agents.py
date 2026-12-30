@@ -35,14 +35,16 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
+from concurrent.futures import Future, ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Set, Tuple
 
 import numpy as np
 
@@ -137,6 +139,7 @@ class SwarmAgentConfig:
     allow_remote_arxiv: bool = True
     allow_ollama: bool = True
     max_astro_batch: int = 1
+    astro_workers: int = 1
     max_minerva_batch: int = 1
     auto_publish_reports: bool = True
     fusion_tier: str = "fast_gpu"
@@ -966,11 +969,116 @@ class BaseSwarmAgent:
             }
 
 
+def filter_and_rank_dwarf_tic_rows(
+    rows: Sequence[Mapping[str, Any]],
+    *,
+    max_tmag: float = 12.0,
+    max_rstar_rsun: float = 2.0,
+    max_contratio: float = 0.5,
+    exclude_tics: Optional[Set[int]] = None,
+) -> List[Dict[str, Any]]:
+    """Filter TIC v8.2 rows to bright main-sequence/M-dwarf stars and rank by transit detectability.
+
+    Rejects evolved giants (``R_* > max_rstar_rsun``), faint targets (``Tmag > max_tmag``),
+    heavily blended fields (``contratio > max_contratio``), and already-known exoplanet/TOI
+    hosts in ``exclude_tics``. Ranks smaller, brighter dwarf stars first because transit SNR
+    scales as ``1 / (R_*^2 * 10^(0.2 * Tmag))``.
+    """
+    excluded = exclude_tics or set()
+    kept: List[Tuple[float, Dict[str, Any]]] = []
+    seen: Set[int] = set()
+    for row in rows:
+        tid_f = _safe_float(row.get("ID", row.get("tic_id")))
+        if tid_f is None:
+            continue
+        tid = int(round(tid_f))
+        if tid <= 0 or tid in excluded or tid in seen:
+            continue
+        tmag = _safe_float(row.get("Tmag", row.get("tmag")))
+        if tmag is None or tmag < 2.0 or tmag > float(max_tmag):
+            continue
+        rad = _safe_float(row.get("rad", row.get("stellar_radius_rsun")))
+        if rad is not None and (rad <= 0.05 or rad > float(max_rstar_rsun)):
+            continue
+        contratio = _safe_float(row.get("contratio", row.get("tic_contratio")))
+        if contratio is not None and contratio > float(max_contratio):
+            continue
+        seen.add(tid)
+        # Smaller measured dwarf radius & brighter Tmag => lower score => higher priority;
+        # stars with unmeasured TIC radii rank behind confirmed measured dwarfs.
+        eff_rad = rad if rad is not None else float(max_rstar_rsun) * 1.25
+        detectability_rank = (eff_rad * eff_rad) * (10.0 ** (0.2 * (tmag - 8.0)))
+        kept.append(
+            (
+                detectability_rank,
+                {
+                    "tic_id": tid,
+                    "tmag": round(tmag, 4),
+                    "rad": round(rad, 4) if rad is not None else None,
+                    "contratio": round(contratio, 4) if contratio is not None else None,
+                },
+            )
+        )
+    kept.sort(key=lambda item: item[0])
+    return [item[1] for item in kept]
+
+
+def _batch_query_known_planet_tics(
+    tic_ids: Sequence[int],
+    *,
+    tap_url: str = DEFAULT_NASA_TAP_URL,
+    timeout_sec: float = 10.0,
+) -> Set[int]:
+    """Return subset of ``tic_ids`` already present in NASA Exoplanet Archive TOI or confirmed tables."""
+    clean_ids = sorted({int(t) for t in tic_ids if int(t) > 0})
+    if not clean_ids:
+        return set()
+    known: Set[int] = set()
+    id_csv = ",".join(str(t) for t in clean_ids[:120])
+    tic_str_csv = ",".join(f"'TIC {t}'" for t in clean_ids[:120])
+    try:
+        toi_rows = query_nasa_exoplanet_tap(
+            f"SELECT DISTINCT tid FROM toi WHERE tid IN ({id_csv})",
+            tap_url=tap_url,
+            timeout_sec=timeout_sec,
+        )
+        for r in toi_rows:
+            tv = _safe_float(r.get("tid"))
+            if tv is not None:
+                known.add(int(round(tv)))
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        conf_rows = query_nasa_exoplanet_tap(
+            f"SELECT DISTINCT tic_id FROM pscomppars WHERE tic_id IN ({tic_str_csv})",
+            tap_url=tap_url,
+            timeout_sec=timeout_sec,
+        )
+        for r in conf_rows:
+            raw_s = str(r.get("tic_id") or "").replace("TIC", "").strip()
+            if raw_s.isdigit():
+                known.add(int(raw_s))
+    except Exception:  # noqa: BLE001
+        pass
+    return known
+
+
 class AstroHunterAgent(BaseSwarmAgent):
-    """Continuously discovers TESS/Kepler targets across rotating sectors and runs BLS search."""
+    """Continuously discovers bright dwarf TESS/Kepler targets across rotating sectors and runs BLS search."""
 
     name = "astro_hunter"
     track = "astro"
+
+    def _effective_batch_and_workers(self) -> Tuple[int, int]:
+        raw_b = self.blackboard.get_kv("astro_batch_size", None)
+        raw_w = self.blackboard.get_kv("astro_workers", None)
+        cfg_b = max(1, int(self.config.max_astro_batch))
+        cfg_w = max(1, int(self.config.astro_workers))
+        kv_b = int(raw_b) if isinstance(raw_b, (int, float)) and int(raw_b) >= 1 else cfg_b
+        kv_w = int(raw_w) if isinstance(raw_w, (int, float)) and int(raw_w) >= 1 else cfg_w
+        batch = max(1, min(16, max(cfg_b, kv_b)))
+        workers = max(1, min(8, batch, max(cfg_w, kv_w)))
+        return batch, workers
 
     def _seed_benchmarks_if_needed(self) -> int:
         if self.blackboard.get_kv("astro_benchmarks_seeded", False):
@@ -980,22 +1088,34 @@ class AstroHunterAgent(BaseSwarmAgent):
         return added
 
     def replenish_queue(self, *, min_queued: int = 8) -> Dict[str, Any]:
-        """Replenish ``astro_queue`` from NASA TAP / MAST across rotating TESS sectors 1..90."""
+        """Replenish ``astro_queue`` from STScI MAST + TIC v8.2 (dwarf-filtered) / NASA TAP."""
         queued_now = self.blackboard.count_astro_queue("queued")
         if queued_now >= min_queued:
             return {"replenished": 0, "sector": None, "queued_now": queued_now}
 
-        sector = self.blackboard.advance_tess_sector(min_sector=1, max_sector=90)
+        raw_smin = self.blackboard.get_kv("focus_sector_min", 1)
+        raw_smax = self.blackboard.get_kv("focus_sector_max", 95)
+        sec_min = max(1, min(99, int(raw_smin) if isinstance(raw_smin, (int, float)) else 1))
+        sec_max = max(sec_min, min(99, int(raw_smax) if isinstance(raw_smax, (int, float)) else 95))
+
+        sector = self.blackboard.advance_tess_sector(min_sector=sec_min, max_sector=sec_max)
         new_targets: List[Dict[str, Any]] = []
         source_used = "none"
         last_error: Optional[str] = None
+        filtered_known_count = 0
 
         if self.config.allow_remote_astro:
             raw_tmag = self.blackboard.get_kv("focus_tmag_max", 12.0)
             tmag_val = _safe_float(raw_tmag, 12.0)
             tmag_cap = max(6.0, min(16.0, tmag_val if tmag_val is not None else 12.0))
 
-            # 1. Query bright TESS SPOC 2-minute stars (Tmag < 12) directly from STScI MAST REST + TIC v8.2
+            raw_rstar = self.blackboard.get_kv("focus_max_rstar_rsun", 2.0)
+            rstar_val = _safe_float(raw_rstar, 2.0)
+            max_rstar = max(0.2, min(10.0, rstar_val if rstar_val is not None else 2.0))
+
+            skip_known = bool(self.blackboard.get_kv("focus_skip_known_planets", True))
+
+            # 1. Query bright main-sequence/M-dwarf TESS SPOC 2-min stars directly from STScI MAST + TIC v8.2
             try:
                 astro_io = importlib.import_module("acdso.astro.io")
                 mast_fn: Any = getattr(astro_io, "_mast_invoke", None)
@@ -1004,7 +1124,7 @@ class AstroHunterAgent(BaseSwarmAgent):
                         {
                             "service": "Mast.Caom.Filtered",
                             "format": "json",
-                            "pagesize": 150,
+                            "pagesize": 250,
                             "page": 1,
                             "params": {
                                 "columns": "target_name,t_exptime,sequence_number",
@@ -1026,44 +1146,85 @@ class AstroHunterAgent(BaseSwarmAgent):
                         tname = str(row.get("target_name") or "").strip()
                         if tname.isdigit() and tname not in cand_tics:
                             cand_tics.append(tname)
-                        if len(cand_tics) >= 60:
+                        if len(cand_tics) >= 120:
                             break
                     if cand_tics:
                         tic_meta: Any = mast_fn(
                             {
                                 "service": "Mast.Catalogs.Filtered.Tic",
                                 "format": "json",
-                                "pagesize": 100,
+                                "pagesize": 150,
                                 "page": 1,
                                 "params": {
-                                    "columns": "ID,Tmag",
+                                    "columns": "ID,Tmag,rad,Teff,contratio",
                                     "filters": [
                                         {"paramName": "ID", "values": cand_tics},
                                         {"paramName": "Tmag", "values": [{"min": 2.0, "max": tmag_cap}]},
+                                        {"paramName": "rad", "values": [{"min": 0.08, "max": max_rstar}]},
                                     ],
                                 },
                             },
                             timeout_s=self.config.http_timeout_sec,
                         )
                         tic_rows_raw: Any = tic_meta.get("data") or []
-                        bright_rows: List[Mapping[str, Any]] = [
+                        raw_dicts: List[Mapping[str, Any]] = [
                             r for r in list(tic_rows_raw) if isinstance(r, Mapping)
                         ]
-                        bright_rows.sort(key=lambda r: _safe_float(r.get("Tmag"), 99.0) or 99.0)
-                        if bright_rows:
-                            source_used = "stsci_mast_bright_spoc"
-                            for br in bright_rows[:25]:
-                                tid_b = _safe_float(br.get("ID"))
-                                if tid_b is None:
-                                    continue
-                                tid_int = int(round(tid_b))
+                        # Fallback without server-side `rad` filter if few stars had populated TIC radii
+                        if len(raw_dicts) < 8:
+                            tic_meta_fb: Any = mast_fn(
+                                {
+                                    "service": "Mast.Catalogs.Filtered.Tic",
+                                    "format": "json",
+                                    "pagesize": 150,
+                                    "page": 1,
+                                    "params": {
+                                        "columns": "ID,Tmag,rad,Teff,contratio",
+                                        "filters": [
+                                            {"paramName": "ID", "values": cand_tics},
+                                            {"paramName": "Tmag", "values": [{"min": 2.0, "max": tmag_cap}]},
+                                        ],
+                                    },
+                                },
+                                timeout_s=self.config.http_timeout_sec,
+                            )
+                            raw_dicts = [
+                                r for r in list(tic_meta_fb.get("data") or []) if isinstance(r, Mapping)
+                            ]
+
+                        known_tics: Set[int] = set()
+                        if skip_known and raw_dicts:
+                            raw_int_ids = [
+                                int(round(v))
+                                for r in raw_dicts
+                                for v in (_safe_float(r.get("ID")),)
+                                if v is not None and int(round(v)) > 0
+                            ]
+                            known_tics = _batch_query_known_planet_tics(
+                                raw_int_ids,
+                                tap_url=self.config.tap_url,
+                                timeout_sec=min(10.0, self.config.http_timeout_sec),
+                            )
+                            filtered_known_count = len(known_tics)
+
+                        ranked_dwarfs = filter_and_rank_dwarf_tic_rows(
+                            raw_dicts,
+                            max_tmag=tmag_cap,
+                            max_rstar_rsun=max_rstar,
+                            max_contratio=0.5,
+                            exclude_tics=known_tics,
+                        )
+                        if ranked_dwarfs:
+                            source_used = "stsci_mast_bright_dwarf_spoc"
+                            for idx_rank, dr in enumerate(ranked_dwarfs[:30]):
+                                tid_int = int(dr["tic_id"])
                                 new_targets.append(
                                     {
                                         "tic_id": tid_int,
                                         "target_name": f"TIC {tid_int}",
                                         "mission": "TESS",
                                         "sector": sector,
-                                        "priority": 140,
+                                        "priority": max(110, 180 - idx_rank),
                                     }
                                 )
             except Exception as exc:  # noqa: BLE001
@@ -1152,7 +1313,9 @@ class AstroHunterAgent(BaseSwarmAgent):
         return {
             "replenished": inserted,
             "sector": sector,
+            "sector_window": [sec_min, sec_max],
             "source": source_used,
+            "filtered_known_planets": filtered_known_count,
             "error": last_error,
             "queued_now": self.blackboard.count_astro_queue("queued"),
         }
@@ -1178,16 +1341,51 @@ class AstroHunterAgent(BaseSwarmAgent):
                 if ok:
                     queued += 1
             elif action == "focus_sector":
+                sec_min_set: Optional[int] = None
+                if payload.get("sector_min") is not None:
+                    try:
+                        sec_min_set = max(1, min(99, int(payload["sector_min"])))
+                        self.blackboard.set_kv("focus_sector_min", sec_min_set)
+                    except (TypeError, ValueError):
+                        pass
+                if payload.get("sector_max") is not None:
+                    try:
+                        lo_bound = sec_min_set if sec_min_set is not None else 1
+                        sec_max_set = max(lo_bound, min(99, int(payload["sector_max"])))
+                        self.blackboard.set_kv("focus_sector_max", sec_max_set)
+                    except (TypeError, ValueError):
+                        pass
                 sec_raw = payload.get("sector")
                 if sec_raw is not None:
                     try:
-                        sec_int = max(1, min(90, int(sec_raw)))
+                        sec_int = max(1, min(99, int(sec_raw)))
                         self.blackboard.set_kv("next_tess_sector", sec_int)
                     except (TypeError, ValueError):
                         pass
+                elif sec_min_set is not None:
+                    self.blackboard.set_kv("next_tess_sector", sec_min_set)
                 tmag_raw = _safe_float(payload.get("tmag_max"))
                 if tmag_raw is not None and 6.0 <= tmag_raw <= 16.0:
                     self.blackboard.set_kv("focus_tmag_max", tmag_raw)
+                rstar_raw = _safe_float(payload.get("max_rstar_rsun"))
+                if rstar_raw is not None and 0.2 <= rstar_raw <= 10.0:
+                    self.blackboard.set_kv("focus_max_rstar_rsun", rstar_raw)
+                if "skip_known_planets" in payload:
+                    self.blackboard.set_kv("focus_skip_known_planets", bool(payload.get("skip_known_planets")))
+                batch_raw = payload.get("astro_batch", payload.get("max_astro_batch"))
+                if batch_raw is not None:
+                    try:
+                        self.blackboard.set_kv("astro_batch_size", max(1, min(16, int(batch_raw))))
+                    except (TypeError, ValueError):
+                        pass
+                workers_raw = payload.get("astro_workers")
+                if workers_raw is not None:
+                    try:
+                        self.blackboard.set_kv("astro_workers", max(1, min(8, int(workers_raw))))
+                    except (TypeError, ValueError):
+                        pass
+                if bool(payload.get("clear_old_queued", False)):
+                    self.blackboard.purge_queued_astro_targets(max_sector_below=sec_min_set)
         return queued
 
     def _process_target(self, target: Mapping[str, Any]) -> Dict[str, Any]:
@@ -1459,25 +1657,53 @@ class AstroHunterAgent(BaseSwarmAgent):
     def step(self, directives: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
         seeded = self._seed_benchmarks_if_needed()
         directed = self._apply_directives(directives)
-        replenish_info = self.replenish_queue(min_queued=8)
+        batch_size, n_workers = self._effective_batch_and_workers()
+        replenish_info = self.replenish_queue(min_queued=max(8, batch_size * 3))
 
-        outcomes: List[Dict[str, Any]] = []
-        processed = 0
-        deferred_only = True
-        for _ in range(max(1, int(self.config.max_astro_batch))):
+        claimed: List[Dict[str, Any]] = []
+        for _ in range(batch_size):
             target = self.blackboard.claim_next_astro_target()
             if target is None:
                 break
-            out = self._process_target(target)
-            outcomes.append(out)
-            if out.get("status") == "candidate_dispatched":
-                processed += 1
-                deferred_only = False
+            claimed.append(target)
+
+        outcomes: List[Dict[str, Any]] = []
+        if len(claimed) > 1 and n_workers > 1:
+            sem = threading.Semaphore(n_workers)
+
+            def _run_one(tgt: Dict[str, Any]) -> Dict[str, Any]:
+                with sem:
+                    try:
+                        return self._process_target(tgt)
+                    except Exception as exc:  # noqa: BLE001
+                        item_id = int(tgt["id"])
+                        tic_id = int(tgt["tic_id"])
+                        err_msg = sanitize_clean_text(str(exc))
+                        self.blackboard.complete_astro_target(
+                            item_id,
+                            status="retry",
+                            last_error=err_msg,
+                            retry_delay_sec=120.0,
+                        )
+                        return {"tic_id": tic_id, "status": "worker_error", "error": err_msg}
+
+            with ThreadPoolExecutor(max_workers=n_workers, thread_name_prefix="acdso-astro") as pool:
+                futs: List[Future[Dict[str, Any]]] = [pool.submit(_run_one, tgt) for tgt in claimed]
+                for fut in as_completed(futs):
+                    outcomes.append(fut.result())
+        else:
+            for tgt in claimed:
+                outcomes.append(self._process_target(tgt))
+
+        processed = sum(1 for o in outcomes if o.get("status") == "candidate_dispatched")
+        deferred_only = processed == 0
 
         return {
             "task": "astro_hunt",
             "seeded_benchmarks": seeded,
             "directives_queued": directed,
+            "batch_size": batch_size,
+            "workers": n_workers,
             "replenish": replenish_info,
             "items_processed": processed,
             "outcomes": outcomes,
@@ -1544,6 +1770,13 @@ class AstroVetterAgent(BaseSwarmAgent):
             "audit_json": audit_payload,
         }
         cand_id = self.blackboard.record_planet_candidate(candidate_row)
+        if bool(packet.get("deep_vetting_enabled")) and not promoted:
+            self.blackboard.demote_superseded_tic(
+                tic_id,
+                keep_candidate_id=cand_id,
+                novelty_status="FALSE_POSITIVE_DEEP_VET",
+                reason=", ".join(vet["failure_reasons"]),
+            )
 
         pub_dict: Optional[Dict[str, Any]] = None
         if promoted and self.publisher is not None and self.config.auto_publish_reports:
@@ -1640,19 +1873,53 @@ class AstroVetterAgent(BaseSwarmAgent):
         }
 
     def step(self, directives: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
-        msgs = self.blackboard.consume_messages(self.name, topic="transit_candidate", limit=10)
-        results: List[Dict[str, Any]] = []
+        raw_b = self.blackboard.get_kv("astro_batch_size", None)
+        raw_w = self.blackboard.get_kv("astro_workers", None)
+        batch_sz = max(
+            int(self.config.max_astro_batch),
+            int(raw_b) if isinstance(raw_b, (int, float)) and int(raw_b) >= 1 else 1,
+        )
+        n_workers = max(
+            1,
+            min(
+                8,
+                max(
+                    int(self.config.astro_workers),
+                    int(raw_w) if isinstance(raw_w, (int, float)) and int(raw_w) >= 1 else 1,
+                ),
+            ),
+        )
+        msgs = self.blackboard.consume_messages(
+            self.name, topic="transit_candidate", limit=max(10, batch_sz * 2)
+        )
+        work_packets: List[Mapping[str, Any]] = []
         for msg in msgs:
             payload = msg.get("payload")
             if isinstance(payload, Mapping) and payload.get("tic_id") is not None:
-                results.append(self._vet_and_record(payload))
+                work_packets.append(payload)
 
         # Also support direct adversarial vetting directives with metrics/packet
         for d in directives:
             if str(d.get("directive") or "").lower() == "vet_packet":
                 payload = d.get("payload")
                 if isinstance(payload, Mapping) and payload.get("tic_id") is not None:
-                    results.append(self._vet_and_record(payload))
+                    work_packets.append(payload)
+
+        results: List[Dict[str, Any]] = []
+        if len(work_packets) > 1 and n_workers > 1:
+            sem = threading.Semaphore(n_workers)
+
+            def _vet_one(pkt: Mapping[str, Any]) -> Dict[str, Any]:
+                with sem:
+                    return self._vet_and_record(pkt)
+
+            with ThreadPoolExecutor(max_workers=n_workers, thread_name_prefix="acdso-vet") as pool:
+                futs: List[Future[Dict[str, Any]]] = [pool.submit(_vet_one, pkt) for pkt in work_packets]
+                for fut in as_completed(futs):
+                    results.append(fut.result())
+        else:
+            for pkt in work_packets:
+                results.append(self._vet_and_record(pkt))
 
         return {
             "task": "astro_vet",

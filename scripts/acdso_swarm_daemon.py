@@ -105,6 +105,18 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Minimum free disk space floor (GB) before evicting raw FITS cache.",
     )
     parser.add_argument(
+        "--astro-batch",
+        type=int,
+        default=1,
+        help="Number of TESS stars processed per astro cycle (1..16; can also be set via focus_sector directive).",
+    )
+    parser.add_argument(
+        "--astro-workers",
+        type=int,
+        default=1,
+        help="Concurrent semaphore-bounded astro worker threads per cycle (1..8).",
+    )
+    parser.add_argument(
         "--max-cycles",
         type=int,
         default=None,
@@ -190,6 +202,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         repo_root=repo_root,
         tracks=tracks,
         min_free_disk_gb=float(args.min_free_disk_gb),
+        astro_batch=max(1, int(args.astro_batch)),
+        astro_workers=max(1, int(args.astro_workers)),
         keep_awake=keep_awake,
         auto_git_commit=git_push,
         auto_git_push=git_push,
