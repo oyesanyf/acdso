@@ -560,6 +560,11 @@ class _ACDSOEngineV3:
         transfer_backbone: Optional[str] = None,
         transfer_strategy: str = "auto",
         image_cols: Optional[List[str]] = None,
+        enable_autoresearch: bool = False,
+        autoresearch_trials: int = 3,
+        autoresearch_time_budget_s: float = 20.0,
+        autoresearch_proposer: str = "auto",
+        autoresearch_ratchet_mode: str = "pareto_dominance",
         schema_mode: str = "audit",
         max_null_fraction: float = 0.20,
         min_rows: int = 20,
@@ -584,6 +589,12 @@ class _ACDSOEngineV3:
         self.transfer_backbone = transfer_backbone
         self.transfer_strategy = transfer_strategy
         self.image_cols = image_cols
+        self.enable_autoresearch = bool(enable_autoresearch)
+        self.autoresearch_trials = max(1, int(autoresearch_trials))
+        self.autoresearch_time_budget_s = max(5.0, float(autoresearch_time_budget_s))
+        self.autoresearch_proposer = str(autoresearch_proposer or "auto")
+        self.autoresearch_ratchet_mode = str(autoresearch_ratchet_mode or "pareto_dominance")
+        self._autoresearch_summary_: Optional[Dict[str, Any]] = None
         self.schema_mode = schema_mode
         self.max_null_fraction = max_null_fraction
         self.min_rows = min_rows
@@ -1125,6 +1136,53 @@ class _ACDSOEngineV3:
                     )
             except Exception as exc:
                 self._log(f"Skipping optional transfer candidate generation: {type(exc).__name__}: {exc}")
+
+        # Opt-in formally verified ACDSO Autoresearch candidate competing on the same Pareto front
+        self._autoresearch_summary_ = None
+        if self.enable_autoresearch:
+            try:
+                from acdso.autoresearch.adapter import AutoresearchAdapter
+
+                X_ar = X if isinstance(X, pd.DataFrame) else pd.DataFrame(X)
+                y_ar = y if isinstance(y, pd.Series) else pd.Series(np.asarray(y).ravel())
+                ar_cv = max(2, min(3, int(self.cv) if not hasattr(self.cv, "split") else 3))
+                ar_adapter = AutoresearchAdapter(
+                    max_trials=self.autoresearch_trials,
+                    time_budget_s=self.autoresearch_time_budget_s,
+                    proposer_mode=self.autoresearch_proposer,
+                    ratchet_mode=self.autoresearch_ratchet_mode,
+                    cv=ar_cv,
+                    random_state=self.random_state,
+                )
+                ar_cands = ar_adapter.generate_candidates(X_ar, y_ar, task=self.task)
+                injected_names: List[str] = []
+                for idx_ar, c_src in enumerate(ar_cands):
+                    c_name = str(getattr(c_src, "name", None) or f"Autoresearch_Champion_{idx_ar}")
+                    c_est = getattr(c_src, "estimator", None)
+                    if c_est is None:
+                        continue
+                    candidates.append(
+                        (
+                            c_name,
+                            Pipeline(steps=[("autoresearch_model", c_est)]),
+                        )
+                    )
+                    injected_names.append(c_name)
+                self._autoresearch_summary_ = {
+                    "enabled": True,
+                    "trials": self.autoresearch_trials,
+                    "time_budget_s": self.autoresearch_time_budget_s,
+                    "proposer_mode": self.autoresearch_proposer,
+                    "ratchet_mode": self.autoresearch_ratchet_mode,
+                    "candidates_injected": injected_names,
+                }
+            except Exception as exc:
+                self._log(f"Skipping optional autoresearch candidate generation: {type(exc).__name__}: {exc}")
+                self._autoresearch_summary_ = {
+                    "enabled": True,
+                    "error": f"{type(exc).__name__}: {exc}",
+                    "candidates_injected": [],
+                }
 
         return candidates
 
@@ -3391,6 +3449,14 @@ class _ACDSOEngineV3:
                 "backbone": self.transfer_backbone,
                 "strategy": self.transfer_strategy,
             },
+            "autoresearch": self._autoresearch_summary_ or {
+                "enabled": bool(self.enable_autoresearch),
+                "trials": self.autoresearch_trials,
+                "time_budget_s": self.autoresearch_time_budget_s,
+                "proposer_mode": self.autoresearch_proposer,
+                "ratchet_mode": self.autoresearch_ratchet_mode,
+                "candidates_injected": [],
+            },
             "scale_guard": {
                 "max_in_memory_rows": int(self.max_in_memory_rows) if self.max_in_memory_rows is not None else None,
                 "subsampled": bool(was_subsampled),
@@ -3764,6 +3830,11 @@ class ACDSOClassifier(BaseEstimator, ClassifierMixin):
         transfer_backbone: Optional[str] = None,
         transfer_strategy: str = "auto",
         image_cols: Optional[List[str]] = None,
+        enable_autoresearch: bool = False,
+        autoresearch_trials: int = 3,
+        autoresearch_time_budget_s: float = 20.0,
+        autoresearch_proposer: str = "auto",
+        autoresearch_ratchet_mode: str = "pareto_dominance",
         data_contract: Optional[Any] = None,
         certify_slt: bool = False,
         schema_mode: str = "audit",
@@ -3794,6 +3865,11 @@ class ACDSOClassifier(BaseEstimator, ClassifierMixin):
         self.transfer_backbone = transfer_backbone
         self.transfer_strategy = transfer_strategy
         self.image_cols = image_cols
+        self.enable_autoresearch = enable_autoresearch
+        self.autoresearch_trials = autoresearch_trials
+        self.autoresearch_time_budget_s = autoresearch_time_budget_s
+        self.autoresearch_proposer = autoresearch_proposer
+        self.autoresearch_ratchet_mode = autoresearch_ratchet_mode
         self.data_contract = data_contract
         self.certify_slt = certify_slt
         self.schema_mode = schema_mode
@@ -3882,6 +3958,11 @@ class ACDSOClassifier(BaseEstimator, ClassifierMixin):
             transfer_backbone=self.transfer_backbone,
             transfer_strategy=self.transfer_strategy,
             image_cols=self.image_cols,
+            enable_autoresearch=self.enable_autoresearch,
+            autoresearch_trials=self.autoresearch_trials,
+            autoresearch_time_budget_s=self.autoresearch_time_budget_s,
+            autoresearch_proposer=self.autoresearch_proposer,
+            autoresearch_ratchet_mode=self.autoresearch_ratchet_mode,
             schema_mode=self.schema_mode,
             max_null_fraction=self.max_null_fraction,
             min_rows=self.min_rows,
@@ -4121,6 +4202,11 @@ class ACDSORegressor(BaseEstimator, RegressorMixin):
         transfer_backbone: Optional[str] = None,
         transfer_strategy: str = "auto",
         image_cols: Optional[List[str]] = None,
+        enable_autoresearch: bool = False,
+        autoresearch_trials: int = 3,
+        autoresearch_time_budget_s: float = 20.0,
+        autoresearch_proposer: str = "auto",
+        autoresearch_ratchet_mode: str = "pareto_dominance",
         data_contract: Optional[Any] = None,
         certify_slt: bool = False,
         schema_mode: str = "audit",
@@ -4151,6 +4237,11 @@ class ACDSORegressor(BaseEstimator, RegressorMixin):
         self.transfer_backbone = transfer_backbone
         self.transfer_strategy = transfer_strategy
         self.image_cols = image_cols
+        self.enable_autoresearch = enable_autoresearch
+        self.autoresearch_trials = autoresearch_trials
+        self.autoresearch_time_budget_s = autoresearch_time_budget_s
+        self.autoresearch_proposer = autoresearch_proposer
+        self.autoresearch_ratchet_mode = autoresearch_ratchet_mode
         self.data_contract = data_contract
         self.certify_slt = certify_slt
         self.schema_mode = schema_mode
@@ -4233,6 +4324,11 @@ class ACDSORegressor(BaseEstimator, RegressorMixin):
             transfer_backbone=self.transfer_backbone,
             transfer_strategy=self.transfer_strategy,
             image_cols=self.image_cols,
+            enable_autoresearch=self.enable_autoresearch,
+            autoresearch_trials=self.autoresearch_trials,
+            autoresearch_time_budget_s=self.autoresearch_time_budget_s,
+            autoresearch_proposer=self.autoresearch_proposer,
+            autoresearch_ratchet_mode=self.autoresearch_ratchet_mode,
             schema_mode=self.schema_mode,
             max_null_fraction=self.max_null_fraction,
             min_rows=self.min_rows,

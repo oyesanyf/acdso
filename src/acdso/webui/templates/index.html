@@ -542,6 +542,38 @@
               </label>
             </div>
             <div class="check">
+              <input type="checkbox" id="f_autoresearch" name="autoresearch" data-kind="bool" aria-describedby="ar-workbench-hint">
+              <label for="f_autoresearch">Enable Autoresearch ratchet <code class="inline">--autoresearch</code>
+                <div id="ar-workbench-hint" class="hint">Run bounded OS-contained Autoresearch trials and compete the formally verified champion on the Pareto front.</div>
+              </label>
+            </div>
+            <div class="grid-2" style="margin-top:8px">
+              <div class="field">
+                <label for="f_autoresearch_trials">Autoresearch trials <code class="inline">--autoresearch-trials</code></label>
+                <input id="f_autoresearch_trials" name="autoresearch_trials" data-kind="int" type="number" min="1" max="50" value="" placeholder="3">
+              </div>
+              <div class="field">
+                <label for="f_autoresearch_time_budget">Per-trial budget (s) <code class="inline">--autoresearch-time-budget</code></label>
+                <input id="f_autoresearch_time_budget" name="autoresearch_time_budget" data-kind="float" type="number" min="5" max="600" step="1" value="" placeholder="20">
+              </div>
+              <div class="field">
+                <label for="f_autoresearch_proposer">Autoresearch proposer <code class="inline">--autoresearch-proposer</code></label>
+                <select id="f_autoresearch_proposer" name="autoresearch_proposer" data-kind="choice">
+                  <option value="auto" selected>auto</option>
+                  <option value="llm_fusion">llm_fusion</option>
+                  <option value="deterministic_mutator">deterministic_mutator</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="f_autoresearch_ratchet">Autoresearch ratchet <code class="inline">--autoresearch-ratchet</code></label>
+                <select id="f_autoresearch_ratchet" name="autoresearch_ratchet" data-kind="choice">
+                  <option value="pareto_dominance" selected>pareto_dominance</option>
+                  <option value="scalar_constrained">scalar_constrained</option>
+                  <option value="frontier_knee">frontier_knee</option>
+                </select>
+              </div>
+            </div>
+            <div class="check">
               <input type="checkbox" id="f_autonomous" name="autonomous" data-kind="bool" checked disabled>
               <label for="f_autonomous">Autonomous pipeline <code class="inline">--autonomous</code> <span class="noop">always active</span>
                 <div class="hint">Default fallback mode when no mode-switching flag is selected.</div>
@@ -739,6 +771,9 @@
                 <option value="astro" selected>astro (Planet Hunter + Sentinel)</option>
                 <option value="both">both (Astro + MINERvA + Literature)</option>
                 <option value="all">all (All Discovery Tracks)</option>
+                <option value="astro,autoresearch">astro,autoresearch (Planet Hunter + Autoresearch)</option>
+                <option value="all,autoresearch">all,autoresearch (All Tracks + Autoresearch)</option>
+                <option value="autoresearch">autoresearch (Autoresearch Directives Only)</option>
                 <option value="minerva">minerva (MINERvA HEP)</option>
                 <option value="literature">literature (arXiv + LLM Fusion)</option>
                 <option value="strategist">strategist (LLM Strategist)</option>
@@ -983,6 +1018,10 @@
               <select id="arDomainSelect">
                 <option value="tabular" selected>tabular (Risk-Aware AutoML)</option>
                 <option value="timeseries">timeseries (Walk-Forward MASE)</option>
+                <option value="anomaly">anomaly (Telemetry Drift &amp; PR-AUC)</option>
+                <option value="clustering">clustering (Multi-Geometry Silhouette)</option>
+                <option value="ranking">ranking (Grouped NDCG@10)</option>
+                <option value="decision_causal">decision_causal (Causal CATE PEHE)</option>
                 <option value="physics_pinn">physics_pinn (ODE/PDE PINN)</option>
                 <option value="physics_symbolic">physics_symbolic (Physical Law)</option>
                 <option value="astro_detrend">astro_detrend (TESS Gate 0-2)</option>
@@ -1031,6 +1070,7 @@
           </div>
           <div class="row" style="gap:8px; margin-top:8px">
             <button type="button" id="arLaunchBtn" class="primary">Run Autoresearch Loop</button>
+            <button type="button" id="arEnqueueBtn" class="violet">Queue for 24/7 Swarm</button>
             <button type="button" id="arRefreshBtn" class="sm">Refresh Sessions</button>
           </div>
         </div>

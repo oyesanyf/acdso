@@ -800,7 +800,23 @@ All modes generate detailed **combined HTML reports** that include:
 | `--decision` | `-d` | Run decision intelligence demo |
 | `--exclude` | `-e` | Comma-separated columns to exclude |
 | `--no-auto-exclude` | | Disable automatic column exclusion |
+| `--autoresearch` | | Enable formally verified Autoresearch ratchet inside AutoML runs |
+| `--autoresearch-domain` | | Run standalone Autoresearch session on any of 12 domain tracks |
 | `--all` | | Run all built-in demos |
+
+---
+
+## 🧪 Formally Verified Autoresearch Engine
+
+ACDSO includes a native, OS-contained autonomous research ratchet (`acdso.autoresearch`) inspired by `karpathy/autoresearch` and formally verified in **Lean 4** (`lean/AcdsoFormal/Autoresearch.lean`) with **Rust + Python** fixed-point parity:
+
+- **12 Domain Tracks**: `tabular`, `timeseries`, `anomaly`, `clustering`, `ranking`, `decision_causal`, `physics_pinn`, `physics_symbolic`, `astro_detrend`, `minerva_mc_unfolding` (hard-blinded MC), `formal_lean` (Lean 4 + `Goedel-Prover-V2` preference), and opt-in portable PyTorch `llm_nano` (`val_bpb`).
+- **Fail-Closed Containment**: Domain-profiled AST validation + Win32 Job Object (`CREATE_SUSPENDED` → `AssignProcessToJobObject` → `IsProcessInJob` → `ResumeThread`), POSIX `setrlimit`/`killpg`, or fail-closed `--network=none` Docker + SHA-256 immutable oracle tamper checks.
+- **Full Stack Integration**:
+  - Standalone CLI: `acdso-autoresearch --domain tabular --trials 5 --time-budget 30` (or `python scripts/acdso_autoresearch.py ...`)
+  - Main AutoML Pipeline: `python run_acdso.py --file data.csv --predict target --autoresearch` or `ACDSOClassifier(enable_autoresearch=True)` / `ACDSOMetaOptimizer(adapters=[AutoresearchAdapter()])`
+  - WebUI: Dedicated **Autoresearch Ratchet** tab + **AutoML Workbench** `--autoresearch` toggle + **24/7 Swarm** `autoresearch` track & one-click directive queueing
+  - Global MCP Server (`acdso-discovery`): 6 `autoresearch_*` tools (`init_session`, `run_trial`, `run_loop`, `status`, `leaderboard`, `export_champion`)
 
 ---
 

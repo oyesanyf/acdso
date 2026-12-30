@@ -934,3 +934,59 @@ def register_cli_parity_routes(
             return jsonify(error=str(exc), queueable=True), 409
         invalidate_reports_cache()
         return jsonify(job_id=job.id, command=job.command, status=job.status, domain=domain)
+
+    @app.post("/api/autoresearch/enqueue")
+    def autoresearch_enqueue() -> Any:
+        payload, err = _json_body()
+        if err is not None:
+            return err
+        assert payload is not None
+        from acdso.autoresearch.spec import DOMAIN_NAMES, PROPOSER_MODES, RATCHET_MODES, SANDBOX_BACKENDS
+        from acdso.swarm.blackboard import SwarmBlackboard
+
+        domain = str(payload.get("domain") or "tabular").strip().lower()
+        if domain not in DOMAIN_NAMES:
+            return jsonify(error=f"Unsupported autoresearch domain '{domain}'."), 400
+        ratchet_mode = str(payload.get("ratchet_mode") or "pareto_dominance").strip().lower()
+        if ratchet_mode not in RATCHET_MODES:
+            return jsonify(error=f"Unsupported ratchet_mode '{ratchet_mode}'."), 400
+        sandbox = str(payload.get("sandbox_backend") or "auto").strip().lower()
+        if sandbox not in SANDBOX_BACKENDS:
+            return jsonify(error=f"Unsupported sandbox_backend '{sandbox}'."), 400
+        proposer = str(payload.get("proposer_mode") or "auto").strip().lower()
+        if proposer not in PROPOSER_MODES:
+            return jsonify(error=f"Unsupported proposer_mode '{proposer}'."), 400
+        try:
+            trials = max(1, min(int(payload.get("trials", 3)), 10))
+            time_budget = max(5.0, min(float(payload.get("time_budget_s", 30.0)), 300.0))
+            local_root = _resolve_swarm_root(payload.get("local_root"))
+        except (TypeError, ValueError) as exc:
+            return jsonify(error=f"Invalid parameter: {exc}"), 400
+
+        bb_path = local_root / "swarm_blackboard.sqlite3"
+        with SwarmBlackboard(bb_path) as bb:
+            dir_id = bb.enqueue_directive(
+                "autoresearch_agent",
+                "run_session",
+                {
+                    "domain": domain,
+                    "n_trials": trials,
+                    "time_budget_s": time_budget,
+                    "ratchet_mode": ratchet_mode,
+                    "sandbox_backend": sandbox,
+                    "proposer_mode": proposer,
+                    "source": "webui_autoresearch_tab",
+                },
+            )
+        return jsonify(
+            _sanitize_json(
+                {
+                    "ok": True,
+                    "directive_id": dir_id,
+                    "target_agent": "autoresearch_agent",
+                    "domain": domain,
+                    "n_trials": trials,
+                    "time_budget_s": time_budget,
+                }
+            )
+        )

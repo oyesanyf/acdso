@@ -32,6 +32,10 @@ DOMAIN_NAMES: Tuple[str, ...] = (
     "minerva_mc_unfolding",
     "formal_lean",
     "llm_nano",
+    "anomaly",
+    "clustering",
+    "ranking",
+    "decision_causal",
 )
 
 RATCHET_MODES: Tuple[str, ...] = (

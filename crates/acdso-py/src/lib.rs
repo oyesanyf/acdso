@@ -745,10 +745,40 @@ fn weighted_chi2_stats(
     Ok(out.unbind())
 }
 
+/// Exact 6-objective fixed-point integer Pareto dominance matching Lean 4 `Autoresearch.lean`.
+#[pyfunction]
+fn autoresearch_dominates_fp(a: Vec<i64>, b: Vec<i64>) -> PyResult<bool> {
+    if a.len() != 6 || b.len() != 6 {
+        return Err(PyValueError::new_err(
+            "autoresearch_dominates_fp requires 6-element fixed-point vectors",
+        ));
+    }
+    let aa: [i64; 6] = [a[0], a[1], a[2], a[3], a[4], a[5]];
+    let bb: [i64; 6] = [b[0], b[1], b[2], b[3], b[4], b[5]];
+    Ok(rs_pareto::autoresearch_dominates_fp(&aa, &bb))
+}
+
+/// Exact 6-objective fixed-point non-dominated frontier indices (Rayon-parallelized).
+#[pyfunction]
+fn autoresearch_frontier_indices_fp(py: Python<'_>, points: Vec<Vec<i64>>) -> PyResult<Vec<usize>> {
+    let mut fixed = Vec::with_capacity(points.len());
+    for pt in points {
+        if pt.len() != 6 {
+            return Err(PyValueError::new_err(
+                "Each fixed-point vector in autoresearch_frontier_indices_fp must have length 6",
+            ));
+        }
+        fixed.push([pt[0], pt[1], pt[2], pt[3], pt[4], pt[5]]);
+    }
+    Ok(py.detach(|| rs_pareto::autoresearch_frontier_indices_fp(&fixed)))
+}
+
 #[pymodule]
 fn _rust_core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(rust_backend_info, m)?)?;
     m.add_function(wrap_pyfunction!(pareto_front_indices, m)?)?;
+    m.add_function(wrap_pyfunction!(autoresearch_dominates_fp, m)?)?;
+    m.add_function(wrap_pyfunction!(autoresearch_frontier_indices_fp, m)?)?;
     m.add_function(wrap_pyfunction!(knee_point_index, m)?)?;
     m.add_function(wrap_pyfunction!(compute_vif_numeric, m)?)?;
     m.add_function(wrap_pyfunction!(pearson_corr_pairs, m)?)?;

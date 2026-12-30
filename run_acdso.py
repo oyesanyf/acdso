@@ -5016,6 +5016,11 @@ def _run_autonomous_custom_file(
     transfer_strategy: str = "auto",
     transfer_epochs: int = 3,
     image_cols: Optional[List[str]] = None,
+    autoresearch: bool = False,
+    autoresearch_trials: int = 3,
+    autoresearch_time_budget_s: float = 20.0,
+    autoresearch_proposer: str = "auto",
+    autoresearch_ratchet_mode: str = "pareto_dominance",
 ):
     """
     Run comprehensive autonomous analysis on a USER'S CUSTOM FILE.
@@ -5441,6 +5446,11 @@ def _run_autonomous_custom_file(
                     transfer_backbone=transfer_backbone,
                     transfer_strategy=transfer_strategy,
                     image_cols=eff_image_cols or None,
+                    enable_autoresearch=autoresearch,
+                    autoresearch_trials=autoresearch_trials,
+                    autoresearch_time_budget_s=autoresearch_time_budget_s,
+                    autoresearch_proposer=autoresearch_proposer,
+                    autoresearch_ratchet_mode=autoresearch_ratchet_mode,
                 )
             else:
                 model = ACDSORegressor(
@@ -5457,6 +5467,11 @@ def _run_autonomous_custom_file(
                     transfer_backbone=transfer_backbone,
                     transfer_strategy=transfer_strategy,
                     image_cols=eff_image_cols or None,
+                    enable_autoresearch=autoresearch,
+                    autoresearch_trials=autoresearch_trials,
+                    autoresearch_time_budget_s=autoresearch_time_budget_s,
+                    autoresearch_proposer=autoresearch_proposer,
+                    autoresearch_ratchet_mode=autoresearch_ratchet_mode,
                 )
             
             model.fit(X_train, y_train, groups=groups_train, cv_strategy=cv_strategy)
@@ -6150,6 +6165,11 @@ def run_autonomous_demo(
     transfer_strategy: str = "auto",
     transfer_epochs: int = 3,
     image_cols: Optional[List[str]] = None,
+    autoresearch: bool = False,
+    autoresearch_trials: int = 3,
+    autoresearch_time_budget_s: float = 20.0,
+    autoresearch_proposer: str = "auto",
+    autoresearch_ratchet_mode: str = "pareto_dominance",
 ):
     """
     Run EVERYTHING autonomously - the complete ACDSO v3 showcase.
@@ -6271,6 +6291,11 @@ def run_autonomous_demo(
             transfer_strategy=transfer_strategy,
             transfer_epochs=transfer_epochs,
             image_cols=image_cols,
+            autoresearch=autoresearch,
+            autoresearch_trials=autoresearch_trials,
+            autoresearch_time_budget_s=autoresearch_time_budget_s,
+            autoresearch_proposer=autoresearch_proposer,
+            autoresearch_ratchet_mode=autoresearch_ratchet_mode,
         )
     
     # =========================================================================
@@ -12005,6 +12030,57 @@ Supported file formats:
         help="Comma-separated image file path columns for vision/multimodal transfer learning.",
     )
     parser.add_argument(
+        "--autoresearch",
+        action="store_true",
+        help="Enable formally verified ACDSO Autoresearch candidate generation inside AutoML classification/regression runs.",
+    )
+    parser.add_argument(
+        "--autoresearch-domain",
+        type=str,
+        default=None,
+        choices=[
+            "tabular",
+            "timeseries",
+            "physics_pinn",
+            "physics_symbolic",
+            "astro_detrend",
+            "minerva_mc_unfolding",
+            "formal_lean",
+            "llm_nano",
+            "anomaly",
+            "clustering",
+            "ranking",
+            "decision_causal",
+        ],
+        help="Run a standalone ACDSO Autoresearch ratchet session on the given domain track and exit.",
+    )
+    parser.add_argument(
+        "--autoresearch-trials",
+        type=int,
+        default=3,
+        help="Number of autoresearch mutation trials (>= 1, default: 3).",
+    )
+    parser.add_argument(
+        "--autoresearch-time-budget",
+        type=float,
+        default=20.0,
+        help="Per-trial autoresearch wall/train budget in seconds (default: 20.0).",
+    )
+    parser.add_argument(
+        "--autoresearch-proposer",
+        type=str,
+        choices=["auto", "llm_fusion", "deterministic_mutator"],
+        default="auto",
+        help="Autoresearch candidate proposal mode (auto, llm_fusion, deterministic_mutator).",
+    )
+    parser.add_argument(
+        "--autoresearch-ratchet",
+        type=str,
+        choices=["scalar_constrained", "pareto_dominance", "frontier_knee"],
+        default="pareto_dominance",
+        help="Formally verified Lean 4 ratchet mode (default: pareto_dominance).",
+    )
+    parser.add_argument(
         "--cluster-algo",
         type=str,
         choices=["auto", "kmeans", "hdbscan", "gmm"],
@@ -12261,6 +12337,30 @@ Supported file formats:
     if args.transfer_epochs is not None and args.transfer_epochs < 1:
         print(f"\n  [X] ERROR: --transfer-epochs must be >= 1 (got {args.transfer_epochs})")
         sys.exit(1)
+    if args.autoresearch_trials is not None and args.autoresearch_trials < 1:
+        print(f"\n  [X] ERROR: --autoresearch-trials must be >= 1 (got {args.autoresearch_trials})")
+        sys.exit(1)
+    if args.autoresearch_time_budget is not None and args.autoresearch_time_budget < 5.0:
+        print(f"\n  [X] ERROR: --autoresearch-time-budget must be >= 5.0 (got {args.autoresearch_time_budget})")
+        sys.exit(1)
+    if getattr(args, "autoresearch_domain", None):
+        from acdso.autoresearch.cli import main as _ar_cli_main
+
+        _ar_argv = [
+            "--domain", str(args.autoresearch_domain),
+            "--trials", str(int(args.autoresearch_trials)),
+            "--time-budget", str(float(args.autoresearch_time_budget)),
+            "--proposer", str(args.autoresearch_proposer),
+            "--ratchet-mode", str(args.autoresearch_ratchet),
+            "--no-git-push",
+        ]
+        if args.file:
+            _ar_argv.extend(["--dataset", str(args.file)])
+        if args.predict or args.target:
+            _ar_argv.extend(["--target", str(args.predict or args.target)])
+        if args.task in ("classification", "regression"):
+            _ar_argv.extend(["--task", str(args.task)])
+        sys.exit(int(_ar_cli_main(_ar_argv)))
     if str(args.contamination).strip().lower() != "auto":
         try:
             _contam = float(args.contamination)
@@ -12702,6 +12802,11 @@ Supported file formats:
                         transfer_strategy=args.transfer_strategy,
                         transfer_epochs=int(args.transfer_epochs),
                         image_cols=parsed_image_cols,
+                        autoresearch=bool(getattr(args, 'autoresearch', False)),
+                        autoresearch_trials=int(getattr(args, 'autoresearch_trials', 3)),
+                        autoresearch_time_budget_s=float(getattr(args, 'autoresearch_time_budget', 20.0)),
+                        autoresearch_proposer=str(getattr(args, 'autoresearch_proposer', 'auto')),
+                        autoresearch_ratchet_mode=str(getattr(args, 'autoresearch_ratchet', 'pareto_dominance')),
                     )
                     if target_res is None:
                         print(f"\n  [X] ERROR: Autonomous training failed for target '{target}'")
@@ -12917,6 +13022,11 @@ Supported file formats:
                 transfer_strategy=args.transfer_strategy,
                 transfer_epochs=int(args.transfer_epochs),
                 image_cols=parsed_image_cols,
+                autoresearch=bool(getattr(args, 'autoresearch', False)),
+                autoresearch_trials=int(getattr(args, 'autoresearch_trials', 3)),
+                autoresearch_time_budget_s=float(getattr(args, 'autoresearch_time_budget', 20.0)),
+                autoresearch_proposer=str(getattr(args, 'autoresearch_proposer', 'auto')),
+                autoresearch_ratchet_mode=str(getattr(args, 'autoresearch_ratchet', 'pareto_dominance')),
             )
             if train_res is None:
                 print("\n  [X] ERROR: Training pipeline failed before predictions.")
@@ -13234,6 +13344,11 @@ Supported file formats:
                     transfer_strategy=args.transfer_strategy,
                     transfer_epochs=int(args.transfer_epochs),
                     image_cols=parsed_image_cols,
+                    autoresearch=bool(getattr(args, 'autoresearch', False)),
+                    autoresearch_trials=int(getattr(args, 'autoresearch_trials', 3)),
+                    autoresearch_time_budget_s=float(getattr(args, 'autoresearch_time_budget', 20.0)),
+                    autoresearch_proposer=str(getattr(args, 'autoresearch_proposer', 'auto')),
+                    autoresearch_ratchet_mode=str(getattr(args, 'autoresearch_ratchet', 'pareto_dominance')),
                 )
                 if res is None:
                     sys.exit(1)
@@ -13276,6 +13391,11 @@ Supported file formats:
                 transfer_strategy=args.transfer_strategy,
                 transfer_epochs=int(args.transfer_epochs),
                 image_cols=parsed_image_cols,
+                autoresearch=bool(getattr(args, 'autoresearch', False)),
+                autoresearch_trials=int(getattr(args, 'autoresearch_trials', 3)),
+                autoresearch_time_budget_s=float(getattr(args, 'autoresearch_time_budget', 20.0)),
+                autoresearch_proposer=str(getattr(args, 'autoresearch_proposer', 'auto')),
+                autoresearch_ratchet_mode=str(getattr(args, 'autoresearch_ratchet', 'pareto_dominance')),
             )
             if res is None:
                 sys.exit(1)

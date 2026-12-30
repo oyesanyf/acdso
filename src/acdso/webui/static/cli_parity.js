@@ -784,6 +784,33 @@
     trackCliJob(r.data.job_id, r.data.command);
   }
 
+  async function enqueueAutoresearch() {
+    const body = {
+      domain: $('arDomainSelect') ? $('arDomainSelect').value : 'tabular',
+      ratchet_mode: $('arRatchetSelect') ? $('arRatchetSelect').value : 'pareto_dominance',
+      trials: $('arTrialsInput') ? Number($('arTrialsInput').value || 3) : 3,
+      time_budget_s: $('arBudgetInput') ? Number($('arBudgetInput').value || 30) : 30,
+      proposer_mode: $('arProposerSelect') ? $('arProposerSelect').value : 'auto',
+      sandbox_backend: $('arSandboxSelect') ? $('arSandboxSelect').value : 'auto',
+    };
+    const lr = $('swarmLocalRoot') ? String($('swarmLocalRoot').value || '').trim() : '';
+    if (lr) body.local_root = lr;
+    const r = await apiJson('/api/autoresearch/enqueue', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    if (!r.ok || !r.data) {
+      flashMsg('arMsg', 'Swarm enqueue failed: ' + (r.error || 'unknown error'), 'err');
+      return;
+    }
+    flashMsg(
+      'arMsg',
+      'Queued directive #' + r.data.directive_id + ' for 24/7 swarm autoresearch_agent (' + r.data.domain + ', ' + r.data.n_trials + ' trials).',
+      'ok'
+    );
+  }
+
   /* ── Wire Button Handlers ── */
   function bindHandlers() {
     if ($('swarmRefreshBtn')) $('swarmRefreshBtn').addEventListener('click', () => { loadSwarmStatus(); loadSwarmLogs(); });
@@ -951,6 +978,7 @@
 
     // Autoresearch tab handlers
     if ($('arLaunchBtn')) $('arLaunchBtn').addEventListener('click', launchAutoresearch);
+    if ($('arEnqueueBtn')) $('arEnqueueBtn').addEventListener('click', enqueueAutoresearch);
     if ($('arRefreshBtn')) $('arRefreshBtn').addEventListener('click', loadAutoresearchSessions);
 
     // MINERvA / Fusion / CLI Console handlers

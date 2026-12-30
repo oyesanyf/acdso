@@ -138,6 +138,7 @@ class SwarmAgentConfig:
     minerva_flux_path: Path = Path(r"C:\dataset\minerva\flux\me_flux_constrained.csv")
     allow_remote_astro: bool = True
     allow_remote_minerva: bool = True
+    astro_use_autoresearch_champion: bool = False
     allow_remote_arxiv: bool = True
     allow_ollama: bool = True
     max_astro_batch: int = 1
@@ -1679,7 +1680,19 @@ class AstroHunterAgent(BaseSwarmAgent):
                 cache_dir=self.config.local_root / "fits_cache",
                 download_dir=self.config.local_root / "fits_cache",
             )
-            detrended = _call_with_accepted_kwargs(astro_mod.detrend_lightcurve, lc)
+            detrended = None
+            if self.config.astro_use_autoresearch_champion:
+                try:
+                    from acdso.autoresearch.harnesses.astro import load_verified_astro_detrend_champion
+
+                    loaded_champ = load_verified_astro_detrend_champion(self.config.local_root)
+                    if loaded_champ is not None:
+                        champ_fn, _champ_meta = loaded_champ
+                        detrended = champ_fn(lc)
+                except Exception:
+                    detrended = None
+            if detrended is None:
+                detrended = _call_with_accepted_kwargs(astro_mod.detrend_lightcurve, lc)
             det_lc = getattr(detrended, "lightcurve", detrended)
             if hasattr(det_lc, "time") and hasattr(det_lc, "flux"):
                 bls_raw = _call_with_accepted_kwargs(
@@ -3211,6 +3224,7 @@ class ScientificStrategistAgent(BaseSwarmAgent):
             "minerva_physicist",
             "literature_synthesizer",
             "swarm_sentinel",
+            "autoresearch_agent",
         }
         for q in questions[:3]:
             rec_dir = q.get("recommended_directive")
@@ -3226,6 +3240,18 @@ class ScientificStrategistAgent(BaseSwarmAgent):
                 continue
             raw_payload = rec_dir.get("payload")
             payload = dict(raw_payload) if isinstance(raw_payload, Mapping) else {}
+            if target == "autoresearch_agent":
+                from acdso.autoresearch.spec import DOMAIN_NAMES, validate_directive_token
+
+                ok_tok, _ = validate_directive_token(directive)
+                if not ok_tok:
+                    continue
+                ar_dom = str(payload.get("domain") or "astro_detrend").strip().lower()
+                if ar_dom not in DOMAIN_NAMES:
+                    continue
+                payload["domain"] = ar_dom
+                payload["n_trials"] = max(1, min(5, int(payload.get("n_trials", 2))))
+                payload["time_budget_s"] = max(10.0, min(60.0, float(payload.get("time_budget_s", 25.0))))
             payload["source"] = "scientific_strategist_fusion"
             payload["question"] = sanitize_clean_text(str(q.get("question") or ""))[:300]
             dir_id = self.blackboard.enqueue_directive(target, directive, payload)

@@ -429,3 +429,103 @@ pub fn knee_point_index(front: &[CandidateMetrics], preference: &str) -> Result<
         .collect();
     Ok(active_idx[best_from_candidates(&near_best)])
 }
+
+/// Exact 6-objective fixed-point integer Pareto dominance matching
+/// `lean/AcdsoFormal/Autoresearch.lean` (`AcdsoFormal.Pareto.dominatesBool`).
+///
+/// Tuple layout: `[metric, train_time, peak_mem, latency, risk_penalty, robustness_drop]`
+/// where `metric` is maximized and the 5 cost/risk dimensions are minimized.
+#[inline]
+pub fn autoresearch_dominates_fp(a: &[i64; 6], b: &[i64; 6]) -> bool {
+    let weakly_better = b[0] <= a[0]
+        && a[1] <= b[1]
+        && a[2] <= b[2]
+        && a[3] <= b[3]
+        && a[4] <= b[4]
+        && a[5] <= b[5];
+    if !weakly_better {
+        return false;
+    }
+    b[0] < a[0] || a[1] < b[1] || a[2] < b[2] || a[3] < b[3] || a[4] < b[4] || a[5] < b[5]
+}
+
+/// Exact 5-bound fixed-point budget feasibility check matching
+/// `lean/AcdsoFormal/Autoresearch.lean` (`arFeasibleBool`).
+///
+/// `bounds` layout: `[max_train_time, max_peak_mem, max_latency, max_risk_penalty, max_robustness_drop]`.
+#[inline]
+pub fn autoresearch_feasible_fp(cand: &[i64; 6], bounds: &[i64; 5]) -> bool {
+    cand[1] <= bounds[0]
+        && cand[2] <= bounds[1]
+        && cand[3] <= bounds[2]
+        && cand[4] <= bounds[3]
+        && cand[5] <= bounds[4]
+}
+
+/// Return indices of all non-dominated 6-objective fixed-point candidates (preserving order).
+/// Parallelized with Rayon for large candidate pools (`n >= 64`).
+pub fn autoresearch_frontier_indices_fp(points: &[[i64; 6]]) -> Vec<usize> {
+    let n = points.len();
+    if n == 0 {
+        return Vec::new();
+    }
+    if n < 64 {
+        let mut front = Vec::with_capacity(n);
+        for i in 0..n {
+            let mut dom = false;
+            for j in 0..n {
+                if i != j && autoresearch_dominates_fp(&points[j], &points[i]) {
+                    dom = true;
+                    break;
+                }
+            }
+            if !dom {
+                front.push(i);
+            }
+        }
+        return front;
+    }
+    let flags: Vec<bool> = (0..n)
+        .into_par_iter()
+        .map(|i| {
+            for j in 0..n {
+                if i != j && autoresearch_dominates_fp(&points[j], &points[i]) {
+                    return false;
+                }
+            }
+            true
+        })
+        .collect();
+    flags
+        .into_iter()
+        .enumerate()
+        .filter_map(|(i, keep)| if keep { Some(i) } else { None })
+        .collect()
+}
+
+#[cfg(test)]
+mod autoresearch_fp_tests {
+    use super::*;
+
+    #[test]
+    fn test_fixed_point_dominance_and_frontier_lean_parity() {
+        let a = [900_000, 1_000_000, 50_000_000, 500_000, 100_000, 20_000];
+        let b = [850_000, 1_500_000, 60_000_000, 800_000, 150_000, 40_000];
+        let c = [950_000, 5_000_000, 80_000_000, 900_000, 120_000, 30_000];
+
+        // Irreflexive, asymmetric, transitive
+        assert!(!autoresearch_dominates_fp(&a, &a));
+        assert!(autoresearch_dominates_fp(&a, &b));
+        assert!(!autoresearch_dominates_fp(&b, &a));
+        assert!(!autoresearch_dominates_fp(&a, &c));
+        assert!(!autoresearch_dominates_fp(&c, &a));
+
+        let bounds = [10_000_000, 100_000_000, 2_000_000, 500_000, 100_000];
+        assert!(autoresearch_feasible_fp(&a, &bounds));
+        let infeasible = [990_000, 20_000_000, 50_000_000, 500_000, 100_000, 20_000];
+        assert!(!autoresearch_feasible_fp(&infeasible, &bounds));
+
+        let front = autoresearch_frontier_indices_fp(&[a, b, c]);
+        assert_eq!(front, vec![0, 2]);
+    }
+}

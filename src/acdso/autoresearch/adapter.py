@@ -238,7 +238,7 @@ class AutoresearchAdapter(BaseAutoMLAdapter):
             work_root = self.local_root
             work_root.mkdir(parents=True, exist_ok=True)
         else:
-            temp_ctx = tempfile.TemporaryDirectory(prefix="acdso_ar_adapter_")
+            temp_ctx = tempfile.TemporaryDirectory(prefix="acdso_ar_adapter_", ignore_cleanup_errors=True)
             work_root = Path(temp_ctx.name)
 
         try:
@@ -343,4 +343,7 @@ class AutoresearchAdapter(BaseAutoMLAdapter):
             return sources
         finally:
             if temp_ctx is not None:
-                temp_ctx.cleanup()
+                try:
+                    temp_ctx.cleanup()
+                except OSError:
+                    pass

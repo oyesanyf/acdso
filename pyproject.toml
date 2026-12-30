@@ -264,6 +264,7 @@ all = [
 [project.scripts]
 acdso-tui = "acdso.tui:main"
 acdso-web = "acdso.webui:run"
+acdso-autoresearch = "acdso.autoresearch.cli:main"
 
 [project.urls]
 Homepage = "https://github.com/oyesanyf/acdso"
@@ -314,6 +315,7 @@ warn_unreachable = true
 [[tool.mypy.overrides]]
 module = [
     "acdso.cv",
+    "acdso.ranking",
     "acdso.risk",
     "acdso.utils",
     "acdso.integrations",
