@@ -27,7 +27,6 @@ Enforces strict security and resource-budget invariants with ZERO uncontained fa
 from __future__ import annotations
 
 import ctypes
-from ctypes import wintypes
 import json
 import math
 import os
@@ -71,6 +70,18 @@ CREATE_ALWAYS: int = 2
 OPEN_EXISTING: int = 3
 FILE_ATTRIBUTE_NORMAL: int = 0x00000080
 INVALID_HANDLE_VALUE: int = (1 << (ctypes.sizeof(ctypes.c_void_p) * 8)) - 1
+_WIN_BOOL = ctypes.c_int
+
+
+def _platform_name() -> str:
+    """Return ``sys.platform`` indirection so cross-platform mypy never flags OS branches unreachable."""
+    return str(sys.platform)
+
+
+def _win_last_error() -> int:
+    """Return Win32 ``ctypes.get_last_error()`` safely across platforms."""
+    fn: Optional[Callable[[], int]] = getattr(ctypes, "get_last_error", None)
+    return int(fn()) if fn is not None else 0
 
 
 class SandboxContainmentError(RuntimeError):
@@ -321,10 +332,13 @@ def _run_win32_job_object(
     _assign_hook: Optional[Callable[[Any, Any], bool]] = None,
 ) -> SandboxExecutionResult:
     """Execute ``argv`` inside a strict Win32 Job Object (CREATE_SUSPENDED -> IsProcessInJob -> Resume)."""
-    if sys.platform != "win32":
+    if not _is_win32():
         raise SandboxContainmentError("Win32 Job Object runner called on non-Windows platform.")
 
-    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    windll_cls: Any = getattr(ctypes, "WinDLL", None)
+    if windll_cls is None:
+        raise SandboxContainmentError("ctypes.WinDLL unavailable on this platform.")
+    kernel32: Any = windll_cls("kernel32", use_last_error=True)
 
     # Configure exact Win32 prototypes
     kernel32.CreateJobObjectW.argtypes = [ctypes.c_void_p, ctypes.c_wchar_p]
@@ -336,17 +350,17 @@ def _run_win32_job_object(
         ctypes.c_void_p,
         ctypes.c_uint32,
     ]
-    kernel32.SetInformationJobObject.restype = wintypes.BOOL
+    kernel32.SetInformationJobObject.restype = _WIN_BOOL
 
     kernel32.AssignProcessToJobObject.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
-    kernel32.AssignProcessToJobObject.restype = wintypes.BOOL
+    kernel32.AssignProcessToJobObject.restype = _WIN_BOOL
 
     kernel32.IsProcessInJob.argtypes = [
         ctypes.c_void_p,
         ctypes.c_void_p,
-        ctypes.POINTER(wintypes.BOOL),
+        ctypes.POINTER(_WIN_BOOL),
     ]
-    kernel32.IsProcessInJob.restype = wintypes.BOOL
+    kernel32.IsProcessInJob.restype = _WIN_BOOL
 
     kernel32.CreateFileW.argtypes = [
         ctypes.c_wchar_p,
@@ -364,14 +378,14 @@ def _run_win32_job_object(
         ctypes.c_wchar_p,
         ctypes.c_void_p,
         ctypes.c_void_p,
-        wintypes.BOOL,
+        _WIN_BOOL,
         ctypes.c_uint32,
         ctypes.c_void_p,
         ctypes.c_wchar_p,
         ctypes.POINTER(_STARTUPINFOW),
         ctypes.POINTER(_PROCESS_INFORMATION),
     ]
-    kernel32.CreateProcessW.restype = wintypes.BOOL
+    kernel32.CreateProcessW.restype = _WIN_BOOL
 
     kernel32.ResumeThread.argtypes = [ctypes.c_void_p]
     kernel32.ResumeThread.restype = ctypes.c_uint32
@@ -380,16 +394,16 @@ def _run_win32_job_object(
     kernel32.WaitForSingleObject.restype = ctypes.c_uint32
 
     kernel32.TerminateJobObject.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
-    kernel32.TerminateJobObject.restype = wintypes.BOOL
+    kernel32.TerminateJobObject.restype = _WIN_BOOL
 
     kernel32.TerminateProcess.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
-    kernel32.TerminateProcess.restype = wintypes.BOOL
+    kernel32.TerminateProcess.restype = _WIN_BOOL
 
     kernel32.GetExitCodeProcess.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_uint32)]
-    kernel32.GetExitCodeProcess.restype = wintypes.BOOL
+    kernel32.GetExitCodeProcess.restype = _WIN_BOOL
 
     kernel32.CloseHandle.argtypes = [ctypes.c_void_p]
-    kernel32.CloseHandle.restype = wintypes.BOOL
+    kernel32.CloseHandle.restype = _WIN_BOOL
 
     k32_mem = getattr(kernel32, "K32GetProcessMemoryInfo", None)
     if k32_mem is not None:
@@ -398,7 +412,7 @@ def _run_win32_job_object(
             ctypes.POINTER(_PROCESS_MEMORY_COUNTERS),
             ctypes.c_uint32,
         ]
-        k32_mem.restype = wintypes.BOOL
+        k32_mem.restype = _WIN_BOOL
 
     with tempfile.TemporaryDirectory(prefix="acdso_ar_logs_", ignore_cleanup_errors=True) as log_dir_str:
         log_dir = Path(log_dir_str)
@@ -425,7 +439,7 @@ def _run_win32_job_object(
             # 1. Create and configure Win32 Job Object
             h_job = int(kernel32.CreateJobObjectW(None, None) or 0)
             if not _valid_handle(h_job):
-                err = ctypes.get_last_error()
+                err = _win_last_error()
                 raise SandboxContainmentError(f"CreateJobObjectW failed (winerr={err}).")
 
             limits = _JOBOBJECT_EXTENDED_LIMIT_INFORMATION()
@@ -446,7 +460,7 @@ def _run_win32_job_object(
                 )
             )
             if not ok_info:
-                err = ctypes.get_last_error()
+                err = _win_last_error()
                 raise SandboxContainmentError(f"SetInformationJobObject failed (winerr={err}).")
 
             # 2. Open inheritable NUL stdin + log file handles (eliminates 4 KiB pipe deadlock)
@@ -487,7 +501,7 @@ def _run_win32_job_object(
                 or 0
             )
             if not (_valid_handle(h_stdin) and _valid_handle(h_stdout) and _valid_handle(h_stderr)):
-                err = ctypes.get_last_error()
+                err = _win_last_error()
                 raise SandboxContainmentError(f"Failed to create inheritable log handles (winerr={err}).")
 
             # 3. CreateProcessW with CREATE_SUSPENDED | CREATE_NO_WINDOW
@@ -521,7 +535,7 @@ def _run_win32_job_object(
                 )
             )
             if not created:
-                err = ctypes.get_last_error()
+                err = _win_last_error()
                 raise SandboxContainmentError(f"CreateProcessW(CREATE_SUSPENDED) failed (winerr={err}).")
 
             h_proc = int(pi.hProcess or 0)
@@ -533,17 +547,17 @@ def _run_win32_job_object(
             else:
                 assigned = bool(kernel32.AssignProcessToJobObject(h_job, h_proc))
             if not assigned:
-                err = ctypes.get_last_error()
+                err = _win_last_error()
                 kernel32.TerminateProcess(h_proc, 1)
                 kernel32.WaitForSingleObject(h_proc, 5000)
                 raise SandboxContainmentError(
                     f"AssignProcessToJobObject failed (winerr={err}); terminated suspended worker without ResumeThread."
                 )
 
-            in_job_flag = wintypes.BOOL(0)
+            in_job_flag = _WIN_BOOL(0)
             checked = bool(kernel32.IsProcessInJob(h_proc, h_job, ctypes.byref(in_job_flag)))
             if not checked or not bool(in_job_flag.value):
-                err = ctypes.get_last_error()
+                err = _win_last_error()
                 kernel32.TerminateProcess(h_proc, 1)
                 kernel32.WaitForSingleObject(h_proc, 5000)
                 raise SandboxContainmentError(
@@ -555,7 +569,7 @@ def _run_win32_job_object(
             # 5. Resume confined worker and wait with hard wall-clock timeout
             resumed = int(kernel32.ResumeThread(h_thread))
             if resumed == 0xFFFFFFFF:
-                err = ctypes.get_last_error()
+                err = _win_last_error()
                 kernel32.TerminateJobObject(h_job, 1)
                 kernel32.WaitForSingleObject(h_proc, 5000)
                 raise SandboxContainmentError(f"ResumeThread failed (winerr={err}).")
@@ -646,7 +660,7 @@ def _run_posix_rlimit(
                 resource.setrlimit(resource.RLIMIT_NOFILE, (target_nofile, target_nofile))
         except (ValueError, OSError):
             pass
-        if sys.platform.startswith("linux"):
+        if _platform_name().startswith("linux"):
             try:
                 _soft_as, hard_as = resource.getrlimit(resource.RLIMIT_AS)
                 eff_as = min(as_limit_bytes, hard_as) if hard_as > 0 else as_limit_bytes
@@ -712,7 +726,7 @@ def _run_posix_rlimit(
         try:
             rusage = resource.getrusage(resource.RUSAGE_CHILDREN)
             # macOS ru_maxrss is bytes; Linux ru_maxrss is kilobytes
-            divisor = (1024.0 * 1024.0) if sys.platform == "darwin" else 1024.0
+            divisor = (1024.0 * 1024.0) if _platform_name() == "darwin" else 1024.0
             peak_rss_mb = float(rusage.ru_maxrss) / divisor
         except Exception:
             peak_rss_mb = 0.0
