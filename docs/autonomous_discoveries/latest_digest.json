@@ -1,62 +1,270 @@
 {
-  "updated_at_utc": "2026-12-30T01:25:22.695734+00:00",
-  "latest_track": "minerva",
-  "latest_run_id": "minervame1a_mc0_data23_20261230_012522_695",
-  "latest_title": "MINERvA minervame1A Analysis Milestone",
+  "updated_at_utc": "2026-12-30T01:31:17.670082+00:00",
+  "latest_track": "fusion",
+  "latest_run_id": "fusion_strategy_20261230_013117_669",
+  "latest_title": "ACDSO Multi-Model LLM Fusion Scientific Strategy",
   "github_urls": {
     "repository": "https://github.com/oyesanyf/acdso",
     "publish_branch": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries",
     "main_branch": "https://github.com/oyesanyf/acdso/tree/main",
     "discovery_log": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/docs/autonomous_discoveries/DISCOVERY_LOG.md",
-    "report_tree": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries/reports/runs/autonomous_24x7/minerva/minervame1a_mc0_data23_20261230_012522_695",
-    "report_readme": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/minerva/minervame1a_mc0_data23_20261230_012522_695/README.md",
-    "report_summary_json": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/minerva/minervame1a_mc0_data23_20261230_012522_695/summary.json",
-    "report_main_tree": "https://github.com/oyesanyf/acdso/tree/main/reports/runs/autonomous_24x7/minerva/minervame1a_mc0_data23_20261230_012522_695"
+    "report_tree": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_013117_669",
+    "report_readme": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_013117_669/README.md",
+    "report_summary_json": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_013117_669/summary.json",
+    "report_main_tree": "https://github.com/oyesanyf/acdso/tree/main/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_013117_669"
   },
   "summary": {
-    "playlist": "minervame1A",
-    "mc_subruns": 0,
-    "data_subruns": 23,
-    "total_pot_data": 8.619847192815047e+18,
-    "total_pot_mc": 0.0,
-    "events_selected_total": 265033,
-    "w_window_1p4_to_1p8_gev_events": 0,
-    "tracker_ch_events": 0,
-    "passive_target_counts": {
-      "target_1_fe": 0,
-      "target_1_pb": 0,
-      "target_2_fe": 0,
-      "target_2_pb": 0,
-      "target_3_c": 0,
-      "target_3_fe": 0,
-      "target_3_pb": 0,
-      "target_4_pb": 0,
-      "target_5_fe": 0,
-      "target_5_pb": 0
+    "backend": "ollama_multi_model_fusion",
+    "participating_models": [
+      "qwen2.5:7b",
+      "gemma2:9b",
+      "glm4:9b"
+    ],
+    "agreement_score": 0.5919,
+    "quirks_diagnosed": 2,
+    "directives_posted": [],
+    "strategy": {
+      "domain": "both",
+      "questions": [
+        {
+          "rank": 1,
+          "domain": "astro",
+          "question": "Can the observed universal cutoff in the exoplanet mass-ratio distribution from Gaia DR4 be explained by a physical mechanism such as tidal interactions or dynamical processes?",
+          "rationale": "The recent paper 'A Universal Cutoff in the Exoplanet Mass-Ratio Distribution from Gaia DR4' suggests a universal cutoff in the mass-ratio distribution of exoplanets. Understanding the physical mechanism behind this cutoff is crucial for our understanding of planetary formation and evolution.",
+          "falsifiable_check": "By comparing the observed cutoff with predictions from N-body simulations and tidal interaction models, we can test the hypothesis that tidal interactions or dynamical processes are responsible for the cutoff.",
+          "recommended_directive": {
+            "target_agent": "ACDSO Exoplanet Team",
+            "directive": "Run N-body simulations and tidal interaction models to predict the expected mass-ratio distribution and compare with observed data.",
+            "payload": {
+              "simulation_type": "N-body",
+              "parameters": {
+                "stellar_mass": [
+                  0.5,
+                  1.5
+                ],
+                "planet_mass": [
+                  0.1,
+                  10.0
+                ],
+                "initial_separation": [
+                  0.1,
+                  10.0
+                ],
+                "time_step": 0.01,
+                "total_time": 1000.0
+              }
+            }
+          }
+        },
+        {
+          "rank": 2,
+          "domain": "astro",
+          "question": "How do pre-main-sequence hot starts and ocean condensation around low-mass stars affect the habitability of exoplanets in their habitable zones?",
+          "rationale": "The paper 'Evolutionary habitable-zone histories of known exoplanets: pre-main-sequence hot starts and ocean condensation around low-mass stars' suggests that the pre-main-sequence phase and ocean condensation can significantly impact exoplanet habitability. This question aims to understand the specific effects of these processes.",
+          "falsifiable_check": "By modeling the thermal evolution and atmospheric conditions of exoplanets around low-mass stars during the pre-main-sequence phase and comparing the results with observations, we can test the hypothesis that these processes affect habitability.",
+          "recommended_directive": {
+            "target_agent": "ACDSO Exoplanet Team",
+            "directive": "Run thermal evolution and atmospheric condition models for exoplanets around low-mass stars during the pre-main-sequence phase.",
+            "payload": {
+              "star_mass": [
+                0.1,
+                0.5
+              ],
+              "planet_mass": [
+                0.1,
+                10.0
+              ],
+              "initial_temperature": 1000.0,
+              "time_step": 0.1,
+              "total_time": 10000.0
+            }
+          }
+        },
+        {
+          "rank": 3,
+          "domain": "minerva",
+          "question": "Can the observed transverse-mass distributions in $Λ(1405)$ decays be used to resolve the two-pole puzzle in particle physics?",
+          "rationale": "The paper 'Resolving the Two-Pole Puzzle through Transverse-Mass Distributions: The Case of $Λ(1405)$' suggests that transverse-mass distributions can provide insights into the two-pole puzzle. This question aims to explore the potential of these distributions in resolving the puzzle.",
+          "falsifiable_check": "By analyzing the transverse-mass distributions of $Λ(1405)$ decays and comparing them with theoretical predictions, we can test the hypothesis that these distributions can resolve the two-pole puzzle.",
+          "recommended_directive": {
+            "target_agent": "ACDSO Particle Physics Team",
+            "directive": "Analyze transverse-mass distributions of $Λ(1405)$ decays and compare with theoretical predictions.",
+            "payload": {
+              "decay_type": "Λ(1405)",
+              "observables": [
+                "transverse_mass"
+              ],
+              "theoretical_models": [
+                "two-pole_model"
+              ]
+            }
+          }
+        },
+        {
+          "rank": 4,
+          "domain": "minerva",
+          "question": "How do resonance and recoil mass reconstruction techniques in proton-tagged $Z$ plus invisible searches at the LHC impact the search for dark matter particles?",
+          "rationale": "The paper 'Resonance and Recoil Mass Reconstruction in Proton-Tagged $Z$ plus Invisible Searches at the LHC' suggests that these techniques can improve the search for dark matter particles. This question aims to understand the impact of these techniques on dark matter searches.",
+          "falsifiable_check": "By applying resonance and recoil mass reconstruction techniques to LHC data and comparing the results with standard search methods, we can test the hypothesis that these techniques improve the search for dark matter particles.",
+          "recommended_directive": {
+            "target_agent": "ACDSO Particle Physics Team",
+            "directive": "Apply resonance and recoil mass reconstruction techniques to LHC data and compare with standard search methods.",
+            "payload": {
+              "detector": "ATLAS",
+              "search_type": "dark_matter",
+              "techniques": [
+                "resonance",
+                "recoil_mass"
+              ]
+            }
+          }
+        },
+        {
+          "rank": 5,
+          "domain": "minerva",
+          "question": "What are the specific effects of fixed-target Xe+W collisions at $\\sqrt{s_\\mathrm{NN}}=2.87$ GeV on the performance of the MPD physics program?",
+          "rationale": "The paper 'MPD physics performance studies in the fixed-target Xe+W collisions at $\\sqrt{s_\\mathrm{NN}}=2.87$ GeV' suggests that these collisions can provide insights into the performance of the MPD physics program. This question aims to understand the specific effects of these collisions.",
+          "falsifiable_check": "By analyzing the data from fixed-target Xe+W collisions and comparing it with theoretical predictions, we can test the hypothesis that these collisions provide insights into the performance of the MPD physics program.",
+          "recommended_directive": {
+            "target_agent": "ACDSO Particle Physics Team",
+            "directive": "Analyze data from fixed-target Xe+W collisions and compare with theoretical predictions.",
+            "payload": {
+              "collision_type": "Xe+W",
+              "energy": 2.87,
+              "observables": [
+                "specific_effects"
+              ],
+              "theoretical_models": [
+                "MPD_performance"
+              ]
+            }
+          }
+        }
+      ],
+      "plain_language_briefing": "This proposal focuses on key questions in both astrophysics and particle physics, aiming to advance our understanding of exoplanet formation, habitability, and particle physics phenomena. The questions are designed to be falsifiable and actionable, providing clear steps for the ACDSO teams to follow."
     },
-    "passive_target_to_ch_ratios": {
-      "target_1_fe": 0.0,
-      "target_1_pb": 0.0,
-      "target_2_fe": 0.0,
-      "target_2_pb": 0.0,
-      "target_3_c": 0.0,
-      "target_3_fe": 0.0,
-      "target_3_pb": 0.0,
-      "target_4_pb": 0.0,
-      "target_5_fe": 0.0,
-      "target_5_pb": 0.0
-    },
-    "target1_sideband_subtracted": 0.0,
-    "gate0_pass": false,
-    "gate1_pass": false,
-    "gate2_pass": false,
-    "unblinded": false,
-    "fail_closed_blinding_verified": true,
-    "gate1_metrics": {
-      "status": "awaiting_inclusive_spectrum"
-    },
-    "gate2_metrics": {
-      "status": "awaiting_geant4_response_matrix"
+    "quirk_diagnoses": [
+      {
+        "domain": "minerva",
+        "anomaly_summary": "MINERvA minervame1A milestone quirk: Gate 0 branch audit failed; Zero events in higher-resonance 1.4 <= W_exp < 1.8 GeV window",
+        "hypotheses": [
+          {
+            "hypothesis": "The empty WaterTarget_H2O condition in minervame1A playlist may have affected the expected event distribution in the higher-resonance window.",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "high"
+          },
+          {
+            "hypothesis": "There might be an issue with the MC simulation or reweighting process, specifically with the MnvTune-v1/2p2h/RPA reweighting.",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "Gate 0 selection criteria are overly restrictive for this W_exp range, excluding valid events.",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "MINERvA minervame1A playlist ran with WaterTarget_H2O drained (empty) leading to a reduced interaction rate in this W_exp range.",
+            "classification": "detector_hardware_quirk",
+            "likelihood": "high"
+          },
+          {
+            "hypothesis": "Calibration issue with the WaterTarget_H2O configuration, leading to zero events in the specified energy window.",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "high"
+          },
+          {
+            "hypothesis": "Software artifact in the event reconstruction or analysis process, causing the specified events to be misidentified or not recorded.",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "Detector hardware quirk, possibly affecting the energy measurement, resulting in zero events in the specified window.",
+            "classification": "detector_hardware_quirk",
+            "likelihood": "low"
+          }
+        ],
+        "falsifiable_next_checks": [
+          "Verify the MC simulation and reweighting process by comparing the expected event distribution with the actual data.",
+          "Run a control test with a known good dataset to ensure the MC simulation and reweighting are functioning correctly.",
+          "Check the target conditions and ensure that the WaterTarget_H2O was indeed empty during the minervame1A playlist.",
+          "Compare Gate 0 pass rates and event counts in the 1.4 <= W_exp < 1.8 GeV window across minervame1A and subsequent playlists (e.g., minervame1E/1F) where WaterTarget_H2O was filled.",
+          "Examine the Gate 0 selection criteria used in minervame1A and compare them to those used in playlists with filled WaterTarget_H2O. Look for potential differences that could explain the reduced event count.",
+          "Analyze the MC simulation for minervame1A, focusing on the 1.4 <= W_exp < 1.8 GeV window. Verify that the simulated event rate in this range is consistent with the observed data (or lack thereof) in the real data.",
+          "Re-run the analysis on a playlist with WaterTarget_H2O filled to check if the issue persists.",
+          "Verify the event reconstruction and analysis code for any bugs or inconsistencies that could cause zero events in the specified window.",
+          "Inspect the detector hardware for any anomalies that could affect energy measurements."
+        ],
+        "affected_gates": [
+          "Gate 0"
+        ],
+        "requires_human_review": true,
+        "overrides_gates": false,
+        "overrides_blinding": false
+      },
+      {
+        "domain": "astro",
+        "anomaly_summary": "TIC 147131328 (TIC 147131328, sector 1) passed Gate 0 (SNR=8.920593531149075, P=4.191103458159684d) but failed adversarial vetting: gate1:v_shaped_grazing_eb, gate2:tpf_difference_image_off_target_neb",
+        "hypotheses": [
+          {
+            "hypothesis": "The transit signal is associated with a blended eclipsing binary (BEB) with an odd/even transit depth asymmetry and a secondary transit signal.",
+            "classification": "astrophysical_false_positive",
+            "likelihood": "high"
+          },
+          {
+            "hypothesis": "The transit signal exhibits a V-shaped profile due to grazing eclipses, potentially indicating a system with misaligned or eccentric orbits.",
+            "classification": "genuine_physics_signal",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "The transit signal is contaminated by nearby background sources or instrumental artifacts, leading to the off-target noise in the TPF difference image.",
+            "classification": "astrophysical_false_positive",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "The observed anomaly is due to a calibration or software artifact.",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "high"
+          },
+          {
+            "hypothesis": "The anomaly could be a detector hardware quirk.",
+            "classification": "detector_hardware_quirk",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "The anomaly is ambiguous and requires further investigation.",
+            "classification": "ambiguous_requires_human_review",
+            "likelihood": "high"
+          },
+          {
+            "hypothesis": "The anomaly is a genuine physics signal, such as a new type of exoplanet transit.",
+            "classification": "genuine_physics_signal",
+            "likelihood": "low"
+          }
+        ],
+        "falsifiable_next_checks": [
+          "Re-run the analysis with the latest calibration files to check for calibration issues.",
+          "Perform a blind analysis on a subset of the data to rule out software artifacts.",
+          "Inspect the detector hardware for any anomalies or misalignments.",
+          "Conduct a follow-up observation to confirm the presence of the transit.",
+          "Analyze the light curve for periodicity and depth to distinguish between BEB and genuine physics signals.",
+          "Examine the light curve for additional features that might support a grazing eclipse scenario, such as a secondary transit or variations in transit depth.",
+          "Investigate the TPF difference image for potential sources of contamination, such as nearby stars or instrumental artifacts.",
+          "Compare the transit parameters with other observations of the system to assess consistency and potential biases."
+        ],
+        "affected_gates": [
+          "gate1:v_shaped_grazing_eb",
+          "gate2:tpf_difference_image_off_target_neb"
+        ],
+        "requires_human_review": true,
+        "overrides_gates": false,
+        "overrides_blinding": false
+      }
+    ],
+    "human_oversight": {
+      "overrides_gates": false,
+      "overrides_blinding": false,
+      "requires_human_review": true
     }
   }
 }
