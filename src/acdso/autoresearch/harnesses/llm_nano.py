@@ -12,6 +12,7 @@ Faithful small-compute adaptation of Karpathy's ``autoresearch``:
 from __future__ import annotations
 
 import importlib.util
+import importlib
 import json
 import math
 import time
@@ -206,6 +207,13 @@ class LlmNanoHarness(DomainHarness):
         meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
         return meta, [train_path, val_path, hold_path, meta_path]
 
+    @staticmethod
+    def _load_torch() -> Tuple[Any, Any]:
+        """Dynamically load optional PyTorch runtime (keeps core/CI environments torch-free)."""
+        torch_mod: Any = importlib.import_module("torch")
+        f_mod: Any = importlib.import_module("torch.nn.functional")
+        return torch_mod, f_mod
+
     def _eval_val_bpb(
         self,
         model: Any,
@@ -215,8 +223,7 @@ class LlmNanoHarness(DomainHarness):
         batch_size: int,
         device: Any,
     ) -> float:
-        import torch
-        import torch.nn.functional as F
+        torch, F = self._load_torch()
 
         arr = torch.tensor(list(data_bytes), dtype=torch.long)
         max_start = arr.numel() - seq_len - 1
@@ -248,8 +255,7 @@ class LlmNanoHarness(DomainHarness):
         time_budget_s: float,
         seed: int,
     ) -> Tuple[Any, Dict[str, Any], float, float, int]:
-        import torch
-        import torch.nn.functional as F
+        torch, F = self._load_torch()
 
         torch.manual_seed(int(seed))
         # Auto-select device safely (CUDA only if available & >=2.5 GB free VRAM, else MPS/CPU)
@@ -330,7 +336,7 @@ class LlmNanoHarness(DomainHarness):
         time_budget_s: float,
         seed: int,
     ) -> Tuple[TrialMetrics, Dict[str, Any]]:
-        import torch
+        torch, _ = self._load_torch()
 
         tracemalloc.start()
         model, info, train_elapsed, seq_len_f, batch_size = self._train_model(
@@ -385,7 +391,7 @@ class LlmNanoHarness(DomainHarness):
         oracle_state: Mapping[str, Any],
         seed: int,
     ) -> Dict[str, Any]:
-        import torch
+        torch, _ = self._load_torch()
 
         model, info, _elapsed, seq_len_f, batch_size = self._train_model(
             workspace_dir=workspace_dir,
