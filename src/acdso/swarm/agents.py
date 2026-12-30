@@ -33,6 +33,7 @@ import math
 import os
 import re
 import shutil
+import ssl
 import subprocess
 import sys
 import threading
@@ -41,7 +42,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
-from concurrent.futures import Future, ThreadPoolExecutor, as_completed
+from concurrent.futures import Future, ThreadPoolExecutor, wait as futures_wait
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Set, Tuple
@@ -140,6 +141,7 @@ class SwarmAgentConfig:
     allow_ollama: bool = True
     max_astro_batch: int = 1
     astro_workers: int = 1
+    astro_target_timeout_sec: float = 180.0
     max_minerva_batch: int = 1
     auto_publish_reports: bool = True
     fusion_tier: str = "fast_gpu"
@@ -232,6 +234,18 @@ def load_lightcurve_fits(
 # ---------------------------------------------------------------------------
 
 
+def _get_ssl_context() -> ssl.SSLContext:
+    """Return a strict TLS context, preferring ``certifi`` CA bundle when installed."""
+    try:
+        certifi_mod: Any = importlib.import_module("certifi")
+        cafile = certifi_mod.where()
+        if cafile:
+            return ssl.create_default_context(cafile=str(cafile))
+    except Exception:  # noqa: BLE001
+        pass
+    return ssl.create_default_context()
+
+
 def query_nasa_exoplanet_tap(
     adql_query: str,
     *,
@@ -246,7 +260,7 @@ def query_nasa_exoplanet_tap(
         full_url,
         headers={"User-Agent": "ACDSO-24x7-Discovery-Swarm/2.1", "Accept": "application/json"},
     )
-    with urllib.request.urlopen(req, timeout=float(timeout_sec)) as resp:
+    with urllib.request.urlopen(req, timeout=float(timeout_sec), context=_get_ssl_context()) as resp:
         raw = resp.read().decode("utf-8", errors="replace")
     parsed = json.loads(raw)
     if isinstance(parsed, list):
@@ -1116,63 +1130,45 @@ class AstroHunterAgent(BaseSwarmAgent):
             skip_known = bool(self.blackboard.get_kv("focus_skip_known_planets", True))
 
             # 1. Query bright main-sequence/M-dwarf TESS SPOC 2-min stars directly from STScI MAST + TIC v8.2
-            try:
-                astro_io = importlib.import_module("acdso.astro.io")
-                mast_fn: Any = getattr(astro_io, "_mast_invoke", None)
-                if callable(mast_fn):
-                    caom_sec: Any = mast_fn(
-                        {
-                            "service": "Mast.Caom.Filtered",
-                            "format": "json",
-                            "pagesize": 250,
-                            "page": 1,
-                            "params": {
-                                "columns": "target_name,t_exptime,sequence_number",
-                                "filters": [
-                                    {"paramName": "obs_collection", "values": ["TESS"]},
-                                    {"paramName": "dataproduct_type", "values": ["timeseries"]},
-                                    {"paramName": "provenance_name", "values": ["SPOC"]},
-                                    {"paramName": "sequence_number", "values": [str(sector)]},
-                                ],
-                            },
-                        },
-                        timeout_s=self.config.http_timeout_sec,
-                    )
-                    cand_tics: List[str] = []
-                    caom_rows_raw: Any = caom_sec.get("data") or []
-                    for row in list(caom_rows_raw):
-                        if not isinstance(row, Mapping):
-                            continue
-                        tname = str(row.get("target_name") or "").strip()
-                        if tname.isdigit() and tname not in cand_tics:
-                            cand_tics.append(tname)
-                        if len(cand_tics) >= 120:
-                            break
-                    if cand_tics:
-                        tic_meta: Any = mast_fn(
+            #    When skip_known is enabled, probe up to 3 consecutive sectors if one sector is empty/unreleased.
+            max_sector_probes = 3 if skip_known else 1
+            for probe_idx in range(max_sector_probes):
+                if probe_idx > 0:
+                    sector = self.blackboard.advance_tess_sector(min_sector=sec_min, max_sector=sec_max)
+                try:
+                    astro_io = importlib.import_module("acdso.astro.io")
+                    mast_fn: Any = getattr(astro_io, "_mast_invoke", None)
+                    if callable(mast_fn):
+                        caom_sec: Any = mast_fn(
                             {
-                                "service": "Mast.Catalogs.Filtered.Tic",
+                                "service": "Mast.Caom.Filtered",
                                 "format": "json",
-                                "pagesize": 150,
+                                "pagesize": 250,
                                 "page": 1,
                                 "params": {
-                                    "columns": "ID,Tmag,rad,Teff,contratio",
+                                    "columns": "target_name,t_exptime,sequence_number",
                                     "filters": [
-                                        {"paramName": "ID", "values": cand_tics},
-                                        {"paramName": "Tmag", "values": [{"min": 2.0, "max": tmag_cap}]},
-                                        {"paramName": "rad", "values": [{"min": 0.08, "max": max_rstar}]},
+                                        {"paramName": "obs_collection", "values": ["TESS"]},
+                                        {"paramName": "dataproduct_type", "values": ["timeseries"]},
+                                        {"paramName": "provenance_name", "values": ["SPOC"]},
+                                        {"paramName": "sequence_number", "values": [str(sector)]},
                                     ],
                                 },
                             },
                             timeout_s=self.config.http_timeout_sec,
                         )
-                        tic_rows_raw: Any = tic_meta.get("data") or []
-                        raw_dicts: List[Mapping[str, Any]] = [
-                            r for r in list(tic_rows_raw) if isinstance(r, Mapping)
-                        ]
-                        # Fallback without server-side `rad` filter if few stars had populated TIC radii
-                        if len(raw_dicts) < 8:
-                            tic_meta_fb: Any = mast_fn(
+                        cand_tics: List[str] = []
+                        caom_rows_raw: Any = caom_sec.get("data") or []
+                        for row in list(caom_rows_raw):
+                            if not isinstance(row, Mapping):
+                                continue
+                            tname = str(row.get("target_name") or "").strip()
+                            if tname.isdigit() and tname not in cand_tics:
+                                cand_tics.append(tname)
+                            if len(cand_tics) >= 120:
+                                break
+                        if cand_tics:
+                            tic_meta: Any = mast_fn(
                                 {
                                     "service": "Mast.Catalogs.Filtered.Tic",
                                     "format": "json",
@@ -1183,72 +1179,125 @@ class AstroHunterAgent(BaseSwarmAgent):
                                         "filters": [
                                             {"paramName": "ID", "values": cand_tics},
                                             {"paramName": "Tmag", "values": [{"min": 2.0, "max": tmag_cap}]},
+                                            {"paramName": "rad", "values": [{"min": 0.08, "max": max_rstar}]},
                                         ],
                                     },
                                 },
                                 timeout_s=self.config.http_timeout_sec,
                             )
-                            raw_dicts = [
-                                r for r in list(tic_meta_fb.get("data") or []) if isinstance(r, Mapping)
+                            tic_rows_raw: Any = tic_meta.get("data") or []
+                            raw_dicts: List[Mapping[str, Any]] = [
+                                r for r in list(tic_rows_raw) if isinstance(r, Mapping)
                             ]
-
-                        known_tics: Set[int] = set()
-                        if skip_known and raw_dicts:
-                            raw_int_ids = [
-                                int(round(v))
-                                for r in raw_dicts
-                                for v in (_safe_float(r.get("ID")),)
-                                if v is not None and int(round(v)) > 0
-                            ]
-                            known_tics = _batch_query_known_planet_tics(
-                                raw_int_ids,
-                                tap_url=self.config.tap_url,
-                                timeout_sec=min(10.0, self.config.http_timeout_sec),
-                            )
-                            filtered_known_count = len(known_tics)
-
-                        ranked_dwarfs = filter_and_rank_dwarf_tic_rows(
-                            raw_dicts,
-                            max_tmag=tmag_cap,
-                            max_rstar_rsun=max_rstar,
-                            max_contratio=0.5,
-                            exclude_tics=known_tics,
-                        )
-                        if ranked_dwarfs:
-                            source_used = "stsci_mast_bright_dwarf_spoc"
-                            for idx_rank, dr in enumerate(ranked_dwarfs[:30]):
-                                tid_int = int(dr["tic_id"])
-                                new_targets.append(
+                            # Fallback without server-side `rad` filter if few stars had populated TIC radii
+                            if len(raw_dicts) < 8:
+                                tic_meta_fb: Any = mast_fn(
                                     {
-                                        "tic_id": tid_int,
-                                        "target_name": f"TIC {tid_int}",
-                                        "mission": "TESS",
-                                        "sector": sector,
-                                        "priority": max(110, 180 - idx_rank),
-                                    }
+                                        "service": "Mast.Catalogs.Filtered.Tic",
+                                        "format": "json",
+                                        "pagesize": 150,
+                                        "page": 1,
+                                        "params": {
+                                            "columns": "ID,Tmag,rad,Teff,contratio",
+                                            "filters": [
+                                                {"paramName": "ID", "values": cand_tics},
+                                                {"paramName": "Tmag", "values": [{"min": 2.0, "max": tmag_cap}]},
+                                            ],
+                                        },
+                                    },
+                                    timeout_s=self.config.http_timeout_sec,
                                 )
-            except Exception as exc:  # noqa: BLE001
-                last_error = f"mast_rest:{exc}"
+                                raw_dicts = [
+                                    r for r in list(tic_meta_fb.get("data") or []) if isinstance(r, Mapping)
+                                ]
 
-            # 2. Try astroquery.mast SPOC 2-min lightcurve products for this sector if installed
+                            known_tics: Set[int] = set()
+                            if skip_known and raw_dicts:
+                                raw_int_ids = [
+                                    int(round(v))
+                                    for r in raw_dicts
+                                    for v in (_safe_float(r.get("ID")),)
+                                    if v is not None and int(round(v)) > 0
+                                ]
+                                known_tics = _batch_query_known_planet_tics(
+                                    raw_int_ids,
+                                    tap_url=self.config.tap_url,
+                                    timeout_sec=min(10.0, self.config.http_timeout_sec),
+                                )
+                                filtered_known_count += len(known_tics)
+
+                            ranked_dwarfs = filter_and_rank_dwarf_tic_rows(
+                                raw_dicts,
+                                max_tmag=tmag_cap,
+                                max_rstar_rsun=max_rstar,
+                                max_contratio=0.5,
+                                exclude_tics=known_tics,
+                            )
+                            if ranked_dwarfs:
+                                source_used = "stsci_mast_bright_dwarf_spoc"
+                                for idx_rank, dr in enumerate(ranked_dwarfs[:30]):
+                                    tid_int = int(dr["tic_id"])
+                                    new_targets.append(
+                                        {
+                                            "tic_id": tid_int,
+                                            "target_name": f"TIC {tid_int}",
+                                            "mission": "TESS",
+                                            "sector": sector,
+                                            "priority": max(110, 180 - idx_rank),
+                                        }
+                                    )
+                                break
+                except Exception as exc:  # noqa: BLE001
+                    last_error = f"mast_rest:{exc}"
+
+            # 2. Try bounded-timeout astroquery.mast SPOC 2-min lightcurve products if REST returned nothing
             if not new_targets:
                 try:
                     mast_mod = importlib.import_module("astroquery.mast")
-                    obs = mast_mod.Observations.query_criteria(
-                        obs_collection="TESS",
-                        sequence_number=sector,
-                        dataproduct_type="timeseries",
-                        provenance_name="SPOC",
-                    )
+                    aq_timeout = max(5.0, min(25.0, float(self.config.http_timeout_sec)))
+                    if hasattr(mast_mod, "conf") and hasattr(mast_mod.conf, "timeout"):
+                        mast_mod.conf.timeout = int(round(aq_timeout))
+                    aq_pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="acdso-aq-mast")
+                    try:
+                        aq_fut: Future[Any] = aq_pool.submit(
+                            mast_mod.Observations.query_criteria,
+                            obs_collection="TESS",
+                            sequence_number=sector,
+                            dataproduct_type="timeseries",
+                            provenance_name="SPOC",
+                        )
+                        aq_done, _aq_not_done = futures_wait([aq_fut], timeout=aq_timeout + 5.0)
+                        if aq_fut not in aq_done:
+                            aq_fut.cancel()
+                            raise TimeoutError(f"astroquery.mast query timed out after {aq_timeout + 5.0:.1f}s")
+                        obs = aq_fut.result()
+                    finally:
+                        aq_pool.shutdown(wait=False, cancel_futures=True)
+
                     if obs is not None and len(obs) > 0:
-                        source_used = "astroquery.mast"
-                        for row in obs[:25]:
+                        raw_aq_ids: List[int] = []
+                        for row in obs[:60]:
                             tname = str(row["target_name"]) if "target_name" in obs.colnames else ""
                             if tname.isdigit():
+                                aq_tid = int(tname)
+                                if aq_tid not in raw_aq_ids:
+                                    raw_aq_ids.append(aq_tid)
+                        aq_known: Set[int] = set()
+                        if skip_known and raw_aq_ids:
+                            aq_known = _batch_query_known_planet_tics(
+                                raw_aq_ids,
+                                tap_url=self.config.tap_url,
+                                timeout_sec=min(10.0, self.config.http_timeout_sec),
+                            )
+                            filtered_known_count += len(aq_known)
+                        kept_aq = [tid for tid in raw_aq_ids if tid not in aq_known][:25]
+                        if kept_aq:
+                            source_used = "astroquery.mast"
+                            for aq_tid in kept_aq:
                                 new_targets.append(
                                     {
-                                        "tic_id": int(tname),
-                                        "target_name": f"TIC {tname}",
+                                        "tic_id": aq_tid,
+                                        "target_name": f"TIC {aq_tid}",
                                         "mission": "TESS",
                                         "sector": sector,
                                         "priority": 120,
@@ -1257,8 +1306,9 @@ class AstroHunterAgent(BaseSwarmAgent):
                 except Exception as exc:  # noqa: BLE001
                     last_error = f"mast:{exc}"
 
-            # 3. Query NASA Exoplanet Archive TAP TOI table with persistent advancing tid cursor (Tmag < 12)
-            if not new_targets:
+            # 3. Query NASA Exoplanet Archive TAP TOI table ONLY when skip_known_planets is False
+            #    (never feed already-known TOIs into an undiscovered-planet hunt!)
+            if not new_targets and not skip_known:
                 try:
                     raw_cursor = self.blackboard.get_kv("last_tap_tid", 0)
                     last_tid = int(raw_cursor) if isinstance(raw_cursor, (int, float)) else 0
@@ -1308,6 +1358,8 @@ class AstroHunterAgent(BaseSwarmAgent):
                         self.blackboard.set_kv("last_tap_tid", max_seen_tid)
                 except Exception as exc:  # noqa: BLE001
                     last_error = f"tap:{exc}"
+            elif not new_targets and skip_known:
+                source_used = "none_skip_known_enforced"
 
         inserted = self.blackboard.enqueue_astro_targets_bulk(new_targets) if new_targets else 0
         return {
@@ -1384,8 +1436,14 @@ class AstroHunterAgent(BaseSwarmAgent):
                         self.blackboard.set_kv("astro_workers", max(1, min(8, int(workers_raw))))
                     except (TypeError, ValueError):
                         pass
-                if bool(payload.get("clear_old_queued", False)):
-                    self.blackboard.purge_queued_astro_targets(max_sector_below=sec_min_set)
+                if bool(payload.get("clear_old_queued", False)) or bool(payload.get("purge_known_toi_queued", False)):
+                    self.blackboard.purge_queued_astro_targets(
+                        max_sector_below=sec_min_set if bool(payload.get("clear_old_queued", False)) else None,
+                        purge_known_toi_names=bool(
+                            payload.get("purge_known_toi_queued", False)
+                            or payload.get("skip_known_planets", False)
+                        ),
+                    )
         return queued
 
     def _process_target(self, target: Mapping[str, Any]) -> Dict[str, Any]:
@@ -1450,7 +1508,8 @@ class AstroHunterAgent(BaseSwarmAgent):
                 )
                 return {"tic_id": tic_id, "status": "deferred_low_disk"}
 
-            # Multi-sector stitching across up to 4 TESS SPOC sectors (with REST fallback)
+            # Multi-sector stitching across up to 4 TESS SPOC sectors via bounded-timeout STScI REST first
+            http_to = max(10.0, min(30.0, float(self.config.http_timeout_sec)))
             lc = _call_with_accepted_kwargs(
                 astro_mod.fetch_mast_lightcurve,
                 tic_id=tic_id,
@@ -1458,6 +1517,8 @@ class AstroHunterAgent(BaseSwarmAgent):
                 sector=None,
                 max_sectors=4,
                 allow_rest_fallback=True,
+                prefer_rest=True,
+                timeout_s=http_to,
                 check_remote_sectors=True,
                 cache_dir=self.config.local_root / "fits_cache",
                 download_dir=self.config.local_root / "fits_cache",
@@ -1553,7 +1614,13 @@ class AstroHunterAgent(BaseSwarmAgent):
                 and hasattr(astro_mod, "query_tic_and_gaia_dr3")
             ):
                 try:
-                    gaia_res = astro_mod.query_tic_and_gaia_dr3(tic_id, observed_depth=depth_frac_val)
+                    dv_timeout = max(8.0, min(25.0, float(self.config.http_timeout_sec)))
+                    gaia_res = _call_with_accepted_kwargs(
+                        astro_mod.query_tic_and_gaia_dr3,
+                        tic_id,
+                        observed_depth=depth_frac_val,
+                        timeout_s=dv_timeout,
+                    )
                     packet["gaia_dr3"] = gaia_res.to_dict()
                     packet["tmag"] = gaia_res.tmag
                     packet["stellar_radius_rsun"] = gaia_res.stellar_radius_rsun
@@ -1591,21 +1658,25 @@ class AstroHunterAgent(BaseSwarmAgent):
                     packet["sinusoidal_ellipsoidal_flag"] = bool(ellip.get("sinusoidal_ellipsoidal_flag", False))
                     packet["eccentric_secondary_flag"] = bool(ellip.get("eccentric_secondary_flag", False))
 
-                    ext_cats = astro_mod.query_external_vetting_catalogs(
+                    ext_cats = _call_with_accepted_kwargs(
+                        astro_mod.query_external_vetting_catalogs,
                         tic_id,
                         ra_deg=gaia_res.ra_deg,
                         dec_deg=gaia_res.dec_deg,
                         period_days=p_days_val,
+                        timeout_s=dv_timeout,
                     )
                     packet["external_catalogs"] = ext_cats
                     packet["external_catalog_status"] = ext_cats.get("catalog_status")
 
                     # TPF difference-image centroid check on primary sector
-                    tpf_paths = astro_mod.fetch_mast_tpf_paths(
+                    tpf_paths = _call_with_accepted_kwargs(
+                        astro_mod.fetch_mast_tpf_paths,
                         tic_id,
                         cache_dir=self.config.local_root / "fits_cache",
                         sectors=sectors_list[:1] if sectors_list else None,
                         max_sectors=1,
+                        timeout_s=max(20.0, dv_timeout * 1.5),
                     )
                     if tpf_paths:
                         tpf_diag = astro_mod.analyze_tpf_difference_image(
@@ -1668,8 +1739,10 @@ class AstroHunterAgent(BaseSwarmAgent):
             claimed.append(target)
 
         outcomes: List[Dict[str, Any]] = []
-        if len(claimed) > 1 and n_workers > 1:
-            sem = threading.Semaphore(n_workers)
+        timeout_s = float(self.config.astro_target_timeout_sec)
+        if claimed:
+            eff_workers = max(1, min(n_workers, len(claimed)))
+            sem = threading.Semaphore(eff_workers)
 
             def _run_one(tgt: Dict[str, Any]) -> Dict[str, Any]:
                 with sem:
@@ -1687,13 +1760,44 @@ class AstroHunterAgent(BaseSwarmAgent):
                         )
                         return {"tic_id": tic_id, "status": "worker_error", "error": err_msg}
 
-            with ThreadPoolExecutor(max_workers=n_workers, thread_name_prefix="acdso-astro") as pool:
-                futs: List[Future[Dict[str, Any]]] = [pool.submit(_run_one, tgt) for tgt in claimed]
-                for fut in as_completed(futs):
-                    outcomes.append(fut.result())
-        else:
-            for tgt in claimed:
-                outcomes.append(self._process_target(tgt))
+            pool = ThreadPoolExecutor(max_workers=eff_workers, thread_name_prefix="acdso-astro")
+            try:
+                fut_to_tgt: Dict[Future[Dict[str, Any]], Dict[str, Any]] = {
+                    pool.submit(_run_one, tgt): tgt for tgt in claimed
+                }
+                wait_limit: Optional[float] = timeout_s if timeout_s > 0.0 else None
+                done, not_done = futures_wait(fut_to_tgt.keys(), timeout=wait_limit)
+                for fut in done:
+                    tgt = fut_to_tgt[fut]
+                    try:
+                        outcomes.append(fut.result())
+                    except Exception as exc:  # noqa: BLE001
+                        item_id = int(tgt["id"])
+                        tic_id = int(tgt["tic_id"])
+                        err_msg = sanitize_clean_text(str(exc))
+                        self.blackboard.complete_astro_target(
+                            item_id,
+                            status="retry",
+                            last_error=err_msg,
+                            retry_delay_sec=120.0,
+                        )
+                        outcomes.append({"tic_id": tic_id, "status": "worker_error", "error": err_msg})
+                for fut in not_done:
+                    fut.cancel()
+                    tgt = fut_to_tgt[fut]
+                    item_id = int(tgt["id"])
+                    tic_id = int(tgt["tic_id"])
+                    err_msg = f"Astro worker timed out after {timeout_s:.1f}s"
+                    self.blackboard.complete_astro_target(
+                        item_id,
+                        status="retry",
+                        last_error=err_msg,
+                        retry_delay_sec=180.0,
+                    )
+                    outcomes.append({"tic_id": tic_id, "status": "worker_timeout", "error": err_msg})
+            finally:
+                # Never block daemon shutdown on an orphaned socket thread
+                pool.shutdown(wait=False, cancel_futures=True)
 
         processed = sum(1 for o in outcomes if o.get("status") == "candidate_dispatched")
         deferred_only = processed == 0
@@ -1906,6 +2010,7 @@ class AstroVetterAgent(BaseSwarmAgent):
                     work_packets.append(payload)
 
         results: List[Dict[str, Any]] = []
+        vet_timeout_s = max(30.0, float(self.config.astro_target_timeout_sec)) if self.config.astro_target_timeout_sec > 0.0 else 0.0
         if len(work_packets) > 1 and n_workers > 1:
             sem = threading.Semaphore(n_workers)
 
@@ -1913,10 +2018,31 @@ class AstroVetterAgent(BaseSwarmAgent):
                 with sem:
                     return self._vet_and_record(pkt)
 
-            with ThreadPoolExecutor(max_workers=n_workers, thread_name_prefix="acdso-vet") as pool:
-                futs: List[Future[Dict[str, Any]]] = [pool.submit(_vet_one, pkt) for pkt in work_packets]
-                for fut in as_completed(futs):
+            pool = ThreadPoolExecutor(max_workers=n_workers, thread_name_prefix="acdso-vet")
+            try:
+                fut_to_pkt: Dict[Future[Dict[str, Any]], Mapping[str, Any]] = {
+                    pool.submit(_vet_one, pkt): pkt for pkt in work_packets
+                }
+                wait_lim: Optional[float] = vet_timeout_s if vet_timeout_s > 0.0 else None
+                done, not_done = futures_wait(fut_to_pkt.keys(), timeout=wait_lim)
+                for fut in done:
                     results.append(fut.result())
+                for fut in not_done:
+                    fut.cancel()
+                    pkt = fut_to_pkt[fut]
+                    results.append(
+                        {
+                            "candidate_id": None,
+                            "tic_id": int(pkt["tic_id"]),
+                            "target_name": str(pkt.get("target_name") or f"TIC {int(pkt['tic_id'])}"),
+                            "promoted": False,
+                            "novelty_status": "VETTER_TIMEOUT",
+                            "failure_reasons": [f"AstroVetter timed out after {vet_timeout_s:.1f}s"],
+                            "published": None,
+                        }
+                    )
+            finally:
+                pool.shutdown(wait=False, cancel_futures=True)
         else:
             for pkt in work_packets:
                 results.append(self._vet_and_record(pkt))

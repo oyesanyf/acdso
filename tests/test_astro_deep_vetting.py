@@ -457,3 +457,174 @@ class TestTurboDwarfPlanetHunter:
             assert all(int(r["id"]) != old_id for r in promoted_rows)
         finally:
             bb.close()
+
+    def test_astro_hunter_worker_timeout_never_hangs_and_requeues_for_retry(self, tmp_path: Path):
+        import threading
+        import time
+
+        from acdso.swarm.agents import AstroHunterAgent, SwarmAgentConfig
+        from acdso.swarm.blackboard import SwarmBlackboard
+
+        bb = SwarmBlackboard(tmp_path / "timeout_test.sqlite3")
+        release = threading.Event()
+        try:
+            bb.set_kv("astro_benchmarks_seeded", True)
+            bb.enqueue_astro_target(tic_id=700001, target_name="TIC 700001", sector=72, priority=200)
+            bb.enqueue_astro_target(tic_id=700002, target_name="TIC 700002", sector=72, priority=190)
+
+            cfg = SwarmAgentConfig(
+                local_root=tmp_path,
+                repo_root=tmp_path,
+                allow_remote_astro=False,
+                auto_publish_reports=False,
+                max_astro_batch=2,
+                astro_workers=2,
+                astro_target_timeout_sec=0.35,
+            )
+            hunter = AstroHunterAgent(bb, None, cfg)
+
+            def _fake_process(tgt):
+                tid = int(tgt["tic_id"])
+                if tid == 700001:
+                    release.wait(timeout=10.0)
+                    return {"tic_id": tid, "status": "late_finish"}
+                bb.complete_astro_target(int(tgt["id"]), status="completed")
+                return {"tic_id": tid, "status": "candidate_dispatched"}
+
+            hunter._process_target = _fake_process  # type: ignore[method-assign]
+            t0 = time.monotonic()
+            out = hunter.step([])
+            elapsed = time.monotonic() - t0
+            assert elapsed < 3.0, f"AstroHunterAgent.step hung for {elapsed:.2f}s despite 0.35s timeout"
+
+            by_tic = {int(o["tic_id"]): o["status"] for o in out["outcomes"]}
+            assert by_tic[700002] == "candidate_dispatched"
+            assert by_tic[700001] == "worker_timeout"
+            assert bb.count_astro_queue("claimed") == 0
+            assert bb.count_astro_queue("retry") == 1
+        finally:
+            release.set()
+            bb.close()
+
+    def test_replenish_queue_never_falls_back_to_known_tois_when_skip_known_enabled(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ):
+        from acdso.astro import io as astro_io
+        from acdso.swarm import agents as swarm_agents
+        from acdso.swarm.blackboard import SwarmBlackboard
+
+        bb = SwarmBlackboard(tmp_path / "skip_toi.sqlite3")
+        try:
+            bb.set_kv("astro_benchmarks_seeded", True)
+            bb.set_kv("focus_sector_min", 72)
+            bb.set_kv("focus_sector_max", 95)
+            bb.set_kv("focus_skip_known_planets", True)
+
+            monkeypatch.setattr(astro_io, "_mast_invoke", lambda *_a, **_kw: {"data": []})
+            tap_called = {"count": 0}
+
+            def _fail_if_tap_called(*_a, **_kw):
+                tap_called["count"] += 1
+                return [{"tid": 65212867, "toi": "1007.01", "st_tmag": 8.88, "pl_orbper": 7.0}]
+
+            monkeypatch.setattr(swarm_agents, "query_nasa_exoplanet_tap", _fail_if_tap_called)
+
+            # Force astroquery fallback to return empty too
+            orig_import = swarm_agents.importlib.import_module
+
+            def _patched_import(name: str, package=None):
+                if name == "astroquery.mast":
+                    raise ImportError("simulated unavailable astroquery")
+                return orig_import(name, package)
+
+            monkeypatch.setattr(swarm_agents.importlib, "import_module", _patched_import)
+
+            cfg = swarm_agents.SwarmAgentConfig(
+                local_root=tmp_path,
+                repo_root=tmp_path,
+                allow_remote_astro=True,
+                auto_publish_reports=False,
+            )
+            hunter = swarm_agents.AstroHunterAgent(bb, None, cfg)
+            rep = hunter.replenish_queue(min_queued=8)
+            assert rep["replenished"] == 0
+            assert rep["source"] == "none_skip_known_enforced"
+            assert tap_called["count"] == 0
+            assert bb.count_astro_queue("queued") == 0
+        finally:
+            bb.close()
+
+    def test_purge_queued_astro_targets_removes_known_tois_preserving_unvetted_and_pinned(self, tmp_path: Path):
+        from acdso.swarm.blackboard import SwarmBlackboard
+
+        bb = SwarmBlackboard(tmp_path / "purge_toi.sqlite3")
+        try:
+            bb.enqueue_astro_target(tic_id=65212867, target_name="TOI-1007.01", sector=71, priority=110)
+            bb.enqueue_astro_target(tic_id=12345678, target_name="TIC 12345678", sector=72, priority=180)
+            bb.enqueue_astro_target(tic_id=99999999, target_name="TOI-700", sector=1, priority=900)
+            removed = bb.purge_queued_astro_targets(purge_known_toi_names=True)
+            assert removed == 1
+            assert bb.count_astro_queue("queued") == 2
+        finally:
+            bb.close()
+
+    def test_nanmean_cube_safe_no_runtime_warning_on_all_nan_pixels(self):
+        import warnings
+
+        from acdso.astro.deep_vetting import _nanmean_cube_safe
+
+        cube = np.array(
+            [
+                [[np.nan, 1.0], [2.0, np.nan]],
+                [[np.nan, 3.0], [4.0, np.nan]],
+            ],
+            dtype=np.float64,
+        )
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            res = _nanmean_cube_safe(cube)
+        assert not [w for w in caught if issubclass(w.category, RuntimeWarning)]
+        assert np.isnan(res[0, 0]) and np.isnan(res[1, 1])
+        assert res[0, 1] == pytest.approx(2.0)
+        assert res[1, 0] == pytest.approx(3.0)
+
+    def test_coordinator_track_timeout_recovers_cleanly(self, tmp_path: Path):
+        import threading
+        import time
+
+        from acdso.swarm.agents import SwarmAgentConfig
+        from acdso.swarm.blackboard import SwarmBlackboard
+        from acdso.swarm.coordinator import SwarmConfig, SwarmCoordinator
+
+        bb = SwarmBlackboard(tmp_path / "coord_timeout.sqlite3")
+        release = threading.Event()
+        try:
+            cfg = SwarmConfig(
+                local_root=tmp_path,
+                repo_root=tmp_path,
+                tracks=("astro", "sentinel"),
+                track_timeout_sec=0.35,
+                keep_awake=False,
+                auto_git_commit=False,
+                auto_git_push=False,
+                agent_config=SwarmAgentConfig(
+                    local_root=tmp_path,
+                    repo_root=tmp_path,
+                    allow_remote_astro=False,
+                    allow_remote_minerva=False,
+                    allow_remote_arxiv=False,
+                    allow_ollama=False,
+                    auto_publish_reports=False,
+                ),
+            )
+            coord = SwarmCoordinator(cfg, blackboard=bb)
+            coord.astro_hunter.run_cycle = lambda: (release.wait(timeout=10.0) or {"items_processed": 0})  # type: ignore[method-assign]
+            t0 = time.monotonic()
+            res = coord.run_once(tracks=("astro", "sentinel"))
+            elapsed = time.monotonic() - t0
+            assert elapsed < 3.0
+            assert res["results"]["astro"]["status"] == "timeout"
+            assert res["results"]["sentinel"]["status"] == "ok"
+        finally:
+            release.set()
+            bb.close()

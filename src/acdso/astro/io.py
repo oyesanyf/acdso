@@ -20,6 +20,7 @@ import importlib.util
 import json
 import math
 import re
+import ssl
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass, field
@@ -892,7 +893,19 @@ def _safe_target_dirname(target: str) -> str:
     return cleaned.lower() or "target"
 
 
-def _mast_invoke(payload: Mapping[str, Any], timeout_s: float = 120.0) -> Dict[str, Any]:
+def _get_ssl_context() -> ssl.SSLContext:
+    """Return a strict TLS context, preferring ``certifi`` CA bundle when installed."""
+    try:
+        certifi_mod: Any = importlib.import_module("certifi")
+        cafile = certifi_mod.where()
+        if cafile:
+            return ssl.create_default_context(cafile=str(cafile))
+    except Exception:  # noqa: BLE001
+        pass
+    return ssl.create_default_context()
+
+
+def _mast_invoke(payload: Mapping[str, Any], timeout_s: float = 30.0) -> Dict[str, Any]:
     """Invoke the official NASA STScI MAST Portal REST API v0 (HTTPS)."""
     encoded = urllib.parse.urlencode({"request": json.dumps(dict(payload))}).encode("utf-8")
     req = urllib.request.Request(
@@ -905,7 +918,7 @@ def _mast_invoke(payload: Mapping[str, Any], timeout_s: float = 120.0) -> Dict[s
         },
         method="POST",
     )
-    with urllib.request.urlopen(req, timeout=timeout_s) as resp:
+    with urllib.request.urlopen(req, timeout=timeout_s, context=_get_ssl_context()) as resp:
         raw = resp.read().decode("utf-8", errors="replace")
     try:
         parsed: Any = json.loads(raw)
@@ -919,14 +932,14 @@ def _mast_invoke(payload: Mapping[str, Any], timeout_s: float = 120.0) -> Dict[s
     return {str(k): v for k, v in parsed.items()}
 
 
-def _download_mast_uri(data_uri: str, dst_path: Path, timeout_s: float = 90.0) -> Path:
+def _download_mast_uri(data_uri: str, dst_path: Path, timeout_s: float = 60.0) -> Path:
     if dst_path.is_file() and dst_path.stat().st_size > 2880:
         return dst_path
     dst_path.parent.mkdir(parents=True, exist_ok=True)
     url = "https://mast.stsci.edu/api/v0.1/Download/file?uri=" + urllib.parse.quote(data_uri, safe="/:")
     req = urllib.request.Request(url, headers={"User-Agent": "ACDSO-Astro/2.1 (NASA-MAST-Client)"})
     tmp_path = dst_path.with_suffix(dst_path.suffix + ".part")
-    with urllib.request.urlopen(req, timeout=timeout_s) as resp:
+    with urllib.request.urlopen(req, timeout=timeout_s, context=_get_ssl_context()) as resp:
         data = resp.read()
     tmp_path.write_bytes(data)
     tmp_path.replace(dst_path)
@@ -942,6 +955,7 @@ def _fetch_mast_via_stsci_rest(
     exptime: Optional[Union[float, int, str]],
     target_cache: Path,
     max_sectors: Optional[int],
+    timeout_s: float = 30.0,
 ) -> List[Path]:
     """Download official NASA MAST SPOC FITS light curves via STScI Portal REST API."""
     m_tic = re.search(r"tic\s*[-_]?\s*(\d+)", target, re.IGNORECASE)
@@ -964,7 +978,8 @@ def _fetch_mast_via_stsci_rest(
                     "columns": "obsid,obs_id,target_name,t_exptime,sequence_number,dataURL,provenance_name",
                     "filters": filters,
                 },
-            }
+            },
+            timeout_s=timeout_s,
         )
     else:
         # Resolve astronomical name to sky coordinates via MAST Name Lookup (format must be inside params)
@@ -972,7 +987,8 @@ def _fetch_mast_via_stsci_rest(
             {
                 "service": "Mast.Name.Lookup",
                 "params": {"input": target, "format": "json"},
-            }
+            },
+            timeout_s=timeout_s,
         )
         resolved = name_res.get("resolvedCoordinate") or []
         if not resolved:
@@ -1110,7 +1126,8 @@ def _fetch_mast_via_stsci_rest(
                     "pagesize": 50000,
                     "page": 1,
                     "params": {"obsid": str(obsid)},
-                }
+                },
+                timeout_s=timeout_s,
             )
             for pr in prod_res.get("data") or []:
                 uri_p = str(pr.get("dataURI") or "")
@@ -1124,13 +1141,29 @@ def _fetch_mast_via_stsci_rest(
     if not download_jobs:
         raise RuntimeError(f"Could not resolve downloadable FITS URIs from MAST for target={target!r}.")
 
-    # Bounded concurrent download of multi-sector FITS files
+    # Bounded concurrent download of multi-sector FITS files with non-blocking timeout cleanup
+    dl_timeout = max(30.0, float(timeout_s) * 2.0)
     n_workers = min(4, len(download_jobs))
     if n_workers > 1:
-        with concurrent.futures.ThreadPoolExecutor(max_workers=n_workers) as pool:
-            futs = [pool.submit(_download_mast_uri, uri, dst) for uri, dst in download_jobs]
-            return [f.result() for f in futs]
-    return [_download_mast_uri(uri, dst) for uri, dst in download_jobs]
+        pool = concurrent.futures.ThreadPoolExecutor(max_workers=n_workers)
+        try:
+            futs = [pool.submit(_download_mast_uri, uri, dst, dl_timeout) for uri, dst in download_jobs]
+            done, not_done = concurrent.futures.wait(futs, timeout=max(45.0, dl_timeout * 1.5))
+            if not_done:
+                for nf in not_done:
+                    nf.cancel()
+                if not done:
+                    raise TimeoutError(f"MAST FITS download timed out for target={target!r}.")
+            paths_out: List[Path] = []
+            for f in futs:
+                if f in done:
+                    paths_out.append(f.result())
+            if not paths_out:
+                raise TimeoutError(f"MAST FITS download returned no completed files for target={target!r}.")
+            return paths_out
+        finally:
+            pool.shutdown(wait=False, cancel_futures=True)
+    return [_download_mast_uri(uri, dst, dl_timeout) for uri, dst in download_jobs]
 
 
 def fetch_mast_lightcurve(
@@ -1147,6 +1180,8 @@ def fetch_mast_lightcurve(
     max_sectors: Optional[int] = None,
     allow_rest_fallback: bool = False,
     check_remote_sectors: bool = False,
+    prefer_rest: bool = False,
+    timeout_s: float = 30.0,
 ) -> LightCurveData:
     """Download (or load cached) NASA MAST SPOC light-curve FITS files via ``lightkurve``.
 
@@ -1225,6 +1260,38 @@ def fetch_mast_lightcurve(
                 stitched.metadata["mast_query_target"] = target
                 return stitched
 
+    if prefer_rest:
+        rest_cache = target_cache if target_cache is not None else (Path.cwd() / ".acdso_mast_cache" / _safe_target_dirname(target))
+        rest_cache.mkdir(parents=True, exist_ok=True)
+        try:
+            rest_paths = _fetch_mast_via_stsci_rest(
+                target,
+                mission=mission,
+                author=author,
+                sector=sector,
+                exptime=exptime,
+                target_cache=rest_cache,
+                max_sectors=max_sectors,
+                timeout_s=timeout_s,
+            )
+            loaded_rest = [
+                load_fits_lightcurve(
+                    p,
+                    flux_column=flux_column,
+                    quality_bitmask=quality_bitmask,
+                    normalize=normalize,
+                )
+                for p in rest_paths
+            ]
+            stitched_rest = stitch_lightcurves(loaded_rest, normalize_each=normalize)
+            stitched_rest.metadata["mast_cache_hit"] = False
+            stitched_rest.metadata["mast_query_target"] = target
+            stitched_rest.metadata["mast_transport"] = "stsci_rest_api"
+            return stitched_rest
+        except Exception:
+            if not allow_rest_fallback or importlib.util.find_spec("lightkurve") is None:
+                raise
+
     lk: Any = None
     lk_spec_present = importlib.util.find_spec("lightkurve") is not None
     try:
@@ -1241,6 +1308,7 @@ def fetch_mast_lightcurve(
                 exptime=exptime,
                 target_cache=rest_cache,
                 max_sectors=max_sectors,
+                timeout_s=timeout_s,
             )
             loaded_rest = [
                 load_fits_lightcurve(
@@ -1260,6 +1328,14 @@ def fetch_mast_lightcurve(
             "Fetching live NASA MAST light curves requires 'lightkurve' and 'astropy'. "
             "Install optional astronomy extras with: pip install \"acdso[astro]\""
         ) from exc
+
+    # Cap astroquery.mast socket timeout so lightkurve never hangs indefinitely
+    try:
+        aq_mast: Any = importlib.import_module("astroquery.mast")
+        if hasattr(aq_mast, "conf") and hasattr(aq_mast.conf, "timeout"):
+            aq_mast.conf.timeout = min(60, max(5, int(round(timeout_s))))
+    except Exception:  # noqa: BLE001
+        pass
 
     search_kwargs: Dict[str, Any] = {"mission": mission}
     if author:

@@ -167,6 +167,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             tracks=str(args.tracks),
             keep_awake=keep_awake,
             git_push=git_push,
+            astro_batch=int(args.astro_batch),
+            astro_workers=int(args.astro_workers),
         )
         print(strict_json_dumps(res, indent=2))
         return 0

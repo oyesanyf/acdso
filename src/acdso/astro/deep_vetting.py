@@ -36,6 +36,7 @@ import importlib
 import json
 import math
 import re
+import ssl
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass, field
@@ -135,6 +136,33 @@ def _angular_sep_arcsec(ra1_deg: float, dec1_deg: float, ra2_deg: float, dec2_de
     return float(math.degrees(math.atan2(num, den)) * 3600.0)
 
 
+def _get_ssl_context() -> ssl.SSLContext:
+    """Return a strict TLS context, preferring ``certifi`` CA bundle when installed."""
+    try:
+        certifi_mod: Any = importlib.import_module("certifi")
+        cafile = certifi_mod.where()
+        if cafile:
+            return ssl.create_default_context(cafile=str(cafile))
+    except Exception:  # noqa: BLE001
+        pass
+    return ssl.create_default_context()
+
+
+def _nanmean_cube_safe(cube_slice: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
+    """Compute per-pixel NaN-safe mean across axis 0 without RuntimeWarning on all-NaN pixels."""
+    arr = np.asarray(cube_slice, dtype=np.float64)
+    if arr.size == 0 or arr.shape[0] == 0:
+        return np.full(arr.shape[1:], np.nan, dtype=np.float64)
+    finite_mask = np.isfinite(arr)
+    counts = np.sum(finite_mask, axis=0)
+    totals = np.sum(np.where(finite_mask, arr, 0.0), axis=0)
+    out = np.full(counts.shape, np.nan, dtype=np.float64)
+    valid_px = counts > 0
+    if bool(np.any(valid_px)):
+        out[valid_px] = totals[valid_px] / counts[valid_px]
+    return out
+
+
 def _tap_sync_json(
     tap_url: str,
     adql: str,
@@ -160,7 +188,7 @@ def _tap_sync_json(
         },
         method="POST",
     )
-    with urllib.request.urlopen(req, timeout=float(timeout_s)) as resp:
+    with urllib.request.urlopen(req, timeout=float(timeout_s), context=_get_ssl_context()) as resp:
         raw = resp.read().decode("utf-8", errors="replace")
     parsed: Any = json.loads(raw)
     if isinstance(parsed, list):
@@ -361,26 +389,7 @@ def query_tic_and_gaia_dr3(
     except Exception as exc:
         res.errors.append(f"irsa_gaia_dr3:{exc}")
 
-    # 2b. ESA Gaia DR3 TAP fallback
-    if not gaia_rows:
-        try:
-            adql_esa = (
-                "SELECT TOP 60 source_id, ra, dec, parallax, parallax_over_error, "
-                "phot_g_mean_mag, bp_rp, ruwe, astrometric_excess_noise_sig, "
-                "ipd_frac_multi_peak, non_single_star, phot_variable_flag, "
-                "teff_gspphot, logg_gspphot, radius_gspphot "
-                "FROM gaiadr3.gaia_source "
-                f"WHERE 1=CONTAINS(POINT('ICRS', ra, dec), "
-                f"CIRCLE('ICRS', {res.ra_deg:.7f}, {res.dec_deg:.7f}, {rad_deg:.6f})) "
-                "ORDER BY phot_g_mean_mag ASC"
-            )
-            gaia_rows = _tap_sync_json(DEFAULT_GAIA_TAP_URL, adql_esa, timeout_s=min(20.0, timeout_s))
-            if gaia_rows:
-                gaia_source = "esa_gaia_dr3_tap"
-        except Exception as exc:
-            res.errors.append(f"esa_gaia_dr3:{exc}")
-
-    # 2c. STScI MAST Gaia DR3 Cone Service fallback
+    # 2b. STScI MAST Gaia DR3 Cone Service fallback (fast US mirror; avoids ESA 503 delays)
     if not gaia_rows:
         try:
             mast_gaia = _mast_invoke(
@@ -404,6 +413,25 @@ def query_tic_and_gaia_dr3(
                     gaia_source = "mast_gaia_dr3_cone"
         except Exception as exc:
             res.errors.append(f"mast_gaia_dr3:{exc}")
+
+    # 2c. ESA Gaia DR3 TAP fallback
+    if not gaia_rows:
+        try:
+            adql_esa = (
+                "SELECT TOP 60 source_id, ra, dec, parallax, parallax_over_error, "
+                "phot_g_mean_mag, bp_rp, ruwe, astrometric_excess_noise_sig, "
+                "ipd_frac_multi_peak, non_single_star, phot_variable_flag, "
+                "teff_gspphot, logg_gspphot, radius_gspphot "
+                "FROM gaiadr3.gaia_source "
+                f"WHERE 1=CONTAINS(POINT('ICRS', ra, dec), "
+                f"CIRCLE('ICRS', {res.ra_deg:.7f}, {res.dec_deg:.7f}, {rad_deg:.6f})) "
+                "ORDER BY phot_g_mean_mag ASC"
+            )
+            gaia_rows = _tap_sync_json(DEFAULT_GAIA_TAP_URL, adql_esa, timeout_s=min(15.0, timeout_s))
+            if gaia_rows:
+                gaia_source = "esa_gaia_dr3_tap"
+        except Exception as exc:
+            res.errors.append(f"esa_gaia_dr3:{exc}")
 
     # 2d. CDS VizieR I/355/gaiadr3 TAP fallback
     if not gaia_rows:
@@ -608,7 +636,7 @@ def query_external_vetting_catalogs(
             exofop_url,
             headers={"User-Agent": "ACDSO-Astro-DeepVetting/2.1", "Accept": "application/json"},
         )
-        with urllib.request.urlopen(req, timeout=timeout_s) as resp:
+        with urllib.request.urlopen(req, timeout=timeout_s, context=_get_ssl_context()) as resp:
             raw_exo = resp.read().decode("utf-8", errors="replace")
         exo_data = json.loads(raw_exo)
         if isinstance(exo_data, Mapping):
@@ -649,7 +677,7 @@ def query_external_vetting_catalogs(
             f"{DEFAULT_VIZIER_CFA_ASU_URL}?{qs}",
             headers={"User-Agent": "ACDSO-Astro-DeepVetting/2.1"},
         )
-        with urllib.request.urlopen(req_v, timeout=min(20.0, timeout_s)) as resp_v:
+        with urllib.request.urlopen(req_v, timeout=min(20.0, timeout_s), context=_get_ssl_context()) as resp_v:
             txt = resp_v.read().decode("utf-8", errors="replace")
         data_lines = [ln for ln in txt.splitlines() if ln.strip() and not ln.startswith("#")]
         if len(data_lines) < 3:
@@ -1149,8 +1177,15 @@ def fetch_mast_tpf_paths(
         return []
     n_w = min(4, len(jobs))
     if n_w > 1:
-        with concurrent.futures.ThreadPoolExecutor(max_workers=n_w) as pool:
-            return [f.result() for f in [pool.submit(_download_mast_uri, u, p, timeout_s) for u, p in jobs]]
+        pool = concurrent.futures.ThreadPoolExecutor(max_workers=n_w)
+        try:
+            futs = [pool.submit(_download_mast_uri, u, p, timeout_s) for u, p in jobs]
+            done, not_done = concurrent.futures.wait(futs, timeout=max(45.0, float(timeout_s) * 2.0))
+            for nf in not_done:
+                nf.cancel()
+            return [f.result() for f in futs if f in done]
+        finally:
+            pool.shutdown(wait=False, cancel_futures=True)
     return [_download_mast_uri(u, p, timeout_s) for u, p in jobs]
 
 
@@ -1388,8 +1423,8 @@ def analyze_tpf_difference_image(
     if int(np.sum(in_tr)) < 4 or int(np.sum(oot_loc)) < 10:
         return {"valid": False, "reason": "Insufficient in-transit/OOT TPF frames", "tpf_path": str(tpf_path)}
 
-    img_in = np.nanmean(cube[in_tr], axis=0)
-    img_oot = np.nanmean(cube[oot_loc], axis=0)
+    img_in = _nanmean_cube_safe(cube[in_tr])
+    img_oot = _nanmean_cube_safe(cube[oot_loc])
     diff_img = img_oot - img_in  # Positive where star dims during transit!
 
     yy, xx = np.mgrid[0:ny, 0:nx]
@@ -1426,7 +1461,7 @@ def analyze_tpf_difference_image(
         m_o = oot_loc & (ep_idx == ep)
         if int(np.sum(m_i)) < 2 or int(np.sum(m_o)) < 4:
             continue
-        di_ep = np.nanmean(cube[m_o], axis=0) - np.nanmean(cube[m_i], axis=0)
+        di_ep = _nanmean_cube_safe(cube[m_o]) - _nanmean_cube_safe(cube[m_i])
         cx_ep, cy_ep = _flux_centroid(np.where(np.isfinite(di_ep), di_ep, 0.0), box_3x3)
         tr_dxs.append(cx_ep - oot_cx)
         tr_dys.append(cy_ep - oot_cy)

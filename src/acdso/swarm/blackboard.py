@@ -971,10 +971,21 @@ class SwarmBlackboard:
         *,
         max_sector_below: Optional[int] = None,
         max_priority: int = 499,
+        purge_known_toi_names: bool = False,
     ) -> int:
-        """Delete stale low-priority ``queued`` astro targets (e.g., when shifting focus sectors)."""
+        """Delete stale low-priority ``queued`` astro targets (e.g., when shifting focus sectors or skipping TOIs)."""
         with self._write_tx() as conn:
-            if max_sector_below is not None:
+            if max_sector_below is not None and purge_known_toi_names:
+                cur = conn.execute(
+                    """
+                    DELETE FROM astro_queue
+                    WHERE status = 'queued'
+                      AND priority <= ?
+                      AND (sector < ? OR UPPER(target_name) LIKE 'TOI-%')
+                    """,
+                    (int(max_priority), int(max_sector_below)),
+                )
+            elif max_sector_below is not None:
                 cur = conn.execute(
                     """
                     DELETE FROM astro_queue
@@ -983,6 +994,16 @@ class SwarmBlackboard:
                       AND sector < ?
                     """,
                     (int(max_priority), int(max_sector_below)),
+                )
+            elif purge_known_toi_names:
+                cur = conn.execute(
+                    """
+                    DELETE FROM astro_queue
+                    WHERE status = 'queued'
+                      AND priority <= ?
+                      AND UPPER(target_name) LIKE 'TOI-%'
+                    """,
+                    (int(max_priority),),
                 )
             else:
                 cur = conn.execute(
