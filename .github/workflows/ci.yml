@@ -114,7 +114,7 @@ jobs:
         shell: bash
         run: |
           python -m pip install --upgrade pip
-          python -m pip install "maturin>=1.7,<2.0" "pytest>=7.0" "mypy>=1.8.0" "pyright>=1.1.350"
+          python -m pip install "maturin>=1.7,<2.0" "pytest>=7.0" "mypy>=1.8.0" "pyright>=1.1.350" "pandera>=0.20.0"
           python -m pip install -r docs/requirements.txt
           PY_EXE="$(python -c 'import sys; print(sys.executable)')"
           python -m maturin build --release --out dist/wheels --interpreter "${PY_EXE}"
@@ -133,7 +133,7 @@ jobs:
       - name: Run Python static type checks (mypy & pyright)
         shell: bash
         run: |
-          python -m mypy src/acdso/contracts src/acdso/formal src/acdso/physics src/acdso/_rust_accel.py src/acdso/astro src/acdso/swarm src/acdso/mcp
+          python -m mypy src/acdso/contracts src/acdso/formal src/acdso/physics src/acdso/_rust_accel.py src/acdso/astro src/acdso/swarm src/acdso/mcp src/acdso/schemas.py
           python -m pyright
 
       - name: Run full pytest suite (Python + Rust parity + TUI + WebUI + Packaging)

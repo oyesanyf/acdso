@@ -795,9 +795,16 @@ def _try_pandera_adapter(
     df: pd.DataFrame, contract: DataFrameContract
 ) -> Tuple[bool, Optional[Dict[str, Any]]]:
     """Run optional Pandera schema check if pandera is installed."""
-    try:
-        pa = importlib.import_module("pandera")
-    except ImportError:
+    pa: Optional[Any] = None
+    for mod_name in ("pandera.pandas", "pandera"):
+        try:
+            cand = importlib.import_module(mod_name)
+            if hasattr(cand, "DataFrameSchema") and hasattr(cand, "Column"):
+                pa = cand
+                break
+        except ImportError:
+            continue
+    if pa is None:
         return False, None
 
     columns_schema: Dict[str, Any] = {}
@@ -821,9 +828,15 @@ def _try_pandera_adapter(
     schema = pa.DataFrameSchema(columns_schema, strict=not contract.allow_extra_columns)
     try:
         schema.validate(df, lazy=True)
-        return True, {"passed": True, "errors": []}
+        return True, {"passed": True, "errors": [], "failure_cases": []}
     except Exception as exc:
-        return True, {"passed": False, "errors": [str(exc)]}
+        fc_attr = getattr(exc, "failure_cases", None)
+        failure_cases = (
+            fc_attr.to_dict(orient="records")
+            if isinstance(fc_attr, pd.DataFrame)
+            else []
+        )
+        return True, {"passed": False, "errors": [str(exc)], "failure_cases": failure_cases}
 
 
 def _try_great_expectations_adapter(

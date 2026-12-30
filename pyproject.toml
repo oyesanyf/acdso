@@ -190,7 +190,7 @@ transfer-full = [
 
 # Development & Typing / Contracts / Formal extras
 contracts = [
-    "pandera>=0.18.0",
+    "pandera>=0.20.0",
     "great-expectations>=0.18.0",
     "polars>=0.20.0",
 ]
@@ -288,7 +288,7 @@ profile = "black"
 line_length = 120
 
 [tool.mypy]
-python_version = "3.9"
+python_version = "3.10"
 warn_return_any = true
 warn_unused_configs = true
 ignore_missing_imports = true
@@ -296,6 +296,7 @@ ignore_missing_imports = true
 [[tool.mypy.overrides]]
 module = [
     "acdso.contracts.*",
+    "acdso.schemas",
     "acdso.formal.*",
     "acdso.physics.*",
     "acdso.astro.*",

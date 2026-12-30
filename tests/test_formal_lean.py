@@ -242,9 +242,59 @@ class TestLeanToolchainProofBridgeAndHygiene:
         assert "AcdsoFormal/Spec.lean" in report.files_checked
         assert "AcdsoFormal/SLT.lean" in report.files_checked
         assert "AcdsoFormal/Privacy.lean" in report.files_checked
+        assert "AcdsoFormal/Pareto.lean" in report.files_checked
+        assert "AcdsoFormal/Optimization.lean" in report.files_checked
+        assert "AcdsoFormal/MLFoundations.lean" in report.files_checked
+        assert "AcdsoFormal/Supervised.lean" in report.files_checked
+        assert "AcdsoFormal/NeuralNets.lean" in report.files_checked
+        assert "AcdsoFormal/Unsupervised.lean" in report.files_checked
         assert "AcdsoFormal/ProofBridgeFixtures.lean" in report.files_checked
         assert "AcdsoFormal/AxiomAudit.lean" in report.files_checked
         assert "acdso_formal_headline_soundness" in report.theorems_verified
+        for pareto_thm in (
+            "dominates_irrefl",
+            "dominates_asymm",
+            "dominates_trans",
+            "feasible_filter_sound",
+            "pareto_frontier_nondominated",
+            "promoted_champion_sound",
+        ):
+            assert pareto_thm in report.theorems_verified
+        for opt_thm in (
+            "squared_loss_nonneg",
+            "origin_ols_optimality",
+            "origin_ols_int_optimality",
+            "ridge_denom_pos",
+            "ridge_optimality",
+            "mse_midpoint_convex",
+            "squared_loss_midpoint_convex",
+        ):
+            assert opt_thm in report.theorems_verified
+        for ml_thm in (
+            "l1Dist_triangle",
+            "parallelogram_law",
+            "cauchy_schwarz_vec",
+            "centroid_minimizes_sse",
+            "gd_quadratic_descent_step",
+            "affine_ols_intercept_optimality",
+            "multivariate_ols_optimality",
+            "multivariate_ridge_optimality",
+            "logistic_sigmoid_bounds",
+            "logistic_sigmoid_monotone",
+            "hingeLoss_midpoint_convex",
+            "svm_soft_margin_nonneg",
+            "knn_distance_scale_order_invariant",
+            "knn_unanimous_majority",
+            "perceptron_novikoff_mistake_bound",
+            "relu_lipschitz",
+            "backprop_chain_rule_w1_exact",
+            "backprop_chain_rule_w2_exact",
+            "kmeans_assign_step_nonincreasing",
+            "kmeans_mstep_centroid_optimal",
+            "pca_gram_psd",
+            "pca_rayleigh_upper_bound",
+        ):
+            assert ml_thm in report.theorems_verified
 
         if report.capability.lake_available:
             assert report.mode == "lean_toolchain_and_hygiene"

@@ -59,7 +59,7 @@ from acdso.cv import (
     validate_groups,
 )
 from acdso.pareto import CandidateResult, knee_point_selection, pareto_front
-from acdso.risk import RiskReport, analyze_risk, compute_risk_penalty
+from acdso.risk import RiskReport, analyze_risk, compute_risk_penalty, record_schema_boundary_result
 from acdso.utils import build_preprocessor, measure_latency_ms_per_row, sanitize_features, split_columns
 
 # Optional boosting libraries
@@ -560,6 +560,9 @@ class _ACDSOEngineV3:
         transfer_backbone: Optional[str] = None,
         transfer_strategy: str = "auto",
         image_cols: Optional[List[str]] = None,
+        schema_mode: str = "audit",
+        max_null_fraction: float = 0.20,
+        min_rows: int = 20,
     ):
         self.task = task
         self.scorer = scorer  # Will be adjusted in fit() based on y
@@ -581,6 +584,9 @@ class _ACDSOEngineV3:
         self.transfer_backbone = transfer_backbone
         self.transfer_strategy = transfer_strategy
         self.image_cols = image_cols
+        self.schema_mode = schema_mode
+        self.max_null_fraction = max_null_fraction
+        self.min_rows = min_rows
 
         self.max_train_time_s = max_train_time_s
         self.max_peak_mem_mb = max_peak_mem_mb
@@ -600,6 +606,17 @@ class _ACDSOEngineV3:
         self._groups: Optional[np.ndarray] = None
         self._text_cols_: List[Any] = []
         self._image_cols_: List[Any] = []
+        self._schema_results_: List[Dict[str, Any]] = []
+        self._fit_input_schema_: Optional[Any] = None
+        self.candidate_ledger_: Optional[pd.DataFrame] = None
+        self.schema_report_: Optional[Dict[str, Any]] = None
+
+    def _record_schema_result(self, result: Any) -> None:
+        """Record a SchemaBoundaryResult into internal ledger and RiskReport (when built)."""
+        payload = result.to_dict() if hasattr(result, "to_dict") else dict(result)
+        self._schema_results_.append(payload)
+        if self.risk_report_ is not None:
+            record_schema_boundary_result(self.risk_report_, payload)
 
     def _log(self, msg: str) -> None:
         """Log message if verbose mode is enabled."""
@@ -2609,6 +2626,19 @@ class _ACDSOEngineV3:
         """
         # Start total wall-clock timer BEFORE risk analysis so time_budget_s covers full fit()
         t0 = time.time()
+        self._schema_results_ = []
+        self._fit_input_schema_ = None
+        self.candidate_ledger_ = None
+        self.schema_report_ = None
+
+        eff_schema_mode = str(self.schema_mode).strip().lower()
+        if eff_schema_mode not in ("off", "audit", "strict"):
+            raise ValueError(
+                f"Invalid schema_mode {self.schema_mode!r}; expected one of ('off', 'audit', 'strict')."
+            )
+        _schemas_mod: Optional[Any] = None
+        if eff_schema_mode != "off":
+            import acdso.schemas as _schemas_mod  # lazy import to keep schema_mode="off" zero-cost
 
         # Step 0: Validate X, y, and groups upfront and sanitize input features
         n_x = (
@@ -2623,6 +2653,33 @@ class _ACDSOEngineV3:
             raise ValueError("Input X cannot be empty.")
         if len(y_arr) != n_x:
             raise ValueError(f"X and y must have the same number of samples (got {n_x} vs {len(y_arr)}).")
+
+        # Boundary 1a (target validation) & raw-input pre-check when dataset fits memory guard
+        boundary1_ran_early = False
+        will_subsample = (
+            self.max_in_memory_rows is not None
+            and not isinstance(self.max_in_memory_rows, bool)
+            and int(self.max_in_memory_rows) >= 1
+            and n_x > int(self.max_in_memory_rows)
+        )
+        if _schemas_mod is not None and not will_subsample:
+            raw_res = _schemas_mod.validate_raw_input(
+                X,
+                max_null_fraction=float(self.max_null_fraction),
+                min_rows=int(self.min_rows),
+                lazy=True,
+                raise_on_error=(eff_schema_mode == "strict"),
+            )
+            self._record_schema_result(raw_res)
+            tgt_res = _schemas_mod.validate_target(
+                y,
+                task=self.task,
+                lazy=True,
+                raise_on_error=(eff_schema_mode == "strict"),
+            )
+            self._record_schema_result(tgt_res)
+            self._fit_input_schema_ = _schemas_mod.InferredInputSchema.from_training_data(X)
+            boundary1_ran_early = True
 
         if np.issubdtype(y_arr.dtype, np.floating):
             if not np.all(np.isfinite(y_arr)):
@@ -2909,6 +2966,23 @@ class _ACDSOEngineV3:
 
         if hasattr(X, "toarray") and hasattr(X, "shape"):
             X = X.toarray()
+        if _schemas_mod is not None and not boundary1_ran_early:
+            raw_res = _schemas_mod.validate_raw_input(
+                X,
+                max_null_fraction=float(self.max_null_fraction),
+                min_rows=int(self.min_rows),
+                lazy=True,
+                raise_on_error=(eff_schema_mode == "strict"),
+            )
+            self._record_schema_result(raw_res)
+            tgt_res = _schemas_mod.validate_target(
+                y,
+                task=self.task,
+                lazy=True,
+                raise_on_error=(eff_schema_mode == "strict"),
+            )
+            self._record_schema_result(tgt_res)
+            self._fit_input_schema_ = _schemas_mod.InferredInputSchema.from_training_data(X)
         X = sanitize_features(X)
 
         # Step 0a: Adapt CV folds for small datasets / small group counts
@@ -2966,6 +3040,8 @@ class _ACDSOEngineV3:
             groups=groups_arr,
             cv_strategy=eff_strategy,
         )
+        for prior_schema_res in self._schema_results_:
+            record_schema_boundary_result(self.risk_report_, prior_schema_res)
         self._log(f"Risk report: {asdict(self.risk_report_)}")
 
         # Step 2: Generate candidates
@@ -3096,8 +3172,10 @@ class _ACDSOEngineV3:
         # Step 6: Select best model based on selection_mode
         pref_norm = str(getattr(self, "preference", "balanced") or "balanced").strip().lower()
         if self.selection_mode == "best_score" or pref_norm in ("accuracy", "metric"):
-            finite_res = [r for r in results if math.isfinite(float(r.metric))]
-            pool = finite_res if finite_res else results
+            # Select from the Pareto frontier so metric ties always break strictly in
+            # favor of Pareto-optimal candidates (preserving promoted => is_pareto_optimal).
+            finite_front = [r for r in front if math.isfinite(float(r.metric))]
+            pool = finite_front if finite_front else front
             best = max(
                 pool,
                 key=lambda r: (
@@ -3144,8 +3222,36 @@ class _ACDSOEngineV3:
             best = knee_point_selection(viable_front, preference=self.preference)
             self._log(f"Selected: {best.name} (knee-point)")
 
-        # Step 6.5: Refit ONLY the winning pipeline on 100% of (X, y)
+        # Boundary 3: Strict candidate telemetry & resource-budget promotion ledger
+        if _schemas_mod is not None:
+            ledger_df = _schemas_mod.build_candidate_ledger_dataframe(results, front, best)
+            self.candidate_ledger_ = ledger_df
+            feasible_mask = np.ones(len(ledger_df), dtype=bool)
+            if self.max_latency_ms_per_row is not None:
+                feasible_mask &= ledger_df["latency_ms_per_row"] <= float(self.max_latency_ms_per_row)
+            if self.max_peak_mem_mb is not None:
+                feasible_mask &= ledger_df["peak_mem_mb"] <= float(self.max_peak_mem_mb)
+            if self.max_train_time_s is not None:
+                feasible_mask &= ledger_df["train_time_s"] <= float(self.max_train_time_s)
+            feasible_df = ledger_df.loc[feasible_mask]
+            if not feasible_df.empty and bool(feasible_df["promoted"].any()):
+                ledger_to_check = feasible_df
+            else:
+                promoted_rows = ledger_df.loc[ledger_df["promoted"]]
+                ledger_to_check = promoted_rows if not promoted_rows.empty else ledger_df
+            ledger_res = _schemas_mod.validate_candidate_ledger(
+                ledger_to_check,
+                max_latency_ms_per_row=self.max_latency_ms_per_row,
+                max_peak_mem_mb=self.max_peak_mem_mb,
+                max_train_time_s=self.max_train_time_s,
+                lazy=True,
+                raise_on_error=(eff_schema_mode == "strict"),
+            )
+            self._record_schema_result(ledger_res)
+
+        # Step 6.5: Refit ONLY the winning pipeline on 100% of (X, y) + Boundary 2 check
         refitted_full = False
+        _schema_err_cls = _schemas_mod.SchemaBoundaryError if _schemas_mod is not None else ()
         try:
             template = raw_templates.get(best.name)
             final_pipe = clone(template) if template is not None else clone(best.pipeline)
@@ -3156,17 +3262,77 @@ class _ACDSOEngineV3:
             with warnings.catch_warnings():
                 warnings.filterwarnings("ignore", category=UserWarning)
                 warnings.filterwarnings("ignore", category=RuntimeWarning)
-                final_pipe.fit(X, y)
+                if _schemas_mod is not None and isinstance(final_pipe, Pipeline) and len(final_pipe.steps) >= 2:
+                    pre_pipe = final_pipe[:-1]
+                    _, model_step_final = final_pipe.steps[-1]
+                    X_proc = pre_pipe.fit_transform(X, y)
+                    proc_res = _schemas_mod.validate_processed_features(
+                        X_proc,
+                        boundary="processed_features_fit",
+                        lazy=True,
+                        raise_on_error=(eff_schema_mode == "strict"),
+                    )
+                    self._record_schema_result(proc_res)
+                    model_step_final.fit(X_proc, y)
+                else:
+                    final_pipe.fit(X, y)
             best.pipeline = final_pipe
             refitted_full = True
+        except _schema_err_cls:
+            raise
         except Exception:
             refitted_full = False
 
         self.best_result_ = best
 
+        if _schemas_mod is not None:
+            all_schema_failures: List[Dict[str, Any]] = []
+            for b_res in self._schema_results_:
+                b_name = str(b_res.get("boundary", "unknown"))
+                for fc in b_res.get("failure_cases") or []:
+                    entry = dict(fc) if isinstance(fc, dict) else {"failure_case": str(fc)}
+                    entry.setdefault("boundary", b_name)
+                    all_schema_failures.append(entry)
+            self.schema_report_ = {
+                "mode": eff_schema_mode,
+                "backend": "pandera" if _schemas_mod.HAS_PANDERA else "acdso.contracts",
+                "pandera_version": _schemas_mod.get_pandera_version(),
+                "passed": all(bool(r.get("passed", True)) for r in self._schema_results_),
+                "total_violations": int(
+                    sum(int(r.get("n_violations", 0)) for r in self._schema_results_)
+                ),
+                "boundaries": list(self._schema_results_),
+                "failure_cases": all_schema_failures,
+                "inferred_input_schema": (
+                    self._fit_input_schema_.to_dict() if self._fit_input_schema_ is not None else None
+                ),
+            }
+            ledger_records = [
+                _schemas_mod._sanitize_json_scalar(rec)
+                for rec in (
+                    self.candidate_ledger_.to_dict(orient="records")
+                    if self.candidate_ledger_ is not None
+                    else []
+                )
+            ]
+        else:
+            self.schema_report_ = {
+                "mode": "off",
+                "backend": "disabled",
+                "pandera_version": None,
+                "passed": True,
+                "total_violations": 0,
+                "boundaries": [],
+                "failure_cases": [],
+                "inferred_input_schema": None,
+            }
+            ledger_records = []
+
         # Step 7: Build audit trail
         self.audit_trail_ = {
             "risk_report": asdict(self.risk_report_),
+            "schema_boundaries": self.schema_report_,
+            "candidate_ledger": ledger_records,
             "constraints": {
                 "max_train_time_s": self.max_train_time_s,
                 "max_peak_mem_mb": self.max_peak_mem_mb,
@@ -3387,6 +3553,103 @@ def _compute_estimator_slt_certificate(
     return cert.to_dict()
 
 
+def _run_inference_with_schemas(
+    estimator: Pipeline,
+    X: Any,
+    *,
+    task: str,
+    method: str,
+    schema_mode: str,
+    fit_input_schema: Optional[Any],
+) -> Tuple[Any, Dict[str, Any]]:
+    """Execute predict()/predict_proba() with Boundary 4, 2, and 5 schema checks."""
+    eff_mode = str(schema_mode).strip().lower()
+    if eff_mode not in ("off", "audit", "strict"):
+        raise ValueError(
+            f"Invalid schema_mode {schema_mode!r}; expected one of ('off', 'audit', 'strict')."
+        )
+    X_in = X.toarray() if hasattr(X, "toarray") and hasattr(X, "shape") else X
+    if eff_mode == "off":
+        out = getattr(estimator, method)(X_in)
+        return out, {
+            "mode": "off",
+            "backend": "disabled",
+            "passed": True,
+            "total_violations": 0,
+            "boundaries": [],
+            "failure_cases": [],
+        }
+
+    import acdso.schemas as _schemas_mod
+
+    raise_err = eff_mode == "strict"
+    n_rows = (
+        int(X.shape[0])
+        if hasattr(X, "shape") and getattr(X, "shape", None)
+        else (len(X) if hasattr(X, "__len__") else int(np.asarray(X).shape[0]))
+    )
+    boundaries: List[Dict[str, Any]] = []
+
+    # Boundary 4: Training-time column & dtype drift check
+    if fit_input_schema is not None:
+        drift_res = fit_input_schema.validate(X, lazy=True, raise_on_error=raise_err)
+        boundaries.append(drift_res.to_dict())
+
+    # Boundary 2: Post-preprocessing numeric/finite check with zero duplicate transform
+    if isinstance(estimator, Pipeline) and len(estimator.steps) >= 2:
+        X_proc = estimator[:-1].transform(X_in)
+        proc_res = _schemas_mod.validate_processed_features(
+            X_proc,
+            boundary=f"processed_features_{method}",
+            lazy=True,
+            raise_on_error=raise_err,
+        )
+        boundaries.append(proc_res.to_dict())
+        out = getattr(estimator.steps[-1][1], method)(X_proc)
+    else:
+        out = getattr(estimator, method)(X_in)
+
+    # Boundary 5: Output row parity, NaN/Inf, and probability simplex contract
+    if method == "predict_proba":
+        est_classes = getattr(estimator, "classes_", None)
+        n_cls = int(len(est_classes)) if est_classes is not None else None
+        out_res = _schemas_mod.validate_predict_proba(
+            out,
+            n_rows=n_rows,
+            n_classes=n_cls,
+            lazy=True,
+            raise_on_error=raise_err,
+        )
+    else:
+        out_res = _schemas_mod.validate_predictions(
+            out,
+            n_rows=n_rows,
+            task=task,
+            lazy=True,
+            raise_on_error=raise_err,
+        )
+    boundaries.append(out_res.to_dict())
+
+    all_failures: List[Dict[str, Any]] = []
+    for b_res in boundaries:
+        b_name = str(b_res.get("boundary", "unknown"))
+        for fc in b_res.get("failure_cases") or []:
+            entry = dict(fc) if isinstance(fc, dict) else {"failure_case": str(fc)}
+            entry.setdefault("boundary", b_name)
+            all_failures.append(entry)
+
+    report = {
+        "mode": eff_mode,
+        "backend": "pandera" if _schemas_mod.HAS_PANDERA else "acdso.contracts",
+        "pandera_version": _schemas_mod.get_pandera_version(),
+        "passed": all(bool(r.get("passed", True)) for r in boundaries),
+        "total_violations": int(sum(int(r.get("n_violations", 0)) for r in boundaries)),
+        "boundaries": boundaries,
+        "failure_cases": all_failures,
+    }
+    return out, report
+
+
 class ACDSOClassifier(BaseEstimator, ClassifierMixin):
     """
     ACDSO v3.0 Classifier - Risk-Optimized AutoML for Classification.
@@ -3503,6 +3766,9 @@ class ACDSOClassifier(BaseEstimator, ClassifierMixin):
         image_cols: Optional[List[str]] = None,
         data_contract: Optional[Any] = None,
         certify_slt: bool = False,
+        schema_mode: str = "audit",
+        max_null_fraction: float = 0.20,
+        min_rows: int = 20,
     ) -> None:
         self.scorer = scorer
         self.cv = cv
@@ -3530,6 +3796,9 @@ class ACDSOClassifier(BaseEstimator, ClassifierMixin):
         self.image_cols = image_cols
         self.data_contract = data_contract
         self.certify_slt = certify_slt
+        self.schema_mode = schema_mode
+        self.max_null_fraction = max_null_fraction
+        self.min_rows = min_rows
 
         # Fitted attributes
         self.best_estimator_: Optional[Pipeline] = None
@@ -3539,6 +3808,10 @@ class ACDSOClassifier(BaseEstimator, ClassifierMixin):
         self.cv_strategy_: Optional[str] = None
         self.contract_report_: Optional[Dict[str, Any]] = None
         self.slt_certificate_: Optional[Dict[str, Any]] = None
+        self.schema_report_: Optional[Dict[str, Any]] = None
+        self.candidate_ledger_: Optional[pd.DataFrame] = None
+        self.last_inference_schema_report_: Optional[Dict[str, Any]] = None
+        self._fit_input_schema_: Optional[Any] = None
         self._target_columns_: List[str] = []
         self._engine: Optional[_ACDSOEngineV3] = None
 
@@ -3609,6 +3882,9 @@ class ACDSOClassifier(BaseEstimator, ClassifierMixin):
             transfer_backbone=self.transfer_backbone,
             transfer_strategy=self.transfer_strategy,
             image_cols=self.image_cols,
+            schema_mode=self.schema_mode,
+            max_null_fraction=self.max_null_fraction,
+            min_rows=self.min_rows,
         ).fit(X, y, groups=groups, cv_strategy=eff_strategy)
 
         assert self._engine.best_result_ is not None
@@ -3617,6 +3893,10 @@ class ACDSOClassifier(BaseEstimator, ClassifierMixin):
         self.pareto_front_ = self._engine.audit_trail_.get("pareto_front")
         self.audit_trail_ = self._engine.audit_trail_
         self.cv_strategy_ = self._engine.cv_strategy_
+        self.schema_report_ = self._engine.schema_report_
+        self.candidate_ledger_ = self._engine.candidate_ledger_
+        self._fit_input_schema_ = self._engine._fit_input_schema_
+        self.last_inference_schema_report_ = None
         if self.contract_report_ is not None:
             self.audit_trail_["contract_report"] = self.contract_report_
         if self.certify_slt:
@@ -3653,8 +3933,16 @@ class ACDSOClassifier(BaseEstimator, ClassifierMixin):
                 target_columns=getattr(self, "_target_columns_", []),
                 for_inference=True,
             )
-        X_in = X.toarray() if hasattr(X, "toarray") and hasattr(X, "shape") else X
-        return self.best_estimator_.predict(X_in)
+        preds, inf_report = _run_inference_with_schemas(
+            self.best_estimator_,
+            X,
+            task="classification",
+            method="predict",
+            schema_mode=getattr(self, "schema_mode", "audit"),
+            fit_input_schema=getattr(self, "_fit_input_schema_", None),
+        )
+        self.last_inference_schema_report_ = inf_report
+        return preds
 
     def predict_proba(self, X: Any) -> Any:
         """
@@ -3684,10 +3972,18 @@ class ACDSOClassifier(BaseEstimator, ClassifierMixin):
                 target_columns=getattr(self, "_target_columns_", []),
                 for_inference=True,
             )
-        if hasattr(self.best_estimator_, "predict_proba"):
-            X_in = X.toarray() if hasattr(X, "toarray") and hasattr(X, "shape") else X
-            return self.best_estimator_.predict_proba(X_in)
-        raise AttributeError("Selected estimator does not support predict_proba().")
+        if not hasattr(self.best_estimator_, "predict_proba"):
+            raise AttributeError("Selected estimator does not support predict_proba().")
+        proba, inf_report = _run_inference_with_schemas(
+            self.best_estimator_,
+            X,
+            task="classification",
+            method="predict_proba",
+            schema_mode=getattr(self, "schema_mode", "audit"),
+            fit_input_schema=getattr(self, "_fit_input_schema_", None),
+        )
+        self.last_inference_schema_report_ = inf_report
+        return proba
 
     def score(self, X: Any, y: Any) -> float:
         """
@@ -3827,6 +4123,9 @@ class ACDSORegressor(BaseEstimator, RegressorMixin):
         image_cols: Optional[List[str]] = None,
         data_contract: Optional[Any] = None,
         certify_slt: bool = False,
+        schema_mode: str = "audit",
+        max_null_fraction: float = 0.20,
+        min_rows: int = 20,
     ) -> None:
         self.scorer = scorer
         self.cv = cv
@@ -3854,6 +4153,9 @@ class ACDSORegressor(BaseEstimator, RegressorMixin):
         self.image_cols = image_cols
         self.data_contract = data_contract
         self.certify_slt = certify_slt
+        self.schema_mode = schema_mode
+        self.max_null_fraction = max_null_fraction
+        self.min_rows = min_rows
 
         # Fitted attributes
         self.best_estimator_: Optional[Pipeline] = None
@@ -3863,6 +4165,10 @@ class ACDSORegressor(BaseEstimator, RegressorMixin):
         self.cv_strategy_: Optional[str] = None
         self.contract_report_: Optional[Dict[str, Any]] = None
         self.slt_certificate_: Optional[Dict[str, Any]] = None
+        self.schema_report_: Optional[Dict[str, Any]] = None
+        self.candidate_ledger_: Optional[pd.DataFrame] = None
+        self.last_inference_schema_report_: Optional[Dict[str, Any]] = None
+        self._fit_input_schema_: Optional[Any] = None
         self._target_columns_: List[str] = []
         self._engine: Optional[_ACDSOEngineV3] = None
 
@@ -3927,6 +4233,9 @@ class ACDSORegressor(BaseEstimator, RegressorMixin):
             transfer_backbone=self.transfer_backbone,
             transfer_strategy=self.transfer_strategy,
             image_cols=self.image_cols,
+            schema_mode=self.schema_mode,
+            max_null_fraction=self.max_null_fraction,
+            min_rows=self.min_rows,
         ).fit(X, y, groups=groups, cv_strategy=eff_strategy)
 
         assert self._engine.best_result_ is not None
@@ -3935,6 +4244,10 @@ class ACDSORegressor(BaseEstimator, RegressorMixin):
         self.pareto_front_ = self._engine.audit_trail_.get("pareto_front")
         self.audit_trail_ = self._engine.audit_trail_
         self.cv_strategy_ = self._engine.cv_strategy_
+        self.schema_report_ = self._engine.schema_report_
+        self.candidate_ledger_ = self._engine.candidate_ledger_
+        self._fit_input_schema_ = self._engine._fit_input_schema_
+        self.last_inference_schema_report_ = None
         if self.contract_report_ is not None:
             self.audit_trail_["contract_report"] = self.contract_report_
         if self.certify_slt:
@@ -3971,8 +4284,16 @@ class ACDSORegressor(BaseEstimator, RegressorMixin):
                 target_columns=getattr(self, "_target_columns_", []),
                 for_inference=True,
             )
-        X_in = X.toarray() if hasattr(X, "toarray") and hasattr(X, "shape") else X
-        return self.best_estimator_.predict(X_in)
+        preds, inf_report = _run_inference_with_schemas(
+            self.best_estimator_,
+            X,
+            task="regression",
+            method="predict",
+            schema_mode=getattr(self, "schema_mode", "audit"),
+            fit_input_schema=getattr(self, "_fit_input_schema_", None),
+        )
+        self.last_inference_schema_report_ = inf_report
+        return preds
 
     def score(self, X: Any, y: Any) -> float:
         """

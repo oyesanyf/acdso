@@ -2,6 +2,12 @@ import AcdsoFormal.Spec
 import AcdsoFormal.SLT
 import AcdsoFormal.Privacy
 import AcdsoFormal.Physics
+import AcdsoFormal.Pareto
+import AcdsoFormal.Optimization
+import AcdsoFormal.MLFoundations
+import AcdsoFormal.Supervised
+import AcdsoFormal.NeuralNets
+import AcdsoFormal.Unsupervised
 import AcdsoFormal.ProofBridgeFixtures
 
 -- Foundational axiom audit for all headline theorems.
@@ -36,6 +42,65 @@ import AcdsoFormal.ProofBridgeFixtures
 #print axioms AcdsoFormal.Physics.multiplicity_sum_rule_exact
 #print axioms AcdsoFormal.Physics.wiener_filter_bounds
 #print axioms AcdsoFormal.Physics.wiener_ac_exact_zero_residual
+#print axioms AcdsoFormal.Pareto.feasibleBool_iff_Feasible
+#print axioms AcdsoFormal.Pareto.dominatesBool_iff_Dominates
+#print axioms AcdsoFormal.Pareto.dominates_irrefl
+#print axioms AcdsoFormal.Pareto.dominates_asymm
+#print axioms AcdsoFormal.Pareto.dominates_trans
+#print axioms AcdsoFormal.Pareto.feasible_filter_sound
+#print axioms AcdsoFormal.Pareto.pareto_frontier_nondominated
+#print axioms AcdsoFormal.Pareto.promoted_champion_sound
+#print axioms AcdsoFormal.Optimization.sumXX_nonneg
+#print axioms AcdsoFormal.Optimization.squared_loss_nonneg
+#print axioms AcdsoFormal.Optimization.scaled_squared_loss_nonneg
+#print axioms AcdsoFormal.Optimization.origin_ols_optimality
+#print axioms AcdsoFormal.Optimization.origin_ols_int_optimality
+#print axioms AcdsoFormal.Optimization.ridge_denom_pos
+#print axioms AcdsoFormal.Optimization.ridge_optimality
+#print axioms AcdsoFormal.Optimization.mse_midpoint_convex
+#print axioms AcdsoFormal.Optimization.squared_loss_midpoint_convex
+#print axioms AcdsoFormal.MLFoundations.l1Dist_nonneg
+#print axioms AcdsoFormal.MLFoundations.l1Dist_symm
+#print axioms AcdsoFormal.MLFoundations.l1Dist_triangle
+#print axioms AcdsoFormal.MLFoundations.sqDist_nonneg
+#print axioms AcdsoFormal.MLFoundations.sqDist_symm
+#print axioms AcdsoFormal.MLFoundations.dotProd_comm
+#print axioms AcdsoFormal.MLFoundations.sqNorm_nonneg
+#print axioms AcdsoFormal.MLFoundations.parallelogram_law
+#print axioms AcdsoFormal.MLFoundations.cauchy_schwarz_vec
+#print axioms AcdsoFormal.MLFoundations.centroid_sse_decomposition
+#print axioms AcdsoFormal.MLFoundations.centroid_minimizes_sse
+#print axioms AcdsoFormal.Supervised.gd_quadratic_descent_step
+#print axioms AcdsoFormal.Supervised.affine_ols_intercept_optimality
+#print axioms AcdsoFormal.Supervised.multivariate_ols_optimality
+#print axioms AcdsoFormal.Supervised.multivariate_ridge_optimality
+#print axioms AcdsoFormal.Supervised.logistic_sigmoid_bounds
+#print axioms AcdsoFormal.Supervised.logistic_sigmoid_symm
+#print axioms AcdsoFormal.Supervised.logistic_sigmoid_monotone
+#print axioms AcdsoFormal.Supervised.hingeLoss_nonneg
+#print axioms AcdsoFormal.Supervised.svm_margin_zero_hinge
+#print axioms AcdsoFormal.Supervised.hingeLoss_midpoint_convex
+#print axioms AcdsoFormal.Supervised.svm_soft_margin_nonneg
+#print axioms AcdsoFormal.Supervised.knn_distance_scale_order_invariant
+#print axioms AcdsoFormal.Supervised.knn_unanimous_majority
+#print axioms AcdsoFormal.NeuralNets.perceptron_mistake_improves_margin
+#print axioms AcdsoFormal.NeuralNets.perceptron_novikoff_alignment_step
+#print axioms AcdsoFormal.NeuralNets.perceptron_novikoff_norm_step
+#print axioms AcdsoFormal.NeuralNets.perceptron_novikoff_mistake_bound
+#print axioms AcdsoFormal.NeuralNets.relu_nonneg
+#print axioms AcdsoFormal.NeuralNets.relu_idempotent
+#print axioms AcdsoFormal.NeuralNets.relu_subadditive
+#print axioms AcdsoFormal.NeuralNets.relu_lipschitz
+#print axioms AcdsoFormal.NeuralNets.backprop_chain_rule_w1_exact
+#print axioms AcdsoFormal.NeuralNets.backprop_chain_rule_w2_exact
+#print axioms AcdsoFormal.Unsupervised.kmeans_distortion_nonneg
+#print axioms AcdsoFormal.Unsupervised.kmeans_assign_step_nonincreasing
+#print axioms AcdsoFormal.Unsupervised.kmeans_mstep_centroid_optimal
+#print axioms AcdsoFormal.Unsupervised.kmeans_lloyd_iteration_monotone
+#print axioms AcdsoFormal.Unsupervised.pca_projected_variance_nonneg
+#print axioms AcdsoFormal.Unsupervised.pca_gram_symm
+#print axioms AcdsoFormal.Unsupervised.pca_gram_psd
+#print axioms AcdsoFormal.Unsupervised.pca_rayleigh_upper_bound
 #print axioms AcdsoFormal.ProofBridgeFixtures.slt_margin_chain
 #print axioms AcdsoFormal.ProofBridgeFixtures.dp_composition_chain
 #print axioms AcdsoFormal.ProofBridgeFixtures.contract_range_invariant

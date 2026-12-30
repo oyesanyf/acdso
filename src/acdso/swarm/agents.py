@@ -593,6 +593,15 @@ def vet_transit_candidate_fail_closed(candidate_packet: Mapping[str, Any]) -> Di
     secondary_snr = _safe_float(candidate_packet.get("secondary_snr"))
     centroid_sigma = _safe_float(candidate_packet.get("centroid_sigma"))
     v_shape_ratio = _safe_float(candidate_packet.get("v_shape_ratio"))
+    implied_rp_rjup = _safe_float(candidate_packet.get("implied_rp_rjup"))
+    giant_eb_flag = bool(candidate_packet.get("giant_companion_eb_flag", False))
+    grazing_v_flag = bool(candidate_packet.get("grazing_v_shape_flag", False))
+    sinusoidal_flag = bool(candidate_packet.get("sinusoidal_ellipsoidal_flag", False))
+    eccentric_sec_flag = bool(candidate_packet.get("eccentric_secondary_flag", False))
+    tpf_off_target_flag = bool(candidate_packet.get("tpf_off_target_centroid_flag", False))
+    single_sec_fail = bool(candidate_packet.get("single_sector_non_persistent", False))
+    gate2_inj_passed = candidate_packet.get("gate2_injection_passed")
+    external_cat_status = str(candidate_packet.get("external_catalog_status") or "")
 
     reasons: List[str] = []
 
@@ -614,7 +623,7 @@ def vet_transit_candidate_fail_closed(candidate_packet: Mapping[str, Any]) -> Di
             gate0_pass = False
             reasons.append(f"gate0:{tag}")
 
-    # Gate 1: Adversarial Eclipsing-Binary rejection (odd/even depth, secondary eclipse, V-shape)
+    # Gate 1: Adversarial Eclipsing-Binary & Stellar Variability Rejection
     gate1_pass = True
     if odd_even_sigma is None or odd_even_sigma >= 3.0:
         gate1_pass = False
@@ -622,11 +631,26 @@ def vet_transit_candidate_fail_closed(candidate_packet: Mapping[str, Any]) -> Di
     if secondary_snr is None or secondary_snr >= 3.5:
         gate1_pass = False
         reasons.append("gate1:secondary_eclipse_detected")
-    if v_shape_ratio is not None and v_shape_ratio > 0.85:
+    if eccentric_sec_flag:
+        gate1_pass = False
+        reasons.append("gate1:eccentric_secondary_eclipse_detected")
+    if grazing_v_flag or (v_shape_ratio is not None and v_shape_ratio > 0.85):
         gate1_pass = False
         reasons.append("gate1:v_shaped_grazing_eb")
+    if giant_eb_flag or (implied_rp_rjup is not None and implied_rp_rjup > 2.2):
+        gate1_pass = False
+        reasons.append("gate1:giant_companion_radius_gt_2.2_rjup")
+    if sinusoidal_flag:
+        gate1_pass = False
+        reasons.append("gate1:sinusoidal_ellipsoidal_modulation")
+    if single_sec_fail:
+        gate1_pass = False
+        reasons.append("gate1:single_sector_non_persistent")
+    if external_cat_status == "KNOWN_EB_OR_FP":
+        gate1_pass = False
+        reasons.append("gate1:known_catalog_eb_or_fp")
 
-    # Gate 2: Centroid shift / background eclipsing binary contamination vetting (fail-closed)
+    # Gate 2: Centroid shift (LC + TPF diff-image) & real-LC injection-recovery closure
     gate2_pass = True
     if centroid_sigma is None:
         gate2_pass = False
@@ -634,6 +658,12 @@ def vet_transit_candidate_fail_closed(candidate_packet: Mapping[str, Any]) -> Di
     elif centroid_sigma >= 3.0:
         gate2_pass = False
         reasons.append("gate2:centroid_shift_exceeds_3sigma")
+    if tpf_off_target_flag:
+        gate2_pass = False
+        reasons.append("gate2:tpf_difference_image_off_target_neb")
+    if gate2_inj_passed is False:
+        gate2_pass = False
+        reasons.append("gate2:injection_recovery_closure_failed")
 
     return {
         "engine": "acdso.swarm.fail_closed_vetter",
@@ -961,40 +991,116 @@ class AstroHunterAgent(BaseSwarmAgent):
         last_error: Optional[str] = None
 
         if self.config.allow_remote_astro:
-            # 1. Try astroquery.mast SPOC 2-min lightcurve products for this sector if installed
-            try:
-                mast_mod = importlib.import_module("astroquery.mast")
-                obs = mast_mod.Observations.query_criteria(
-                    obs_collection="TESS",
-                    sequence_number=sector,
-                    dataproduct_type="timeseries",
-                    provenance_name="SPOC",
-                )
-                if obs is not None and len(obs) > 0:
-                    source_used = "astroquery.mast"
-                    for row in obs[:25]:
-                        tname = str(row["target_name"]) if "target_name" in obs.colnames else ""
-                        if tname.isdigit():
-                            new_targets.append(
-                                {
-                                    "tic_id": int(tname),
-                                    "target_name": f"TIC {tname}",
-                                    "mission": "TESS",
-                                    "sector": sector,
-                                    "priority": 120,
-                                }
-                            )
-            except Exception as exc:  # noqa: BLE001
-                last_error = f"mast:{exc}"
+            raw_tmag = self.blackboard.get_kv("focus_tmag_max", 12.0)
+            tmag_val = _safe_float(raw_tmag, 12.0)
+            tmag_cap = max(6.0, min(16.0, tmag_val if tmag_val is not None else 12.0))
 
-            # 2. Query NASA Exoplanet Archive TAP TOI table with persistent advancing tid cursor
+            # 1. Query bright TESS SPOC 2-minute stars (Tmag < 12) directly from STScI MAST REST + TIC v8.2
+            try:
+                astro_io = importlib.import_module("acdso.astro.io")
+                mast_fn: Any = getattr(astro_io, "_mast_invoke", None)
+                if callable(mast_fn):
+                    caom_sec: Any = mast_fn(
+                        {
+                            "service": "Mast.Caom.Filtered",
+                            "format": "json",
+                            "pagesize": 150,
+                            "page": 1,
+                            "params": {
+                                "columns": "target_name,t_exptime,sequence_number",
+                                "filters": [
+                                    {"paramName": "obs_collection", "values": ["TESS"]},
+                                    {"paramName": "dataproduct_type", "values": ["timeseries"]},
+                                    {"paramName": "provenance_name", "values": ["SPOC"]},
+                                    {"paramName": "sequence_number", "values": [str(sector)]},
+                                ],
+                            },
+                        },
+                        timeout_s=self.config.http_timeout_sec,
+                    )
+                    cand_tics: List[str] = []
+                    caom_rows_raw: Any = caom_sec.get("data") or []
+                    for row in list(caom_rows_raw):
+                        if not isinstance(row, Mapping):
+                            continue
+                        tname = str(row.get("target_name") or "").strip()
+                        if tname.isdigit() and tname not in cand_tics:
+                            cand_tics.append(tname)
+                        if len(cand_tics) >= 60:
+                            break
+                    if cand_tics:
+                        tic_meta: Any = mast_fn(
+                            {
+                                "service": "Mast.Catalogs.Filtered.Tic",
+                                "format": "json",
+                                "pagesize": 100,
+                                "page": 1,
+                                "params": {
+                                    "columns": "ID,Tmag",
+                                    "filters": [
+                                        {"paramName": "ID", "values": cand_tics},
+                                        {"paramName": "Tmag", "values": [{"min": 2.0, "max": tmag_cap}]},
+                                    ],
+                                },
+                            },
+                            timeout_s=self.config.http_timeout_sec,
+                        )
+                        tic_rows_raw: Any = tic_meta.get("data") or []
+                        bright_rows: List[Mapping[str, Any]] = [
+                            r for r in list(tic_rows_raw) if isinstance(r, Mapping)
+                        ]
+                        bright_rows.sort(key=lambda r: _safe_float(r.get("Tmag"), 99.0) or 99.0)
+                        if bright_rows:
+                            source_used = "stsci_mast_bright_spoc"
+                            for br in bright_rows[:25]:
+                                tid_b = _safe_float(br.get("ID"))
+                                if tid_b is None:
+                                    continue
+                                tid_int = int(round(tid_b))
+                                new_targets.append(
+                                    {
+                                        "tic_id": tid_int,
+                                        "target_name": f"TIC {tid_int}",
+                                        "mission": "TESS",
+                                        "sector": sector,
+                                        "priority": 140,
+                                    }
+                                )
+            except Exception as exc:  # noqa: BLE001
+                last_error = f"mast_rest:{exc}"
+
+            # 2. Try astroquery.mast SPOC 2-min lightcurve products for this sector if installed
+            if not new_targets:
+                try:
+                    mast_mod = importlib.import_module("astroquery.mast")
+                    obs = mast_mod.Observations.query_criteria(
+                        obs_collection="TESS",
+                        sequence_number=sector,
+                        dataproduct_type="timeseries",
+                        provenance_name="SPOC",
+                    )
+                    if obs is not None and len(obs) > 0:
+                        source_used = "astroquery.mast"
+                        for row in obs[:25]:
+                            tname = str(row["target_name"]) if "target_name" in obs.colnames else ""
+                            if tname.isdigit():
+                                new_targets.append(
+                                    {
+                                        "tic_id": int(tname),
+                                        "target_name": f"TIC {tname}",
+                                        "mission": "TESS",
+                                        "sector": sector,
+                                        "priority": 120,
+                                    }
+                                )
+                except Exception as exc:  # noqa: BLE001
+                    last_error = f"mast:{exc}"
+
+            # 3. Query NASA Exoplanet Archive TAP TOI table with persistent advancing tid cursor (Tmag < 12)
             if not new_targets:
                 try:
                     raw_cursor = self.blackboard.get_kv("last_tap_tid", 0)
                     last_tid = int(raw_cursor) if isinstance(raw_cursor, (int, float)) else 0
-                    raw_tmag = self.blackboard.get_kv("focus_tmag_max", 12.5)
-                    tmag_val = _safe_float(raw_tmag, 12.5)
-                    tmag_cap = max(6.0, min(16.0, tmag_val if tmag_val is not None else 12.5))
                     adql = (
                         "SELECT TOP 40 tid, toi, st_tmag, pl_orbper "
                         f"FROM toi WHERE tid IS NOT NULL AND st_tmag < {tmag_cap:.2f} AND tid > {max(0, last_tid)} "
@@ -1146,11 +1252,15 @@ class AstroHunterAgent(BaseSwarmAgent):
                 )
                 return {"tic_id": tic_id, "status": "deferred_low_disk"}
 
+            # Multi-sector stitching across up to 4 TESS SPOC sectors (with REST fallback)
             lc = _call_with_accepted_kwargs(
                 astro_mod.fetch_mast_lightcurve,
                 tic_id=tic_id,
                 target=f"TIC {tic_id}",
-                sector=sector if sector > 0 else None,
+                sector=None,
+                max_sectors=4,
+                allow_rest_fallback=True,
+                check_remote_sectors=True,
                 cache_dir=self.config.local_root / "fits_cache",
                 download_dir=self.config.local_root / "fits_cache",
             )
@@ -1190,36 +1300,141 @@ class AstroHunterAgent(BaseSwarmAgent):
                             saved_fits = src_list[0]
 
             lc_sectors = getattr(lc, "sectors", None)
-            if isinstance(lc_sectors, (list, tuple)) and lc_sectors:
-                resolved_sector = int(lc_sectors[0])
+            sectors_list = [int(s) for s in lc_sectors] if isinstance(lc_sectors, (list, tuple)) and lc_sectors else []
+            if sectors_list:
+                resolved_sector = sectors_list[0]
             else:
                 resolved_sector = int(_extract_attr_or_key(lc, "sector", default=sector) or sector)
 
             depth_ppm_val = _safe_float(_extract_attr_or_key(bls, "depth_ppm"))
-            if depth_ppm_val is None:
-                depth_frac = _safe_float(_extract_attr_or_key(bls, "depth", "best_depth"))
-                if depth_frac is not None:
-                    depth_ppm_val = depth_frac * 1e6
+            depth_frac_val = _safe_float(_extract_attr_or_key(bls, "depth", "best_depth"))
+            if depth_ppm_val is None and depth_frac_val is not None:
+                depth_ppm_val = depth_frac_val * 1e6
+            elif depth_frac_val is None and depth_ppm_val is not None:
+                depth_frac_val = depth_ppm_val * 1e-6
+
+            p_days_val = _safe_float(_extract_attr_or_key(bls, "period_days", "period", "best_period"))
+            t0_val = _safe_float(_extract_attr_or_key(bls, "t0_btjd", "t0", "transit_time", "best_t0"))
+            dur_val = _safe_float(_extract_attr_or_key(bls, "duration_days", "duration", "best_duration"))
+            snr_val = _safe_float(_extract_attr_or_key(bls, "snr"))
+            sde_val = _safe_float(_extract_attr_or_key(bls, "sde", "best_sde"))
+            n_tr_val = int(_extract_attr_or_key(bls, "n_transits", default=0) or 0)
 
             packet: Dict[str, Any] = {
                 "astro_queue_id": item_id,
                 "tic_id": tic_id,
                 "target_name": target_name,
                 "sector": resolved_sector,
-                "period_days": _safe_float(_extract_attr_or_key(bls, "period_days", "period", "best_period")),
-                "t0_btjd": _safe_float(_extract_attr_or_key(bls, "t0_btjd", "t0", "transit_time", "best_t0")),
-                "duration_days": _safe_float(_extract_attr_or_key(bls, "duration_days", "duration", "best_duration")),
+                "sectors_stitched": sectors_list,
+                "period_days": p_days_val,
+                "t0_btjd": t0_val,
+                "duration_days": dur_val,
                 "depth_ppm": depth_ppm_val,
-                "snr": _safe_float(_extract_attr_or_key(bls, "snr")),
+                "snr": snr_val,
                 "spn": _safe_float(_extract_attr_or_key(bls, "spn", "snr")),
-                "sde": _safe_float(_extract_attr_or_key(bls, "sde", "best_sde")),
-                "n_transits": int(_extract_attr_or_key(bls, "n_transits", default=0) or 0),
+                "sde": sde_val,
+                "n_transits": n_tr_val,
                 "odd_even_sigma": _safe_float(_extract_attr_or_key(bls, "odd_even_sigma")),
                 "secondary_snr": _safe_float(_extract_attr_or_key(bls, "secondary_snr")),
                 "centroid_sigma": _safe_float(_extract_attr_or_key(bls, "centroid_sigma", "centroid_offset_sigma")),
                 "raw_fits_path": str(saved_fits) if saved_fits is not None else raw_path_str,
                 "source_engine": "acdso.astro",
+                "deep_vetting_enabled": True,
             }
+
+            # Deep-vetting enrichment (Gaia DR3 + morphology + ellipsoidal + TPF + Gate 2 injection-recovery)
+            # whenever a candidate clears the initial Gate 0 significance threshold
+            if (
+                p_days_val is not None
+                and t0_val is not None
+                and dur_val is not None
+                and depth_frac_val is not None
+                and snr_val is not None
+                and snr_val >= 7.1
+                and n_tr_val >= 3
+                and hasattr(astro_mod, "query_tic_and_gaia_dr3")
+            ):
+                try:
+                    gaia_res = astro_mod.query_tic_and_gaia_dr3(tic_id, observed_depth=depth_frac_val)
+                    packet["gaia_dr3"] = gaia_res.to_dict()
+                    packet["tmag"] = gaia_res.tmag
+                    packet["stellar_radius_rsun"] = gaia_res.stellar_radius_rsun
+                    packet["gaia_ruwe"] = gaia_res.ruwe
+                    packet["ruwe_binary_flag"] = gaia_res.ruwe_binary_flag
+
+                    morph = astro_mod.fit_trapezoid_morphology(
+                        det_lc.time,
+                        det_lc.flux,
+                        det_lc.flux_err,
+                        period_days=p_days_val,
+                        t0_btjd=t0_val,
+                        duration_days=dur_val,
+                        depth_init=depth_frac_val,
+                        stellar_radius_rsun=gaia_res.stellar_radius_rsun,
+                        dilution_factor=gaia_res.dilution_factor,
+                    )
+                    packet["trapezoid_morphology"] = morph
+                    packet["v_shape_ratio"] = morph.get("v_shape_metric")
+                    packet["grazing_v_shape_flag"] = bool(morph.get("grazing_v_shape_flag", False))
+                    packet["implied_rp_rearth"] = morph.get("implied_rp_rearth")
+                    packet["implied_rp_rjup"] = morph.get("implied_rp_rjup")
+                    packet["giant_companion_eb_flag"] = bool(morph.get("giant_companion_eb_flag", False))
+
+                    ellip = astro_mod.analyze_ellipsoidal_and_secondary(
+                        det_lc.time,
+                        det_lc.flux,
+                        det_lc.flux_err,
+                        period_days=p_days_val,
+                        t0_btjd=t0_val,
+                        duration_days=dur_val,
+                        primary_depth=depth_frac_val,
+                    )
+                    packet["ellipsoidal_and_secondary"] = ellip
+                    packet["sinusoidal_ellipsoidal_flag"] = bool(ellip.get("sinusoidal_ellipsoidal_flag", False))
+                    packet["eccentric_secondary_flag"] = bool(ellip.get("eccentric_secondary_flag", False))
+
+                    ext_cats = astro_mod.query_external_vetting_catalogs(
+                        tic_id,
+                        ra_deg=gaia_res.ra_deg,
+                        dec_deg=gaia_res.dec_deg,
+                        period_days=p_days_val,
+                    )
+                    packet["external_catalogs"] = ext_cats
+                    packet["external_catalog_status"] = ext_cats.get("catalog_status")
+
+                    # TPF difference-image centroid check on primary sector
+                    tpf_paths = astro_mod.fetch_mast_tpf_paths(
+                        tic_id,
+                        cache_dir=self.config.local_root / "fits_cache",
+                        sectors=sectors_list[:1] if sectors_list else None,
+                        max_sectors=1,
+                    )
+                    if tpf_paths:
+                        tpf_diag = astro_mod.analyze_tpf_difference_image(
+                            tpf_paths[0],
+                            period_days=p_days_val,
+                            t0_btjd=t0_val,
+                            duration_days=dur_val,
+                            target_ra_deg=gaia_res.ra_deg,
+                            target_dec_deg=gaia_res.dec_deg,
+                            nearby_stars=gaia_res.nearby_stars,
+                        )
+                        packet["tpf_centroid_arcsec"] = tpf_diag.get("offset_arcsec")
+                        packet["tpf_centroid_sigma"] = tpf_diag.get("offset_sigma")
+                        packet["tpf_off_target_centroid_flag"] = bool(
+                            tpf_diag.get("off_target_centroid_flag", False)
+                        )
+
+                    # Real-LC Gate 2 injection-recovery closure
+                    inj = astro_mod.run_injection_recovery_closure(
+                        lc,
+                        mask_known_candidates=[bls] if hasattr(bls, "period_days") else None,
+                    )
+                    packet["gate2_injection_passed"] = bool(inj.get("passed", False))
+                    packet["gate2_completeness"] = inj.get("completeness")
+                    packet["gate2_median_depth_bias"] = inj.get("median_abs_depth_bias")
+                except Exception as dv_exc:  # noqa: BLE001
+                    packet["deep_vetting_warning"] = sanitize_clean_text(str(dv_exc))
             msg_id = self.blackboard.publish_message(self.name, "astro_vetter", "transit_candidate", packet)
             self.blackboard.complete_astro_target(
                 item_id,
@@ -1335,15 +1550,20 @@ class AstroVetterAgent(BaseSwarmAgent):
             run_id = f"tic_{tic_id}_s{sector}_{datetime_compact_utc()}"
             md = (
                 f"## Promoted Exoplanet Candidate: {target_name} (TIC {tic_id})\n\n"
-                f"- **Sector**: {sector}\n"
+                f"- **Sector(s)**: {packet.get('sectors_stitched') or [sector]}\n"
                 f"- **Novelty Status**: {novelty_status} (match: {exofop_match or 'none'})\n"
+                f"- **External Catalog Status**: {packet.get('external_catalog_status') or 'N/A'}\n"
                 f"- **Period (days)**: {period_days}\n"
                 f"- **Transit Depth (ppm)**: {candidate_row['depth_ppm']}\n"
                 f"- **SNR / SDE**: {candidate_row['snr']} / {candidate_row['sde']}\n"
                 f"- **Transits**: {candidate_row['n_transits']}\n"
+                f"- **Gaia DR3 (`Tmag`, `R_*`, `RUWE`)**: Tmag={packet.get('tmag')}, R*={packet.get('stellar_radius_rsun')} Rsun, RUWE={packet.get('gaia_ruwe')}\n"
+                f"- **Implied Companion Radius**: {packet.get('implied_rp_rearth')} R_Earth ({packet.get('implied_rp_rjup')} R_Jup)\n"
+                f"- **V-Shape Metric (`1 - T23/T14`)**: {packet.get('v_shape_ratio')}\n"
                 f"- **Odd/Even Sigma**: {candidate_row['odd_even_sigma']}\n"
                 f"- **Secondary Eclipse SNR**: {candidate_row['secondary_snr']}\n"
-                f"- **Centroid Shift Sigma**: {candidate_row['centroid_sigma']}\n"
+                f"- **Centroid Shift Sigma (LC / TPF)**: {candidate_row['centroid_sigma']} / {packet.get('tpf_centroid_sigma')} ({packet.get('tpf_centroid_arcsec')} arcsec)\n"
+                f"- **Gate 2 Injection-Recovery**: passed={packet.get('gate2_injection_passed')}, completeness={packet.get('gate2_completeness')}\n"
                 f"- **Fail-Closed Gates**: Gate 0=PASS, Gate 1=PASS, Gate 2=PASS\n"
             )
             pub_res = self.publisher.publish_report(

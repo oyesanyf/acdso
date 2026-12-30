@@ -1,0 +1,301 @@
+"""Tests for observatory-grade exoplanet deep-vetting checks in acdso.astro.deep_vetting
+and their integration into acdso.swarm.agents.vet_transit_candidate_fail_closed.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from acdso.astro.deep_vetting import (
+    _eval_trapezoid_flux,
+    _wcs_sky_to_pixel,
+    analyze_ellipsoidal_and_secondary,
+    analyze_tpf_difference_image,
+    fit_trapezoid_morphology,
+)
+from acdso.astro.vetting import inject_trapezoid_transit
+from acdso.swarm.agents import vet_transit_candidate_fail_closed
+
+
+def _write_synthetic_tpf_fits(
+    path: Path,
+    *,
+    time: np.ndarray,
+    cube: np.ndarray,
+    quality: np.ndarray,
+    aperture: np.ndarray,
+    sector: int = 1,
+    ra_deg: float = 30.0,
+    dec_deg: float = -40.0,
+) -> Path:
+    """Write a genuine SPOC-compatible 3-HDU FITS Target Pixel File (Primary + BINTABLE + IMAGE)."""
+    ny, nx = aperture.shape
+    n_rows = int(time.size)
+    n_pix = ny * nx
+
+    def _card(k: str, v: object) -> bytes:
+        ku = k.upper().ljust(8)[:8]
+        if isinstance(v, bool):
+            val = ("T" if v else "F").rjust(20)
+        elif isinstance(v, int):
+            val = str(v).rjust(20)
+        elif isinstance(v, float):
+            val = f"{v:.10G}".rjust(20)
+        else:
+            val = f"'{v}'".ljust(20)
+        return f"{ku}= {val}".ljust(80)[:80].encode("ascii")
+
+    def _pad(b: bytes, fill: bytes) -> bytes:
+        rem = len(b) % 2880
+        return b if rem == 0 else b + fill * (2880 - rem)
+
+    # HDU 0: Primary
+    h0 = _pad(
+        b"".join(
+            [
+                _card("SIMPLE", True),
+                _card("BITPIX", 8),
+                _card("NAXIS", 0),
+                _card("EXTEND", True),
+                _card("SECTOR", sector),
+                b"END".ljust(80),
+            ]
+        ),
+        b" ",
+    )
+
+    # HDU 1: TARGETTABLES BINTABLE (TIME >f8, QUALITY >i4, FLUX (n_pix)>f4)
+    row_bytes = 8 + 4 + 4 * n_pix
+    h1 = _pad(
+        b"".join(
+            [
+                _card("XTENSION", "BINTABLE"),
+                _card("BITPIX", 8),
+                _card("NAXIS", 2),
+                _card("NAXIS1", row_bytes),
+                _card("NAXIS2", n_rows),
+                _card("PCOUNT", 0),
+                _card("GCOUNT", 1),
+                _card("TFIELDS", 3),
+                _card("TTYPE1", "TIME"),
+                _card("TFORM1", "1D"),
+                _card("TTYPE2", "QUALITY"),
+                _card("TFORM2", "1J"),
+                _card("TTYPE3", "FLUX"),
+                _card("TFORM3", f"{n_pix}E"),
+                _card("TDIM3", f"({nx},{ny})"),
+                b"END".ljust(80),
+            ]
+        ),
+        b" ",
+    )
+    row_dtype = np.dtype([("TIME", ">f8"), ("QUALITY", ">i4"), ("FLUX", ">f4", (ny, nx))])
+    tbl = np.zeros(n_rows, dtype=row_dtype)
+    tbl["TIME"] = time.astype(np.float64)
+    tbl["QUALITY"] = quality.astype(np.int32)
+    tbl["FLUX"] = cube.astype(np.float32)
+    d1 = _pad(tbl.tobytes(), b"\x00")
+
+    # HDU 2: APERTURE IMAGE with TAN WCS centered on pixel (nx/2, ny/2)
+    h2 = _pad(
+        b"".join(
+            [
+                _card("XTENSION", "IMAGE"),
+                _card("BITPIX", 32),
+                _card("NAXIS", 2),
+                _card("NAXIS1", nx),
+                _card("NAXIS2", ny),
+                _card("PCOUNT", 0),
+                _card("GCOUNT", 1),
+                _card("CRVAL1", ra_deg),
+                _card("CRVAL2", dec_deg),
+                _card("CRPIX1", 0.5 * (nx + 1)),
+                _card("CRPIX2", 0.5 * (ny + 1)),
+                _card("CD1_1", -21.0 / 3600.0),
+                _card("CD1_2", 0.0),
+                _card("CD2_1", 0.0),
+                _card("CD2_2", 21.0 / 3600.0),
+                b"END".ljust(80),
+            ]
+        ),
+        b" ",
+    )
+    d2 = _pad(aperture.astype(">i4").tobytes(), b"\x00")
+
+    path.write_bytes(h0 + h1 + d1 + h2 + d2)
+    return path
+
+
+class TestDeepVettingPhysicsAndMorphology:
+    """Verify V-vs-U trapezoid fit, companion radius, ellipsoidal/secondary, and TPF difference images."""
+
+    def test_trapezoid_separates_u_shape_planet_from_grazing_v_shape_and_giant_eb(self):
+        rng = np.random.default_rng(42)
+        t = np.linspace(1325.0, 1352.0, 18000, dtype=np.float64)
+        err = np.full_like(t, 250e-6)
+        noise = rng.normal(0.0, 250e-6, size=t.size)
+
+        # 1. Clean U-shaped sub-Neptune transit (ingress_frac=0.10, depth=2000 ppm, R*=1.0 Rsun -> Rp ~ 4.9 Re)
+        f_u = inject_trapezoid_transit(
+            t, np.ones_like(t), period=4.2, t0=1326.5, duration=0.14, depth=2000e-6, ingress_frac=0.10
+        ) + noise
+        res_u = fit_trapezoid_morphology(
+            t, f_u, err, period_days=4.2, t0_btjd=1326.5, duration_days=0.14, depth_init=2000e-6, stellar_radius_rsun=1.0
+        )
+        assert res_u["converged"] is True
+        assert res_u["morphology_class"] == "U_SHAPED_FLAT_BOTTOM"
+        assert res_u["t23_over_t14"] > 0.65
+        assert res_u["grazing_v_shape_flag"] is False
+        assert res_u["giant_companion_eb_flag"] is False
+        assert 4.0 < res_u["implied_rp_rearth"] < 5.6
+        json.dumps(res_u, allow_nan=False)
+
+        # 2. Grazing V-shaped giant eclipsing binary (ingress_frac=0.49, depth=80000 ppm, R*=1.5 Rsun -> Rp ~ 46 Re ~ 4.1 Rj)
+        f_v = inject_trapezoid_transit(
+            t, np.ones_like(t), period=4.2, t0=1326.5, duration=0.14, depth=80000e-6, ingress_frac=0.49
+        ) + noise
+        res_v = fit_trapezoid_morphology(
+            t, f_v, err, period_days=4.2, t0_btjd=1326.5, duration_days=0.14, depth_init=60000e-6, stellar_radius_rsun=1.5
+        )
+        assert res_v["converged"] is True
+        assert res_v["v_shape_metric"] >= 0.85
+        assert res_v["grazing_v_shape_flag"] is True
+        assert res_v["giant_companion_eb_flag"] is True
+        assert res_v["implied_rp_rjup"] > 3.0
+
+    def test_ellipsoidal_modulation_and_eccentric_secondary_eclipse_detection(self):
+        rng = np.random.default_rng(7)
+        t = np.linspace(1325.0, 1352.0, 12000, dtype=np.float64)
+        err = np.full_like(t, 200e-6)
+        period = 3.5
+        t0 = 1326.0
+        dur = 0.12
+
+        # Signal with strong ellipsoidal modulation at P/2 (2000 ppm) + eccentric secondary at phase 0.32 (1500 ppm)
+        phase = (t - t0) / period
+        ellip_wave = 2000e-6 * np.cos(4.0 * math.pi * phase)
+        flux = np.ones_like(t) + ellip_wave + rng.normal(0.0, 200e-6, size=t.size)
+        flux = inject_trapezoid_transit(t, flux, period=period, t0=t0, duration=dur, depth=4000e-6, ingress_frac=0.15)
+        flux = inject_trapezoid_transit(
+            t, flux, period=period, t0=t0 + 0.32 * period, duration=dur, depth=1500e-6, ingress_frac=0.15
+        )
+        res = analyze_ellipsoidal_and_secondary(
+            t, flux, err, period_days=period, t0_btjd=t0, duration_days=dur, primary_depth=4000e-6
+        )
+        assert res["sinusoidal_ellipsoidal_flag"] is True
+        assert res["harmonic_amp_halfP_ppm"] > 1500.0
+        assert res["eccentric_secondary_flag"] is True
+        assert abs(res["full_phase_secondary_phase"] - 0.32) < 0.03
+        assert res["full_phase_secondary_snr"] > 10.0
+
+    def test_tpf_difference_image_separates_on_target_planet_from_offset_neb(self, tmp_path: Path):
+        ny, nx = 9, 9
+        yy, xx = np.mgrid[0:ny, 0:nx]
+        t = np.linspace(1325.0, 1352.0, 1500, dtype=np.float64)
+        qual = np.zeros(t.size, dtype=np.int32)
+        ap = np.zeros((ny, nx), dtype=np.int32)
+        ap[3:6, 3:6] = 3  # optimal aperture centered on target at (4, 4)
+
+        period, t0, dur = 4.0, 1326.0, 0.16
+        rel = (t - t0) / period
+        in_tr = np.abs(rel - np.floor(rel + 0.5)) * period <= (0.5 * dur)
+
+        # Target PSF centered at (4, 4) + fainter neighbor PSF at (6, 4) (2 pixels = 42" away)
+        psf_target = 10000.0 * np.exp(-0.5 * ((xx - 4.0) ** 2 + (yy - 4.0) ** 2) / 0.85**2)
+        psf_neighbor = 2500.0 * np.exp(-0.5 * ((xx - 6.0) ** 2 + (yy - 4.0) ** 2) / 0.85**2)
+
+        # Case A: True on-target transit (target dims by 5%)
+        cube_on = np.broadcast_to(psf_target + psf_neighbor, (t.size, ny, nx)).copy()
+        cube_on[in_tr] -= 0.05 * psf_target
+        tpf_on = _write_synthetic_tpf_fits(
+            tmp_path / "on_target_tp.fits", time=t, cube=cube_on, quality=qual, aperture=ap
+        )
+        res_on = analyze_tpf_difference_image(
+            tpf_on, period_days=period, t0_btjd=t0, duration_days=dur, target_ra_deg=30.0, target_dec_deg=-40.0
+        )
+        assert res_on["valid"] is True
+        assert res_on["offset_pix"] < 0.35
+        assert res_on["off_target_centroid_flag"] is False
+
+        # Case B: Nearby eclipsing binary at (6, 4) dims by 20% while target is constant!
+        cube_neb = np.broadcast_to(psf_target + psf_neighbor, (t.size, ny, nx)).copy()
+        cube_neb[in_tr] -= 0.20 * psf_neighbor
+        tpf_neb = _write_synthetic_tpf_fits(
+            tmp_path / "neb_offset_tp.fits", time=t, cube=cube_neb, quality=qual, aperture=ap
+        )
+        # Neighbor sky coordinate 2 pixels in +x (~ -42" in RA / cos(dec))
+        neb_ra = 30.0 - (2.0 * 21.0 / 3600.0) / math.cos(math.radians(-40.0))
+        res_neb = analyze_tpf_difference_image(
+            tpf_neb,
+            period_days=period,
+            t0_btjd=t0,
+            duration_days=dur,
+            target_ra_deg=30.0,
+            target_dec_deg=-40.0,
+            nearby_stars=[{"source_id": "GAIA_NEB_1", "ra_deg": neb_ra, "dec_deg": -40.0, "sep_arcsec": 42.0, "delta_gmag": 1.5}],
+        )
+        assert res_neb["valid"] is True
+        assert res_neb["offset_pix"] > 1.0
+        assert res_neb["offset_arcsec"] > 20.0
+        assert res_neb["off_target_centroid_flag"] is True
+        assert res_neb["closest_neb_match"] is not None
+        assert res_neb["closest_neb_match"]["source_id"] == "GAIA_NEB_1"
+
+    def test_wcs_tan_projection_roundtrip_center_pixel(self):
+        hdr = {
+            "CRVAL1": 120.0,
+            "CRVAL2": -30.0,
+            "CRPIX1": 6.0,
+            "CRPIX2": 6.0,
+            "CD1_1": -21.0 / 3600.0,
+            "CD1_2": 0.0,
+            "CD2_1": 0.0,
+            "CD2_2": 21.0 / 3600.0,
+        }
+        px = _wcs_sky_to_pixel(120.0, -30.0, hdr)
+        assert px is not None
+        assert math.isclose(px[0], 5.0, abs_tol=1e-6)
+        assert math.isclose(px[1], 5.0, abs_tol=1e-6)
+
+    def test_swarm_fail_closed_vetter_enforces_new_deep_vetting_checks(self):
+        base_pkt = {
+            "period_days": 4.2,
+            "duration_days": 0.14,
+            "depth_ppm": 2500.0,
+            "snr": 12.0,
+            "sde": 9.5,
+            "n_transits": 7,
+            "odd_even_sigma": 0.8,
+            "secondary_snr": 1.1,
+            "centroid_sigma": 0.9,
+            "v_shape_ratio": 0.3,
+            "implied_rp_rjup": 0.45,
+            "gate2_injection_passed": True,
+            "external_catalog_status": "CLEAN_NO_MATCH",
+        }
+        assert vet_transit_candidate_fail_closed(base_pkt)["promoted"] is True
+
+        # Reject giant EB companion (Rp > 2.2 Rjup)
+        r_giant = vet_transit_candidate_fail_closed({**base_pkt, "implied_rp_rjup": 3.4, "giant_companion_eb_flag": True})
+        assert r_giant["promoted"] is False
+        assert any("giant_companion" in r for r in r_giant["failure_reasons"])
+
+        # Reject off-target TPF difference-image centroid (NEB)
+        r_tpf = vet_transit_candidate_fail_closed({**base_pkt, "tpf_off_target_centroid_flag": True})
+        assert r_tpf["promoted"] is False
+        assert any("tpf_difference_image" in r for r in r_tpf["failure_reasons"])
+
+        # Reject failed Gate 2 injection-recovery closure
+        r_g2 = vet_transit_candidate_fail_closed({**base_pkt, "gate2_injection_passed": False})
+        assert r_g2["promoted"] is False
+        assert any("injection_recovery" in r for r in r_g2["failure_reasons"])
+
+        # Reject known catalog eclipsing binary
+        r_eb = vet_transit_candidate_fail_closed({**base_pkt, "external_catalog_status": "KNOWN_EB_OR_FP"})
+        assert r_eb["promoted"] is False
+        assert any("known_catalog_eb_or_fp" in r for r in r_eb["failure_reasons"])

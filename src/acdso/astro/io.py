@@ -1146,6 +1146,7 @@ def fetch_mast_lightcurve(
     normalize: bool = True,
     max_sectors: Optional[int] = None,
     allow_rest_fallback: bool = False,
+    check_remote_sectors: bool = False,
 ) -> LightCurveData:
     """Download (or load cached) NASA MAST SPOC light-curve FITS files via ``lightkurve``.
 
@@ -1160,8 +1161,12 @@ def fetch_mast_lightcurve(
     if cache_dir is not None:
         target_cache = Path(cache_dir) / _safe_target_dirname(target)
         target_cache.mkdir(parents=True, exist_ok=True)
-        cached_fits = sorted(
-            p for p in target_cache.rglob("*") if p.is_file() and p.suffix.lower() in _FITS_SUFFIXES
+        cached_fits = (
+            []
+            if check_remote_sectors
+            else sorted(
+                p for p in target_cache.rglob("*") if p.is_file() and p.suffix.lower() in _FITS_SUFFIXES
+            )
         )
         if cached_fits:
             wanted_sectors: Optional[set[int]] = None

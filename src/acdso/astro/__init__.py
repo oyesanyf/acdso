@@ -20,6 +20,19 @@ Provides:
 
 from __future__ import annotations
 
+from acdso.astro.deep_vetting import (
+    R_JUP_IN_R_EARTH,
+    R_SUN_IN_R_EARTH,
+    TESS_PIXEL_SCALE_ARCSEC,
+    GaiaDR3VettingResult,
+    analyze_ellipsoidal_and_secondary,
+    analyze_tpf_difference_image,
+    fetch_mast_tpf_paths,
+    fit_trapezoid_morphology,
+    query_external_vetting_catalogs,
+    query_tic_and_gaia_dr3,
+    run_deep_vetting_suite,
+)
 from acdso.astro.detrend import (
     VALID_DETREND_METHODS,
     DetrendResult,
@@ -101,6 +114,18 @@ __all__ = [
     "inject_trapezoid_transit",
     "run_bls_and_vet",
     "run_injection_recovery_closure",
+    # Deep Vetting (Gaia DR3, TPF Difference Images, Trapezoid U/V, External Catalogs)
+    "R_SUN_IN_R_EARTH",
+    "R_JUP_IN_R_EARTH",
+    "TESS_PIXEL_SCALE_ARCSEC",
+    "GaiaDR3VettingResult",
+    "query_tic_and_gaia_dr3",
+    "query_external_vetting_catalogs",
+    "fit_trapezoid_morphology",
+    "analyze_ellipsoidal_and_secondary",
+    "fetch_mast_tpf_paths",
+    "analyze_tpf_difference_image",
+    "run_deep_vetting_suite",
     # Reporting & CLI
     "generate_astro_figures",
     "generate_astro_report",
