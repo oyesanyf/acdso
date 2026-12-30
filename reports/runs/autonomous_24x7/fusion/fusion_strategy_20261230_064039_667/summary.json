@@ -1,0 +1,189 @@
+{
+  "run_id": "fusion_strategy_20261230_064039_667",
+  "track": "fusion",
+  "title": "ACDSO Multi-Model LLM Fusion Scientific Strategy",
+  "published_at_utc": "2026-12-30T06:40:39.667997+00:00",
+  "local_report_dir": "C:\\dataset\\acdso_24x7\\reports\\fusion\\fusion_strategy_20261230_064039_667",
+  "repo_report_rel": "reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_064039_667",
+  "github_urls": {
+    "repository": "https://github.com/oyesanyf/acdso",
+    "publish_branch": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries",
+    "main_branch": "https://github.com/oyesanyf/acdso/tree/main",
+    "discovery_log": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/docs/autonomous_discoveries/DISCOVERY_LOG.md",
+    "report_tree": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_064039_667",
+    "report_readme": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_064039_667/README.md",
+    "report_summary_json": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_064039_667/summary.json",
+    "report_main_tree": "https://github.com/oyesanyf/acdso/tree/main/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_064039_667"
+  },
+  "figures": [],
+  "data": {
+    "backend": "ollama_multi_model_fusion",
+    "participating_models": [
+      "qwen2.5:7b",
+      "glm4:9b"
+    ],
+    "agreement_score": 0.4816,
+    "quirks_diagnosed": 2,
+    "directives_posted": [],
+    "strategy": {
+      "domain": "both",
+      "questions": [
+        {
+          "rank": 1,
+          "domain": "astro",
+          "question": "What is the physical origin of the universal cutoff in the exoplanet mass-ratio distribution observed in Gaia DR4?",
+          "rationale": "The observed cutoff in the exoplanet mass-ratio distribution could be indicative of a fundamental physical process. Understanding its origin could provide insights into the formation mechanisms of exoplanets.",
+          "falsifiable_check": "Conduct a statistical analysis of the Gaia DR4 exoplanet dataset to identify the physical mechanisms responsible for the cutoff.",
+          "recommended_directive": {
+            "target_agent": "Gaia",
+            "directive": "Perform a detailed statistical analysis of the exoplanet mass-ratio distribution to identify potential physical mechanisms.",
+            "payload": {
+              "data_sets": [
+                "Gaia DR4"
+              ],
+              "analysis_methods": [
+                "Bayesian modeling",
+                "Monte Carlo simulations"
+              ]
+            }
+          }
+        },
+        {
+          "rank": 2,
+          "domain": "astro",
+          "question": "How do pre-main-sequence hot starts and ocean condensation around low-mass stars affect the habitability of exoplanets in their early stages?",
+          "rationale": "The paper 'Evolutionary habitable-zone histories of known exoplanets: pre-main-sequence hot starts and ocean condensation around low-mass stars' suggests that early stellar evolution can significantly impact the habitability of exoplanets. This is a critical question for understanding the early stages of exoplanet habitability.",
+          "falsifiable_check": "By modeling the thermal evolution of exoplanets around low-mass stars and comparing the models with observational data from exoplanet atmospheres.",
+          "recommended_directive": {
+            "target_agent": "Hubble",
+            "directive": "Observe exoplanets around low-mass stars during their pre-main-sequence phase to gather data on their thermal evolution.",
+            "payload": {
+              "stars": [
+                "GJ 1214",
+                "55 Cancri"
+              ],
+              "observation_mode": "spectroscopy",
+              "observation_duration": "6 months"
+            }
+          }
+        },
+        {
+          "rank": 3,
+          "domain": "minerva",
+          "question": "Can the observed transverse-mass distributions of $Λ(1405)$ particles be used to resolve the two-pole puzzle in particle physics?",
+          "rationale": "The paper 'Resolving the Two-Pole Puzzle through Transverse-Mass Distributions: The Case of $Λ(1405)$' suggests that the transverse-mass distributions of $Λ(1405)$ particles could help resolve the two-pole puzzle. This is a significant question for understanding the nature of the $Λ(1405)$ particle.",
+          "falsifiable_check": "By comparing the observed transverse-mass distributions with theoretical models and by observing similar distributions in other particle decays.",
+          "recommended_directive": {
+            "target_agent": "LHC",
+            "directive": "Increase the number of proton-tagged $Z$ decays to improve the statistical significance of the transverse-mass distributions of $Λ(1405)$ particles.",
+            "payload": {
+              "number_of_events": 1000000,
+              "observation_duration": "3 months"
+            }
+          }
+        },
+        {
+          "rank": 4,
+          "domain": "minerva",
+          "question": "What are the specific conditions for circular orbit reversal in a corotating dipole field, and can these conditions be used to predict the behavior of charged particles in such fields?",
+          "rationale": "The paper 'Loops, cusps and minimum peak specific charge for circular orbit reversal in a corotating dipole field' provides insights into the behavior of charged particles in dipole fields. This is important for understanding the dynamics of charged particles in various astrophysical and laboratory settings.",
+          "falsifiable_check": "By conducting simulations and experiments to test the conditions for circular orbit reversal and comparing the results with theoretical predictions.",
+          "recommended_directive": {
+            "target_agent": "LHC",
+            "directive": "Perform experiments to test the conditions for circular orbit reversal in a corotating dipole field using charged particles.",
+            "payload": {
+              "particle_types": [
+                "protons",
+                "electrons"
+              ],
+              "field_strengths": [
+                1,
+                2,
+                3
+              ],
+              "observation_duration": "6 months"
+            }
+          }
+        }
+      ],
+      "plain_language_briefing": "In the next phase, we will focus on understanding the physical mechanisms behind the universal cutoff in exoplanet mass-ratios, the impact of early stellar evolution on exoplanet habitability, and the behavior of charged particles in dipole fields. These questions are crucial for advancing our knowledge in both astrophysics and particle physics."
+    },
+    "quirk_diagnoses": [
+      {
+        "domain": "astro",
+        "anomaly_summary": "TIC 237333869 (TIC 237333869, sector 1) passed Gate 0 (SNR=19.61591244610935, P=18.952838234829578d) but failed adversarial vetting: gate1:odd_even_depth_mismatch, gate1:secondary_eclipse_detected, gate1:eccentric_secondary_eclipse_detected",
+        "hypotheses": [
+          {
+            "hypothesis": "Blended background eclipsing binary (BEB) producing odd/even depth asymmetry or photocenter centroid shift.",
+            "classification": "astrophysical_false_positive",
+            "likelihood": "high"
+          }
+        ],
+        "falsifiable_next_checks": [
+          "Inspect in-transit vs out-of-transit difference image centroid and odd/even depth sigma at 2x orbital period."
+        ],
+        "affected_gates": [
+          "Gate 1",
+          "Gate 2"
+        ],
+        "requires_human_review": true,
+        "overrides_gates": false,
+        "overrides_blinding": false
+      },
+      {
+        "domain": "astro",
+        "anomaly_summary": "TIC 349766265 (TIC 349766265, sector 1) passed Gate 0 (SNR=13.134050142508077, P=17.286094223175603d) but failed adversarial vetting: gate1:odd_even_depth_mismatch, gate1:secondary_eclipse_detected, gate1:eccentric_secondary_eclipse_detected, gate2:tpf_difference_image_off_target_neb",
+        "hypotheses": [
+          {
+            "hypothesis": "Blended Eclipsing Binary (BEB) causing depth mismatch and eccentric secondary eclipse",
+            "classification": "genuine_physics_signal",
+            "likelihood": "high"
+          },
+          {
+            "hypothesis": "Calibration or software artifact causing incorrect odd/even depth mismatch detection.",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "high"
+          },
+          {
+            "hypothesis": "Secondary eclipse detection due to instrumental noise or signal processing error.",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "high"
+          },
+          {
+            "hypothesis": "Eccentric secondary eclipse detection could be a genuine astrophysical signal, possibly from a blended system.",
+            "classification": "ambiguous_requires_human_review",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "TPF difference image off-target nebulae could be a genuine astrophysical signal, possibly from a nearby object.",
+            "classification": "astrophysical_false_positive",
+            "likelihood": "medium"
+          }
+        ],
+        "falsifiable_next_checks": [
+          "Observe additional sectors to confirm the periodicity and depth consistency.",
+          "Perform a detailed analysis of the light curve to check for the presence of a secondary eclipse.",
+          "Examine light curves for additional transit features or variations in depth consistent with a BEB.",
+          "Compare TIC 349766265's light curve to similar systems known to be BEBs.",
+          "Investigate potential instrumental artifacts or systematic errors in the photometry pipeline.",
+          "Conduct a visual inspection of the light curve to identify any potential astrophysical signals.",
+          "Re-run the data through a different analysis pipeline to check for consistency.",
+          "Perform a blind analysis on a subset of the data to rule out systematic effects.",
+          "Check the instrument's calibration and alignment for any anomalies."
+        ],
+        "affected_gates": [
+          "gate1",
+          "gate2"
+        ],
+        "requires_human_review": true,
+        "overrides_gates": false,
+        "overrides_blinding": false
+      }
+    ],
+    "human_oversight": {
+      "overrides_gates": false,
+      "overrides_blinding": false,
+      "requires_human_review": true
+    }
+  }
+}
