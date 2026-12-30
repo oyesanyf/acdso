@@ -1,196 +1,62 @@
 {
-  "updated_at_utc": "2026-12-30T01:46:43.419749+00:00",
-  "latest_track": "fusion",
-  "latest_run_id": "fusion_strategy_20261230_014643_419",
-  "latest_title": "ACDSO Multi-Model LLM Fusion Scientific Strategy",
+  "updated_at_utc": "2026-12-30T01:46:49.779287+00:00",
+  "latest_track": "minerva",
+  "latest_run_id": "minervame1a_mc0_data27_20261230_014649_779",
+  "latest_title": "MINERvA minervame1A Analysis Milestone",
   "github_urls": {
     "repository": "https://github.com/oyesanyf/acdso",
     "publish_branch": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries",
     "main_branch": "https://github.com/oyesanyf/acdso/tree/main",
     "discovery_log": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/docs/autonomous_discoveries/DISCOVERY_LOG.md",
-    "report_tree": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_014643_419",
-    "report_readme": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_014643_419/README.md",
-    "report_summary_json": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_014643_419/summary.json",
-    "report_main_tree": "https://github.com/oyesanyf/acdso/tree/main/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_014643_419"
+    "report_tree": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries/reports/runs/autonomous_24x7/minerva/minervame1a_mc0_data27_20261230_014649_779",
+    "report_readme": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/minerva/minervame1a_mc0_data27_20261230_014649_779/README.md",
+    "report_summary_json": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/minerva/minervame1a_mc0_data27_20261230_014649_779/summary.json",
+    "report_main_tree": "https://github.com/oyesanyf/acdso/tree/main/reports/runs/autonomous_24x7/minerva/minervame1a_mc0_data27_20261230_014649_779"
   },
   "summary": {
-    "backend": "ollama_multi_model_fusion",
-    "participating_models": [
-      "qwen2.5:7b",
-      "gemma2:9b",
-      "glm4:9b"
-    ],
-    "agreement_score": 0.5811,
-    "quirks_diagnosed": 1,
-    "directives_posted": [],
-    "strategy": {
-      "domain": "both",
-      "questions": [
-        {
-          "rank": 1,
-          "domain": "astro",
-          "question": "Can the observed universal cutoff in the exoplanet mass-ratio distribution be explained by a physical mechanism such as tidal forces or planet-planet interactions?",
-          "rationale": "The recent paper 'A Universal Cutoff in the Exoplanet Mass-Ratio Distribution from Gaia DR4' suggests a universal cutoff in the mass-ratio distribution of exoplanets. Understanding the physical mechanism behind this cutoff could provide insights into the formation and evolution of planetary systems.",
-          "falsifiable_check": "By comparing the observed cutoff with theoretical models of tidal forces and planet-planet interactions, we can test the hypothesis.",
-          "recommended_directive": {
-            "target_agent": "Gaia",
-            "directive": "Perform additional astrometric observations to refine the mass-ratio distribution of exoplanets.",
-            "payload": {
-              "observation_type": "astrometric",
-              "target_objects": [
-                "exoplanets"
-              ],
-              "additional_samples": 50
-            }
-          }
-        },
-        {
-          "rank": 2,
-          "domain": "astro",
-          "question": "How do pre-main-sequence hot starts and ocean condensation around low-mass stars affect the habitability of exoplanets in their early stages?",
-          "rationale": "The paper 'Evolutionary habitable-zone histories of known exoplanets: pre-main-sequence hot starts and ocean condensation around low-mass stars' suggests that early stellar evolution can significantly impact the habitability of exoplanets. Further study can provide a better understanding of the conditions necessary for life to arise.",
-          "falsifiable_check": "By modeling the thermal evolution of exoplanets around low-mass stars and comparing the results with observational data, we can test the hypothesis.",
-          "recommended_directive": {
-            "target_agent": "Exoplanet Modeling Software",
-            "directive": "Run simulations of exoplanet thermal evolution around low-mass stars.",
-            "payload": {
-              "star_type": "low-mass",
-              "planet_types": [
-                "rocky",
-                "gas giant"
-              ],
-              "simulation_duration": "100 Myr"
-            }
-          }
-        },
-        {
-          "rank": 3,
-          "domain": "minerva",
-          "question": "Can the observed transverse-mass distributions in $Λ(1405)$ decays be used to resolve the two-pole puzzle in particle physics?",
-          "rationale": "The paper 'Resolving the Two-Pole Puzzle through Transverse-Mass Distributions: The Case of $Λ(1405)$' suggests that the transverse-mass distributions can provide insights into the two-pole puzzle. Further analysis can help resolve this puzzle.",
-          "falsifiable_check": "By comparing the observed transverse-mass distributions with theoretical predictions, we can test the hypothesis.",
-          "recommended_directive": {
-            "target_agent": "LHCb",
-            "directive": "Collect more data on $Λ(1405)$ decays to improve the transverse-mass distribution.",
-            "payload": {
-              "decay_type": "$Λ(1405)$",
-              "additional_events": 10000
-            }
-          }
-        },
-        {
-          "rank": 4,
-          "domain": "minerva",
-          "question": "How do proton-tagged $Z$ plus invisible searches at the LHC contribute to our understanding of dark matter candidates?",
-          "rationale": "The paper 'Resonance and Recoil Mass Reconstruction in Proton-Tagged $Z$ plus Invisible Searches at the LHC' suggests that these searches can provide insights into dark matter candidates. Further analysis can help refine our understanding of dark matter.",
-          "falsifiable_check": "By comparing the observed data with theoretical models of dark matter candidates, we can test the hypothesis.",
-          "recommended_directive": {
-            "target_agent": "ATLAS",
-            "directive": "Analyze proton-tagged $Z$ plus invisible searches for dark matter candidates.",
-            "payload": {
-              "search_type": "proton-tagged $Z$ plus invisible",
-              "additional_samples": 5000
-            }
-          }
-        },
-        {
-          "rank": 5,
-          "domain": "minerva",
-          "question": "What are the specific conditions for circular orbit reversal in a corotating dipole field, and can these conditions be used to predict the behavior of charged particles in such fields?",
-          "rationale": "The paper 'Loops, cusps and minimum peak specific charge for circular orbit reversal in a corotating dipole field' suggests that specific conditions can lead to circular orbit reversal. Understanding these conditions can provide insights into the behavior of charged particles in complex magnetic fields.",
-          "falsifiable_check": "By simulating the behavior of charged particles in a corotating dipole field and comparing the results with theoretical predictions, we can test the hypothesis.",
-          "recommended_directive": {
-            "target_agent": "Magnetic Field Simulation Software",
-            "directive": "Simulate the behavior of charged particles in a corotating dipole field.",
-            "payload": {
-              "field_type": "corotating dipole",
-              "particle_types": [
-                "protons",
-                "electrons"
-              ],
-              "simulation_duration": "1000 s"
-            }
-          }
-        }
-      ],
-      "plain_language_briefing": "We propose several high-leverage, falsifiable questions in both astrophysics and particle physics. These questions aim to advance our understanding of exoplanet formation and evolution, as well as the behavior of particles in complex magnetic fields. Each question is accompanied by a recommended directive for further research."
+    "playlist": "minervame1A",
+    "mc_subruns": 0,
+    "data_subruns": 27,
+    "total_pot_data": 1.0329072443051082e+19,
+    "total_pot_mc": 0.0,
+    "events_selected_total": 317620,
+    "w_window_1p4_to_1p8_gev_events": 0,
+    "tracker_ch_events": 0,
+    "passive_target_counts": {
+      "target_1_fe": 0,
+      "target_1_pb": 0,
+      "target_2_fe": 0,
+      "target_2_pb": 0,
+      "target_3_c": 0,
+      "target_3_fe": 0,
+      "target_3_pb": 0,
+      "target_4_pb": 0,
+      "target_5_fe": 0,
+      "target_5_pb": 0
     },
-    "quirk_diagnoses": [
-      {
-        "domain": "minerva",
-        "anomaly_summary": "MINERvA minervame1A milestone quirk: Gate 0 branch audit failed; Zero events in higher-resonance 1.4 <= W_exp < 1.8 GeV window",
-        "hypotheses": [
-          {
-            "hypothesis": "The empty WaterTarget_H2O condition in minervame1A playlist may have affected the expected event distribution.",
-            "classification": "calibration_or_software_artifact",
-            "likelihood": "high"
-          },
-          {
-            "hypothesis": "There might be a software artifact in the event selection criteria for this specific energy window.",
-            "classification": "calibration_or_software_artifact",
-            "likelihood": "medium"
-          },
-          {
-            "hypothesis": "The physics model used for event generation might not accurately represent the higher-resonance interactions.",
-            "classification": "genuine_physics_signal",
-            "likelihood": "low"
-          },
-          {
-            "hypothesis": "Empty WaterTarget_H2O in minervame1A playlist",
-            "classification": "calibration_or_software_artifact",
-            "likelihood": "high"
-          },
-          {
-            "hypothesis": "GENIE MC generation issue for higher resonance region",
-            "classification": "genuine_physics_signal",
-            "likelihood": "medium"
-          },
-          {
-            "hypothesis": "Calibration issue with the water target in minervame1A",
-            "classification": "calibration_or_software_artifact",
-            "likelihood": "high"
-          },
-          {
-            "hypothesis": "Software artifact in event reconstruction or analysis",
-            "classification": "calibration_or_software_artifact",
-            "likelihood": "high"
-          },
-          {
-            "hypothesis": "Detector hardware quirk affecting energy measurement",
-            "classification": "detector_hardware_quirk",
-            "likelihood": "medium"
-          },
-          {
-            "hypothesis": "Genuine physics signal, possibly a new resonance",
-            "classification": "genuine_physics_signal",
-            "likelihood": "low"
-          }
-        ],
-        "falsifiable_next_checks": [
-          "Run a comparison between minervame1A and subsequent playlists (1E/1F) to see if the event count returns to normal.",
-          "Check the MC simulation for the higher-resonance window to ensure the correct physics model is being used.",
-          "Verify the event selection criteria for Gate 0 to ensure no unintentional cuts are applied to this energy range.",
-          "Compare minervame1A data to later playlists (e.g., 1E/1F) with filled WaterTarget_H2O in the 1.4 <= W_exp < 1.8 GeV window.",
-          "Examine GENIE MC truth information for events in the 1.4 <= W_exp < 1.8 GeV window to check for potential biases or generation issues.",
-          "Compare data to MC reweighted with MnvTune-v1/2p2h/RPA for the 1.4 <= W_exp < 1.8 GeV window to assess the impact of reweighting.",
-          "Re-run the analysis on a different subset of the data to check for consistency",
-          "Perform a blind analysis on a separate dataset to rule out software bias",
-          "Check the energy calibration of the detectors using known calibration sources",
-          "Inspect the data for any signs of detector noise or systematic effects",
-          "Verify the event reconstruction algorithms for potential bugs"
-        ],
-        "affected_gates": [
-          "Gate 0"
-        ],
-        "requires_human_review": true,
-        "overrides_gates": false,
-        "overrides_blinding": false
-      }
-    ],
-    "human_oversight": {
-      "overrides_gates": false,
-      "overrides_blinding": false,
-      "requires_human_review": true
+    "passive_target_to_ch_ratios": {
+      "target_1_fe": 0.0,
+      "target_1_pb": 0.0,
+      "target_2_fe": 0.0,
+      "target_2_pb": 0.0,
+      "target_3_c": 0.0,
+      "target_3_fe": 0.0,
+      "target_3_pb": 0.0,
+      "target_4_pb": 0.0,
+      "target_5_fe": 0.0,
+      "target_5_pb": 0.0
+    },
+    "target1_sideband_subtracted": 0.0,
+    "gate0_pass": false,
+    "gate1_pass": false,
+    "gate2_pass": false,
+    "unblinded": false,
+    "fail_closed_blinding_verified": true,
+    "gate1_metrics": {
+      "status": "awaiting_inclusive_spectrum"
+    },
+    "gate2_metrics": {
+      "status": "awaiting_geant4_response_matrix"
     }
   }
 }
