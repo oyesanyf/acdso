@@ -1,62 +1,184 @@
 {
-  "updated_at_utc": "2026-12-30T02:50:57.078321+00:00",
-  "latest_track": "minerva",
-  "latest_run_id": "minervame1a_mc0_data41_20261230_025057_078",
-  "latest_title": "MINERvA minervame1A Analysis Milestone",
+  "updated_at_utc": "2026-12-30T02:52:14.756899+00:00",
+  "latest_track": "fusion",
+  "latest_run_id": "fusion_strategy_20261230_025214_756",
+  "latest_title": "ACDSO Multi-Model LLM Fusion Scientific Strategy",
   "github_urls": {
     "repository": "https://github.com/oyesanyf/acdso",
     "publish_branch": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries",
     "main_branch": "https://github.com/oyesanyf/acdso/tree/main",
     "discovery_log": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/docs/autonomous_discoveries/DISCOVERY_LOG.md",
-    "report_tree": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries/reports/runs/autonomous_24x7/minerva/minervame1a_mc0_data41_20261230_025057_078",
-    "report_readme": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/minerva/minervame1a_mc0_data41_20261230_025057_078/README.md",
-    "report_summary_json": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/minerva/minervame1a_mc0_data41_20261230_025057_078/summary.json",
-    "report_main_tree": "https://github.com/oyesanyf/acdso/tree/main/reports/runs/autonomous_24x7/minerva/minervame1a_mc0_data41_20261230_025057_078"
+    "report_tree": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_025214_756",
+    "report_readme": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_025214_756/README.md",
+    "report_summary_json": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_025214_756/summary.json",
+    "report_main_tree": "https://github.com/oyesanyf/acdso/tree/main/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_025214_756"
   },
   "summary": {
-    "playlist": "minervame1A",
-    "mc_subruns": 0,
-    "data_subruns": 41,
-    "total_pot_data": 1.7114688512393218e+19,
-    "total_pot_mc": 0.0,
-    "events_selected_total": 527465,
-    "w_window_1p4_to_1p8_gev_events": 0,
-    "tracker_ch_events": 0,
-    "passive_target_counts": {
-      "target_1_fe": 0,
-      "target_1_pb": 0,
-      "target_2_fe": 0,
-      "target_2_pb": 0,
-      "target_3_c": 0,
-      "target_3_fe": 0,
-      "target_3_pb": 0,
-      "target_4_pb": 0,
-      "target_5_fe": 0,
-      "target_5_pb": 0
+    "backend": "deterministic_fallback",
+    "participating_models": [],
+    "agreement_score": 1.0,
+    "quirks_diagnosed": 2,
+    "directives_posted": [
+      {
+        "directive_id": 45,
+        "target_agent": "minerva_physicist",
+        "directive": "analyze_milestone"
+      },
+      {
+        "directive_id": 46,
+        "target_agent": "minerva_harvester",
+        "directive": "queue_playlist"
+      },
+      {
+        "directive_id": 47,
+        "target_agent": "astro_hunter",
+        "directive": "focus_sector"
+      }
+    ],
+    "strategy": {
+      "domain": "both",
+      "questions": [
+        {
+          "rank": 1,
+          "domain": "minerva",
+          "question": "Does proton-multiplicity migration in the higher-resonance window (1.4 <= W_exp < 1.8 GeV) remain stable across Wiener-SVD (+A_C) and D'Agostini unfolding as Playlist 1A-1B MC statistics accumulate?",
+          "rationale": "Current MC POT=0.000e+00, DATA POT=1.711e+19; checking W-window closure while blinded protects Gate 2 before any data unblinding.",
+          "falsifiable_check": "Run split-half closure & alternate FSI reweight chi2/ndf < 1.5.",
+          "recommended_directive": {
+            "target_agent": "minerva_physicist",
+            "directive": "analyze_milestone",
+            "payload": {
+              "playlist": "minervame1A",
+              "focus": "w_window_1p4_1p8_closure"
+            }
+          }
+        },
+        {
+          "rank": 2,
+          "domain": "minerva",
+          "question": "Are passive nuclear Targets 1-5 (Fe, Pb, C) plastic-sideband subtraction scale factors consistent between upstream and downstream CH scintillator planes?",
+          "rationale": "Nuclear-target bleed-through systematics dominate A-dependence ratios.",
+          "falsifiable_check": "Compare US vs DS plastic sideband normalization across Targets 1-5.",
+          "recommended_directive": {
+            "target_agent": "minerva_harvester",
+            "directive": "queue_playlist",
+            "payload": {
+              "playlist": "minervame1B",
+              "stream_type": "MC",
+              "max_subruns": 10
+            }
+          }
+        },
+        {
+          "rank": 3,
+          "domain": "astro",
+          "question": "Which bright (Tmag < 12.5) M- and K-dwarf targets in TESS Sector 2 exhibit multi-transit signals passing Gate 0-2 odd/even and centroid vetting?",
+          "rationale": "Audited 39 candidates so far; prioritizing bright red/orange dwarfs maximizes transit depth SNR and suppresses blended eclipsing binaries.",
+          "falsifiable_check": "Require SNR >= 7.1, SDE >= 6.5, odd/even < 3 sigma, centroid < 3 sigma.",
+          "recommended_directive": {
+            "target_agent": "astro_hunter",
+            "directive": "focus_sector",
+            "payload": {
+              "sector": 2,
+              "tmag_max": 12.5
+            }
+          }
+        }
+      ],
+      "plain_language_briefing": "Prioritizing blinded MINERvA 1.4-1.8 GeV higher-resonance unfolding closure, passive nuclear target sideband verification, and bright TESS multi-transit vetting."
     },
-    "passive_target_to_ch_ratios": {
-      "target_1_fe": 0.0,
-      "target_1_pb": 0.0,
-      "target_2_fe": 0.0,
-      "target_2_pb": 0.0,
-      "target_3_c": 0.0,
-      "target_3_fe": 0.0,
-      "target_3_pb": 0.0,
-      "target_4_pb": 0.0,
-      "target_5_fe": 0.0,
-      "target_5_pb": 0.0
-    },
-    "target1_sideband_subtracted": 0.0,
-    "gate0_pass": false,
-    "gate1_pass": false,
-    "gate2_pass": false,
-    "unblinded": false,
-    "fail_closed_blinding_verified": true,
-    "gate1_metrics": {
-      "status": "awaiting_inclusive_spectrum"
-    },
-    "gate2_metrics": {
-      "status": "awaiting_geant4_response_matrix"
+    "quirk_diagnoses": [
+      {
+        "domain": "minerva",
+        "anomaly_summary": "MINERvA minervame1A milestone quirk: Gate 0 branch audit failed; Zero events in higher-resonance 1.4 <= W_exp < 1.8 GeV window",
+        "hypotheses": [
+          {
+            "hypothesis": "Blended background eclipsing binary (BEB) producing odd/even depth asymmetry or photocenter centroid shift.",
+            "classification": "astrophysical_false_positive",
+            "likelihood": "high"
+          }
+        ],
+        "falsifiable_next_checks": [
+          "Inspect in-transit vs out-of-transit difference image centroid and odd/even depth sigma at 2x orbital period."
+        ],
+        "affected_gates": [
+          "Gate 1",
+          "Gate 2"
+        ],
+        "requires_human_review": true,
+        "overrides_gates": false,
+        "overrides_blinding": false
+      },
+      {
+        "domain": "astro",
+        "anomaly_summary": "TIC 44626002 (TIC 44626002, sector 1) passed Gate 0 (SNR=20.210021395317554, P=19.082134054225968d) but failed adversarial vetting: gate1:odd_even_depth_mismatch, gate1:secondary_eclipse_detected, gate1:eccentric_secondary_eclipse_detected, gate1:v_shaped_grazing_eb, gate2:tpf_difference_image_off_target_neb",
+        "hypotheses": [
+          {
+            "hypothesis": "The transit depth shows an odd/even depth mismatch, suggesting a blended eclipsing binary (BEB) system.",
+            "classification": "astrophysical_false_positive",
+            "likelihood": "high"
+          },
+          {
+            "hypothesis": "The secondary eclipse is detected, indicating a potential false positive due to the transit being blended with another source.",
+            "classification": "astrophysical_false_positive",
+            "likelihood": "high"
+          },
+          {
+            "hypothesis": "The eccentric secondary eclipse detected might be due to a non-circular orbit, which is common in BEB systems.",
+            "classification": "astrophysical_false_positive",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "The v-shaped grazing eclipse could be a software artifact or a real signal from a grazing transit.",
+            "classification": "ambiguous_requires_human_review",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "The TPF difference image off-target nebula could indicate a false positive due to background noise or a nearby object.",
+            "classification": "astrophysical_false_positive",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "The anomaly is associated with TIC 44626002 in sector 1.",
+            "classification": "genuine_physics_signal",
+            "likelihood": "low"
+          },
+          {
+            "hypothesis": "The anomaly has passed Gate 0 with a SNR of 20.210021395317554 and a period of 19.082134054225968 days.",
+            "classification": "genuine_physics_signal",
+            "likelihood": "low"
+          }
+        ],
+        "falsifiable_next_checks": [
+          "Observe additional sectors to confirm the periodicity and depth consistency.",
+          "Perform a detailed light curve analysis to check for secondary eclipses and their depths.",
+          "Use higher resolution imaging to verify the centroid and depth of the transit.",
+          "Cross-verify with other transit detection methods or missions.",
+          "Examine the light curve for additional features suggestive of a blended eclipsing binary, such as a double-peaked transit or variations in the transit depth over time.",
+          "Compare the transit parameters (period, depth, shape) to other known eclipsing binaries in the same field or with similar stellar properties.",
+          "Perform a spectral analysis of the target star to identify potential companion stars.",
+          "Investigate the quality flags for the affected sector to rule out instrumental issues.",
+          "Re-run the data through a different analysis pipeline to check for consistency.",
+          "Perform a blind analysis on a subset of the data to see if the anomalies persist.",
+          "Conduct a cross-correlation analysis with other TESS data to see if the anomalies are consistent across multiple sectors.",
+          "Inspect the data for potential contamination or instrumental artifacts."
+        ],
+        "affected_gates": [
+          "gate1:odd_even_depth_mismatch",
+          "gate1:secondary_eclipse_detected",
+          "gate1:eccentric_secondary_eclipse_detected",
+          "gate1:v_shaped_grazing_eb",
+          "gate2:tpf_difference_image_off_target_neb"
+        ],
+        "requires_human_review": true,
+        "overrides_gates": false,
+        "overrides_blinding": false
+      }
+    ],
+    "human_oversight": {
+      "overrides_gates": false,
+      "overrides_blinding": false,
+      "requires_human_review": true
     }
   }
 }
