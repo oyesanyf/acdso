@@ -1,0 +1,231 @@
+{
+  "run_id": "fusion_strategy_20261230_180614_940",
+  "track": "fusion",
+  "title": "ACDSO Multi-Model LLM Fusion Scientific Strategy",
+  "published_at_utc": "2026-12-30T18:06:14.940653+00:00",
+  "local_report_dir": "C:\\dataset\\acdso_24x7\\reports\\fusion\\fusion_strategy_20261230_180614_940",
+  "repo_report_rel": "reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_180614_940",
+  "github_urls": {
+    "repository": "https://github.com/oyesanyf/acdso",
+    "publish_branch": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries",
+    "main_branch": "https://github.com/oyesanyf/acdso/tree/main",
+    "discovery_log": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/docs/autonomous_discoveries/DISCOVERY_LOG.md",
+    "report_tree": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_180614_940",
+    "report_readme": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_180614_940/README.md",
+    "report_summary_json": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_180614_940/summary.json",
+    "report_main_tree": "https://github.com/oyesanyf/acdso/tree/main/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_180614_940"
+  },
+  "figures": [],
+  "data": {
+    "backend": "ollama_multi_model_fusion",
+    "participating_models": [
+      "qwen2.5:7b",
+      "gemma2:9b",
+      "glm4:9b"
+    ],
+    "agreement_score": 0.5206,
+    "quirks_diagnosed": 2,
+    "directives_posted": [],
+    "strategy": {
+      "domain": "both",
+      "questions": [
+        {
+          "rank": 1,
+          "domain": "astro",
+          "question": "What is the prevalence of planets with masses between 10 and 20 Earth masses in the next TESS sector 66?",
+          "rationale": "The recent paper by 2612.45131v1 suggests a universal cutoff in the exoplanet mass-ratio distribution. Further investigation in the next TESS sector could provide insights into the validity of this cutoff and the distribution of exoplanet masses.",
+          "falsifiable_check": "If the number of planets in the 10-20 Earth mass range is significantly lower than expected based on previous sectors, it would challenge the universal cutoff hypothesis.",
+          "recommended_directive": {
+            "target_agent": "TESS",
+            "directive": "targeted survey",
+            "payload": {
+              "sector": 66,
+              "focus_mass_range": [
+                10,
+                20
+              ],
+              "observation_duration": "1 month"
+            }
+          }
+        },
+        {
+          "rank": 2,
+          "domain": "astro",
+          "question": "How do the evolutionary histories of known exoplanets around low-mass stars compare to theoretical models, particularly focusing on pre-main-sequence hot starts and ocean condensation?",
+          "rationale": "The paper by 2612.44621v1 discusses the evolution of exoplanets around low-mass stars, which is crucial for understanding their habitability. Direct comparisons with theoretical models could validate or refine these models.",
+          "falsifiable_check": "If the observed exoplanet properties do not align with the theoretical predictions, it would indicate a need for model refinement.",
+          "recommended_directive": {
+            "target_agent": "Hubble Space Telescope",
+            "directive": "spectroscopic analysis",
+            "payload": {
+              "target_planets": [
+                "low-mass stars"
+              ],
+              "analysis_focus": [
+                "pre-main-sequence hot starts",
+                "ocean condensation"
+              ],
+              "observation_duration": "3 months"
+            }
+          }
+        },
+        {
+          "rank": 3,
+          "domain": "minerva",
+          "question": "Can the MPD physics performance be improved in fixed-target Xe+W collisions at 2.87 GeV by optimizing the collision parameters?",
+          "rationale": "The paper by 2612.44263v1 discusses the performance of MPD in fixed-target Xe+W collisions. Optimizing these parameters could lead to more efficient and accurate data collection.",
+          "falsifiable_check": "If the optimized parameters do not yield better performance, it would suggest that the current setup is already optimal or that other factors are limiting the performance.",
+          "recommended_directive": {
+            "target_agent": "MPD",
+            "directive": "parameter optimization",
+            "payload": {
+              "collision_parameters": [
+                "beam intensity",
+                "target material",
+                "energy settings"
+              ],
+              "optimization_duration": "2 weeks"
+            }
+          }
+        },
+        {
+          "rank": 4,
+          "domain": "minerva",
+          "question": "How does the $Λ_c\\bar{N}$ system behave in a chiral quark model, and can this be compared with experimental data?",
+          "rationale": "The paper by 2612.44123v1 provides insights into the $Λ_c\\bar{N}$ system using a chiral quark model. Comparing these predictions with experimental data could validate the model and improve its accuracy.",
+          "falsifiable_check": "If the model predictions do not match the experimental data, it would indicate a need for model adjustments or new theoretical approaches.",
+          "recommended_directive": {
+            "target_agent": "MINERvA",
+            "directive": "data analysis",
+            "payload": {
+              "system_focus": [
+                "Λ_c\\bar{N}"
+              ],
+              "comparison_models": [
+                "chiral quark model"
+              ],
+              "analysis_duration": "1 month"
+            }
+          }
+        },
+        {
+          "rank": 5,
+          "domain": "astro",
+          "question": "Does the observed cutoff in the exoplanet mass-ratio distribution from Gaia DR4 hold across different stellar types and ages?",
+          "rationale": "The recent paper by 2612.45131v1 suggests a universal cutoff in the exoplanet mass-ratio distribution. Investigating this across different stellar types and ages could provide a more comprehensive understanding of the distribution.",
+          "falsifiable_check": "If the observed cutoff does not hold across different stellar types and ages, it would challenge the universal cutoff hypothesis.",
+          "recommended_directive": {
+            "target_agent": "Gaia Data Analyst",
+            "directive": "data analysis",
+            "payload": {
+              "data_sets": [
+                "Gaia DR4",
+                "stellar type and age data"
+              ],
+              "analysis_focus": [
+                "exoplanet mass-ratio distribution",
+                "stellar types and ages"
+              ],
+              "analysis_duration": "2 months"
+            }
+          }
+        }
+      ],
+      "plain_language_briefing": "The next steps will focus on understanding the mass distribution of exoplanets, the evolution of exoplanets around low-mass stars, optimizing particle collision parameters, comparing theoretical models with experimental data, and analyzing the impact of the exoplanet mass-ratio distribution across different stellar types and ages. These steps are designed to be falsifiable and will help us refine our understanding of both astrophysical and particle physics phenomena."
+    },
+    "quirk_diagnoses": [
+      {
+        "domain": "astro",
+        "anomaly_summary": "TIC 467167691 (TIC 467167691, sector 10) passed Gate 0 (SNR=6982.4931199890725, P=0.7189047543161965d) but failed adversarial vetting: gate1:odd_even_depth_mismatch, gate1:secondary_eclipse_detected, gate1:eccentric_secondary_eclipse_detected, gate1:giant_companion_radius_gt_2.2_rjup, gate1:sinusoidal_ellipsoidal_modulation, gate2:centroid_shift_exceeds_3sigma",
+        "hypotheses": [
+          {
+            "hypothesis": "Blended background eclipsing binary (BEB) producing odd/even depth asymmetry or photocenter centroid shift.",
+            "classification": "astrophysical_false_positive",
+            "likelihood": "high"
+          }
+        ],
+        "falsifiable_next_checks": [
+          "Inspect in-transit vs out-of-transit difference image centroid and odd/even depth sigma at 2x orbital period."
+        ],
+        "affected_gates": [
+          "Gate 1",
+          "Gate 2"
+        ],
+        "requires_human_review": true,
+        "overrides_gates": false,
+        "overrides_blinding": false
+      },
+      {
+        "domain": "astro",
+        "anomaly_summary": "TIC 410984626 (TIC 410984626, sector 37) passed Gate 0 (SNR=683.0242580471482, P=16.14221479422152d) but failed adversarial vetting: gate1:odd_even_depth_mismatch, gate1:secondary_eclipse_detected",
+        "hypotheses": [
+          {
+            "hypothesis": "Odd/Even Depth Mismatch Indicates a Blended Eclipsing Binary (BEB)",
+            "classification": "astrophysical_false_positive",
+            "likelihood": "high"
+          },
+          {
+            "hypothesis": "Secondary Eclipse Detected Indicates a Real Transit",
+            "classification": "genuine_physics_signal",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "Blended Eclipsing Binary (BEB) - The transit signal is a combination of two eclipsing stars with slightly different orbital periods.",
+            "classification": "genuine_physics_signal",
+            "likelihood": "high"
+          },
+          {
+            "hypothesis": "Data noise or systematic error causing spurious secondary eclipse detection.",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "The odd/even depth mismatch could be due to a calibration issue with the photometric system.",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "high"
+          },
+          {
+            "hypothesis": "The secondary eclipse detection might be a false positive due to noise or a minor instrumental artifact.",
+            "classification": "astrophysical_false_positive",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "The observed effects could be genuine, indicating a complex system with multiple bodies.",
+            "classification": "genuine_physics_signal",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "The combination of the two effects could be ambiguous and require further investigation.",
+            "classification": "ambiguous_requires_human_review",
+            "likelihood": "high"
+          }
+        ],
+        "falsifiable_next_checks": [
+          "Observe additional sectors to confirm the periodicity and depth consistency.",
+          "Perform a detailed light curve analysis to check for BEB characteristics.",
+          "Cross-verify with other transit data from TESS or Kepler.",
+          "Examine the light curve for additional features suggestive of a BEB, such as a double-peaked transit or variations in transit depth over time.",
+          "Compare the transit parameters (period, depth, etc.) with other known eclipsing binaries in the same field.",
+          "Investigate the photometry data for potential instrumental artifacts or systematic errors.",
+          "Run simulations with different BEB models to compare with the observed data.",
+          "Perform a re-calibration of the photometric system for TIC 410984626.",
+          "Check for instrumental artifacts or noise that could mimic a secondary eclipse.",
+          "Observe TIC 410984626 over multiple cycles to assess the consistency of the depth and centroid shifts.",
+          "Conduct a parallel observation with a different telescope to cross-check the results."
+        ],
+        "affected_gates": [
+          "gate1:odd_even_depth_mismatch",
+          "gate1:secondary_eclipse_detected"
+        ],
+        "requires_human_review": true,
+        "overrides_gates": false,
+        "overrides_blinding": false
+      }
+    ],
+    "human_oversight": {
+      "overrides_gates": false,
+      "overrides_blinding": false,
+      "requires_human_review": true
+    }
+  }
+}
