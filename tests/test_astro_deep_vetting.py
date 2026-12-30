@@ -457,3 +457,286 @@ class TestTurboDwarfPlanetHunter:
             assert all(int(r["id"]) != old_id for r in promoted_rows)
         finally:
             bb.close()
+
+    def test_astro_hunter_worker_timeout_never_hangs_and_requeues_for_retry(self, tmp_path: Path):
+        import threading
+        import time
+
+        from acdso.swarm.agents import AstroHunterAgent, SwarmAgentConfig
+        from acdso.swarm.blackboard import SwarmBlackboard
+
+        bb = SwarmBlackboard(tmp_path / "timeout_test.sqlite3")
+        release = threading.Event()
+        try:
+            bb.set_kv("astro_benchmarks_seeded", True)
+            bb.enqueue_astro_target(tic_id=700001, target_name="TIC 700001", sector=72, priority=200)
+            bb.enqueue_astro_target(tic_id=700002, target_name="TIC 700002", sector=72, priority=190)
+
+            cfg = SwarmAgentConfig(
+                local_root=tmp_path,
+                repo_root=tmp_path,
+                allow_remote_astro=False,
+                auto_publish_reports=False,
+                max_astro_batch=2,
+                astro_workers=2,
+                astro_target_timeout_sec=0.35,
+            )
+            hunter = AstroHunterAgent(bb, None, cfg)
+
+            def _fake_process(tgt):
+                tid = int(tgt["tic_id"])
+                if tid == 700001:
+                    release.wait(timeout=10.0)
+                    return {"tic_id": tid, "status": "late_finish"}
+                bb.complete_astro_target(int(tgt["id"]), status="completed")
+                return {"tic_id": tid, "status": "candidate_dispatched"}
+
+            hunter._process_target = _fake_process  # type: ignore[method-assign]
+            t0 = time.monotonic()
+            out = hunter.step([])
+            elapsed = time.monotonic() - t0
+            assert elapsed < 3.0, f"AstroHunterAgent.step hung for {elapsed:.2f}s despite 0.35s timeout"
+
+            by_tic = {int(o["tic_id"]): o["status"] for o in out["outcomes"]}
+            assert by_tic[700002] == "candidate_dispatched"
+            assert by_tic[700001] == "worker_timeout"
+            assert bb.count_astro_queue("claimed") == 0
+            assert bb.count_astro_queue("retry") == 1
+        finally:
+            release.set()
+            bb.close()
+
+    def test_replenish_queue_never_falls_back_to_known_tois_when_skip_known_enabled(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ):
+        from acdso.astro import io as astro_io
+        from acdso.swarm import agents as swarm_agents
+        from acdso.swarm.blackboard import SwarmBlackboard
+
+        bb = SwarmBlackboard(tmp_path / "skip_toi.sqlite3")
+        try:
+            bb.set_kv("astro_benchmarks_seeded", True)
+            bb.set_kv("focus_sector_min", 72)
+            bb.set_kv("focus_sector_max", 95)
+            bb.set_kv("focus_skip_known_planets", True)
+
+            monkeypatch.setattr(astro_io, "_mast_invoke", lambda *_a, **_kw: {"data": []})
+            tap_called = {"count": 0}
+
+            def _fail_if_tap_called(*_a, **_kw):
+                tap_called["count"] += 1
+                return [{"tid": 65212867, "toi": "1007.01", "st_tmag": 8.88, "pl_orbper": 7.0}]
+
+            monkeypatch.setattr(swarm_agents, "query_nasa_exoplanet_tap", _fail_if_tap_called)
+
+            # Force astroquery fallback to return empty too
+            orig_import = swarm_agents.importlib.import_module
+
+            def _patched_import(name: str, package=None):
+                if name == "astroquery.mast":
+                    raise ImportError("simulated unavailable astroquery")
+                return orig_import(name, package)
+
+            monkeypatch.setattr(swarm_agents.importlib, "import_module", _patched_import)
+
+            cfg = swarm_agents.SwarmAgentConfig(
+                local_root=tmp_path,
+                repo_root=tmp_path,
+                allow_remote_astro=True,
+                auto_publish_reports=False,
+            )
+            hunter = swarm_agents.AstroHunterAgent(bb, None, cfg)
+            rep = hunter.replenish_queue(min_queued=8)
+            assert rep["replenished"] == 0
+            assert rep["source"] == "none_skip_known_enforced"
+            assert tap_called["count"] == 0
+            assert bb.count_astro_queue("queued") == 0
+        finally:
+            bb.close()
+
+    def test_purge_queued_astro_targets_removes_known_tois_preserving_unvetted_and_pinned(self, tmp_path: Path):
+        from acdso.swarm.blackboard import SwarmBlackboard
+
+        bb = SwarmBlackboard(tmp_path / "purge_toi.sqlite3")
+        try:
+            bb.enqueue_astro_target(tic_id=65212867, target_name="TOI-1007.01", sector=71, priority=110)
+            bb.enqueue_astro_target(tic_id=12345678, target_name="TIC 12345678", sector=72, priority=180)
+            bb.enqueue_astro_target(tic_id=99999999, target_name="TOI-700", sector=1, priority=900)
+            removed = bb.purge_queued_astro_targets(purge_known_toi_names=True)
+            assert removed == 1
+            assert bb.count_astro_queue("queued") == 2
+        finally:
+            bb.close()
+
+    def test_nanmean_cube_safe_no_runtime_warning_on_all_nan_pixels(self):
+        import warnings
+
+        from acdso.astro.deep_vetting import _nanmean_cube_safe
+
+        cube = np.array(
+            [
+                [[np.nan, 1.0], [2.0, np.nan]],
+                [[np.nan, 3.0], [4.0, np.nan]],
+            ],
+            dtype=np.float64,
+        )
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            res = _nanmean_cube_safe(cube)
+        assert not [w for w in caught if issubclass(w.category, RuntimeWarning)]
+        assert np.isnan(res[0, 0]) and np.isnan(res[1, 1])
+        assert res[0, 1] == pytest.approx(2.0)
+        assert res[1, 0] == pytest.approx(3.0)
+
+    def test_coordinator_track_timeout_recovers_cleanly(self, tmp_path: Path):
+        import threading
+        import time
+
+        from acdso.swarm.agents import SwarmAgentConfig
+        from acdso.swarm.blackboard import SwarmBlackboard
+        from acdso.swarm.coordinator import SwarmConfig, SwarmCoordinator
+
+        bb = SwarmBlackboard(tmp_path / "coord_timeout.sqlite3")
+        release = threading.Event()
+        try:
+            cfg = SwarmConfig(
+                local_root=tmp_path,
+                repo_root=tmp_path,
+                tracks=("astro", "sentinel"),
+                track_timeout_sec=0.35,
+                keep_awake=False,
+                auto_git_commit=False,
+                auto_git_push=False,
+                agent_config=SwarmAgentConfig(
+                    local_root=tmp_path,
+                    repo_root=tmp_path,
+                    allow_remote_astro=False,
+                    allow_remote_minerva=False,
+                    allow_remote_arxiv=False,
+                    allow_ollama=False,
+                    auto_publish_reports=False,
+                ),
+            )
+            coord = SwarmCoordinator(cfg, blackboard=bb)
+            coord.astro_hunter.run_cycle = lambda: (release.wait(timeout=10.0) or {"items_processed": 0})  # type: ignore[method-assign]
+            t0 = time.monotonic()
+            res = coord.run_once(tracks=("astro", "sentinel"))
+            elapsed = time.monotonic() - t0
+            assert elapsed < 3.0
+            assert res["results"]["astro"]["status"] == "timeout"
+            assert res["results"]["sentinel"]["status"] == "ok"
+        finally:
+            release.set()
+            bb.close()
+
+    def test_individual_transit_robustness_flags_single_event_outlier_and_passes_real_planet(self):
+        from acdso.astro.deep_vetting import analyze_individual_transit_robustness
+
+        rng = np.random.default_rng(77)
+        t = np.linspace(1690.0, 1790.0, 15000, dtype=np.float64)
+        period = 18.0
+        t0 = 1697.0
+        dur = 0.15
+        err = np.full_like(t, 300e-6)
+
+        # Case A: Genuine uniform 1000 ppm planet across 5 transits -> must PASS
+        f_real = inject_trapezoid_transit(
+            t, np.ones_like(t), period=period, t0=t0, duration=dur, depth=1000e-6, ingress_frac=0.15
+        ) + rng.normal(0.0, 300e-6, size=t.size)
+        res_real = analyze_individual_transit_robustness(
+            t, f_real, err, period_days=period, t0_btjd=t0, duration_days=dur
+        )
+        assert res_real["n_epochs"] >= 5
+        assert res_real["single_transit_dominance_flag"] is False
+        assert res_real["momentum_dump_artifact_flag"] is False
+        assert res_real["leave_one_out_snr"] > 10.0
+
+        # Case B: Single huge outlier dip at epoch 3 (TIC 232541676-style glitch) -> must FLAG
+        f_glitch = 1.0 + rng.normal(0.0, 300e-6, size=t.size)
+        tc_outlier = t0 + 2 * period
+        f_glitch[np.abs(t - tc_outlier) <= 0.5 * dur] -= 1500e-6
+        res_glitch = analyze_individual_transit_robustness(
+            t, f_glitch, err, period_days=period, t0_btjd=t0, duration_days=dur
+        )
+        assert res_glitch["single_transit_dominance_flag"] is True
+
+        # Case C: Dips coincident with spacecraft momentum dumps -> must FLAG
+        f_md = 1.0 + rng.normal(0.0, 300e-6, size=t.size)
+        md_times = np.array([t0 + 0.05, t0 + period + 0.04, t0 + 2 * period - 0.06], dtype=np.float64)
+        for tc_m in (t0, t0 + period, t0 + 2 * period):
+            f_md[np.abs(t - tc_m) <= 0.5 * dur] -= 600e-6
+        res_md = analyze_individual_transit_robustness(
+            t, f_md, err, period_days=period, t0_btjd=t0, duration_days=dur, momentum_dump_times=md_times
+        )
+        assert res_md["momentum_dump_artifact_flag"] is True
+
+    def test_fail_closed_vetter_rejects_single_event_md_and_non_persistent_oos_flags(self):
+        base_pkt = {
+            "period_days": 18.17,
+            "duration_days": 0.15,
+            "depth_ppm": 250.0,
+            "snr": 10.8,
+            "sde": 8.4,
+            "n_transits": 5,
+            "odd_even_sigma": 0.1,
+            "secondary_snr": 1.2,
+            "centroid_sigma": 0.9,
+            "v_shape_ratio": 0.4,
+            "implied_rp_rjup": 0.22,
+            "gate2_injection_passed": True,
+        }
+        assert vet_transit_candidate_fail_closed(base_pkt)["promoted"] is True
+
+        for flag_key, expected_tag in (
+            ("single_transit_dominance_flag", "gate1:single_transit_outlier_dominance"),
+            ("momentum_dump_artifact_flag", "gate1:momentum_dump_coincident_artifact"),
+            ("non_persistent_oos_flag", "gate1:non_persistent_out_of_sample_sectors"),
+        ):
+            pkt = {**base_pkt, flag_key: True}
+            verdict = vet_transit_candidate_fail_closed(pkt)
+            assert verdict["promoted"] is False
+            assert verdict["gate1_pass"] is False
+            assert expected_tag in verdict["failure_reasons"]
+
+    def test_console_progress_emits_live_status_to_stderr(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]):
+        from acdso.swarm.agents import AstroVetterAgent, SwarmAgentConfig
+        from acdso.swarm.blackboard import SwarmBlackboard
+
+        bb = SwarmBlackboard(tmp_path / "console_test.sqlite3")
+        try:
+            cfg = SwarmAgentConfig(
+                local_root=tmp_path,
+                repo_root=tmp_path,
+                allow_remote_astro=False,
+                auto_publish_reports=False,
+                console_progress=True,
+            )
+            vetter = AstroVetterAgent(bb, None, cfg)
+            vetter.step(
+                [
+                    {
+                        "directive": "vet_packet",
+                        "payload": {
+                            "tic_id": 232541676,
+                            "target_name": "TIC 232541676",
+                            "sector": 14,
+                            "period_days": 18.17,
+                            "duration_days": 0.15,
+                            "depth_ppm": 170.1,
+                            "snr": 10.75,
+                            "sde": 8.38,
+                            "n_transits": 5,
+                            "odd_even_sigma": 0.04,
+                            "secondary_snr": 3.49,
+                            "centroid_sigma": 0.99,
+                            "single_transit_dominance_flag": True,
+                        },
+                    }
+                ]
+            )
+            captured = capsys.readouterr()
+            assert "[VET] TIC 232541676" in captured.err
+            assert "REJECTED" in captured.err
+            assert "single_transit_outlier_dominance" in captured.err
+        finally:
+            bb.close()

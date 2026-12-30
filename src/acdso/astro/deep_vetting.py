@@ -36,6 +36,7 @@ import importlib
 import json
 import math
 import re
+import ssl
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass, field
@@ -135,6 +136,33 @@ def _angular_sep_arcsec(ra1_deg: float, dec1_deg: float, ra2_deg: float, dec2_de
     return float(math.degrees(math.atan2(num, den)) * 3600.0)
 
 
+def _get_ssl_context() -> ssl.SSLContext:
+    """Return a strict TLS context, preferring ``certifi`` CA bundle when installed."""
+    try:
+        certifi_mod: Any = importlib.import_module("certifi")
+        cafile = certifi_mod.where()
+        if cafile:
+            return ssl.create_default_context(cafile=str(cafile))
+    except Exception:  # noqa: BLE001
+        pass
+    return ssl.create_default_context()
+
+
+def _nanmean_cube_safe(cube_slice: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
+    """Compute per-pixel NaN-safe mean across axis 0 without RuntimeWarning on all-NaN pixels."""
+    arr = np.asarray(cube_slice, dtype=np.float64)
+    if arr.size == 0 or arr.shape[0] == 0:
+        return np.full(arr.shape[1:], np.nan, dtype=np.float64)
+    finite_mask = np.isfinite(arr)
+    counts = np.sum(finite_mask, axis=0)
+    totals = np.sum(np.where(finite_mask, arr, 0.0), axis=0)
+    out = np.full(counts.shape, np.nan, dtype=np.float64)
+    valid_px = counts > 0
+    if bool(np.any(valid_px)):
+        out[valid_px] = totals[valid_px] / counts[valid_px]
+    return out
+
+
 def _tap_sync_json(
     tap_url: str,
     adql: str,
@@ -160,7 +188,7 @@ def _tap_sync_json(
         },
         method="POST",
     )
-    with urllib.request.urlopen(req, timeout=float(timeout_s)) as resp:
+    with urllib.request.urlopen(req, timeout=float(timeout_s), context=_get_ssl_context()) as resp:
         raw = resp.read().decode("utf-8", errors="replace")
     parsed: Any = json.loads(raw)
     if isinstance(parsed, list):
@@ -361,26 +389,7 @@ def query_tic_and_gaia_dr3(
     except Exception as exc:
         res.errors.append(f"irsa_gaia_dr3:{exc}")
 
-    # 2b. ESA Gaia DR3 TAP fallback
-    if not gaia_rows:
-        try:
-            adql_esa = (
-                "SELECT TOP 60 source_id, ra, dec, parallax, parallax_over_error, "
-                "phot_g_mean_mag, bp_rp, ruwe, astrometric_excess_noise_sig, "
-                "ipd_frac_multi_peak, non_single_star, phot_variable_flag, "
-                "teff_gspphot, logg_gspphot, radius_gspphot "
-                "FROM gaiadr3.gaia_source "
-                f"WHERE 1=CONTAINS(POINT('ICRS', ra, dec), "
-                f"CIRCLE('ICRS', {res.ra_deg:.7f}, {res.dec_deg:.7f}, {rad_deg:.6f})) "
-                "ORDER BY phot_g_mean_mag ASC"
-            )
-            gaia_rows = _tap_sync_json(DEFAULT_GAIA_TAP_URL, adql_esa, timeout_s=min(20.0, timeout_s))
-            if gaia_rows:
-                gaia_source = "esa_gaia_dr3_tap"
-        except Exception as exc:
-            res.errors.append(f"esa_gaia_dr3:{exc}")
-
-    # 2c. STScI MAST Gaia DR3 Cone Service fallback
+    # 2b. STScI MAST Gaia DR3 Cone Service fallback (fast US mirror; avoids ESA 503 delays)
     if not gaia_rows:
         try:
             mast_gaia = _mast_invoke(
@@ -404,6 +413,25 @@ def query_tic_and_gaia_dr3(
                     gaia_source = "mast_gaia_dr3_cone"
         except Exception as exc:
             res.errors.append(f"mast_gaia_dr3:{exc}")
+
+    # 2c. ESA Gaia DR3 TAP fallback
+    if not gaia_rows:
+        try:
+            adql_esa = (
+                "SELECT TOP 60 source_id, ra, dec, parallax, parallax_over_error, "
+                "phot_g_mean_mag, bp_rp, ruwe, astrometric_excess_noise_sig, "
+                "ipd_frac_multi_peak, non_single_star, phot_variable_flag, "
+                "teff_gspphot, logg_gspphot, radius_gspphot "
+                "FROM gaiadr3.gaia_source "
+                f"WHERE 1=CONTAINS(POINT('ICRS', ra, dec), "
+                f"CIRCLE('ICRS', {res.ra_deg:.7f}, {res.dec_deg:.7f}, {rad_deg:.6f})) "
+                "ORDER BY phot_g_mean_mag ASC"
+            )
+            gaia_rows = _tap_sync_json(DEFAULT_GAIA_TAP_URL, adql_esa, timeout_s=min(15.0, timeout_s))
+            if gaia_rows:
+                gaia_source = "esa_gaia_dr3_tap"
+        except Exception as exc:
+            res.errors.append(f"esa_gaia_dr3:{exc}")
 
     # 2d. CDS VizieR I/355/gaiadr3 TAP fallback
     if not gaia_rows:
@@ -608,7 +636,7 @@ def query_external_vetting_catalogs(
             exofop_url,
             headers={"User-Agent": "ACDSO-Astro-DeepVetting/2.1", "Accept": "application/json"},
         )
-        with urllib.request.urlopen(req, timeout=timeout_s) as resp:
+        with urllib.request.urlopen(req, timeout=timeout_s, context=_get_ssl_context()) as resp:
             raw_exo = resp.read().decode("utf-8", errors="replace")
         exo_data = json.loads(raw_exo)
         if isinstance(exo_data, Mapping):
@@ -649,7 +677,7 @@ def query_external_vetting_catalogs(
             f"{DEFAULT_VIZIER_CFA_ASU_URL}?{qs}",
             headers={"User-Agent": "ACDSO-Astro-DeepVetting/2.1"},
         )
-        with urllib.request.urlopen(req_v, timeout=min(20.0, timeout_s)) as resp_v:
+        with urllib.request.urlopen(req_v, timeout=min(20.0, timeout_s), context=_get_ssl_context()) as resp_v:
             txt = resp_v.read().decode("utf-8", errors="replace")
         data_lines = [ln for ln in txt.splitlines() if ln.strip() and not ln.startswith("#")]
         if len(data_lines) < 3:
@@ -1056,6 +1084,295 @@ def analyze_ellipsoidal_and_secondary(
 
 
 # ---------------------------------------------------------------------------
+# 4b. Leave-One-Out Individual-Transit Robustness & Out-Of-Sample Persistence
+# ---------------------------------------------------------------------------
+
+
+def analyze_individual_transit_robustness(
+    time: np.ndarray[Any, Any],
+    flux: np.ndarray[Any, Any],
+    flux_err: np.ndarray[Any, Any],
+    *,
+    period_days: float,
+    t0_btjd: float,
+    duration_days: float,
+    momentum_dump_times: Optional[np.ndarray[Any, Any]] = None,
+    min_loo_snr: float = 4.5,
+    max_single_to_median_depth_ratio: float = 3.0,
+    min_positive_epoch_fraction: float = 0.60,
+    momentum_dump_window_days: float = 0.15,
+) -> Dict[str, Any]:
+    """Audit per-transit depth uniformity, leave-one-out SNR, and momentum-dump coincidence.
+
+    Catches single-epoch scattered-light/glitch false positives (such as TIC 232541676
+    Epoch 11) where one outlier dip drives the stacked BLS significance while other
+    transits are absent, negative, or coincident with spacecraft momentum dumps.
+    """
+    t = np.asarray(time, dtype=np.float64).ravel()
+    f = np.asarray(flux, dtype=np.float64).ravel()
+    e = np.asarray(flux_err, dtype=np.float64).ravel()
+    valid = np.isfinite(t) & np.isfinite(f) & np.isfinite(e) & (e > 0.0)
+    t, f, e = t[valid], f[valid], e[valid]
+    md = (
+        np.asarray(momentum_dump_times, dtype=np.float64).ravel()
+        if momentum_dump_times is not None
+        else np.zeros(0, dtype=np.float64)
+    )
+    md = md[np.isfinite(md)]
+
+    if t.size < 20 or period_days <= 0.0 or duration_days <= 0.0:
+        return _sanitize_dict(
+            {
+                "n_epochs": 0,
+                "epochs": [],
+                "positive_epoch_fraction": 0.0,
+                "leave_one_out_snr": 0.0,
+                "max_single_epoch_snr": 0.0,
+                "max_to_median_depth_ratio": None,
+                "momentum_dump_coincident_fraction": 0.0,
+                "single_transit_dominance_flag": False,
+                "momentum_dump_artifact_flag": False,
+            }
+        )
+
+    w = 1.0 / np.maximum(e, 1e-8) ** 2
+    e_min = int(math.floor((float(np.min(t)) - float(t0_btjd)) / float(period_days))) - 1
+    e_max = int(math.ceil((float(np.max(t)) - float(t0_btjd)) / float(period_days))) + 1
+
+    epochs: List[Dict[str, Any]] = []
+    for ep in range(e_min, e_max + 1):
+        tc = float(t0_btjd) + ep * float(period_days)
+        in_m = np.abs(t - tc) <= (0.5 * float(duration_days))
+        oot_m = (np.abs(t - tc) > (0.75 * float(duration_days))) & (
+            np.abs(t - tc) <= (3.5 * float(duration_days))
+        )
+        n_in = int(np.sum(in_m))
+        n_oot = int(np.sum(oot_m))
+        if n_in < 4 or n_oot < 10:
+            continue
+        ws_in = float(np.sum(w[in_m]))
+        ws_oot = float(np.sum(w[oot_m]))
+        if ws_in <= 0.0 or ws_oot <= 0.0:
+            continue
+        m_in = float(np.sum(w[in_m] * f[in_m]) / ws_in)
+        m_oot = float(np.sum(w[oot_m] * f[oot_m]) / ws_oot)
+        dep = m_oot - m_in
+        err = math.sqrt((1.0 / ws_in) + (1.0 / ws_oot))
+        snr = dep / err if err > 0.0 else 0.0
+        md_dist = float(np.min(np.abs(md - tc))) if md.size > 0 else None
+        epochs.append(
+            {
+                "epoch": ep,
+                "tc_btjd": tc,
+                "n_in": n_in,
+                "n_oot": n_oot,
+                "depth": dep,
+                "depth_ppm": dep * 1e6,
+                "err": err,
+                "err_ppm": err * 1e6,
+                "snr": snr,
+                "nearest_momentum_dump_days": md_dist,
+                "near_momentum_dump": bool(md_dist is not None and md_dist <= float(momentum_dump_window_days)),
+            }
+        )
+
+    n_ep = len(epochs)
+    if n_ep == 0:
+        return _sanitize_dict(
+            {
+                "n_epochs": 0,
+                "epochs": [],
+                "positive_epoch_fraction": 0.0,
+                "leave_one_out_snr": 0.0,
+                "max_single_epoch_snr": 0.0,
+                "max_to_median_depth_ratio": None,
+                "momentum_dump_coincident_fraction": 0.0,
+                "single_transit_dominance_flag": False,
+                "momentum_dump_artifact_flag": False,
+            }
+        )
+
+    def _combine_snr(subset: Sequence[Mapping[str, Any]]) -> Tuple[float, float]:
+        if not subset:
+            return 0.0, 0.0
+        inv_vars = [1.0 / max(float(ep["err"]), 1e-12) ** 2 for ep in subset]
+        tot_iv = float(sum(inv_vars))
+        if tot_iv <= 0.0:
+            return 0.0, 0.0
+        comb_dep = float(sum(float(ep["depth"]) * iv for ep, iv in zip(subset, inv_vars)) / tot_iv)
+        comb_err = math.sqrt(1.0 / tot_iv)
+        return comb_dep, (comb_dep / comb_err if comb_err > 0.0 else 0.0)
+
+    best_idx = max(range(n_ep), key=lambda i: float(epochs[i]["snr"]))
+    max_single_snr = float(epochs[best_idx]["snr"])
+    max_single_depth = float(epochs[best_idx]["depth"])
+    loo_subset = [ep for i, ep in enumerate(epochs) if i != best_idx]
+    _loo_dep, loo_snr = _combine_snr(loo_subset)
+
+    depths_all = [float(ep["depth"]) for ep in epochs]
+    pos_depths = [d for d in depths_all if d > 0.0]
+    pos_frac = float(len(pos_depths) / n_ep)
+    med_all_depth = float(np.median(depths_all))
+    med_pos_depth = float(np.median(pos_depths)) if pos_depths else 0.0
+    max_to_med_ratio: Optional[float] = (
+        float(max_single_depth / med_pos_depth) if med_pos_depth > 1e-9 else None
+    )
+
+    # Single-transit dominance check (active for N >= 3 observed transits)
+    single_dom_flag = False
+    if n_ep >= 3:
+        if pos_frac < float(min_positive_epoch_fraction):
+            single_dom_flag = True
+        elif loo_snr < float(min_loo_snr) and (
+            max_single_snr > 1.8 * max(loo_snr, 0.1) or med_all_depth <= 0.0
+        ):
+            single_dom_flag = True
+        elif (
+            max_to_med_ratio is not None
+            and max_to_med_ratio > float(max_single_to_median_depth_ratio)
+            and (loo_snr < 7.1 or pos_frac < 0.85)
+        ):
+            single_dom_flag = True
+
+    # Momentum-dump coincidence check
+    pos_epochs = [ep for ep in epochs if float(ep["snr"]) >= 1.5]
+    md_near_pos = [ep for ep in pos_epochs if bool(ep["near_momentum_dump"])]
+    md_frac = float(len(md_near_pos) / max(1, len(pos_epochs))) if pos_epochs else 0.0
+    non_md_epochs = [ep for ep in epochs if not bool(ep["near_momentum_dump"])]
+    _non_md_dep, non_md_snr = _combine_snr(non_md_epochs)
+    md_artifact_flag = bool(
+        n_ep >= 3 and len(md_near_pos) >= 2 and md_frac >= 0.50 and non_md_snr < float(min_loo_snr)
+    )
+
+    return _sanitize_dict(
+        {
+            "n_epochs": n_ep,
+            "epochs": epochs[:30],
+            "positive_epoch_fraction": pos_frac,
+            "leave_one_out_snr": loo_snr,
+            "max_single_epoch_snr": max_single_snr,
+            "max_to_median_depth_ratio": max_to_med_ratio,
+            "momentum_dump_coincident_fraction": md_frac,
+            "non_momentum_dump_snr": non_md_snr,
+            "single_transit_dominance_flag": single_dom_flag,
+            "momentum_dump_artifact_flag": md_artifact_flag,
+        }
+    )
+
+
+def check_out_of_sample_sector_persistence(
+    tic_id: int,
+    *,
+    discovery_sectors: Sequence[int],
+    period_days: float,
+    t0_btjd: float,
+    duration_days: float,
+    discovery_depth: float,
+    cache_dir: Union[str, Path],
+    max_extra_sectors: int = 6,
+    timeout_s: float = 20.0,
+) -> Dict[str, Any]:
+    """Verify whether a candidate signal persists in independent out-of-sample TESS SPOC sectors.
+
+    Queries MAST for SPOC 2-min sectors NOT in ``discovery_sectors``. If >= 3 independent
+    out-of-sample transits exist and the stacked signal vanishes (``oos_depth <= 0`` or
+    ``oos_snr < 2.5`` or ``oos_depth < 0.25 * discovery_depth``), flags
+    ``non_persistent_oos_flag = True``.
+    """
+    tid = int(tic_id)
+    disc_set = {int(s) for s in discovery_sectors if int(s) > 0}
+    out: Dict[str, Any] = {
+        "tic_id": tid,
+        "discovery_sectors": sorted(disc_set),
+        "oos_sectors_checked": [],
+        "oos_n_transits": 0,
+        "oos_depth_ppm": None,
+        "oos_depth_err_ppm": None,
+        "oos_snr": None,
+        "non_persistent_oos_flag": False,
+        "status": "no_extra_sectors_available",
+    }
+    try:
+        caom = _mast_invoke(
+            {
+                "service": "Mast.Caom.Filtered",
+                "format": "json",
+                "pagesize": 500,
+                "page": 1,
+                "params": {
+                    "columns": "sequence_number,t_exptime,dataURL",
+                    "filters": [
+                        {"paramName": "obs_collection", "values": ["TESS"]},
+                        {"paramName": "dataproduct_type", "values": ["timeseries"]},
+                        {"paramName": "provenance_name", "values": ["SPOC"]},
+                        {"paramName": "target_name", "values": [str(tid)]},
+                    ],
+                },
+            },
+            timeout_s=timeout_s,
+        )
+        extra_secs: List[int] = []
+        for r in list(caom.get("data") or []):
+            sec_i = _safe_int(r.get("sequence_number"), -1)
+            url = str(r.get("dataURL") or "").lower()
+            if (
+                sec_i is not None
+                and sec_i > 0
+                and sec_i not in disc_set
+                and sec_i not in extra_secs
+                and url.endswith("lc.fits")
+            ):
+                extra_secs.append(sec_i)
+        extra_secs.sort()
+        selected_extra = extra_secs[: max(1, int(max_extra_sectors))]
+        if not selected_extra:
+            return _sanitize_dict(out)
+
+        oos_lc = fetch_mast_lightcurve(
+            f"TIC {tid}",
+            mission="TESS",
+            author="SPOC",
+            sector=selected_extra,
+            exptime=120,
+            cache_dir=Path(cache_dir),
+            max_sectors=len(selected_extra),
+            allow_rest_fallback=True,
+            prefer_rest=True,
+            timeout_s=timeout_s,
+            check_remote_sectors=True,
+        )
+        det_oos = detrend_lightcurve(oos_lc, method="savgol", window_days=0.75).lightcurve
+        st_oos = measure_transit_statistics(
+            det_oos.time,
+            det_oos.flux,
+            det_oos.flux_err,
+            period_days=float(period_days),
+            t0_btjd=float(t0_btjd),
+            duration_days=float(duration_days),
+            centroid_x=det_oos.centroid_x,
+            centroid_y=det_oos.centroid_y,
+        )
+        out["oos_sectors_checked"] = [int(s) for s in oos_lc.sectors] or selected_extra
+        out["oos_n_transits"] = int(st_oos.n_transits)
+        out["oos_depth_ppm"] = float(st_oos.depth * 1e6)
+        out["oos_depth_err_ppm"] = float(st_oos.depth_err * 1e6) if math.isfinite(st_oos.depth_err) else None
+        out["oos_snr"] = float(st_oos.snr)
+        if st_oos.n_transits >= 3:
+            vanished = bool(
+                st_oos.depth <= 0.0
+                or st_oos.snr < 2.5
+                or (discovery_depth > 0.0 and st_oos.depth < 0.25 * float(discovery_depth))
+            )
+            out["non_persistent_oos_flag"] = vanished
+            out["status"] = "failed_non_persistent" if vanished else "verified_persistent"
+        else:
+            out["status"] = "insufficient_oos_transits"
+    except Exception as exc:  # noqa: BLE001
+        out["status"] = f"oos_check_error:{exc}"
+    return _sanitize_dict(out)
+
+
+# ---------------------------------------------------------------------------
 # 5. Target Pixel File (TPF) Download & Difference-Image Centroid Analysis
 # ---------------------------------------------------------------------------
 
@@ -1149,8 +1466,15 @@ def fetch_mast_tpf_paths(
         return []
     n_w = min(4, len(jobs))
     if n_w > 1:
-        with concurrent.futures.ThreadPoolExecutor(max_workers=n_w) as pool:
-            return [f.result() for f in [pool.submit(_download_mast_uri, u, p, timeout_s) for u, p in jobs]]
+        pool = concurrent.futures.ThreadPoolExecutor(max_workers=n_w)
+        try:
+            futs = [pool.submit(_download_mast_uri, u, p, timeout_s) for u, p in jobs]
+            done, not_done = concurrent.futures.wait(futs, timeout=max(45.0, float(timeout_s) * 2.0))
+            for nf in not_done:
+                nf.cancel()
+            return [f.result() for f in futs if f in done]
+        finally:
+            pool.shutdown(wait=False, cancel_futures=True)
     return [_download_mast_uri(u, p, timeout_s) for u, p in jobs]
 
 
@@ -1388,8 +1712,8 @@ def analyze_tpf_difference_image(
     if int(np.sum(in_tr)) < 4 or int(np.sum(oot_loc)) < 10:
         return {"valid": False, "reason": "Insufficient in-transit/OOT TPF frames", "tpf_path": str(tpf_path)}
 
-    img_in = np.nanmean(cube[in_tr], axis=0)
-    img_oot = np.nanmean(cube[oot_loc], axis=0)
+    img_in = _nanmean_cube_safe(cube[in_tr])
+    img_oot = _nanmean_cube_safe(cube[oot_loc])
     diff_img = img_oot - img_in  # Positive where star dims during transit!
 
     yy, xx = np.mgrid[0:ny, 0:nx]
@@ -1426,7 +1750,7 @@ def analyze_tpf_difference_image(
         m_o = oot_loc & (ep_idx == ep)
         if int(np.sum(m_i)) < 2 or int(np.sum(m_o)) < 4:
             continue
-        di_ep = np.nanmean(cube[m_o], axis=0) - np.nanmean(cube[m_i], axis=0)
+        di_ep = _nanmean_cube_safe(cube[m_o]) - _nanmean_cube_safe(cube[m_i])
         cx_ep, cy_ep = _flux_centroid(np.where(np.isfinite(di_ep), di_ep, 0.0), box_3x3)
         tr_dxs.append(cx_ep - oot_cx)
         tr_dys.append(cy_ep - oot_cy)

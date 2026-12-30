@@ -27,7 +27,7 @@ import subprocess
 import sys
 import threading
 import time
-from concurrent.futures import Future, ThreadPoolExecutor, as_completed
+from concurrent.futures import Future, ThreadPoolExecutor, wait as futures_wait
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple, Union
@@ -151,6 +151,8 @@ class SwarmConfig:
     max_workers: int = 0
     astro_batch: int = 1
     astro_workers: int = 1
+    track_timeout_sec: float = 600.0
+    console_progress: bool = False
     keep_awake: bool = True
     auto_git_commit: bool = True
     auto_git_push: bool = True
@@ -335,6 +337,8 @@ def spawn_daemon_process(
     tracks: str = "both",
     keep_awake: bool = True,
     git_push: bool = True,
+    astro_batch: Optional[int] = None,
+    astro_workers: Optional[int] = None,
     python_exe: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Launch ``scripts/acdso_swarm_daemon.py --run-forever`` as a detached background process."""
@@ -367,6 +371,10 @@ def spawn_daemon_process(
         "--tracks",
         str(tracks),
     ]
+    if astro_batch is not None and int(astro_batch) >= 1:
+        cmd.extend(["--astro-batch", str(int(astro_batch))])
+    if astro_workers is not None and int(astro_workers) >= 1:
+        cmd.extend(["--astro-workers", str(int(astro_workers))])
     if not keep_awake:
         cmd.append("--no-keep-awake")
     if not git_push:
@@ -591,6 +599,7 @@ class SwarmCoordinator:
             min_free_disk_gb=self.config.min_free_disk_gb,
             max_astro_batch=max(1, int(self.config.astro_batch)),
             astro_workers=max(1, int(self.config.astro_workers)),
+            console_progress=bool(self.config.console_progress),
         )
         self.agent_config: SwarmAgentConfig = agent_cfg
 
@@ -630,7 +639,9 @@ class SwarmCoordinator:
         sem = self._track_semaphores.get(track)
         if sem is None:
             return {"track": track, "status": "unknown_track", "items_processed": 0, "needs_backoff": True}
-        with sem:
+        if not sem.acquire(blocking=False):
+            return {"track": track, "status": "busy_prev_cycle", "items_processed": 0, "needs_backoff": True}
+        try:
             if track == "astro":
                 hunt = self.astro_hunter.run_cycle()
                 vet = self.astro_vetter.run_cycle()
@@ -690,19 +701,25 @@ class SwarmCoordinator:
                     "sentinel": sent,
                 }
             return {"track": track, "status": "unknown_track", "items_processed": 0, "needs_backoff": True}
+        finally:
+            sem.release()
 
     def run_once(self, *, tracks: Optional[Sequence[str]] = None) -> Dict[str, Any]:
-        """Execute one concurrent multi-agent discovery cycle across ``tracks``."""
+        """Execute one concurrent multi-agent discovery cycle across ``tracks`` with bounded timeouts."""
         selected = normalize_tracks(tracks if tracks is not None else self.config.tracks)
         t0 = time.monotonic()
         results: Dict[str, Dict[str, Any]] = {}
         max_w = max(1, min(self.config.resolved_max_workers(), len(selected)))
+        track_to = float(self.config.track_timeout_sec)
+        wait_limit: Optional[float] = track_to if track_to > 0.0 else None
 
-        with ThreadPoolExecutor(max_workers=max_w, thread_name_prefix="acdso_swarm") as pool:
+        pool = ThreadPoolExecutor(max_workers=max_w, thread_name_prefix="acdso_swarm")
+        try:
             futures: Dict[Future[Dict[str, Any]], str] = {
                 pool.submit(self._run_track, tr): tr for tr in selected
             }
-            for fut in as_completed(futures):
+            done, not_done = futures_wait(futures.keys(), timeout=wait_limit)
+            for fut in done:
                 tr = futures[fut]
                 try:
                     results[tr] = fut.result()
@@ -715,6 +732,19 @@ class SwarmCoordinator:
                         "error": sanitize_clean_text(str(exc)),
                     }
                 self._last_track_run[tr] = time.monotonic()
+            for fut in not_done:
+                fut.cancel()
+                tr = futures[fut]
+                results[tr] = {
+                    "track": tr,
+                    "status": "timeout",
+                    "items_processed": 0,
+                    "needs_backoff": True,
+                    "error": f"Track '{tr}' exceeded safety timeout ({track_to:.1f}s)",
+                }
+                self._last_track_run[tr] = time.monotonic()
+        finally:
+            pool.shutdown(wait=False, cancel_futures=True)
 
         total_items = sum(int(r.get("items_processed") or 0) for r in results.values())
         return {
@@ -838,6 +868,21 @@ class SwarmCoordinator:
                     cycle_res = self.run_once(tracks=due_tracks)
                     cycles_completed += 1
                     total_items += int(cycle_res["total_items_processed"])
+
+                    if self.config.console_progress:
+                        snap_live = self.blackboard.snapshot(recent_limit=1)
+                        astro_s = snap_live.get("astro_summary", {})
+                        astro_q = snap_live.get("queues", {}).get("astro", {})
+                        ts_now = time.strftime("%H:%M:%S")
+                        sys.stderr.write(
+                            f"[{ts_now}] [CYCLE {cycles_completed}] Done in {cycle_res['elapsed_sec']:.1f}s | "
+                            f"Audited={astro_s.get('candidates_audited', 0)} | "
+                            f"Promoted={astro_s.get('candidates_promoted', 0)} "
+                            f"(novel={astro_s.get('novel_promoted', 0)}) | "
+                            f"Queued={astro_q.get('queued', 0)} | "
+                            f"Next Sector={astro_s.get('next_tess_sector', '?')}\n"
+                        )
+                        sys.stderr.flush()
 
                     _write_daemon_state(
                         self.local_root,

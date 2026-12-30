@@ -135,6 +135,16 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Windows Scheduled Task name for --install-autostart / --remove-autostart.",
     )
     parser.add_argument(
+        "--quiet",
+        action="store_true",
+        help="Suppress live console progress lines on stderr during --once / --run-forever.",
+    )
+    parser.add_argument(
+        "--summary",
+        action="store_true",
+        help="With --status, print a concise human-readable dashboard instead of full raw JSON.",
+    )
+    parser.add_argument(
         "--dry-run",
         action="store_true",
         help="Print autostart command without modifying Windows Task Scheduler.",
@@ -157,6 +167,29 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         if bb_path.is_file():
             with SwarmBlackboard(bb_path) as bb:
                 snap = bb.snapshot(recent_limit=10)
+        if bool(args.summary):
+            state = daemon.get("state") or {}
+            astro_s = (snap or {}).get("astro_summary", {})
+            astro_q = (snap or {}).get("queues", {}).get("astro", {})
+            print("=== ACDSO 24/7 Planet Hunter Status ===")
+            print(
+                f"Daemon: running={daemon.get('running')} | PID={daemon.get('pid')} | "
+                f"tracks={state.get('tracks')} | keep_awake={state.get('keep_awake_active')}"
+            )
+            print(
+                f"Astro:  audited={astro_s.get('candidates_audited', 0)} | "
+                f"promoted={astro_s.get('candidates_promoted', 0)} | "
+                f"novel={astro_s.get('novel_promoted', 0)} | "
+                f"next_sector={astro_s.get('next_tess_sector', '?')} | "
+                f"queue={astro_q}"
+            )
+            for hb in (snap or {}).get("heartbeats", []):
+                if hb.get("agent_name") in ("astro_hunter", "astro_vetter", "swarm_sentinel"):
+                    print(
+                        f"  {hb['agent_name']:16s} status={hb['status']:7s} "
+                        f"items={hb['items_processed']} updated={hb['updated_at']} err={hb.get('last_error')}"
+                    )
+            return 0
         print(strict_json_dumps({"daemon": daemon, "blackboard": snap}, indent=2))
         return 0
 
@@ -167,6 +200,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             tracks=str(args.tracks),
             keep_awake=keep_awake,
             git_push=git_push,
+            astro_batch=int(args.astro_batch),
+            astro_workers=int(args.astro_workers),
         )
         print(strict_json_dumps(res, indent=2))
         return 0
@@ -197,6 +232,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         print(strict_json_dumps(res, indent=2))
         return 0 if (bool(res.get("removed")) or bool(args.dry_run)) else 1
 
+    show_console = not bool(args.quiet)
     cfg = SwarmConfig(
         local_root=local_root,
         repo_root=repo_root,
@@ -204,13 +240,32 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         min_free_disk_gb=float(args.min_free_disk_gb),
         astro_batch=max(1, int(args.astro_batch)),
         astro_workers=max(1, int(args.astro_workers)),
+        console_progress=show_console,
         keep_awake=keep_awake,
         auto_git_commit=git_push,
         auto_git_push=git_push,
     )
+    if show_console:
+        sys.stderr.write(
+            f"[ACDSO] Starting {'single cycle (--once)' if args.once else '24/7 loop (--run-forever)'} | "
+            f"tracks={','.join(tracks)} | astro_batch={cfg.astro_batch} | astro_workers={cfg.astro_workers} | "
+            f"local_root={local_root}\n"
+        )
+        sys.stderr.flush()
     with SwarmCoordinator(cfg) as coord:
         if args.once:
             res = coord.run_once(tracks=tracks)
+            if show_console:
+                snap_done = coord.blackboard.snapshot(recent_limit=1)
+                astro_s = snap_done.get("astro_summary", {})
+                sys.stderr.write(
+                    f"[ACDSO] Cycle finished in {res['elapsed_sec']:.1f}s | "
+                    f"items={res['total_items_processed']} | "
+                    f"audited={astro_s.get('candidates_audited', 0)} | "
+                    f"promoted={astro_s.get('candidates_promoted', 0)} "
+                    f"(novel={astro_s.get('novel_promoted', 0)})\n"
+                )
+                sys.stderr.flush()
             print(strict_json_dumps(res, indent=2))
             return 0
         res = coord.run_forever(
