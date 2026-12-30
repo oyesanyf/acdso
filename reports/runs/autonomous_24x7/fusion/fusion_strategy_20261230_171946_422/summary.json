@@ -1,0 +1,385 @@
+{
+  "run_id": "fusion_strategy_20261230_171946_422",
+  "track": "fusion",
+  "title": "ACDSO Multi-Model LLM Fusion Scientific Strategy",
+  "published_at_utc": "2026-12-30T17:19:46.422281+00:00",
+  "local_report_dir": "C:\\dataset\\acdso_24x7\\reports\\fusion\\fusion_strategy_20261230_171946_422",
+  "repo_report_rel": "reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_171946_422",
+  "github_urls": {
+    "repository": "https://github.com/oyesanyf/acdso",
+    "publish_branch": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries",
+    "main_branch": "https://github.com/oyesanyf/acdso/tree/main",
+    "discovery_log": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/docs/autonomous_discoveries/DISCOVERY_LOG.md",
+    "report_tree": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_171946_422",
+    "report_readme": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_171946_422/README.md",
+    "report_summary_json": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_171946_422/summary.json",
+    "report_main_tree": "https://github.com/oyesanyf/acdso/tree/main/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261230_171946_422"
+  },
+  "figures": [],
+  "data": {
+    "backend": "deterministic_fallback",
+    "participating_models": [],
+    "agreement_score": 1.0,
+    "quirks_diagnosed": 5,
+    "directives_posted": [
+      {
+        "directive_id": 84,
+        "target_agent": "astro_hunter",
+        "directive": "focus_sector"
+      }
+    ],
+    "strategy": {
+      "domain": "both",
+      "questions": [
+        {
+          "rank": 1,
+          "domain": "minerva",
+          "question": "Does proton-multiplicity migration in the higher-resonance window (1.4 <= W_exp < 1.8 GeV) remain stable across Wiener-SVD (+A_C) and D'Agostini unfolding as Playlist 1A-1B MC statistics accumulate?",
+          "rationale": "Current MC POT=0.000e+00, DATA POT=2.263e+19; checking W-window closure while blinded protects Gate 2 before any data unblinding.",
+          "falsifiable_check": "Run split-half closure & alternate FSI reweight chi2/ndf < 1.5.",
+          "recommended_directive": {
+            "target_agent": "minerva_physicist",
+            "directive": "analyze_milestone",
+            "payload": {
+              "playlist": "minervame1A",
+              "focus": "w_window_1p4_1p8_closure"
+            }
+          }
+        },
+        {
+          "rank": 2,
+          "domain": "minerva",
+          "question": "Are passive nuclear Targets 1-5 (Fe, Pb, C) plastic-sideband subtraction scale factors consistent between upstream and downstream CH scintillator planes?",
+          "rationale": "Nuclear-target bleed-through systematics dominate A-dependence ratios.",
+          "falsifiable_check": "Compare US vs DS plastic sideband normalization across Targets 1-5.",
+          "recommended_directive": {
+            "target_agent": "minerva_harvester",
+            "directive": "queue_playlist",
+            "payload": {
+              "playlist": "minervame1B",
+              "stream_type": "MC",
+              "max_subruns": 10
+            }
+          }
+        },
+        {
+          "rank": 3,
+          "domain": "astro",
+          "question": "Which bright (Tmag < 12.5) M- and K-dwarf targets in TESS Sector 65 exhibit multi-transit signals passing Gate 0-2 odd/even and centroid vetting?",
+          "rationale": "Audited 454 candidates so far; prioritizing bright red/orange dwarfs maximizes transit depth SNR and suppresses blended eclipsing binaries.",
+          "falsifiable_check": "Require SNR >= 7.1, SDE >= 6.5, odd/even < 3 sigma, centroid < 3 sigma.",
+          "recommended_directive": {
+            "target_agent": "astro_hunter",
+            "directive": "focus_sector",
+            "payload": {
+              "sector": 65,
+              "tmag_max": 12.5
+            }
+          }
+        }
+      ],
+      "plain_language_briefing": "Prioritizing blinded MINERvA 1.4-1.8 GeV higher-resonance unfolding closure, passive nuclear target sideband verification, and bright TESS multi-transit vetting."
+    },
+    "quirk_diagnoses": [
+      {
+        "domain": "astro",
+        "anomaly_summary": "TIC 279055353 (TIC 279055353, sector 61) passed Gate 0 (SNR=9.517873961411485, P=17.533671605422768d) but failed adversarial vetting: gate1:odd_even_depth_mismatch, gate1:non_persistent_out_of_sample_sectors, gate2:tpf_difference_image_off_target_neb",
+        "hypotheses": [
+          {
+            "hypothesis": "Odd/even transit depth asymmetry indicates a blended eclipsing binary (BEB).",
+            "classification": "astrophysical_false_positive",
+            "likelihood": "high"
+          },
+          {
+            "hypothesis": "Non-persistent out-of-sample sectors suggest a transient or calibration artifact.",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "TPF difference image off-target nebulae could be causing false positives.",
+            "classification": "detector_hardware_quirk",
+            "likelihood": "low"
+          },
+          {
+            "hypothesis": "The observed odd-even depth mismatch could be due to a calibration issue with the TESS instrument.",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "high"
+          },
+          {
+            "hypothesis": "The non-persistent out-of-sample sectors might indicate a software artifact or a temporary anomaly in the data processing.",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "The tpf_difference_image_off_target_neb failure could be a result of a detector hardware quirk or a misalignment of the TESS instrument.",
+            "classification": "detector_hardware_quirk",
+            "likelihood": "high"
+          },
+          {
+            "hypothesis": "The combination of the above issues could indicate an astrophysical false positive, such as a blended eclipsing binary (BEB).",
+            "classification": "astrophysical_false_positive",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "The observed effects could be a genuine physics signal, such as a rare astrophysical event.",
+            "classification": "genuine_physics_signal",
+            "likelihood": "low"
+          }
+        ],
+        "falsifiable_next_checks": [
+          "Observe additional sectors to confirm or disprove non-persistent out-of-sample sectors.",
+          "Cross-verify with other transit data to check for BEB signatures.",
+          "Review TESS images for off-target nebulae and their impact on the transit signal.",
+          "Examine light curves from neighboring sectors for consistency in depth and centroid.",
+          "Compare photometry from different TESS cameras for TIC 279055353.",
+          "Investigate the TESS pipeline logs for any anomalies during sector 61.",
+          "Perform a cross-correlation with other TESS data to see if the observed effects are consistent across different sectors.",
+          "Check for known astrophysical events in the vicinity of TIC 279055353 that could explain the observed signal."
+        ],
+        "affected_gates": [
+          "gate1:odd_even_depth_mismatch",
+          "gate1:non_persistent_out_of_sample_sectors",
+          "gate2:tpf_difference_image_off_target_neb"
+        ],
+        "requires_human_review": true,
+        "overrides_gates": false,
+        "overrides_blinding": false
+      },
+      {
+        "domain": "astro",
+        "anomaly_summary": "TIC 97407616 (TIC 97407616, sector 1) passed Gate 0 (SNR=60.482678404535534, P=12.011980139685274d) but failed adversarial vetting: gate1:odd_even_depth_mismatch, gate1:secondary_eclipse_detected, gate1:v_shaped_grazing_eb, gate2:tpf_difference_image_off_target_neb",
+        "hypotheses": [
+          {
+            "hypothesis": "Odd/Even Depth Mismatch and Secondary Eclipse Detected",
+            "classification": "astrophysical_false_positive",
+            "likelihood": "high"
+          },
+          {
+            "hypothesis": "V-Shaped Grazing Eclipsing Binary",
+            "classification": "genuine_physics_signal",
+            "likelihood": "high"
+          },
+          {
+            "hypothesis": "Blending of eclipsing binaries (BEB) causing depth asymmetry and secondary eclipse detection.",
+            "classification": "genuine_physics_signal",
+            "likelihood": "high"
+          },
+          {
+            "hypothesis": "Systematic error in photometry leading to odd/even depth mismatch and spurious secondary eclipse.",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "The observed odd/even depth mismatch could be due to a calibration issue with the transit photometry.",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "The secondary eclipse detection might be a false positive due to noise or a minor instrumental artifact.",
+            "classification": "astrophysical_false_positive",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "The v-shaped grazing eclipse binary (EB) signature could be a genuine astrophysical signal, possibly indicating a complex system.",
+            "classification": "genuine_physics_signal",
+            "likelihood": "high"
+          },
+          {
+            "hypothesis": "The off-target nebular photometry difference could be a result of a hardware issue or an anomaly in the data processing.",
+            "classification": "detector_hardware_quirk",
+            "likelihood": "medium"
+          }
+        ],
+        "falsifiable_next_checks": [
+          "Observe additional sectors to confirm or disprove the secondary eclipse and odd/even depth mismatch.",
+          "Check for known nebulae or other sources of off-target light in the TESS data for the affected sectors.",
+          "Analyze the light curve for additional transit patterns that could indicate a blended eclipsing binary.",
+          "Examine light curve for additional features suggestive of a blended eclipsing binary (e.g., periodic variations in centroid shift, transit shape variations).",
+          "Compare photometry to other independent datasets (e.g., Gaia) to assess consistency and potential systematic biases.",
+          "Investigate the TPF difference image for off-target nebulosity and assess its impact on the transit signal.",
+          "Conduct a blind analysis where the TIC ID is not known to rule out confirmation bias.",
+          "Simulate blended eclipsing binary light curves with similar parameters to compare with the observed data.",
+          "Re-examine the photometry data for systematic errors or biases in the calibration.",
+          "Perform a control experiment with a known non-eclipsing star to check for consistent behavior.",
+          "Re-analyze the data with a different transit fitting algorithm to see if the results are consistent.",
+          "Inspect the telescope and instrument for any known issues or anomalies that could affect the data."
+        ],
+        "affected_gates": [
+          "gate1:odd_even_depth_mismatch",
+          "gate1:secondary_eclipse_detected",
+          "gate1:v_shaped_grazing_eb",
+          "gate2:tpf_difference_image_off_target_neb"
+        ],
+        "requires_human_review": true,
+        "overrides_gates": false,
+        "overrides_blinding": false
+      },
+      {
+        "domain": "astro",
+        "anomaly_summary": "TIC 300511791 (TIC 300511791, sector 1) passed Gate 0 (SNR=14.063277701137661, P=14.060540959752435d) but failed adversarial vetting: gate1:odd_even_depth_mismatch, gate1:eccentric_secondary_eclipse_detected, gate1:non_persistent_out_of_sample_sectors",
+        "hypotheses": [
+          {
+            "hypothesis": "Odd/Even Depth Mismatch Indicates a Blended Eclipsing Binary (BEB)",
+            "classification": "astrophysical_false_positive",
+            "likelihood": "high"
+          },
+          {
+            "hypothesis": "Eccentric Secondary Eclipse Detected Suggests a Non-Circular Orbit",
+            "classification": "astrophysical_false_positive",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "Non-Persistent Out-of-Sample Sectors Suggests a Calibration Artifact",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "The observed odd/even depth mismatch could be due to a calibration issue with the photometric system.",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "high"
+          },
+          {
+            "hypothesis": "The detection of an eccentric secondary eclipse might be a result of a software artifact or a minor instrumental effect.",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "The non-persistent out-of-sample sectors could indicate a detector hardware quirk or a data acquisition issue.",
+            "classification": "detector_hardware_quirk",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "The combination of these anomalies could be a genuine astrophysical signal, such as a blended eclipsing binary (BEB).",
+            "classification": "astrophysical_false_positive",
+            "likelihood": "low"
+          }
+        ],
+        "falsifiable_next_checks": [
+          "Verify the transit depth and period consistency across multiple sectors.",
+          "Check for any known calibration issues or software artifacts in the data.",
+          "Compare the transit light curve with known BEB systems to see if the pattern matches.",
+          "Run the data through a different transit fitting algorithm to see if the results are consistent.",
+          "Examine light curves from multiple sectors for TIC 300511791, looking for consistent depth asymmetry and eccentric secondary eclipses.",
+          "Compare photometry from TESS with independent ground-based observations for confirmation.",
+          "Investigate potential instrumental artifacts in the TESS data for the affected sectors.",
+          "Run simulations of blended eclipsing binaries with similar parameters to compare with the observed light curve.",
+          "Re-run the data analysis with a different photometric calibration to check for calibration artifacts.",
+          "Perform a cross-check with other telescopes or instruments to confirm the presence of the signal.",
+          "Inspect the data for any signs of data corruption or acquisition issues.",
+          "Conduct a visual inspection of the light curve to identify any patterns that could indicate a BEB."
+        ],
+        "affected_gates": [
+          "gate1:odd_even_depth_mismatch",
+          "gate1:eccentric_secondary_eclipse_detected",
+          "gate1:non_persistent_out_of_sample_sectors"
+        ],
+        "requires_human_review": true,
+        "overrides_gates": false,
+        "overrides_blinding": false
+      },
+      {
+        "domain": "astro",
+        "anomaly_summary": "TIC 238921850 (TIC 238921850, sector 5) passed Gate 0 (SNR=11.286115812149385, P=4.86269545268184d) but failed adversarial vetting: gate1:odd_even_depth_mismatch, gate1:eccentric_secondary_eclipse_detected, gate1:v_shaped_grazing_eb, gate1:non_persistent_out_of_sample_sectors",
+        "hypotheses": [
+          {
+            "hypothesis": "Calibration or software artifact in the detection pipeline, possibly due to a bug or incorrect implementation of the odd/even depth mismatch algorithm.",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "high"
+          },
+          {
+            "hypothesis": "Detector hardware quirk causing inconsistent SNR readings or signal processing errors.",
+            "classification": "detector_hardware_quirk",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "Genuine astrophysical signal, such as a blended eclipsing binary (BEB) with an eccentric orbit causing the observed secondary eclipse and depth mismatch.",
+            "classification": "astrophysical_false_positive",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "Genuine physics signal, possibly related to the transit mechanism or the properties of the exoplanet.",
+            "classification": "genuine_physics_signal",
+            "likelihood": "low"
+          },
+          {
+            "hypothesis": "Ambiguous signal that requires human review to differentiate between calibration/software artifact and genuine astrophysical signal.",
+            "classification": "ambiguous_requires_human_review",
+            "likelihood": "high"
+          }
+        ],
+        "falsifiable_next_checks": [
+          "Re-run the data through a different analysis pipeline to check for consistency.",
+          "Perform a blind analysis where the TIC ID is not known to the analysis software.",
+          "Check the detector hardware for any known issues or quirks.",
+          "Conduct follow-up observations with different instruments to confirm the signal.",
+          "Analyze the light curve in different frequency bands to see if the signal persists.",
+          "Examine the light curve for additional transit events in the out-of-sample sectors.",
+          "Compare the transit depth and shape to other eclipsing binaries in the same field.",
+          "Investigate the photometry for other potential sources of contamination, such as stellar variability.",
+          "Perform a detailed analysis of the transit ephemeris to rule out orbital precession."
+        ],
+        "affected_gates": [
+          "gate1:odd_even_depth_mismatch",
+          "gate1:eccentric_secondary_eclipse_detected",
+          "gate1:v_shaped_grazing_eb",
+          "gate1:non_persistent_out_of_sample_sectors"
+        ],
+        "requires_human_review": true,
+        "overrides_gates": false,
+        "overrides_blinding": false
+      },
+      {
+        "domain": "astro",
+        "anomaly_summary": "TIC 358402454 (TIC 358402454, sector 1) passed Gate 0 (SNR=14.455464230433833, P=18.43205661891484d) but failed adversarial vetting: gate1:odd_even_depth_mismatch, gate1:eccentric_secondary_eclipse_detected, gate1:single_transit_outlier_dominance, gate1:non_persistent_out_of_sample_sectors",
+        "hypotheses": [
+          {
+            "hypothesis": "The observed anomalies are due to calibration or software artifacts.",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "high"
+          },
+          {
+            "hypothesis": "The anomalies could be caused by a detector hardware quirk.",
+            "classification": "detector_hardware_quirk",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "The anomalies are astrophysical false positives, such as a blended eclipsing binary (BEB).",
+            "classification": "astrophysical_false_positive",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "The anomalies represent a genuine physics signal that requires further investigation.",
+            "classification": "genuine_physics_signal",
+            "likelihood": "low"
+          },
+          {
+            "hypothesis": "The anomalies are ambiguous and require human review to determine the cause.",
+            "classification": "ambiguous_requires_human_review",
+            "likelihood": "high"
+          }
+        ],
+        "falsifiable_next_checks": [
+          "Re-run the analysis with a different calibration routine to check for calibration issues.",
+          "Inspect the detector hardware for any signs of damage or malfunction.",
+          "Conduct a visual inspection of the data to identify any potential outliers or anomalies.",
+          "Perform a cross-correlation analysis with other TESS data to see if the anomaly is consistent across multiple sectors.",
+          "Check for the presence of a blended eclipsing binary (BEB) in the target star's field of view."
+        ],
+        "affected_gates": [
+          "gate1:odd_even_depth_mismatch",
+          "gate1:eccentric_secondary_eclipse_detected",
+          "gate1:single_transit_outlier_dominance",
+          "gate1:non_persistent_out_of_sample_sectors"
+        ],
+        "requires_human_review": true,
+        "overrides_gates": false,
+        "overrides_blinding": false
+      }
+    ],
+    "human_oversight": {
+      "overrides_gates": false,
+      "overrides_blinding": false,
+      "requires_human_review": true
+    }
+  }
+}
