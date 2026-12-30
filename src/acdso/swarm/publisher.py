@@ -30,6 +30,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
+from acdso._subprocess import no_window_creationflags
 from acdso.swarm.blackboard import (
     DEFAULT_LOCAL_SWARM_ROOT,
     sanitize_clean_text,
@@ -101,6 +102,7 @@ def _run_git(
         encoding="utf-8",
         errors="replace",
         timeout=timeout_sec,
+        creationflags=no_window_creationflags(),
     )
 
 

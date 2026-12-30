@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="dark">
+<meta name="color-scheme" content="dark light">
 <link rel="icon" href="/static/acdso.ico" sizes="any">
 <link rel="icon" type="image/svg+xml" href="/static/acdso-icon.svg">
 <title>ACDSO &mdash; Workbench &amp; Discovery Console</title>
@@ -19,6 +19,7 @@
   <div class="header-tools">
     <button type="button" id="headerSwarmBadge" class="sm swarm-header-pill" title="Open 24/7 Planet Hunter & Swarm console">Swarm: checking&hellip;</button>
     <span id="rustBadge" class="pill rust-badge" style="display:none"></span>
+    <button type="button" id="themeToggleBtn" class="sm" aria-pressed="false" title="Switch between Cosmic Dark and Daylight Studio theme">Light Theme</button>
     <button type="button" id="denseModeBtn" class="sm" aria-pressed="false" title="Toggle compact TUI-style dense layout (d)">Dense Mode</button>
     <button type="button" id="shortcutsBtn" class="sm" title="Keyboard shortcuts (?)">Shortcuts <kbd>?</kbd></button>
     <span class="sub repo-path">{{ repo_root }}</span>
@@ -716,11 +717,11 @@
     <div id="swarmMsg" class="msg" role="status" aria-live="polite"></div>
 
     <div class="kpi-strip" id="swarmKpiStrip">
-      <div class="kpi-tile"><span class="kpi-label">24/7 Daemon</span><strong id="kpiDaemonState" class="kpi-value">&mdash;</strong><span id="kpiDaemonSub" class="hint"></span></div>
-      <div class="kpi-tile"><span class="kpi-label">Stars Audited</span><strong id="kpiAudited" class="kpi-value">0</strong><span id="kpiSectorSub" class="hint"></span></div>
-      <div class="kpi-tile"><span class="kpi-label">Promoted Planets</span><strong id="kpiPromoted" class="kpi-value">0</strong><span id="kpiNovelSub" class="hint"></span></div>
-      <div class="kpi-tile"><span class="kpi-label">Astro Queue</span><strong id="kpiQueue" class="kpi-value">0</strong><span id="kpiRetrySub" class="hint"></span></div>
-      <div class="kpi-tile"><span class="kpi-label">Disk Headroom</span><strong id="kpiDisk" class="kpi-value">&mdash;</strong><span id="kpiKeepAwakeSub" class="hint"></span></div>
+      <div class="kpi-tile accent-emerald"><span class="kpi-label">24/7 Daemon</span><strong id="kpiDaemonState" class="kpi-value">&mdash;</strong><span id="kpiDaemonSub" class="hint"></span></div>
+      <div class="kpi-tile accent-cyan"><span class="kpi-label">Stars Audited</span><strong id="kpiAudited" class="kpi-value">0</strong><span id="kpiSectorSub" class="hint"></span></div>
+      <div class="kpi-tile accent-gold"><span class="kpi-label">Promoted Planets</span><strong id="kpiPromoted" class="kpi-value">0</strong><span id="kpiNovelSub" class="hint"></span></div>
+      <div class="kpi-tile accent-violet"><span class="kpi-label">Astro Queue</span><strong id="kpiQueue" class="kpi-value">0</strong><span id="kpiRetrySub" class="hint"></span></div>
+      <div class="kpi-tile accent-sky"><span class="kpi-label">Disk Headroom</span><strong id="kpiDisk" class="kpi-value">&mdash;</strong><span id="kpiKeepAwakeSub" class="hint"></span></div>
     </div>
 
     <div class="workspace-grid">
@@ -764,9 +765,9 @@
             </label>
           </div>
           <div class="row" style="gap:8px; margin-bottom:10px">
-            <button type="button" id="swarmStartBtn" class="primary">Start 24/7 Daemon</button>
+            <button type="button" id="swarmStartBtn" class="success">Start 24/7 Daemon</button>
             <button type="button" id="swarmStopBtn" class="danger">Stop Daemon</button>
-            <button type="button" id="swarmRunOnceBtn">Run 1 Cycle (--once)</button>
+            <button type="button" id="swarmRunOnceBtn" class="violet">Run 1 Cycle (--once)</button>
           </div>
           <div class="row" style="gap:8px">
             <button type="button" id="swarmInstallAutostartBtn" class="sm">Install Windows AtLogOn Autostart</button>
@@ -856,6 +857,10 @@
             </div>
             <div class="progress-track"><div id="cliProgressFill" class="progress-fill" style="width:0%"></div></div>
           </div>
+          <div class="terminal-bar">
+            <span class="terminal-dots"><span style="background:#fb7185"></span><span style="background:#fbbf24"></span><span style="background:#34d399"></span><strong style="margin-inline-start:6px; color:var(--text)">Live Activity Stream</strong></span>
+            <span>SSE Stream &middot; Zero Console Popups</span>
+          </div>
           <pre class="log" id="cliLiveLog" style="block-size:240px">No foreground swarm/CLI job running yet.</pre>
         </div>
 
@@ -873,6 +878,10 @@
               </select>
               <button type="button" id="swarmLogRefreshBtn" class="sm">Refresh</button>
             </div>
+          </div>
+          <div class="terminal-bar">
+            <span class="terminal-dots"><span style="background:#38bdf8"></span><span style="background:#a78bfa"></span><span style="background:#34d399"></span><strong style="margin-inline-start:6px; color:var(--text)">24/7 Observatory Telemetry</strong></span>
+            <span>swarm_daemon.log</span>
           </div>
           <pre class="log" id="swarmDaemonLog" style="block-size:340px">Loading swarm_daemon.log&hellip;</pre>
         </div>

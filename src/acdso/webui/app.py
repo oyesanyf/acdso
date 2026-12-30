@@ -1132,7 +1132,8 @@ class JobManager:
         if src_dir not in prev_py.split(os.pathsep):
             env["PYTHONPATH"] = f"{src_dir}{os.pathsep}{prev_py}" if prev_py else src_dir
 
-        creationflags = subprocess.CREATE_NEW_PROCESS_GROUP if sys.platform == "win32" else 0
+        no_window = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)
+        creationflags = (subprocess.CREATE_NEW_PROCESS_GROUP | no_window) if sys.platform == "win32" else 0
 
         with self._lock:
             with job._lock:
@@ -1222,6 +1223,7 @@ class JobManager:
                     capture_output=True,
                     timeout=5,
                     check=False,
+                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000),
                 )
             except Exception:
                 pass
@@ -2278,6 +2280,7 @@ def create_app() -> Flask:
                 errors="replace",
                 timeout=120,
                 check=False,
+                creationflags=(getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000) if sys.platform == "win32" else 0),
             )
         except subprocess.TimeoutExpired:
             return jsonify(error="Folder picker timed out; paste the folder path directly instead."), 408

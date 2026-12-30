@@ -350,9 +350,9 @@
     const nextSec = astro.next_tess_sector != null ? astro.next_tess_sector : '?';
 
     if (hdr) {
-      hdr.textContent = running
-        ? ('Swarm LIVE • ' + audited + ' audited • S' + nextSec)
-        : ('Swarm stopped • ' + audited + ' audited');
+      hdr.innerHTML = running
+        ? ('<span class="live-dot" aria-hidden="true"></span>Swarm LIVE &bull; ' + esc(audited) + ' audited &bull; S' + esc(nextSec))
+        : ('Swarm stopped &bull; ' + esc(audited) + ' audited');
       hdr.className = 'sm swarm-header-pill ' + (running ? 'live' : 'stopped');
     }
 
@@ -480,16 +480,18 @@
       const g0 = '<span class="gate-badge ' + (c.gate0_pass ? 'pass' : 'fail') + '">G0</span>';
       const g1 = '<span class="gate-badge ' + (c.gate1_pass ? 'pass' : 'fail') + '">G1</span>';
       const g2 = '<span class="gate-badge ' + (c.gate2_pass ? 'pass' : 'fail') + '">G2</span>';
+      const isNovel = Boolean(c.promoted && String(c.novelty_status || '') === 'NOVEL_CANDIDATE');
       const statusBadge = c.promoted
-        ? '<span class="gate-badge pass">PROMOTED • ' + esc(c.novelty_status || 'PASS') + '</span>'
+        ? '<span class="gate-badge ' + (isNovel ? 'novel' : 'pass') + '">PROMOTED &bull; ' + esc(c.novelty_status || 'PASS') + '</span>'
         : '<span class="gate-badge fail">REJECTED</span>';
+      const rowCls = isNovel ? ' class="row-novel"' : (c.promoted ? ' class="row-promoted"' : '');
       const reason = c.promoted
         ? esc(c.exofop_match || c.novelty_status || 'PASS')
         : esc((c.failure_reasons || []).slice(0, 2).join(', ') || c.novelty_status || '-');
       const secText = Array.isArray(c.sectors_stitched) && c.sectors_stitched.length
         ? c.sectors_stitched.join(',')
         : (c.sector != null ? String(c.sector) : '-');
-      return '<tr>' +
+      return '<tr' + rowCls + '>' +
         '<th>' + esc(c.tic_id) + '</th>' +
         '<td>' + esc(c.target_name || ('TIC ' + c.tic_id)) + '</td>' +
         '<td>' + esc(secText) + '</td>' +
@@ -875,7 +877,31 @@
     }
   }
 
+  function initThemeToggle() {
+    const btn = $('themeToggleBtn');
+    const root = document.documentElement;
+    function applyTheme(mode) {
+      const isLight = mode === 'light';
+      if (isLight) root.setAttribute('data-theme', 'light');
+      else root.removeAttribute('data-theme');
+      if (btn) {
+        btn.setAttribute('aria-pressed', isLight ? 'true' : 'false');
+        btn.textContent = isLight ? 'Dark Theme' : 'Light Theme';
+      }
+      try { localStorage.setItem('acdso.theme', isLight ? 'light' : 'dark'); } catch (_) {}
+    }
+    let saved = 'dark';
+    try { saved = localStorage.getItem('acdso.theme') || 'dark'; } catch (_) {}
+    applyTheme(saved);
+    if (btn) {
+      btn.addEventListener('click', () => {
+        applyTheme(root.getAttribute('data-theme') === 'light' ? 'dark' : 'light');
+      });
+    }
+  }
+
   function initCliParity() {
+    initThemeToggle();
     initWorkspaceTabs();
     bindHandlers();
     // Lightweight initial header swarm badge check (does not block Workbench startup)

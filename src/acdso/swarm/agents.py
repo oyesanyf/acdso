@@ -49,6 +49,7 @@ from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Set, 
 
 import numpy as np
 
+from acdso._subprocess import no_window_creationflags
 from acdso.physics.covariance import compute_shape_only_covariance, correlated_chi2_summary
 from acdso.physics.cross_section_gates import (
     BlindedCrossSectionGateRunner,
@@ -908,6 +909,7 @@ def measure_runtime_free_memory() -> Tuple[float, float]:
                 encoding="utf-8",
                 errors="replace",
                 timeout=1.5,
+                creationflags=no_window_creationflags(),
             )
             if proc.returncode == 0:
                 vals: List[float] = []
@@ -2573,6 +2575,7 @@ class MinervaHarvesterAgent(BaseSwarmAgent):
                         encoding="utf-8",
                         errors="replace",
                         timeout=900,
+                        creationflags=no_window_creationflags(),
                     )
                     if proc.returncode == 0 and cached.is_file():
                         local_root_path = cached

@@ -32,6 +32,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple, Union
 
+from acdso._subprocess import no_window_creationflags
 from acdso.swarm.agents import (
     AstroHunterAgent,
     AstroVetterAgent,
@@ -499,6 +500,7 @@ def install_windows_autostart(
         encoding="utf-8",
         errors="replace",
         timeout=30.0,
+        creationflags=no_window_creationflags(),
     )
     ok = proc.returncode == 0
     return {
@@ -546,6 +548,7 @@ def remove_windows_autostart(
         encoding="utf-8",
         errors="replace",
         timeout=30.0,
+        creationflags=no_window_creationflags(),
     )
     ok = proc.returncode == 0
     return {

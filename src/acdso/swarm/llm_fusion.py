@@ -47,6 +47,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Set, Tuple, Union
 
+from acdso._subprocess import no_window_creationflags
 from acdso.swarm.blackboard import sanitize_clean_text, strict_json_dumps, utc_now_iso
 
 DEFAULT_OLLAMA_BASE_URL: str = "http://127.0.0.1:11434"
@@ -487,6 +488,7 @@ def measure_runtime_free_memory() -> Tuple[float, float]:
                 encoding="utf-8",
                 errors="replace",
                 timeout=1.5,
+                creationflags=no_window_creationflags(),
             )
             if proc.returncode == 0:
                 vals: List[float] = []
@@ -1302,6 +1304,7 @@ def verify_adapter_sandboxed(
                     encoding="utf-8",
                     errors="replace",
                     timeout=eff_timeout,
+                    creationflags=no_window_creationflags(),
                 )
                 if proc.returncode == 0:
                     parsed = json.loads(proc.stdout.strip().splitlines()[-1])
@@ -1368,6 +1371,7 @@ def verify_adapter_sandboxed(
                 encoding="utf-8",
                 errors="replace",
                 timeout=eff_timeout,
+                creationflags=no_window_creationflags(),
             )
         except subprocess.TimeoutExpired:
             return {

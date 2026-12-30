@@ -136,6 +136,7 @@ def check_missing_modules(python_exe: Path | None = None) -> list[str]:
             encoding="utf-8",
             timeout=15,
             check=False,
+            creationflags=(getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000) if os.name == "nt" else 0),
         )
         if proc.returncode == 0 and proc.stdout.strip():
             parsed = json.loads(proc.stdout.strip().splitlines()[-1])
@@ -300,6 +301,7 @@ def bootstrap_dependencies(
         encoding="utf-8",
         errors="replace",
         check=False,
+        creationflags=(getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000) if os.name == "nt" else 0),
     )
     if proc.returncode != 0:
         err_tail = (proc.stderr or proc.stdout or "").strip()[-800:] if quiet else ""
