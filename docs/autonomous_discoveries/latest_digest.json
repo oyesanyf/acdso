@@ -1,200 +1,62 @@
 {
-  "updated_at_utc": "2026-12-29T09:12:22.605787+00:00",
-  "latest_track": "fusion",
-  "latest_run_id": "fusion_strategy_20261229_091222_605",
-  "latest_title": "ACDSO Multi-Model LLM Fusion Scientific Strategy",
+  "updated_at_utc": "2026-12-30T01:16:26.923814+00:00",
+  "latest_track": "minerva",
+  "latest_run_id": "minervame1a_mc0_data22_20261230_011626_923",
+  "latest_title": "MINERvA minervame1A Analysis Milestone",
   "github_urls": {
     "repository": "https://github.com/oyesanyf/acdso",
     "publish_branch": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries",
     "main_branch": "https://github.com/oyesanyf/acdso/tree/main",
     "discovery_log": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/docs/autonomous_discoveries/DISCOVERY_LOG.md",
-    "report_tree": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261229_091222_605",
-    "report_readme": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261229_091222_605/README.md",
-    "report_summary_json": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261229_091222_605/summary.json",
-    "report_main_tree": "https://github.com/oyesanyf/acdso/tree/main/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261229_091222_605"
+    "report_tree": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries/reports/runs/autonomous_24x7/minerva/minervame1a_mc0_data22_20261230_011626_923",
+    "report_readme": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/minerva/minervame1a_mc0_data22_20261230_011626_923/README.md",
+    "report_summary_json": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/minerva/minervame1a_mc0_data22_20261230_011626_923/summary.json",
+    "report_main_tree": "https://github.com/oyesanyf/acdso/tree/main/reports/runs/autonomous_24x7/minerva/minervame1a_mc0_data22_20261230_011626_923"
   },
   "summary": {
-    "backend": "ollama_multi_model_fusion",
-    "participating_models": [
-      "qwen2.5:7b",
-      "gemma2:9b",
-      "glm4:9b"
-    ],
-    "agreement_score": 0.6348,
-    "quirks_diagnosed": 1,
-    "directives_posted": [],
-    "strategy": {
-      "domain": "both",
-      "questions": [
-        {
-          "rank": 1,
-          "domain": "astro",
-          "question": "What is the distribution of exoplanet masses in the newly discovered candidate system, and how does it compare to the universal cutoff observed in Gaia DR4?",
-          "rationale": "Understanding the mass distribution in newly discovered systems can provide insights into the formation and evolution of exoplanets.",
-          "falsifiable_check": "Compare the mass distribution of the new candidate system with the universal cutoff observed in Gaia DR4.",
-          "recommended_directive": {
-            "target_agent": "TESS",
-            "directive": "Observe the newly discovered candidate system in the next sector to gather more data on its mass distribution.",
-            "payload": {
-              "sector": 2,
-              "duration": 30
-            }
-          }
-        },
-        {
-          "rank": 2,
-          "domain": "astro",
-          "question": "Does the observed cutoff in the exoplanet mass-ratio distribution from Gaia DR4 hold across different stellar types and ages?",
-          "rationale": "The recent arXiv paper 'A Universal Cutoff in the Exoplanet Mass-Ratio Distribution from Gaia DR4' suggests a universal cutoff. Investigating this across diverse stellar populations could reveal if this is a fundamental property or influenced by stellar evolution.",
-          "falsifiable_check": "Observe exoplanets around stars of different ages and spectral types. If the cutoff is absent or varies significantly, it falsifies the universality claim.",
-          "recommended_directive": {
-            "target_agent": "Hubble Space Telescope",
-            "directive": "Observe exoplanets around stars of different ages and spectral types to gather data on the mass-ratio distribution.",
-            "payload": {
-              "stars": [
-                "different ages",
-                "different spectral types"
-              ],
-              "exoplanets": [
-                "mass-ratio distribution"
-              ],
-              "duration": 20
-            }
-          }
-        },
-        {
-          "rank": 3,
-          "domain": "minerva",
-          "question": "How do the transverse mass distributions of $Λ(1405)$ particles differ between the two poles, and can this help resolve the two-pole puzzle?",
-          "rationale": "Resolving the two-pole puzzle is crucial for understanding the nature of $Λ(1405)$ particles.",
-          "falsifiable_check": "Measure the transverse mass distributions of $Λ(1405)$ particles at both poles and compare them.",
-          "recommended_directive": {
-            "target_agent": "LHC",
-            "directive": "Perform proton-tagged $Z$ plus invisible searches at the LHC to measure the transverse mass distributions of $Λ(1405)$ particles.",
-            "payload": {
-              "particles": [
-                "Λ(1405)"
-              ],
-              "search_type": "proton-tagged Z plus invisible",
-              "duration": 15
-            }
-          }
-        },
-        {
-          "rank": 4,
-          "domain": "minerva",
-          "question": "What are the specific charge and loop dynamics of circular orbit reversals in a corotating dipole field, and how do they affect the minimum peak specific charge?",
-          "rationale": "Understanding these dynamics can provide insights into the behavior of charged particles in magnetic fields.",
-          "falsifiable_check": "Simulate and experimentally verify the specific charge and loop dynamics of circular orbit reversals in a corotating dipole field.",
-          "recommended_directive": {
-            "target_agent": "MPD",
-            "directive": "Conduct fixed-target Xe+W collisions at $\\sqrt{s_\\mathrm{NN}}=2.87$ GeV to study the specific charge and loop dynamics of circular orbit reversals.",
-            "payload": {
-              "collisions": [
-                "Xe+W"
-              ],
-              "energy": 2.87,
-              "duration": 10
-            }
-          }
-        },
-        {
-          "rank": 5,
-          "domain": "minerva",
-          "question": "How do the properties of the $Λ_c\\bar{N}$ system compare to predictions from a chiral quark model, and what can this tell us about the system's structure?",
-          "rationale": "Comparing experimental data with theoretical models can provide insights into the structure of the $Λ_c\\bar{N}$ system.",
-          "falsifiable_check": "Compare the properties of the $Λ_c\\bar{N}$ system with predictions from a chiral quark model.",
-          "recommended_directive": {
-            "target_agent": "LHC",
-            "directive": "Perform a study of the $Λ_c\\bar{N}$ system in a chiral quark model to gather more data on its properties.",
-            "payload": {
-              "system": [
-                "Λ_c\\bar{N}"
-              ],
-              "model": "chiral quark",
-              "duration": 5
-            }
-          }
-        }
-      ],
-      "plain_language_briefing": "We have several promising questions in both astrophysics and particle physics. For exoplanet research, we can observe the newly discovered candidate system to gather more data on its mass distribution and investigate the universality of the cutoff in the exoplanet mass-ratio distribution across different stellar types and ages. For particle physics, we can study the properties of the $Λ_c\\bar{N}$ system and the dynamics of circular orbit reversals in a corotating dipole field. These questions are designed to be falsifiable and will provide valuable insights into the nature of exoplanets and particle interactions."
+    "playlist": "minervame1A",
+    "mc_subruns": 0,
+    "data_subruns": 22,
+    "total_pot_data": 8.195996132436257e+18,
+    "total_pot_mc": 0.0,
+    "events_selected_total": 251836,
+    "w_window_1p4_to_1p8_gev_events": 0,
+    "tracker_ch_events": 0,
+    "passive_target_counts": {
+      "target_1_fe": 0,
+      "target_1_pb": 0,
+      "target_2_fe": 0,
+      "target_2_pb": 0,
+      "target_3_c": 0,
+      "target_3_fe": 0,
+      "target_3_pb": 0,
+      "target_4_pb": 0,
+      "target_5_fe": 0,
+      "target_5_pb": 0
     },
-    "quirk_diagnoses": [
-      {
-        "domain": "minerva",
-        "anomaly_summary": "MINERvA minervame1A milestone quirk: Gate 0 branch audit failed; Zero events in higher-resonance 1.4 <= W_exp < 1.8 GeV window",
-        "hypotheses": [
-          {
-            "hypothesis": "The empty WaterTarget_H2O condition in minervame1A playlist might have affected the expected event distribution in the higher-resonance window.",
-            "classification": "calibration_or_software_artifact",
-            "likelihood": "high"
-          },
-          {
-            "hypothesis": "There might be an issue with the MC simulation or reweighting that affects the higher-resonance events.",
-            "classification": "calibration_or_software_artifact",
-            "likelihood": "medium"
-          },
-          {
-            "hypothesis": "A software bug or misconfiguration in the analysis pipeline might have led to the absence of events in the higher-resonance window.",
-            "classification": "calibration_or_software_artifact",
-            "likelihood": "medium"
-          },
-          {
-            "hypothesis": "Empty WaterTarget_H2O in minervame1A playlist",
-            "classification": "calibration_or_software_artifact",
-            "likelihood": "high"
-          },
-          {
-            "hypothesis": "GENIE anatuples mc_cvweight_totalXsec == 1.0 issue not addressed for this playlist",
-            "classification": "calibration_or_software_artifact",
-            "likelihood": "medium"
-          },
-          {
-            "hypothesis": "Calibration issue with the WaterTarget_H2O being drained during the minervame1A milestone",
-            "classification": "calibration_or_software_artifact",
-            "likelihood": "high"
-          },
-          {
-            "hypothesis": "Software issue in the event reconstruction or analysis code that is not properly accounting for the expected events in the 1.4 <= W_exp < 1.8 GeV window",
-            "classification": "calibration_or_software_artifact",
-            "likelihood": "medium"
-          },
-          {
-            "hypothesis": "Detector hardware quirk affecting the energy measurement, potentially causing a bias in the W_exp distribution",
-            "classification": "detector_hardware_quirk",
-            "likelihood": "medium"
-          },
-          {
-            "hypothesis": "Genuine physics signal, such as a resonance peak not previously identified in the MINERvA data",
-            "classification": "genuine_physics_signal",
-            "likelihood": "low"
-          }
-        ],
-        "falsifiable_next_checks": [
-          "Verify the MC simulation and reweighting for the higher-resonance window.",
-          "Check the software configuration and pipeline for any known issues or bugs.",
-          "Compare the event distribution with previous playlists that had a WaterTarget_H2O.",
-          "Run a test analysis with a subset of the data to isolate the issue.",
-          "Verify WaterTarget_H2O status for minervame1A playlist in run logs.",
-          "Compare event distribution in 1.4 <= W_exp < 1.8 GeV window between minervame1A and a later playlist with filled WaterTarget_H2O.",
-          "Reweight GENIE events using MnvTune-v1/2p2h/RPA for minervame1A playlist and re-analyze the W_exp distribution.",
-          "Re-run the analysis on a playlist with WaterTarget_H2O filled to check if the anomaly persists",
-          "Re-check the software code for any potential bugs or misconfigurations that could affect the W_exp calculation",
-          "Inspect the detector hardware for any anomalies or issues that could affect energy measurements",
-          "Perform a control run with a known physics signal to confirm the analysis is functioning correctly"
-        ],
-        "affected_gates": [
-          "Gate 0"
-        ],
-        "requires_human_review": true,
-        "overrides_gates": false,
-        "overrides_blinding": false
-      }
-    ],
-    "human_oversight": {
-      "overrides_gates": false,
-      "overrides_blinding": false,
-      "requires_human_review": true
+    "passive_target_to_ch_ratios": {
+      "target_1_fe": 0.0,
+      "target_1_pb": 0.0,
+      "target_2_fe": 0.0,
+      "target_2_pb": 0.0,
+      "target_3_c": 0.0,
+      "target_3_fe": 0.0,
+      "target_3_pb": 0.0,
+      "target_4_pb": 0.0,
+      "target_5_fe": 0.0,
+      "target_5_pb": 0.0
+    },
+    "target1_sideband_subtracted": 0.0,
+    "gate0_pass": false,
+    "gate1_pass": false,
+    "gate2_pass": false,
+    "unblinded": false,
+    "fail_closed_blinding_verified": true,
+    "gate1_metrics": {
+      "status": "awaiting_inclusive_spectrum"
+    },
+    "gate2_metrics": {
+      "status": "awaiting_geant4_response_matrix"
     }
   }
 }
