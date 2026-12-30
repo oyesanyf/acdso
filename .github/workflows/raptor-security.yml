@@ -73,7 +73,7 @@ jobs:
             --exclude='./paper' \
             --exclude='./technote' \
             --exclude='./uploads' \
-            --exclude='./lean/.lake' \
+            --exclude='./lean' \
             --exclude='*.vsix' \
             --exclude='*.zip' \
             --exclude='*.tar.gz' \
@@ -126,26 +126,26 @@ jobs:
           mkdir -p /out/scan /out/crypto /out/sca
           cd /raptor_engine
 
-          timeout 60s python3 raptor.py describe --target /src > /out/describe.txt 2>&1 || true
-          timeout 180s python3 raptor.py scan --repo /src --out /out/scan || true
-          timeout 120s python3 raptor.py scan --repo /src --policy-groups crypto --out /out/crypto || true
-          timeout 90s python3 raptor.py sca --repo /src --out /out/sca || true
+          timeout -k 10s 45s python3 raptor.py describe --target /src > /out/describe.txt 2>&1 || true
+          timeout -k 10s 120s python3 raptor.py scan --repo /src --out /out/scan || true
+          timeout -k 10s 90s python3 raptor.py scan --repo /src --policy-groups crypto --out /out/crypto || true
+          timeout -k 10s 60s python3 raptor.py sca --repo /src --out /out/sca || true
           RUNEOF
             chmod -R 777 "${RAPTOR_ENGINE_DIR}"
 
-            docker run --rm --network host \
+            timeout -k 15s 330s docker run --rm --init --name raptor_ci_engine --network host \
               -v "${STAGE_DIR}:/src:ro" \
               -v "${RAPTOR_ENGINE_DIR}:/raptor_engine" \
               -v "${GITHUB_WORKSPACE}/raptor_out:/out" \
               -e RAPTOR_ALLOW_DEGRADED_UNTRUSTED="1" \
               danielcuthbert/raptor:latest \
-              bash /raptor_engine/run_raptor_ci.sh || true
+              bash /raptor_engine/run_raptor_ci.sh || docker rm -f raptor_ci_engine >/dev/null 2>&1 || true
           else
             echo "[!] danielcuthbert/raptor:latest unavailable; continuing with Semgrep + OSV + Trivy."
           fi
 
           # 2. Multi-Language Semgrep SAST SARIF (guarantees SAST coverage across all source & workflow files)
-          timeout 180s docker run --rm \
+          timeout -k 15s 180s docker run --rm --init --name raptor_ci_semgrep \
             -v "${STAGE_DIR}:/src:ro" \
             -v "${GITHUB_WORKSPACE}/raptor_out:/out" \
             semgrep/semgrep:latest \
@@ -160,7 +160,7 @@ jobs:
               --config p/secrets \
               --sarif \
               --output /out/semgrep_sast.sarif \
-              /src || true
+              /src || docker rm -f raptor_ci_semgrep >/dev/null 2>&1 || true
 
           # 3. Generate CycloneDX 1.5 SBOM from detected manifests (Cargo.lock / package-lock.json / requirements*.txt)
           python3 - << 'SBOMEOF'
@@ -245,14 +245,14 @@ jobs:
           SBOMEOF
 
           # 4. Complementary Supply-Chain SCA: Google OSV-Scanner SARIF
-          docker run --rm \
+          timeout -k 10s 120s docker run --rm --init \
             -v "${STAGE_DIR}:/src:ro" \
             -v "${GITHUB_WORKSPACE}/raptor_out:/out" \
             ghcr.io/google/osv-scanner:latest \
             scan source -r /src --format=sarif --output=/out/osv_scanner.sarif || true
 
           # 5. Complementary Container & IaC Config Scan: Aqua Trivy SARIF
-          docker run --rm \
+          timeout -k 10s 120s docker run --rm --init \
             -v "${STAGE_DIR}:/src:ro" \
             -v "${GITHUB_WORKSPACE}/raptor_out:/out" \
             aquasec/trivy:latest \
