@@ -1052,12 +1052,12 @@
     const url = withRoot('/api/swarm/candidates?limit=80&filter=' + encodeURIComponent(cliState.candFilter) + (q ? ('&q=' + encodeURIComponent(q)) : ''));
     const r = await apiJson(url);
     if (!r.ok || !r.data) {
-      tbody.innerHTML = '<tr><td colspan="11" class="hint">Failed to load candidates: ' + esc(r.error) + '</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="16" class="hint">Failed to load candidates: ' + esc(r.error) + '</td></tr>';
       return;
     }
     const items = r.data.candidates || [];
     if (!items.length) {
-      tbody.innerHTML = '<tr><td colspan="11" class="hint">No candidates match the current filter.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="16" class="hint">No candidates match the current filter.</td></tr>';
       return;
     }
     tbody.innerHTML = items.map((c) => {
@@ -1075,14 +1075,71 @@
       const secText = Array.isArray(c.sectors_stitched) && c.sectors_stitched.length
         ? c.sectors_stitched.join(',')
         : (c.sector != null ? String(c.sector) : '-');
+
+      // Highlight depth, stellar radius, RUWE, implied planet radius, and LC/TPF centroid sigma directly in table
+      const depthVal = c.depth_ppm != null ? Number(c.depth_ppm) : null;
+      const depthHtml = depthVal != null && depthVal > 50000
+        ? '<span class="metric-flag err" title="Exceeds 50,000 ppm planetary ceiling">' + esc(fmtNum(depthVal, 0)) + '</span>'
+        : esc(fmtNum(depthVal, 0));
+
+      const tmagHtml = esc(fmtNum(c.tmag, 2));
+
+      const rstarVal = c.stellar_radius_rsun != null ? Number(c.stellar_radius_rsun) : null;
+      const rstarHtml = rstarVal == null
+        ? '<span class="hint">&mdash;</span>'
+        : (rstarVal > 2.0
+            ? '<span class="metric-flag warn" title="Evolved / giant star (R* > 2.0 Rsun)">' + esc(fmtNum(rstarVal, 2)) + '</span>'
+            : esc(fmtNum(rstarVal, 2)));
+
+      const ruweVal = c.gaia_ruwe != null ? Number(c.gaia_ruwe) : null;
+      const ruweHtml = ruweVal == null
+        ? '<span class="hint">&mdash;</span>'
+        : (ruweVal > 2.5
+            ? '<span class="metric-flag err" title="Astrometric binary (Gaia RUWE > 2.5)">' + esc(fmtNum(ruweVal, 2)) + '</span>'
+            : (ruweVal > 1.4
+                ? '<span class="metric-flag warn" title="Elevated Gaia RUWE (> 1.4)">' + esc(fmtNum(ruweVal, 2)) + '</span>'
+                : esc(fmtNum(ruweVal, 2))));
+
+      const rpRe = c.implied_rp_rearth != null ? Number(c.implied_rp_rearth) : null;
+      const rpRj = c.implied_rp_rjup != null ? Number(c.implied_rp_rjup) : null;
+      let rpHtml = '<span class="hint">&mdash;</span>';
+      if (rpRj != null && rpRj > 2.2) {
+        rpHtml = '<span class="metric-flag err" title="Companion radius > 2.2 Rjup (stellar EB)">' + esc(fmtNum(rpRj, 2)) + ' R<sub>J</sub></span>';
+      } else if (rpRe != null && rpRe >= 10.0 && rpRj != null) {
+        rpHtml = esc(fmtNum(rpRj, 2)) + ' R<sub>J</sub>';
+      } else if (rpRe != null) {
+        rpHtml = esc(fmtNum(rpRe, 2)) + ' R<sub>&oplus;</sub>';
+      }
+
+      const lcSig = c.centroid_sigma != null ? Number(c.centroid_sigma) : null;
+      const tpfSig = c.tpf_centroid_sigma != null ? Number(c.tpf_centroid_sigma) : null;
+      const lcPart = lcSig == null
+        ? '<span class="hint">&mdash;</span>'
+        : (lcSig >= 3.0
+            ? '<span class="metric-flag err" title="Light-curve centroid shift >= 3 sigma">' + esc(fmtNum(lcSig, 2)) + '&sigma;</span>'
+            : esc(fmtNum(lcSig, 2)) + '&sigma;');
+      const tpfPart = tpfSig == null
+        ? (c.tpf_skipped_pre_gate_failed
+            ? '<span class="hint" title="TPF skipped because Gate 0/1 already rejected this target">skipped</span>'
+            : '<span class="metric-flag warn" title="TPF difference-image centroid missing / unverified">missing</span>')
+        : (tpfSig >= 3.0 || c.tpf_off_target_centroid_flag
+            ? '<span class="metric-flag err" title="TPF difference image off-target NEB">' + esc(fmtNum(tpfSig, 2)) + '&sigma;</span>'
+            : '<span class="metric-flag ok" title="TPF difference image verified on-target">' + esc(fmtNum(tpfSig, 2)) + '&sigma;</span>');
+      const centHtml = lcPart + ' / ' + tpfPart;
+
       return '<tr' + rowCls + '>' +
-        '<th>' + esc(c.tic_id) + '</th>' +
+        '<th scope="row">' + esc(c.tic_id) + '</th>' +
         '<td>' + esc(c.target_name || ('TIC ' + c.tic_id)) + '</td>' +
         '<td>' + esc(secText) + '</td>' +
         '<td>' + fmtNum(c.period_days, 4) + '</td>' +
-        '<td>' + fmtNum(c.depth_ppm, 0) + '</td>' +
+        '<td>' + depthHtml + '</td>' +
         '<td>' + fmtNum(c.snr, 1) + '</td>' +
         '<td>' + esc(c.n_transits != null ? c.n_transits : '-') + '</td>' +
+        '<td>' + tmagHtml + '</td>' +
+        '<td>' + rstarHtml + '</td>' +
+        '<td>' + ruweHtml + '</td>' +
+        '<td>' + rpHtml + '</td>' +
+        '<td>' + centHtml + '</td>' +
         '<td>' + g0 + g1 + g2 + '</td>' +
         '<td>' + statusBadge + '</td>' +
         '<td>' + reason + '</td>' +
@@ -1121,6 +1178,12 @@
     const pkt = (c.audit && c.audit.packet) || {};
     if (title) title.textContent = 'Observatory Audit: ' + (c.target_name || ('TIC ' + c.tic_id)) + ' (ID #' + c.id + ')';
     if (summary) {
+      const tpfTxt = pkt.tpf_centroid_sigma != null
+        ? ('TPF=' + fmtNum(pkt.tpf_centroid_sigma, 2) + ' sigma')
+        : 'TPF=MISSING (unverified)';
+      const rpTxt = pkt.implied_rp_rearth != null
+        ? ('Rp=' + fmtNum(pkt.implied_rp_rearth, 2) + ' Re' + (pkt.implied_rp_rjup != null ? (' (' + fmtNum(pkt.implied_rp_rjup, 2) + ' Rj)') : ''))
+        : 'Rp=-';
       const pills = [
         'TIC ' + c.tic_id,
         'P=' + fmtNum(c.period_days, 4) + 'd',
@@ -1129,7 +1192,9 @@
         'Tmag=' + fmtNum(pkt.tmag, 2),
         'R*=' + fmtNum(pkt.stellar_radius_rsun, 2) + ' Rsun',
         'RUWE=' + fmtNum(pkt.gaia_ruwe, 3),
-        'TPF=' + fmtNum(pkt.tpf_centroid_sigma, 2) + ' sigma',
+        rpTxt,
+        'LC Centroid=' + fmtNum(c.centroid_sigma, 2) + ' sigma',
+        tpfTxt,
       ];
       summary.innerHTML = pills.map((p) => '<span class="pill">' + esc(p) + '</span>').join('');
     }
