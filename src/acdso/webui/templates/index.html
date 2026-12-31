@@ -864,6 +864,18 @@
         </div>
 
         <div class="card">
+          <div class="row" style="justify-content:space-between; margin-bottom:8px">
+            <div class="row" style="gap:8px; align-items:center">
+              <h2 style="margin:0">Periodic Synthetic Canary Calibration</h2>
+              <span id="swarmCanaryBadge" class="live-pill stopped" role="status" aria-live="polite">Pending</span>
+            </div>
+            <button type="button" id="swarmRunCanaryBtn" class="sm primary">Run Canary Test Now</button>
+          </div>
+          <p id="swarmCanarySummary" class="hint" style="margin:0 0 8px">Injects 3 positive U-shaped transits (incl. shallow USP) + 5 negative EB/NEB/glitch controls every 30 min through real Gates 0&ndash;2. Strictly quarantined from real discoveries.</p>
+          <div id="swarmCanaryChips" class="target-chip-row"></div>
+        </div>
+
+        <div class="card">
           <h2>Agent Heartbeats &amp; Circuit Breakers</h2>
           <div class="table-wrapper" tabindex="0" role="region" aria-label="Swarm agent heartbeats">
             <table>

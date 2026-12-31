@@ -153,6 +153,7 @@ def build_bundle(
         "scripts/acdso_swarm_daemon.py",
         "scripts/acdso_autoresearch.py",
         "scripts/run_deep_vet.py",
+        "scripts/run_astro_canary.py",
         "scripts/astro_transit_benchmark.py",
         "scripts/minerva_multiplicity_report.py",
         "scripts/minerva_phase2_mc_check.py",

@@ -791,6 +791,41 @@
         return '<span class="gate-badge ' + cls + '">' + esc(cb.track) + ': ' + esc(cb.state) + ' (' + esc(cb.consecutive_failures) + ')</span>';
       }).join('');
     }
+
+    // Periodic synthetic canary calibration status (strictly quarantined from real discoveries)
+    const canary = d.canary || kv.sentinel_canary_status || null;
+    const cBadge = $('swarmCanaryBadge');
+    const cSum = $('swarmCanarySummary');
+    const cChips = $('swarmCanaryChips');
+    if (cBadge && cSum && cChips) {
+      if (canary && typeof canary === 'object') {
+        const ok = Boolean(canary.all_passed);
+        const passedN = Number(canary.passed_cases || 0);
+        const totalN = Number(canary.total_cases || 0);
+        const tpr = Math.round(Number(canary.true_positive_rate || 0) * 100);
+        const fpr = Math.round(Number(canary.false_positive_rate || 0) * 100);
+        cBadge.className = 'live-pill ' + (ok ? 'running' : 'failed');
+        cBadge.innerHTML = ok
+          ? ('<span class="live-dot" aria-hidden="true"></span>PASS ' + esc(passedN) + '/' + esc(totalN) + ' &bull; TPR ' + esc(tpr) + '% &bull; FPR ' + esc(fpr) + '%')
+          : ('DRIFT ALERT ' + esc(passedN) + '/' + esc(totalN) + ' &bull; FPR ' + esc(fpr) + '%');
+        const tsStr = canary.timestamp_utc ? String(canary.timestamp_utc).replace('T', ' ').slice(0, 19) + ' UTC' : '-';
+        cSum.textContent =
+          'Last quarantined calibration: ' + tsStr +
+          ' (seed=' + (canary.seed != null ? canary.seed : '?') + ', ' + fmtNum(canary.elapsed_sec, 1) + 's) · Auto-runs every 30 min · Zero writes to real candidates.';
+        const cases = Array.isArray(canary.cases) ? canary.cases : [];
+        cChips.innerHTML = cases.map((cs) => {
+          const grp = cs.control_group === 'positive' ? 'POS' : 'NEG';
+          const cls = cs.case_passed ? 'done' : 'scanning';
+          const st = cs.case_passed ? 'PASS' : 'FAIL';
+          return '<span class="target-chip ' + cls + '" style="' + (cs.case_passed ? '' : 'border-color:var(--err);color:var(--err);background:rgba(244,63,94,.14)') + '">' +
+            esc(grp) + ' · ' + esc(String(cs.case_id || '').replace(/^(pos|neg)_/, '')) + ': ' + st + '</span>';
+        }).join('');
+      } else {
+        cBadge.className = 'live-pill stopped';
+        cBadge.textContent = 'Scheduled (30m)';
+        cChips.innerHTML = '';
+      }
+    }
   }
 
   async function loadSwarmLogs() {
@@ -1315,6 +1350,26 @@
         });
         flashMsg('swarmMsg', r.ok ? 'All swarm circuit breakers reset to closed.' : ('Reset failed: ' + r.error), r.ok ? 'ok' : 'err');
         loadSwarmStatus();
+      });
+    }
+
+    if ($('swarmRunCanaryBtn')) {
+      $('swarmRunCanaryBtn').addEventListener('click', async () => {
+        flashMsg('swarmMsg', 'Launching quarantined Positive + Negative Synthetic Canary Calibration...', 'ok');
+        const body = { seed: Math.floor(Date.now() / 1000) % 100000, workers: 4 };
+        const lr = $('swarmLocalRoot') ? String($('swarmLocalRoot').value || '').trim() : '';
+        if (lr) body.local_root = lr;
+        const r = await apiJson('/api/astro/canary/run', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        if (!r.ok || !r.data) {
+          flashMsg('swarmMsg', 'Canary launch failed: ' + (r.error || 'busy'), 'err');
+          return;
+        }
+        flashMsg('swarmMsg', 'Running 8 synthetic canary controls live (job ' + r.data.job_id + ') — strictly quarantined from real discoveries.', 'ok');
+        trackCliJob(r.data.job_id, r.data.command);
       });
     }
 

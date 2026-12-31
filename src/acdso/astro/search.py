@@ -165,28 +165,25 @@ def _weighted_mean_and_var(
     return mean, var
 
 
-def compute_signal_to_pink_noise(
+def estimate_transit_red_noise_var(
     time: np.ndarray[Any, Any],
     flux: np.ndarray[Any, Any],
     flux_err: np.ndarray[Any, Any],
     in_transit_mask: np.ndarray[Any, Any],
     *,
-    depth: float,
     duration_days: float,
-    n_transits: int,
-) -> float:
-    """Compute Pont et al. (2006) Signal-to-Pink-Noise (SPN) accounting for correlated red noise."""
-    n_in = int(np.sum(in_transit_mask))
-    if n_in == 0 or n_transits <= 0 or duration_days <= 0.0:
-        return 0.0
-
+) -> Tuple[float, float]:
+    """Estimate conservative per-cadence white noise ``sigma_w`` and correlated transit-timescale
+    red-noise variance ``sigma_r_sq`` (Pont et al. 2006) from out-of-transit cadences.
+    """
     oot = (~in_transit_mask) & np.isfinite(time) & np.isfinite(flux) & np.isfinite(flux_err)
     t_oot = time[oot]
     f_oot = flux[oot]
     e_oot = flux_err[oot]
-    if t_oot.size < 8:
-        sigma_w = float(np.median(flux_err[in_transit_mask]))
-        return float(depth / max(sigma_w / math.sqrt(max(1, n_in)), 1e-12))
+    if t_oot.size < 8 or duration_days <= 0.0:
+        in_e = flux_err[in_transit_mask]
+        sigma_w_fallback = float(np.median(in_e)) if in_e.size > 0 else 1e-6
+        return max(sigma_w_fallback, 1e-9), 0.0
 
     # Empirical point-to-point white noise vs reported uncertainty (take conservative max)
     diffs = np.diff(f_oot)
@@ -215,6 +212,27 @@ def compute_signal_to_pink_noise(
             expected_white_bin_sq = (sigma_w * sigma_w) / max(mean_n_bin, 1.0)
             sigma_r_sq = max(0.0, (sigma_bin * sigma_bin) - expected_white_bin_sq)
 
+    return sigma_w, sigma_r_sq
+
+
+def compute_signal_to_pink_noise(
+    time: np.ndarray[Any, Any],
+    flux: np.ndarray[Any, Any],
+    flux_err: np.ndarray[Any, Any],
+    in_transit_mask: np.ndarray[Any, Any],
+    *,
+    depth: float,
+    duration_days: float,
+    n_transits: int,
+) -> float:
+    """Compute Pont et al. (2006) Signal-to-Pink-Noise (SPN) accounting for correlated red noise."""
+    n_in = int(np.sum(in_transit_mask))
+    if n_in == 0 or n_transits <= 0 or duration_days <= 0.0:
+        return 0.0
+
+    sigma_w, sigma_r_sq = estimate_transit_red_noise_var(
+        time, flux, flux_err, in_transit_mask, duration_days=duration_days
+    )
     total_var = (sigma_w * sigma_w) / float(n_in) + sigma_r_sq / float(max(1, n_transits))
     if total_var <= 0.0 or not math.isfinite(total_var):
         return 0.0
@@ -388,22 +406,68 @@ def measure_transit_statistics(
     else:
         single_transit_dominance = 1.0
 
-    # Odd vs. Even transit depth consistency
-    odd_mask = in_transit & ((epoch_idx & 1) == 1)
-    even_mask = in_transit & ((epoch_idx & 1) == 0)
-    has_odd = int(np.sum(odd_mask)) >= 1
-    has_even = int(np.sum(even_mask)) >= 1
+    # Estimate correlated transit-timescale red-noise variance (Pont et al. 2006) once
+    # so odd/even & secondary vetting do not falsely reject real planets on red-noise stars.
+    _sigma_w_oot, sigma_r_sq = estimate_transit_red_noise_var(
+        t, f, e, in_transit, duration_days=duration_days
+    )
+
+    # Odd vs. Even transit depth consistency using local per-epoch out-of-transit
+    # shoulders plus white + Pont red-noise + empirical within-parity Welch variance
+    # (prevents correlated stellar variability / detrending residuals from falsely
+    # flagging genuine planets while keeping >30sigma sensitivity to alternating EBs).
+    local_half_win = max(3.5 * float(duration_days), 0.35)
+    odd_ep_depths: List[float] = []
+    odd_ep_weights: List[float] = []
+    even_ep_depths: List[float] = []
+    even_ep_weights: List[float] = []
+    for ep in uniq_epochs.tolist():
+        ep_mask = in_transit & (epoch_idx == ep)
+        if int(np.sum(ep_mask)) < 1:
+            continue
+        ep_m, ep_v = _weighted_mean_and_var(f[ep_mask], w[ep_mask])
+        if not math.isfinite(ep_v) or ep_v <= 0.0:
+            continue
+        t_mid_ep = float(t0_btjd) + float(ep) * float(period_days)
+        loc_oot = oot_mask & (np.abs(t - t_mid_ep) <= local_half_win)
+        if int(np.sum(loc_oot)) >= 4:
+            loc_m, loc_v = _weighted_mean_and_var(f[loc_oot], w[loc_oot])
+            if not math.isfinite(loc_v):
+                loc_m, loc_v = oot_mean, oot_var
+        else:
+            loc_m, loc_v = oot_mean, oot_var
+        d_ep = float(loc_m - ep_m)
+        w_ep = 1.0 / max(ep_v + loc_v, 1e-18)
+        if (int(ep) & 1) == 1:
+            odd_ep_depths.append(d_ep)
+            odd_ep_weights.append(w_ep)
+        else:
+            even_ep_depths.append(d_ep)
+            even_ep_weights.append(w_ep)
+
+    has_odd = len(odd_ep_depths) >= 1
+    has_even = len(even_ep_depths) >= 1
     if has_odd:
-        odd_m, odd_v = _weighted_mean_and_var(f[odd_mask], w[odd_mask])
-        odd_depth = float(oot_mean - odd_m)
-        odd_depth_err = float(math.sqrt(odd_v + oot_var))
+        n_odd_ep = len(odd_ep_depths)
+        odd_w_arr = np.asarray(odd_ep_weights, dtype=np.float64)
+        odd_d_arr = np.asarray(odd_ep_depths, dtype=np.float64)
+        odd_w_sum = float(np.sum(odd_w_arr))
+        odd_depth = float(np.sum(odd_w_arr * odd_d_arr) / odd_w_sum)
+        odd_theory_var = (1.0 / odd_w_sum) + (sigma_r_sq / float(n_odd_ep))
+        odd_emp_var = (float(np.var(odd_d_arr, ddof=1)) / float(n_odd_ep)) if n_odd_ep >= 2 else 0.0
+        odd_depth_err = float(math.sqrt(max(odd_theory_var, odd_emp_var)))
     else:
         odd_depth = depth
         odd_depth_err = depth_err
     if has_even:
-        even_m, even_v = _weighted_mean_and_var(f[even_mask], w[even_mask])
-        even_depth = float(oot_mean - even_m)
-        even_depth_err = float(math.sqrt(even_v + oot_var))
+        n_even_ep = len(even_ep_depths)
+        even_w_arr = np.asarray(even_ep_weights, dtype=np.float64)
+        even_d_arr = np.asarray(even_ep_depths, dtype=np.float64)
+        even_w_sum = float(np.sum(even_w_arr))
+        even_depth = float(np.sum(even_w_arr * even_d_arr) / even_w_sum)
+        even_theory_var = (1.0 / even_w_sum) + (sigma_r_sq / float(n_even_ep))
+        even_emp_var = (float(np.var(even_d_arr, ddof=1)) / float(n_even_ep)) if n_even_ep >= 2 else 0.0
+        even_depth_err = float(math.sqrt(max(even_theory_var, even_emp_var)))
     else:
         even_depth = depth
         even_depth_err = depth_err
@@ -415,6 +479,8 @@ def measure_transit_statistics(
         odd_even_sigma = 0.0
 
     # Secondary eclipse scan across phase [0.35, 0.65] (always including phase 0.50)
+    # Uses local per-epoch shoulders + Pont red-noise + empirical epoch-to-epoch Welch floor
+    # so random red-noise bumps do not masquerade as repeating phase-locked secondary eclipses.
     phase_01 = rel - np.floor(rel)  # [0, 1)
     half_dur_phase = half_dur / float(period_days)
     step_phase = max(0.005, min(0.02, 0.35 * (float(duration_days) / float(period_days))))
@@ -435,9 +501,41 @@ def measure_transit_statistics(
         if int(np.sum(oot_sec)) < 5:
             oot_sec = oot_mask
         s_oot_m, s_oot_v = _weighted_mean_and_var(f[oot_sec], w[oot_sec])
-        s_in_m, s_in_v = _weighted_mean_and_var(f[sec_mask], w[sec_mask])
-        s_depth = float(s_oot_m - s_in_m)
-        s_err = float(math.sqrt(s_in_v + s_oot_v))
+        sec_ep_idx = np.floor(rel - phi_s + 0.5).astype(np.int64)
+        uniq_sec_ep = np.unique(sec_ep_idx[sec_mask])
+        sec_ep_depths: List[float] = []
+        sec_ep_weights: List[float] = []
+        for ep in uniq_sec_ep.tolist():
+            ep_sec = sec_mask & (sec_ep_idx == ep)
+            if int(np.sum(ep_sec)) < 1:
+                continue
+            ep_m, ep_v = _weighted_mean_and_var(f[ep_sec], w[ep_sec])
+            if not math.isfinite(ep_v) or ep_v <= 0.0:
+                continue
+            t_mid_sec = float(t0_btjd) + (float(ep) + float(phi_s)) * float(period_days)
+            loc_oot_s = oot_sec & (np.abs(t - t_mid_sec) <= local_half_win)
+            if int(np.sum(loc_oot_s)) >= 4:
+                loc_m_s, loc_v_s = _weighted_mean_and_var(f[loc_oot_s], w[loc_oot_s])
+                if not math.isfinite(loc_v_s):
+                    loc_m_s, loc_v_s = s_oot_m, s_oot_v
+            else:
+                loc_m_s, loc_v_s = s_oot_m, s_oot_v
+            sec_ep_depths.append(float(loc_m_s - ep_m))
+            sec_ep_weights.append(1.0 / max(ep_v + loc_v_s, 1e-18))
+
+        if sec_ep_depths:
+            n_sec_ep = len(sec_ep_depths)
+            sw_arr = np.asarray(sec_ep_weights, dtype=np.float64)
+            sd_arr = np.asarray(sec_ep_depths, dtype=np.float64)
+            sw_sum = float(np.sum(sw_arr))
+            s_depth = float(np.sum(sw_arr * sd_arr) / sw_sum)
+            s_theory_var = (1.0 / sw_sum) + (sigma_r_sq / float(n_sec_ep))
+            s_emp_var = (float(np.var(sd_arr, ddof=1)) / float(n_sec_ep)) if n_sec_ep >= 2 else 0.0
+            s_err = float(math.sqrt(max(s_theory_var, s_emp_var)))
+        else:
+            s_in_m, s_in_v = _weighted_mean_and_var(f[sec_mask], w[sec_mask])
+            s_depth = float(s_oot_m - s_in_m)
+            s_err = float(math.sqrt(s_in_v + s_oot_v + sigma_r_sq))
         s_snr = float(s_depth / s_err) if s_err > 0.0 and math.isfinite(s_err) else 0.0
         if s_snr > best_sec_snr:
             best_sec_snr = s_snr

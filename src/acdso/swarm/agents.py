@@ -139,6 +139,9 @@ class SwarmAgentConfig:
     allow_remote_astro: bool = True
     allow_remote_minerva: bool = True
     astro_use_autoresearch_champion: bool = False
+    enable_periodic_canary: bool = True
+    canary_interval_sec: float = 1800.0
+    canary_initial_delay_sec: float = 120.0
     allow_remote_arxiv: bool = True
     allow_ollama: bool = True
     max_astro_batch: int = 1
@@ -3496,16 +3499,127 @@ class SwarmSentinelAgent(BaseSwarmAgent):
         self.blackboard.set_kv("sentinel_disk_status", status)
         return status
 
+    def run_periodic_canary_if_due(self, *, force: bool = False) -> Optional[Dict[str, Any]]:
+        """Periodically run the quarantined Positive+Negative synthetic transit canary suite.
+
+        Never writes into ``astro_candidates`` and never triggers real discovery banners.
+        On any calibration drift (missed positive or falsely promoted negative), posts a
+        ``detector_quirk`` message to ``scientific_strategist`` for diagnosis.
+        """
+        if not force and not self.config.enable_periodic_canary:
+            return None
+        interval = max(60.0, float(self.config.canary_interval_sec))
+        initial_delay = max(0.0, float(self.config.canary_initial_delay_sec))
+        now = time.time()
+        last_ts_raw = self.blackboard.get_kv("sentinel_canary_last_epoch", None)
+        last_ts = float(last_ts_raw) if isinstance(last_ts_raw, (int, float)) else None
+        if not force and last_ts is None and initial_delay > 0.0:
+            # Defer initial automatic canary so fast startup / 1-cycle runs stay non-blocking,
+            # while 24/7 daemons auto-calibrate shortly after boot and every interval thereafter.
+            self.blackboard.set_kv("sentinel_canary_last_epoch", round(now - interval + initial_delay, 3))
+            return None
+        if not force and last_ts is not None and (now - last_ts) < interval:
+            return None
+
+        run_count_raw = self.blackboard.get_kv("sentinel_canary_run_count", 0)
+        run_count = int(run_count_raw) if isinstance(run_count_raw, (int, float)) else 0
+        seed = 42 + run_count * 17
+
+        from acdso.astro.canary import run_synthetic_canary_calibration
+
+        report = run_synthetic_canary_calibration(
+            seed=seed,
+            max_workers=max(1, min(4, int(self.config.astro_workers) or 2)),
+        )
+        cal_dir = self.config.local_root / "canary_calibration"
+        cal_dir.mkdir(parents=True, exist_ok=True)
+        out_path = cal_dir / f"{report['run_id']}.json"
+        out_path.write_text(strict_json_dumps(report, indent=2) + "\n", encoding="utf-8")
+        report["report_path"] = str(out_path)
+        report["interval_sec"] = interval
+
+        self.blackboard.set_kv("sentinel_canary_last_epoch", round(now, 3))
+        self.blackboard.set_kv("sentinel_canary_run_count", run_count + 1)
+        self.blackboard.set_kv("sentinel_canary_status", report)
+
+        prev_raw = self.blackboard.get_kv("sentinel_canary_history", [])
+        prev_hist = list(prev_raw) if isinstance(prev_raw, list) else []
+        compact = {
+            "run_id": report["run_id"],
+            "timestamp_utc": report["timestamp_utc"],
+            "seed": report["seed"],
+            "status": report["status"],
+            "all_passed": report["all_passed"],
+            "passed_cases": report["passed_cases"],
+            "total_cases": report["total_cases"],
+            "true_positive_rate": report["true_positive_rate"],
+            "false_positive_rate": report["false_positive_rate"],
+            "elapsed_sec": report["elapsed_sec"],
+        }
+        self.blackboard.set_kv("sentinel_canary_history", ([compact] + prev_hist)[:20])
+
+        tpr_pct = float(report.get("true_positive_rate", 0.0)) * 100.0
+        fpr_pct = float(report.get("false_positive_rate", 0.0)) * 100.0
+        if bool(report.get("all_passed")):
+            _console_log(
+                self.config.console_progress,
+                f"[CANARY] Calibration PASS: {report['passed_cases']}/{report['total_cases']} "
+                f"(Pos TPR={tpr_pct:.0f}%, Neg FPR={fpr_pct:.0f}%, {report['elapsed_sec']:.1f}s, seed={seed}) "
+                "[SYNTHETIC_QUARANTINED]",
+            )
+        else:
+            failed_ids = ", ".join(str(x) for x in (report.get("failed_case_ids") or []))
+            _console_log(
+                self.config.console_progress,
+                f"[CANARY] DRIFT ALERT: {report['passed_cases']}/{report['total_cases']} passed "
+                f"(Pos TPR={tpr_pct:.0f}%, Neg FPR={fpr_pct:.0f}%, failed={failed_ids}) [SYNTHETIC_QUARANTINED]",
+            )
+            self.blackboard.publish_message(
+                self.name,
+                "scientific_strategist",
+                "detector_quirk",
+                {
+                    "domain": "astro",
+                    "anomaly_summary": (
+                        f"Synthetic canary calibration drift detected ({report['passed_cases']}/{report['total_cases']}, "
+                        f"failed={failed_ids}, TPR={tpr_pct:.1f}%, FPR={fpr_pct:.1f}%)."
+                    ),
+                    "diagnostics": report,
+                },
+            )
+        return report
+
     def step(self, directives: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
         force_evict = any(str(d.get("directive") or "").lower() == "evict_cache" for d in directives)
+        force_canary = any(
+            str(d.get("directive") or "").lower() in ("run_canary", "canary_calibration")
+            for d in directives
+        )
         disk_report = self.enforce_disk_guard(force_evict=force_evict)
         reclaimed = self.blackboard.reclaim_stale_claims(stale_after_sec=1800.0)
+        canary_report: Optional[Dict[str, Any]] = None
+        try:
+            canary_report = self.run_periodic_canary_if_due(force=force_canary)
+        except Exception as exc:  # noqa: BLE001
+            self.blackboard.set_kv(
+                "sentinel_canary_status",
+                {
+                    "calibration_kind": "SYNTHETIC_CANARY_CALIBRATION",
+                    "quarantined_from_real_discoveries": True,
+                    "timestamp_utc": utc_now_iso(),
+                    "status": "ERROR",
+                    "all_passed": False,
+                    "error": sanitize_clean_text(str(exc)),
+                },
+            )
         return {
             "task": "sentinel_health",
             "items_processed": int(disk_report["evicted_count"])
             + int(reclaimed["astro_reclaimed"])
-            + int(reclaimed["minerva_reclaimed"]),
+            + int(reclaimed["minerva_reclaimed"])
+            + (1 if canary_report is not None else 0),
             "disk": disk_report,
             "reclaimed_claims": reclaimed,
+            "canary": canary_report,
             "needs_backoff": False,
         }

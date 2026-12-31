@@ -1010,6 +1010,7 @@ def analyze_ellipsoidal_and_secondary(
     # Weighted harmonic design matrix at P (rotation/beaming) and P/2 (ellipsoidal binary)
     amp_p = 0.0
     amp_half_p = 0.0
+    harm_model = np.zeros_like(f, dtype=np.float64)
     if int(np.sum(oot)) >= 20:
         phi = 2.0 * math.pi * phase_01[oot]
         y_oot = f[oot] - float(np.median(f[oot]))
@@ -1025,12 +1026,30 @@ def analyze_ellipsoidal_and_secondary(
         coef, *_ = np.linalg.lstsq(A, y_oot, rcond=None)
         amp_p = float(math.hypot(float(coef[1]), float(coef[2])))
         amp_half_p = float(math.hypot(float(coef[3]), float(coef[4])))
+        phi_all = 2.0 * math.pi * phase_01
+        harm_model = (
+            float(coef[1]) * np.cos(phi_all)
+            + float(coef[2]) * np.sin(phi_all)
+            + float(coef[3]) * np.cos(2.0 * phi_all)
+            + float(coef[4]) * np.sin(2.0 * phi_all)
+        )
 
     max_harm_amp = max(amp_p, amp_half_p)
     harm_ratio = (max_harm_amp / float(primary_depth)) if primary_depth > 0.0 else 0.0
     sinusoidal_flag = bool(harm_ratio >= 0.40)
 
     # Full-phase secondary scan across [0.10, 0.90] (catches eccentric eclipsing binaries!)
+    # Subtract the fitted P + P/2 harmonic model before estimating Pont et al. (2006)
+    # transit-timescale red noise so periodic ellipsoidal modulation is not conflated
+    # with stochastic red noise (and remove strong ellipsoidal waves from the secondary scan).
+    from acdso.astro.search import estimate_transit_red_noise_var
+
+    f_no_harm = f - harm_model
+    f_scan = f_no_harm if sinusoidal_flag else f
+    in_tr_mask = dt <= (0.5 * float(duration_days))
+    _sig_w_s, sigma_r_sq = estimate_transit_red_noise_var(
+        t, f_no_harm, e, in_tr_mask, duration_days=float(duration_days)
+    )
     w = 1.0 / np.maximum(e, 1e-8) ** 2
     half_dur_phase = (0.5 * float(duration_days)) / float(period_days)
     n_grid = 81
@@ -1050,10 +1069,11 @@ def analyze_ellipsoidal_and_secondary(
             continue
         ws_in = float(np.sum(w[sec_m]))
         ws_bg = float(np.sum(w[bg_m]))
-        m_in = float(np.sum(w[sec_m] * f[sec_m]) / ws_in)
-        m_bg = float(np.sum(w[bg_m] * f[bg_m]) / ws_bg)
+        m_in = float(np.sum(w[sec_m] * f_scan[sec_m]) / ws_in)
+        m_bg = float(np.sum(w[bg_m] * f_scan[bg_m]) / ws_bg)
+        n_sec_ep = max(1, int(np.unique(np.floor(rel[sec_m] - phi_s + 0.5).astype(np.int64)).size))
         dep = m_bg - m_in
-        err = math.sqrt((1.0 / ws_in) + (1.0 / ws_bg))
+        err = math.sqrt((1.0 / ws_in) + (1.0 / ws_bg) + (sigma_r_sq / float(n_sec_ep)))
         snr = dep / err if err > 0.0 else 0.0
         if snr > best_snr:
             best_snr = snr

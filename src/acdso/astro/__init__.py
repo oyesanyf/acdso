@@ -20,6 +20,13 @@ Provides:
 
 from __future__ import annotations
 
+from acdso.astro.canary import (
+    CALIBRATION_KIND,
+    DEFAULT_CANARY_SPECS,
+    CanaryCaseSpec,
+    run_synthetic_canary_calibration,
+    synthesize_tess_canary_lightcurve,
+)
 from acdso.astro.deep_vetting import (
     R_JUP_IN_R_EARTH,
     R_SUN_IN_R_EARTH,
@@ -134,4 +141,10 @@ __all__ = [
     "generate_astro_figures",
     "generate_astro_report",
     "run_astro_cli",
+    # Periodic Synthetic Canary Calibration (Quarantined Pos+Neg Controls)
+    "CALIBRATION_KIND",
+    "CanaryCaseSpec",
+    "DEFAULT_CANARY_SPECS",
+    "synthesize_tess_canary_lightcurve",
+    "run_synthetic_canary_calibration",
 ]
