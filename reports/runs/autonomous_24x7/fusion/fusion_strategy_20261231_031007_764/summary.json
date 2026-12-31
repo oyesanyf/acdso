@@ -1,0 +1,174 @@
+{
+  "run_id": "fusion_strategy_20261231_031007_764",
+  "track": "fusion",
+  "title": "ACDSO Multi-Model LLM Fusion Scientific Strategy",
+  "published_at_utc": "2026-12-31T03:10:07.764694+00:00",
+  "local_report_dir": "C:\\dataset\\acdso_24x7\\reports\\fusion\\fusion_strategy_20261231_031007_764",
+  "repo_report_rel": "reports/runs/autonomous_24x7/fusion/fusion_strategy_20261231_031007_764",
+  "github_urls": {
+    "repository": "https://github.com/oyesanyf/acdso",
+    "publish_branch": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries",
+    "main_branch": "https://github.com/oyesanyf/acdso/tree/main",
+    "discovery_log": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/docs/autonomous_discoveries/DISCOVERY_LOG.md",
+    "report_tree": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261231_031007_764",
+    "report_readme": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261231_031007_764/README.md",
+    "report_summary_json": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261231_031007_764/summary.json",
+    "report_main_tree": "https://github.com/oyesanyf/acdso/tree/main/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261231_031007_764"
+  },
+  "figures": [],
+  "data": {
+    "backend": "ollama_multi_model_fusion",
+    "participating_models": [
+      "qwen2.5:7b",
+      "gemma2:9b",
+      "glm4:9b"
+    ],
+    "agreement_score": 0.6097,
+    "quirks_diagnosed": 1,
+    "directives_posted": [],
+    "strategy": {
+      "domain": "both",
+      "questions": [
+        {
+          "rank": 1,
+          "domain": "astro",
+          "question": "What is the distribution of exoplanet mass ratios around low-mass stars, and how does it compare to the universal cutoff suggested by Gaia DR4?",
+          "rationale": "Understanding the mass ratio distribution can provide insights into the formation and evolution of exoplanets, particularly around low-mass stars.",
+          "falsifiable_check": "Compare the observed mass ratio distribution from TESS data with the theoretical distribution derived from Gaia DR4.",
+          "recommended_directive": {
+            "target_agent": "TESS",
+            "directive": "Conduct a targeted survey of low-mass stars for exoplanets",
+            "payload": {
+              "star_type": "low-mass",
+              "survey_duration": "1 year",
+              "priority": "high"
+            }
+          }
+        },
+        {
+          "rank": 2,
+          "domain": "astro",
+          "question": "Does the universal cutoff in the exoplanet mass-ratio distribution observed by Gaia DR4 extend to lower mass ratios, potentially revealing a new population of ultra-low-mass planets?",
+          "rationale": "The recent paper 'A Universal Cutoff in the Exoplanet Mass-Ratio Distribution from Gaia DR4' suggests a universal cutoff in the mass-ratio distribution. Investigating if this cutoff extends to lower mass ratios could uncover a new population of ultra-low-mass planets, challenging current models of planet formation.",
+          "falsifiable_check": "Future observations with higher precision and sensitivity should be conducted to determine if the cutoff extends to lower mass ratios.",
+          "recommended_directive": {
+            "target_agent": "TESS",
+            "directive": "Prioritize observation of candidate exoplanets with mass ratios below the current cutoff",
+            "payload": {
+              "star_type": "low-mass",
+              "priority": "high"
+            }
+          }
+        },
+        {
+          "rank": 3,
+          "domain": "minerva",
+          "question": "How do the evolutionary habitable-zone histories of known exoplanets differ between pre-main-sequence hot starts and ocean condensation around low-mass stars?",
+          "rationale": "This question addresses the complex interplay between stellar evolution and planetary habitability, which is crucial for understanding the potential for life on exoplanets.",
+          "falsifiable_check": "Analyze the habitable zone histories of exoplanets around low-mass stars with known pre-main-sequence hot starts and compare them with those that experienced ocean condensation.",
+          "recommended_directive": {
+            "target_agent": "TESS",
+            "directive": "Perform a detailed analysis of exoplanet habitable zones",
+            "payload": {
+              "star_type": "low-mass",
+              "analysis_depth": "deep",
+              "priority": "medium"
+            }
+          }
+        },
+        {
+          "rank": 4,
+          "domain": "minerva",
+          "question": "How do proton-tagged $Z$ plus invisible searches at the LHC contribute to the understanding of new physics beyond the Standard Model?",
+          "rationale": "These searches can provide evidence for new particles or interactions that could explain dark matter or other unexplained phenomena.",
+          "falsifiable_check": "Analyze the data from proton-tagged $Z$ plus invisible searches for any deviations from the Standard Model predictions.",
+          "recommended_directive": {
+            "target_agent": "LHC",
+            "directive": "Increase the data collection for proton-tagged $Z$ plus invisible searches",
+            "payload": {
+              "data_type": "proton-tagged Z + invisible",
+              "increase_factor": "2x",
+              "priority": "high"
+            }
+          }
+        },
+        {
+          "rank": 5,
+          "domain": "minerva",
+          "question": "What are the specific conditions for circular orbit reversal in a corotating dipole field, and how do they affect the behavior of charged particles?",
+          "rationale": "Understanding these conditions can provide insights into the dynamics of charged particles in magnetic fields, which is relevant for both astrophysical and particle physics applications.",
+          "falsifiable_check": "Simulate the behavior of charged particles in a corotating dipole field and compare the results with theoretical predictions.",
+          "recommended_directive": {
+            "target_agent": "Simulation software",
+            "directive": "Run simulations of charged particles in a corotating dipole field",
+            "payload": {
+              "field_type": "corotating dipole",
+              "particle_type": "charged",
+              "simulation_depth": "deep",
+              "priority": "medium"
+            }
+          }
+        }
+      ],
+      "plain_language_briefing": "The next steps in our research will focus on understanding the mass ratios of exoplanets, their habitable zones, and the behavior of particles in magnetic fields. We will also continue to analyze data from the LHC for signs of new physics. These questions are designed to be falsifiable and will help us advance our knowledge in both astrophysics and particle physics."
+    },
+    "quirk_diagnoses": [
+      {
+        "domain": "astro",
+        "anomaly_summary": "TIC 210349997 (TIC 210349997, sector 55) passed Gate 0 (SNR=11.067628300506856, P=12.551304311444888d) but failed adversarial vetting: gate2:tpf_difference_image_off_target_neb",
+        "hypotheses": [
+          {
+            "hypothesis": "The TPF difference image off-target nebulae effect is causing a false positive due to the proximity of the target to a nebula or other off-target sources.",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "high"
+          },
+          {
+            "hypothesis": "Systematically misaligned target pixels in the off-target image, leading to an inflated tpf_difference.",
+            "classification": "detector_hardware_quirk",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "Astrophysical false positive from a nearby object or a real astrophysical event with a similar signature.",
+            "classification": "astrophysical_false_positive",
+            "likelihood": "low"
+          },
+          {
+            "hypothesis": "Genuine physics signal, possibly related to the transit event.",
+            "classification": "genuine_physics_signal",
+            "likelihood": "low"
+          },
+          {
+            "hypothesis": "Ambiguous situation requiring further investigation.",
+            "classification": "ambiguous_requires_human_review",
+            "likelihood": "medium"
+          }
+        ],
+        "falsifiable_next_checks": [
+          "Observe the target's light curve in multiple sectors to check for consistency.",
+          "Compare the TPF with other nearby stars to see if the effect is isolated to this star.",
+          "Run the analysis on a different version of the software to see if the result is reproducible.",
+          "Visually inspect the off-target images for the sector and compare them to other sectors.",
+          "Examine the target pixel alignment across different sectors and epochs.",
+          "Investigate the tpf_difference distribution for other transiting objects in the same field.",
+          "Run simulations with known astrophysical sources in the off-target region to assess the impact on tpf_difference.",
+          "Re-examine the difference image for consistent off-target nebular emission across multiple epochs.",
+          "Perform a blind analysis on a subset of the data to rule out false positives.",
+          "Check for any known hardware issues or software bugs that could affect image processing.",
+          "Conduct a control experiment with a similar transit event to see if the same issue occurs."
+        ],
+        "affected_gates": [
+          "Gate 0",
+          "Gate 2"
+        ],
+        "requires_human_review": true,
+        "overrides_gates": false,
+        "overrides_blinding": false
+      }
+    ],
+    "human_oversight": {
+      "overrides_gates": false,
+      "overrides_blinding": false,
+      "requires_human_review": true
+    }
+  }
+}
