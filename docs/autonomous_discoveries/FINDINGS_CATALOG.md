@@ -1,10 +1,10 @@
 # ACDSO Multi-Computer Verified Exoplanet Findings Catalog
 
-- **Last Synchronized (UTC)**: 2026-12-31T22:21:41.907508+00:00
+- **Last Synchronized (UTC)**: 2026-12-31T22:37:00.295028+00:00
 - **Participating Computers**: 1
-- **Unique Stars Audited (Fleet Total)**: 2121
+- **Unique Stars Audited (Fleet Total)**: 2193
 - **Verified Promoted Candidates**: 2 (Novel: 0)
-- **Verified False-Positive Refutations**: 1610
+- **Verified False-Positive Refutations**: 1651
 
 ## Verified Promoted Candidates (Deduplicated & Fail-Closed Cleaned)
 
@@ -17,4 +17,4 @@
 
 | Node ID | Host | SQLite Rows | Promoted (Novel) | Unique Audited TICs | Last Sync (UTC) |
 |---|---|---:|---:|---:|---|
-| desktop-allf760-cfbae0e8 | DESKTOP-ALLF760 | 2130 | 2 (0) | 2121 | 2026-12-31T22:21:38.783512+00:00 |
+| desktop-allf760-cfbae0e8 | DESKTOP-ALLF760 | 2202 | 2 (0) | 2193 | 2026-12-31T22:36:57.241776+00:00 |
