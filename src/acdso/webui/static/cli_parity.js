@@ -982,6 +982,43 @@
         cChips.innerHTML = '';
       }
     }
+
+    // Multi-computer SQLite clean, dedupe & GitHub fleet sync status
+    const syncInfo = d.findings_sync || kv.last_findings_sync_status || null;
+    const sBadge = $('swarmSyncBadge');
+    const sSum = $('swarmSyncSummary');
+    const sChips = $('swarmSyncChips');
+    if (sBadge && sSum && sChips) {
+      if (syncInfo && typeof syncInfo === 'object') {
+        const ok = Boolean(syncInfo.ok);
+        const fleet = syncInfo.fleet || {};
+        const nNodes = Number(fleet.node_count || 1);
+        const nVer = Number(fleet.verified_promoted_count || 0);
+        const nAud = Number(fleet.global_audited_tic_count || 0);
+        sBadge.className = 'live-pill ' + (ok ? 'running' : 'failed');
+        sBadge.innerHTML = ok
+          ? ('<span class="live-dot" aria-hidden="true"></span>SYNCED &bull; ' + esc(nNodes) + ' PC' + (nNodes === 1 ? '' : 's') + ' &bull; ' + esc(nAud) + ' TICs')
+          : 'SYNC ERROR';
+        const tsStr = syncInfo.synced_at_utc ? String(syncInfo.synced_at_utc).replace('T', ' ').slice(0, 19) + ' UTC' : '-';
+        const shaShort = syncInfo.commit_sha ? String(syncInfo.commit_sha).slice(0, 7) : '-';
+        const ghUrl = syncInfo.github_catalog_url || '';
+        const ghHtml = ghUrl
+          ? (' &middot; <a href="' + esc(ghUrl) + '" target="_blank" rel="noopener noreferrer" style="color:var(--accent)">View Catalog on GitHub</a>')
+          : '';
+        sSum.innerHTML =
+          'Last sync: <strong>' + esc(tsStr) + '</strong> &middot; Node: <code class="inline">' + esc(syncInfo.node_id || '?') +
+          '</code> &middot; Verified: <strong>' + esc(nVer) + '</strong> &middot; Commit: <code class="inline">' + esc(shaShort) + '</code>' + ghHtml;
+        const nodesList = Array.isArray(fleet.nodes) ? fleet.nodes : [];
+        sChips.innerHTML = nodesList.map((nd) =>
+          '<span class="target-chip done">' + esc(nd.node_id || nd.hostname || 'node') +
+          ': ' + esc(nd.audited_tic_count || 0) + ' audited · ' + esc(nd.promoted_count || 0) + ' prom</span>'
+        ).join('');
+      } else {
+        sBadge.className = 'live-pill stopped';
+        sBadge.textContent = 'Auto (15m)';
+        sChips.innerHTML = '';
+      }
+    }
   }
 
   async function loadSwarmLogs() {
@@ -1640,6 +1677,27 @@
         trackCliJob(r.data.job_id, r.data.command);
       });
     }
+
+    async function launchFindingsSync(cleanOnly) {
+      const label = cleanOnly ? 'Cleaning & deduping local SQLite blackboard...' : 'Cleaning, deduping & syncing multi-PC findings to GitHub...';
+      flashMsg('swarmMsg', label, 'ok');
+      const body = { clean_only: Boolean(cleanOnly), push: !cleanOnly };
+      const lr = $('swarmLocalRoot') ? String($('swarmLocalRoot').value || '').trim() : '';
+      if (lr) body.local_root = lr;
+      const r = await apiJson('/api/swarm/sync-findings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      if (!r.ok || !r.data) {
+        flashMsg('swarmMsg', 'Findings sync failed: ' + (r.error || 'busy'), 'err');
+        return;
+      }
+      flashMsg('swarmMsg', 'Streaming SQLite clean/dedupe/sync (job ' + r.data.job_id + ')...', 'ok');
+      trackCliJob(r.data.job_id, r.data.command);
+    }
+    if ($('swarmCleanOnlyBtn')) $('swarmCleanOnlyBtn').addEventListener('click', () => launchFindingsSync(true));
+    if ($('swarmSyncGithubBtn')) $('swarmSyncGithubBtn').addEventListener('click', () => launchFindingsSync(false));
 
     if ($('applyFocusBtn')) {
       $('applyFocusBtn').addEventListener('click', async () => {

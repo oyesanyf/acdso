@@ -884,6 +884,21 @@
         </div>
 
         <div class="card">
+          <div class="row" style="justify-content:space-between; margin-bottom:8px; flex-wrap:wrap; gap:8px">
+            <div class="row" style="gap:8px; align-items:center">
+              <h2 style="margin:0">Multi-Computer SQLite Clean, Dedupe &amp; GitHub Sync</h2>
+              <span id="swarmSyncBadge" class="live-pill stopped" role="status" aria-live="polite">Auto (15m)</span>
+            </div>
+            <div class="row" style="gap:6px">
+              <button type="button" id="swarmCleanOnlyBtn" class="sm">Clean &amp; Dedupe SQLite</button>
+              <button type="button" id="swarmSyncGithubBtn" class="sm primary">Clean, Dedupe &amp; Sync GitHub</button>
+            </div>
+          </div>
+          <p id="swarmSyncSummary" class="hint" style="margin:0 0 8px">Persists all findings locally in <code class="inline">swarm_blackboard.sqlite3</code>, enforces fail-closed vetting &amp; period deduplication, merges shards across all computers, and pushes a conflict-free catalog to <code class="inline">origin/autonomous/discoveries</code> every 15 min.</p>
+          <div id="swarmSyncChips" class="target-chip-row"></div>
+        </div>
+
+        <div class="card">
           <h2>Agent Heartbeats &amp; Circuit Breakers</h2>
           <div class="table-wrapper" tabindex="0" role="region" aria-label="Swarm agent heartbeats">
             <table>

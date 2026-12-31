@@ -447,10 +447,11 @@ def measure_transit_statistics(
 
     has_odd = len(odd_ep_depths) >= 1
     has_even = len(even_ep_depths) >= 1
-    # Conservative 4% per-transit photometric systematic floor (detrending curvature / starspot jitter)
-    # prevents high-SNR planets (SNR>100) from tripping odd/even on tiny 3-5% residuals while keeping
-    # >25sigma sensitivity to genuine odd/even eclipsing binaries.
-    sys_per_tr_var = (0.04 * abs(depth)) ** 2
+    # Conservative 6% per-transit photometric systematic floor (Savitzky-Golay detrending
+    # curvature over stellar rotation peaks/troughs & starspot jitter) prevents high-SNR
+    # genuine planets (SNR>100, small n_transits=4) from tripping odd/even on detrending
+    # residuals while retaining >15sigma sensitivity to genuine odd/even eclipsing binaries.
+    sys_per_tr_var = (0.06 * abs(depth)) ** 2
     if has_odd:
         n_odd_ep = len(odd_ep_depths)
         odd_w_arr = np.asarray(odd_ep_weights, dtype=np.float64)
