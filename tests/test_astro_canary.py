@@ -256,3 +256,57 @@ def test_astro_only_run_forever_never_hijacked_by_pending_strategist_messages(tm
         assert called["strategist"] is False
     finally:
         bb.close()
+
+
+def test_fail_closed_vetter_blocks_eb_depth_missing_tpf_missing_inj_and_high_ruwe() -> None:
+    from acdso.swarm.agents import vet_transit_candidate_fail_closed
+
+    base = {
+        "period_days": 14.65,
+        "duration_days": 0.16,
+        "depth_ppm": 1200.0,
+        "snr": 15.0,
+        "sde": 10.5,
+        "n_transits": 6,
+        "odd_even_sigma": 0.6,
+        "secondary_snr": 1.1,
+        "secondary_depth_ppm": 120.0,
+        "centroid_sigma": 0.5,
+        "stellar_radius_rsun": 0.9,
+        "gaia_ruwe": 1.05,
+        "tpf_centroid_sigma": 0.8,
+        "gate2_injection_passed": True,
+        "deep_vetting_enabled": True,
+    }
+    assert vet_transit_candidate_fail_closed(base)["promoted"] is True
+
+    # 1. 104,433 ppm eclipsing binary (like TIC 321545682) MUST fail Gate 0 & Gate 1
+    eb_104k = dict(base, depth_ppm=104433.0, stellar_radius_rsun=None)
+    v_eb = vet_transit_candidate_fail_closed(eb_104k)
+    assert v_eb["promoted"] is False
+    assert "gate0:depth_outside_planetary_bounds" in v_eb["failure_reasons"]
+    assert "gate1:deep_transit_unverified_stellar_radius" in v_eb["failure_reasons"]
+
+    # 2. Missing TPF centroid (like timed-out TIC 379163992) MUST fail Gate 2 closed
+    no_tpf = dict(base, tpf_centroid_sigma=None)
+    v_tpf = vet_transit_candidate_fail_closed(no_tpf)
+    assert v_tpf["promoted"] is False
+    assert "gate2:tpf_difference_image_missing" in v_tpf["failure_reasons"]
+
+    # 3. TPF sigma >= 3.0 MUST fail Gate 2 even if off-target bool wasn't set
+    bad_tpf = dict(base, tpf_centroid_sigma=4.2, tpf_off_target_centroid_flag=False)
+    v_bad_tpf = vet_transit_candidate_fail_closed(bad_tpf)
+    assert v_bad_tpf["promoted"] is False
+    assert "gate2:tpf_difference_image_off_target_neb" in v_bad_tpf["failure_reasons"]
+
+    # 4. Missing Gate 2 injection-recovery (e.g. skipped after timeout) MUST fail Gate 2 closed
+    no_inj = dict(base, gate2_injection_passed=None)
+    v_inj = vet_transit_candidate_fail_closed(no_inj)
+    assert v_inj["promoted"] is False
+    assert "gate2:injection_recovery_missing" in v_inj["failure_reasons"]
+
+    # 5. Severe Gaia RUWE astrometric binary (> 2.5) MUST fail Gate 1 closed
+    hi_ruwe = dict(base, gaia_ruwe=3.4)
+    v_ruwe = vet_transit_candidate_fail_closed(hi_ruwe)
+    assert v_ruwe["promoted"] is False
+    assert "gate1:gaia_ruwe_astrometric_binary" in v_ruwe["failure_reasons"]

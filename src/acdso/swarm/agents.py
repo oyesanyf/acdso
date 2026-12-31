@@ -738,6 +738,9 @@ def vet_transit_candidate_fail_closed(candidate_packet: Mapping[str, Any]) -> Di
     secondary_snr = _safe_float(candidate_packet.get("secondary_snr"))
     secondary_depth_ppm = _safe_float(candidate_packet.get("secondary_depth_ppm"))
     centroid_sigma = _safe_float(candidate_packet.get("centroid_sigma"))
+    tpf_centroid_sigma = _safe_float(candidate_packet.get("tpf_centroid_sigma"))
+    stellar_radius_rsun = _safe_float(candidate_packet.get("stellar_radius_rsun"))
+    gaia_ruwe = _safe_float(candidate_packet.get("gaia_ruwe"))
     v_shape_ratio = _safe_float(candidate_packet.get("v_shape_ratio"))
     implied_rp_rjup = _safe_float(candidate_packet.get("implied_rp_rjup"))
     giant_eb_flag = bool(candidate_packet.get("giant_companion_eb_flag", False))
@@ -749,19 +752,21 @@ def vet_transit_candidate_fail_closed(candidate_packet: Mapping[str, Any]) -> Di
     single_transit_dom_flag = bool(candidate_packet.get("single_transit_dominance_flag", False))
     md_artifact_flag = bool(candidate_packet.get("momentum_dump_artifact_flag", False))
     oos_non_persistent_flag = bool(candidate_packet.get("non_persistent_oos_flag", False))
+    deep_vetting_enabled = bool(candidate_packet.get("deep_vetting_enabled", False))
     gate2_inj_passed = candidate_packet.get("gate2_injection_passed")
     external_cat_status = str(candidate_packet.get("external_catalog_status") or "")
 
     reasons: List[str] = []
 
     # Gate 0: Signal significance, minimum transit count & physical planetary depth/duration
+    # Cap depth at 50,000 ppm (5%): deeper dips on solar/K/M dwarfs imply stellar companions (EBs).
     g0_checks: List[Tuple[bool, str]] = [
         (period is not None and period > 0.2, "invalid_period"),
         (
             duration is not None and period is not None and 0.01 <= duration <= 0.25 * period,
             "unphysical_transit_duration",
         ),
-        (depth_ppm is not None and 50.0 <= depth_ppm <= 150000.0, "depth_outside_planetary_bounds"),
+        (depth_ppm is not None and 50.0 <= depth_ppm <= 50000.0, "depth_outside_planetary_bounds"),
         (snr is not None and snr >= 7.1, "snr_below_threshold_7.1"),
         (sde is not None and sde >= 6.5, "sde_below_threshold_6.5"),
         (n_transits >= 3, "fewer_than_3_transits"),
@@ -792,6 +797,12 @@ def vet_transit_candidate_fail_closed(candidate_packet: Mapping[str, Any]) -> Di
     if giant_eb_flag or (implied_rp_rjup is not None and implied_rp_rjup > 2.2):
         gate1_pass = False
         reasons.append("gate1:giant_companion_radius_gt_2.2_rjup")
+    if depth_ppm is not None and depth_ppm > 30000.0 and stellar_radius_rsun is None:
+        gate1_pass = False
+        reasons.append("gate1:deep_transit_unverified_stellar_radius")
+    if gaia_ruwe is not None and gaia_ruwe > 2.5:
+        gate1_pass = False
+        reasons.append("gate1:gaia_ruwe_astrometric_binary")
     if sinusoidal_flag:
         gate1_pass = False
         reasons.append("gate1:sinusoidal_ellipsoidal_modulation")
@@ -811,7 +822,7 @@ def vet_transit_candidate_fail_closed(candidate_packet: Mapping[str, Any]) -> Di
         gate1_pass = False
         reasons.append("gate1:known_catalog_eb_or_fp")
 
-    # Gate 2: Centroid shift (LC + TPF diff-image) & real-LC injection-recovery closure
+    # Gate 2: Centroid shift (LC + TPF diff-image) & real-LC injection-recovery closure (strictly fail-closed)
     gate2_pass = True
     if centroid_sigma is None:
         gate2_pass = False
@@ -819,12 +830,18 @@ def vet_transit_candidate_fail_closed(candidate_packet: Mapping[str, Any]) -> Di
     elif centroid_sigma >= 3.0:
         gate2_pass = False
         reasons.append("gate2:centroid_shift_exceeds_3sigma")
-    if tpf_off_target_flag:
+    if tpf_off_target_flag or (tpf_centroid_sigma is not None and tpf_centroid_sigma >= 3.0):
         gate2_pass = False
         reasons.append("gate2:tpf_difference_image_off_target_neb")
+    elif deep_vetting_enabled and tpf_centroid_sigma is None:
+        gate2_pass = False
+        reasons.append("gate2:tpf_difference_image_missing")
     if gate2_inj_passed is False:
         gate2_pass = False
         reasons.append("gate2:injection_recovery_closure_failed")
+    elif deep_vetting_enabled and gate2_inj_passed is not True:
+        gate2_pass = False
+        reasons.append("gate2:injection_recovery_missing")
 
     return {
         "engine": "acdso.swarm.fail_closed_vetter",
@@ -1899,39 +1916,99 @@ class AstroHunterAgent(BaseSwarmAgent):
                     packet["external_catalogs"] = ext_cats
                     packet["external_catalog_status"] = ext_cats.get("catalog_status")
 
-                    # TPF difference-image centroid check on primary sector
-                    tpf_paths = _call_with_accepted_kwargs(
-                        astro_mod.fetch_mast_tpf_paths,
-                        tic_id,
-                        cache_dir=self.config.local_root / "fits_cache",
-                        sectors=sectors_list[:1] if sectors_list else None,
-                        max_sectors=1,
-                        timeout_s=max(20.0, dv_timeout * 1.5),
+                    # Only invest bandwidth/CPU in TPF difference-image + Gate 2 injection-recovery
+                    # when the candidate clears the cheap pre-TPF Gate 0 + Gate 1 vetting criteria.
+                    # (vet_transit_candidate_fail_closed still enforces Gate 2 fail-closed before promotion!)
+                    pre_check = vet_transit_candidate_fail_closed(
+                        {**packet, "deep_vetting_enabled": False}
                     )
-                    if tpf_paths:
-                        tpf_diag = astro_mod.analyze_tpf_difference_image(
-                            tpf_paths[0],
-                            period_days=p_days_val,
-                            t0_btjd=t0_val,
-                            duration_days=dur_val,
-                            target_ra_deg=gaia_res.ra_deg,
-                            target_dec_deg=gaia_res.dec_deg,
-                            nearby_stars=gaia_res.nearby_stars,
-                        )
-                        packet["tpf_centroid_arcsec"] = tpf_diag.get("offset_arcsec")
-                        packet["tpf_centroid_sigma"] = tpf_diag.get("offset_sigma")
-                        packet["tpf_off_target_centroid_flag"] = bool(
-                            tpf_diag.get("off_target_centroid_flag", False)
-                        )
+                    pre_gates_ok = bool(pre_check.get("gate0_pass") and pre_check.get("gate1_pass"))
 
-                    # Real-LC Gate 2 injection-recovery closure
-                    inj = astro_mod.run_injection_recovery_closure(
-                        lc,
-                        mask_known_candidates=[bls] if hasattr(bls, "period_days") else None,
-                    )
-                    packet["gate2_injection_passed"] = bool(inj.get("passed", False))
-                    packet["gate2_completeness"] = inj.get("completeness")
-                    packet["gate2_median_depth_bias"] = inj.get("median_abs_depth_bias")
+                    dv_warnings: List[str] = []
+                    if pre_gates_ok:
+                        # TPF difference-image centroid check across up to 2 sectors (isolated try +
+                        # direct _tp.fits download so ~50 MB SPOC TPFs complete in ~2-4s and never
+                        # abort Gate 2 injection-recovery). Pick the most significant valid sector.
+                        try:
+                            tpf_timeout = max(60.0, dv_timeout * 4.0)
+                            tpf_paths = _call_with_accepted_kwargs(
+                                astro_mod.fetch_mast_tpf_paths,
+                                tic_id,
+                                cache_dir=self.config.local_root / "fits_cache",
+                                sectors=sectors_list[:2] if sectors_list else None,
+                                max_sectors=2,
+                                timeout_s=tpf_timeout,
+                            )
+                            if not tpf_paths:
+                                tpf_paths = _call_with_accepted_kwargs(
+                                    astro_mod.fetch_mast_tpf_paths,
+                                    tic_id,
+                                    cache_dir=self.config.local_root / "fits_cache",
+                                    sectors=None,
+                                    max_sectors=2,
+                                    timeout_s=tpf_timeout,
+                                )
+                            best_tpf: Optional[Dict[str, Any]] = None
+                            tpf_sectors_checked: List[Dict[str, Any]] = []
+                            for tpf_p in tpf_paths:
+                                td = astro_mod.analyze_tpf_difference_image(
+                                    tpf_p,
+                                    period_days=p_days_val,
+                                    t0_btjd=t0_val,
+                                    duration_days=dur_val,
+                                    target_ra_deg=gaia_res.ra_deg,
+                                    target_dec_deg=gaia_res.dec_deg,
+                                    nearby_stars=gaia_res.nearby_stars,
+                                )
+                                if not td.get("valid"):
+                                    continue
+                                compact_td = {
+                                    k: v
+                                    for k, v in td.items()
+                                    if k not in ("mean_oot_image", "difference_image", "optimal_aperture_mask")
+                                }
+                                tpf_sectors_checked.append(compact_td)
+                                # Conservative fail-closed selection: if any sector shows off-target NEB shift,
+                                # preserve that sector; otherwise prefer the highest offset_sigma valid sector.
+                                if best_tpf is None:
+                                    best_tpf = compact_td
+                                elif bool(compact_td.get("off_target_centroid_flag")) and not bool(
+                                    best_tpf.get("off_target_centroid_flag")
+                                ):
+                                    best_tpf = compact_td
+                                elif bool(compact_td.get("off_target_centroid_flag")) == bool(
+                                    best_tpf.get("off_target_centroid_flag")
+                                ):
+                                    if (_safe_float(compact_td.get("offset_sigma"), 0.0) or 0.0) > (
+                                        _safe_float(best_tpf.get("offset_sigma"), 0.0) or 0.0
+                                    ):
+                                        best_tpf = compact_td
+                            if best_tpf is not None:
+                                packet["tpf_centroid_arcsec"] = best_tpf.get("offset_arcsec")
+                                packet["tpf_centroid_sigma"] = best_tpf.get("offset_sigma")
+                                packet["tpf_off_target_centroid_flag"] = bool(
+                                    best_tpf.get("off_target_centroid_flag", False)
+                                )
+                                packet["tpf_difference_image"] = best_tpf
+                                packet["tpf_sectors_checked"] = len(tpf_sectors_checked)
+                        except Exception as tpf_exc:  # noqa: BLE001
+                            dv_warnings.append(f"tpf:{sanitize_clean_text(str(tpf_exc))}")
+
+                        # Real-LC Gate 2 injection-recovery closure (always runs independently of TPF I/O)
+                        try:
+                            inj = astro_mod.run_injection_recovery_closure(
+                                lc,
+                                mask_known_candidates=[bls] if hasattr(bls, "period_days") else None,
+                            )
+                            packet["gate2_injection_passed"] = bool(inj.get("passed", False))
+                            packet["gate2_completeness"] = inj.get("completeness")
+                            packet["gate2_median_depth_bias"] = inj.get("median_abs_depth_bias")
+                        except Exception as inj_exc:  # noqa: BLE001
+                            dv_warnings.append(f"inj:{sanitize_clean_text(str(inj_exc))}")
+                    else:
+                        packet["tpf_skipped_pre_gate_failed"] = True
+                    if dv_warnings:
+                        packet["deep_vetting_warning"] = "; ".join(dv_warnings)
                 except Exception as dv_exc:  # noqa: BLE001
                     packet["deep_vetting_warning"] = sanitize_clean_text(str(dv_exc))
             msg_id = self.blackboard.publish_message(self.name, "astro_vetter", "transit_candidate", packet)

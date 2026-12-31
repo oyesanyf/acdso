@@ -68,6 +68,8 @@ DEFAULT_GAIA_TAP_URL: str = "https://gea.esac.esa.int/tap-server/tap/sync"
 DEFAULT_IRSA_TAP_URL: str = "https://irsa.ipac.caltech.edu/TAP/sync"
 DEFAULT_VIZIER_TAP_URL: str = "https://tapvizier.cds.unistra.fr/TAPVizieR/tap/sync"
 DEFAULT_VIZIER_CFA_ASU_URL: str = "https://vizier.cfa.harvard.edu/viz-bin/asu-tsv"
+DEFAULT_VILLANOVA_TESS_EB_URL: str = "https://tessebs.villanova.edu"
+DEFAULT_AAVSO_VSX_API_URL: str = "https://www.aavso.org/vsx/index.php"
 DEFAULT_NASA_TAP_URL: str = "https://exoplanetarchive.ipac.caltech.edu/TAP/sync"
 DEFAULT_EXOFOP_JSON_URL: str = "https://exofop.ipac.caltech.edu/tess/target.php"
 
@@ -663,85 +665,146 @@ def query_external_vetting_catalogs(
     except Exception as exc:
         out["errors"].append(f"exofop:{exc}")
 
-    # Helper for Harvard CfA VizieR ASU-TSV mirror when CDS Strasbourg TAP times out
-    def _query_vizier_cfa_tsv(catalog_id: str, ra_v: float, dec_v: float, rad_arcsec: float) -> List[Dict[str, Any]]:
-        qs = urllib.parse.urlencode(
-            {
-                "-source": catalog_id,
-                "-c": f"{ra_v:.6f} {dec_v:+.6f}",
-                "-c.rs": f"{rad_arcsec:.1f}",
-                "-out.max": "20",
-            }
-        )
-        req_v = urllib.request.Request(
-            f"{DEFAULT_VIZIER_CFA_ASU_URL}?{qs}",
-            headers={"User-Agent": "ACDSO-Astro-DeepVetting/2.1"},
-        )
-        with urllib.request.urlopen(req_v, timeout=min(20.0, timeout_s), context=_get_ssl_context()) as resp_v:
-            txt = resp_v.read().decode("utf-8", errors="replace")
-        data_lines = [ln for ln in txt.splitlines() if ln.strip() and not ln.startswith("#")]
-        if len(data_lines) < 3:
-            return []
-        headers_v = [h.strip() for h in data_lines[0].split("\t")]
-        rows_v: List[Dict[str, Any]] = []
-        for ln in data_lines[3:]:
-            parts = ln.split("\t")
-            if len(parts) < 2:
-                continue
-            row_d: Dict[str, Any] = {}
-            for idx_h, hname in enumerate(headers_v):
-                if idx_h < len(parts):
-                    val_s = parts[idx_h].strip()
-                    row_d[hname] = val_s if val_s != "" else None
-            rows_v.append(row_d)
-        return rows_v
-
-    # 3. Prsa et al. (2022) TESS Eclipsing Binary Catalog (VizieR J/ApJS/258/16/tess-ebs)
+    # 3. Prsa et al. (2022) TESS Eclipsing Binary Catalog — authoritative Villanova live portal first
+    # (0.2s HTTPS lookup, avoids broken VizieR 301 redirect loops & CDS TAP timeouts)
     try:
         eb_rows: List[Dict[str, Any]] = []
-        if ra_deg is not None and dec_deg is not None:
-            eb_rows = _query_vizier_cfa_tsv("J/ApJS/258/16/tess-ebs", ra_deg, dec_deg, search_radius_arcsec)
-        if not eb_rows:
+        villanova_ok = False
+        try:
+            vil_url = f"{DEFAULT_VILLANOVA_TESS_EB_URL}/{tid:010d}"
+            req_vil = urllib.request.Request(
+                vil_url,
+                headers={"User-Agent": "ACDSO-Astro-DeepVetting/2.1"},
+            )
+            with urllib.request.urlopen(
+                req_vil,
+                timeout=min(15.0, timeout_s),
+                context=_get_ssl_context(),
+            ) as resp_vil:
+                vil_html = resp_vil.read().decode("utf-8", errors="replace")
+            villanova_ok = True
+            low_html = vil_html.lower()
+            if "not in the catalog" not in low_html and "details-table" in low_html:
+                tds = re.findall(r"<td[^>]*>(.*?)</td>", vil_html, flags=re.IGNORECASE | re.DOTALL)
+                clean_tds = [re.sub(r"<[^>]+>", "", cell).strip() for cell in tds]
+                eb_entry: Dict[str, Any] = {
+                    "TIC": tid,
+                    "source": "villanova_tess_eb",
+                    "url": vil_url,
+                    "sep_arcsec": 0.0,
+                }
+                if len(clean_tds) >= 5:
+                    eb_entry["RAJ2000"] = _safe_float(clean_tds[0])
+                    eb_entry["DEJ2000"] = _safe_float(clean_tds[1])
+                    eb_entry["Tmag"] = _safe_float(clean_tds[4])
+                eb_rows.append(eb_entry)
+        except Exception:
+            villanova_ok = False
+
+        if not villanova_ok:
             eb_rows = _tap_sync_json(
                 DEFAULT_VIZIER_TAP_URL,
                 f"SELECT TOP 15 TIC, RAJ2000, DEJ2000, Tmag, Per, BJD0, Morph FROM \"J/ApJS/258/16/tess-ebs\" WHERE TIC = {tid}",
                 timeout_s=min(12.0, timeout_s),
             )
-        for r in eb_rows:
-            r_ra = _safe_float(r.get("RAJ2000"))
-            r_dec = _safe_float(r.get("DEJ2000"))
-            if ra_deg is not None and dec_deg is not None and r_ra is not None and r_dec is not None:
-                r["sep_arcsec"] = round(_angular_sep_arcsec(ra_deg, dec_deg, r_ra, r_dec), 3)
-        out["tess_eb_catalog"] = eb_rows
-    except Exception as exc:
-        out["errors"].append(f"vizier_tess_eb:{exc}")
-
-    # 4. AAVSO VSX & Gaia DR3 Eclipsing Binaries within search_radius_arcsec (Harvard CfA mirror first)
-    if ra_deg is not None and dec_deg is not None:
-        try:
-            vsx_rows = _query_vizier_cfa_tsv("B/vsx/vsx", ra_deg, dec_deg, search_radius_arcsec)
-            for r in vsx_rows:
+            for r in eb_rows:
                 r_ra = _safe_float(r.get("RAJ2000"))
                 r_dec = _safe_float(r.get("DEJ2000"))
-                if r_ra is not None and r_dec is not None:
+                if ra_deg is not None and dec_deg is not None and r_ra is not None and r_dec is not None:
                     r["sep_arcsec"] = round(_angular_sep_arcsec(ra_deg, dec_deg, r_ra, r_dec), 3)
+        out["tess_eb_catalog"] = eb_rows
+    except Exception as exc:
+        out["errors"].append(f"tess_eb_catalog:{exc}")
+
+    # 4. AAVSO VSX (authoritative AAVSO JSON API) & ESA Gaia DR3 Eclipsing Binaries (ESA Gaia TAP)
+    if ra_deg is not None and dec_deg is not None:
+        rad_deg = max(float(search_radius_arcsec) / 3600.0, 0.002)
+        try:
+            vsx_qs = urllib.parse.urlencode(
+                {
+                    "view": "api.list",
+                    "ra": f"{ra_deg:.6f}",
+                    "dec": f"{dec_deg:.6f}",
+                    "radius": f"{rad_deg:.5f}",
+                    "format": "json",
+                }
+            )
+            req_vsx = urllib.request.Request(
+                f"{DEFAULT_AAVSO_VSX_API_URL}?{vsx_qs}",
+                headers={"User-Agent": "ACDSO-Astro-DeepVetting/2.1", "Accept": "application/json"},
+            )
+            with urllib.request.urlopen(
+                req_vsx,
+                timeout=min(15.0, timeout_s),
+                context=_get_ssl_context(),
+            ) as resp_vsx:
+                vsx_raw = json.loads(resp_vsx.read().decode("utf-8", errors="replace"))
+            vsx_objs_wrap = vsx_raw.get("VSXObjects") if isinstance(vsx_raw, Mapping) else None
+            raw_items: List[Any] = []
+            if isinstance(vsx_objs_wrap, Mapping):
+                inner_obj = vsx_objs_wrap.get("VSXObject")
+                if isinstance(inner_obj, list):
+                    raw_items = inner_obj
+                elif isinstance(inner_obj, Mapping):
+                    raw_items = [inner_obj]
+            vsx_rows: List[Dict[str, Any]] = []
+            for item in raw_items:
+                if not isinstance(item, Mapping):
+                    continue
+                r_ra = _safe_float(item.get("RA2000"))
+                r_dec = _safe_float(item.get("Declination2000"))
+                sep = (
+                    round(_angular_sep_arcsec(ra_deg, dec_deg, r_ra, r_dec), 3)
+                    if (r_ra is not None and r_dec is not None)
+                    else None
+                )
+                if sep is not None and sep > float(search_radius_arcsec):
+                    continue
+                vsx_rows.append(
+                    {
+                        "Name": item.get("Name"),
+                        "Type": item.get("VariabilityType"),
+                        "RAJ2000": r_ra,
+                        "DEJ2000": r_dec,
+                        "Period": _safe_float(item.get("Period")),
+                        "sep_arcsec": sep,
+                        "source": "aavso_vsx_api",
+                    }
+                )
             out["vsx_matches"] = vsx_rows
         except Exception as exc:
-            out["errors"].append(f"vizier_vsx:{exc}")
+            out["errors"].append(f"aavso_vsx:{exc}")
 
         try:
-            veb_rows = _query_vizier_cfa_tsv("I/358/veb", ra_deg, dec_deg, search_radius_arcsec)
-            for r in veb_rows:
-                r_ra = _safe_float(r.get("RA_ICRS"))
-                r_dec = _safe_float(r.get("DE_ICRS"))
-                freq = _safe_float(r.get("Freq"))
+            veb_adql = (
+                "SELECT TOP 20 v.source_id, g.ra, g.dec, v.frequency, v.model_type "
+                "FROM gaiadr3.vari_eclipsing_binary AS v "
+                "JOIN gaiadr3.gaia_source AS g ON v.source_id = g.source_id "
+                f"WHERE 1=CONTAINS(POINT('ICRS', g.ra, g.dec), "
+                f"CIRCLE('ICRS', {ra_deg:.7f}, {dec_deg:.7f}, {rad_deg:.6f}))"
+            )
+            veb_raw = _tap_sync_json(DEFAULT_GAIA_TAP_URL, veb_adql, timeout_s=min(18.0, timeout_s))
+            veb_rows: List[Dict[str, Any]] = []
+            for r in veb_raw:
+                r_ra = _safe_float(r.get("ra"))
+                r_dec = _safe_float(r.get("dec"))
+                freq = _safe_float(r.get("frequency"))
+                entry_veb: Dict[str, Any] = {
+                    "source_id": str(r.get("source_id") or ""),
+                    "RA_ICRS": r_ra,
+                    "DE_ICRS": r_dec,
+                    "Freq": freq,
+                    "model_type": r.get("model_type"),
+                    "source": "esa_gaia_dr3_veb",
+                }
                 if freq is not None and freq > 0.0:
-                    r["period_days"] = round(1.0 / freq, 6)
+                    entry_veb["period_days"] = round(1.0 / freq, 6)
                 if r_ra is not None and r_dec is not None:
-                    r["sep_arcsec"] = round(_angular_sep_arcsec(ra_deg, dec_deg, r_ra, r_dec), 3)
+                    entry_veb["sep_arcsec"] = round(_angular_sep_arcsec(ra_deg, dec_deg, r_ra, r_dec), 3)
+                veb_rows.append(entry_veb)
             out["gaia_dr3_veb_matches"] = veb_rows
         except Exception as exc:
-            out["errors"].append(f"vizier_gaia_veb:{exc}")
+            out["errors"].append(f"esa_gaia_veb:{exc}")
 
     # Classify overall external catalog status
     flags: List[str] = []
@@ -1411,7 +1474,7 @@ def fetch_mast_tpf_paths(
     tdir.mkdir(parents=True, exist_ok=True)
     wanted = {int(s) for s in sectors} if sectors is not None else None
 
-    # Check local cache first
+    # Tier 0: Check local TPF cache first
     cached = sorted(p for p in tdir.glob("*_tp.fits") if p.is_file() and p.stat().st_size > 2880)
     if cached:
         by_sec: Dict[int, Path] = {}
@@ -1421,10 +1484,67 @@ def fetch_mast_tpf_paths(
                 s_i = int(m.group(1))
                 if wanted is None or s_i in wanted:
                     by_sec[s_i] = p
-        if by_sec and (wanted is None or wanted.issubset(by_sec.keys())):
+        if by_sec and (wanted is None or wanted.issubset(by_sec.keys()) or (max_sectors and len(by_sec) >= max_sectors)):
             paths_c = [by_sec[k] for k in sorted(by_sec.keys())]
             return paths_c[:max_sectors] if max_sectors else paths_c
 
+    def _run_tpf_jobs(dl_jobs: List[Tuple[str, Path]]) -> List[Path]:
+        if not dl_jobs:
+            return []
+        out_paths: List[Path] = []
+        n_w = min(4, len(dl_jobs))
+        if n_w > 1:
+            pool = concurrent.futures.ThreadPoolExecutor(max_workers=n_w)
+            try:
+                futs = [pool.submit(_download_mast_uri, u, p, timeout_s) for u, p in dl_jobs]
+                done, not_done = concurrent.futures.wait(futs, timeout=max(45.0, float(timeout_s) * 2.0))
+                for nf in not_done:
+                    nf.cancel()
+                for f in futs:
+                    if f in done:
+                        try:
+                            out_paths.append(f.result())
+                        except Exception:  # noqa: BLE001
+                            continue
+            finally:
+                pool.shutdown(wait=False, cancel_futures=True)
+        else:
+            for u, p in dl_jobs:
+                try:
+                    out_paths.append(_download_mast_uri(u, p, timeout_s))
+                except Exception:  # noqa: BLE001
+                    continue
+        return out_paths
+
+    # Tier 1: Derive direct SPOC _tp.fits URIs from already-cached *_lc.fits files (0 API calls, ~2s download!)
+    lc_dir = Path(cache_dir) / f"tic_{tid}"
+    if lc_dir.is_dir():
+        lc_by_sec: Dict[int, Path] = {}
+        for lcp in sorted(lc_dir.glob("*_lc.fits")):
+            lname = lcp.name.lower()
+            if "fast" in lname or not lname.endswith("_lc.fits"):
+                continue
+            m = re.search(r"-s(\d{4})-", lname)
+            if not m:
+                continue
+            s_i = int(m.group(1))
+            if wanted is not None and s_i not in wanted:
+                continue
+            if s_i not in lc_by_sec or lname.endswith("-s_lc.fits"):
+                lc_by_sec[s_i] = lcp
+        if lc_by_sec:
+            sel_secs = sorted(lc_by_sec.keys())
+            if max_sectors is not None and max_sectors > 0:
+                sel_secs = sel_secs[:max_sectors]
+            direct_jobs: List[Tuple[str, Path]] = []
+            for s_i in sel_secs:
+                tp_name = lc_by_sec[s_i].name[:-8] + "_tp.fits"
+                direct_jobs.append((f"mast:TESS/product/{tp_name}", tdir / tp_name))
+            downloaded = _run_tpf_jobs(direct_jobs)
+            if downloaded:
+                return downloaded
+
+    # Tier 2: Mast.Caom.Filtered with dataURL -> direct _tp.fits derivation (avoids slow Mast.Caom.Products!)
     caom = _mast_invoke(
         {
             "service": "Mast.Caom.Filtered",
@@ -1432,7 +1552,7 @@ def fetch_mast_tpf_paths(
             "pagesize": 500,
             "page": 1,
             "params": {
-                "columns": "obsid,obs_id,target_name,t_exptime,sequence_number,provenance_name",
+                "columns": "obsid,obs_id,target_name,t_exptime,sequence_number,provenance_name,dataURL",
                 "filters": [
                     {"paramName": "obs_collection", "values": ["TESS"]},
                     {"paramName": "dataproduct_type", "values": ["timeseries"]},
@@ -1441,7 +1561,7 @@ def fetch_mast_tpf_paths(
                 ],
             },
         },
-        timeout_s=timeout_s,
+        timeout_s=min(30.0, timeout_s),
     )
     rows = list(caom.get("data") or [])
     by_sec_obs: Dict[int, Dict[str, Any]] = {}
@@ -1461,41 +1581,45 @@ def fetch_mast_tpf_paths(
         selected = selected[:max_sectors]
 
     jobs: List[Tuple[str, Path]] = []
+    fallback_obsids: List[str] = []
     for r in selected:
-        obsid = r.get("obsid")
-        if obsid is None:
-            continue
-        prod = _mast_invoke(
-            {
-                "service": "Mast.Caom.Products",
-                "format": "json",
-                "pagesize": 200,
-                "page": 1,
-                "params": {"obsid": str(obsid)},
-            },
-            timeout_s=timeout_s,
-        )
-        for pr in prod.get("data") or []:
-            uri = str(pr.get("dataURI") or "")
-            if uri.lower().endswith("_tp.fits") and "fast" not in uri.lower():
-                fname = uri.rsplit("/", 1)[-1]
-                jobs.append((uri, tdir / fname))
-                break
+        data_url = str(r.get("dataURL") or "").strip()
+        if data_url.lower().endswith("_lc.fits") and "fast" not in data_url.lower():
+            tp_uri = data_url[:-8] + "_tp.fits"
+            fname = tp_uri.rsplit("/", 1)[-1]
+            jobs.append((tp_uri, tdir / fname))
+        elif r.get("obsid") is not None:
+            fallback_obsids.append(str(r.get("obsid")))
 
-    if not jobs:
-        return []
-    n_w = min(4, len(jobs))
-    if n_w > 1:
-        pool = concurrent.futures.ThreadPoolExecutor(max_workers=n_w)
+    if jobs:
+        downloaded = _run_tpf_jobs(jobs)
+        if downloaded:
+            return downloaded
+
+    # Tier 3: Mast.Caom.Products fallback only if direct _tp.fits URI was unavailable
+    prod_jobs: List[Tuple[str, Path]] = []
+    for obsid in fallback_obsids:
         try:
-            futs = [pool.submit(_download_mast_uri, u, p, timeout_s) for u, p in jobs]
-            done, not_done = concurrent.futures.wait(futs, timeout=max(45.0, float(timeout_s) * 2.0))
-            for nf in not_done:
-                nf.cancel()
-            return [f.result() for f in futs if f in done]
-        finally:
-            pool.shutdown(wait=False, cancel_futures=True)
-    return [_download_mast_uri(u, p, timeout_s) for u, p in jobs]
+            prod = _mast_invoke(
+                {
+                    "service": "Mast.Caom.Products",
+                    "format": "json",
+                    "pagesize": 200,
+                    "page": 1,
+                    "params": {"obsid": obsid},
+                },
+                timeout_s=min(20.0, timeout_s),
+            )
+            for pr in prod.get("data") or []:
+                uri = str(pr.get("dataURI") or "")
+                if uri.lower().endswith("_tp.fits") and "fast" not in uri.lower():
+                    fname = uri.rsplit("/", 1)[-1]
+                    prod_jobs.append((uri, tdir / fname))
+                    break
+        except Exception:  # noqa: BLE001
+            continue
+
+    return _run_tpf_jobs(prod_jobs)
 
 
 def _wcs_sky_to_pixel(
