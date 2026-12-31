@@ -1249,9 +1249,9 @@ class AstroHunterAgent(BaseSwarmAgent):
             return {"replenished": 0, "sector": None, "queued_now": queued_now}
 
         raw_smin = self.blackboard.get_kv("focus_sector_min", 1)
-        raw_smax = self.blackboard.get_kv("focus_sector_max", 95)
-        sec_min = max(1, min(99, int(raw_smin) if isinstance(raw_smin, (int, float)) else 1))
-        sec_max = max(sec_min, min(99, int(raw_smax) if isinstance(raw_smax, (int, float)) else 95))
+        raw_smax = self.blackboard.get_kv("focus_sector_max", 115)
+        sec_min = max(1, min(150, int(raw_smin) if isinstance(raw_smin, (int, float)) else 1))
+        sec_max = max(sec_min, min(150, int(raw_smax) if isinstance(raw_smax, (int, float)) else 115))
 
         sector = self.blackboard.advance_tess_sector(min_sector=sec_min, max_sector=sec_max)
         new_targets: List[Dict[str, Any]] = []
@@ -1544,21 +1544,21 @@ class AstroHunterAgent(BaseSwarmAgent):
                 sec_min_set: Optional[int] = None
                 if payload.get("sector_min") is not None:
                     try:
-                        sec_min_set = max(1, min(99, int(payload["sector_min"])))
+                        sec_min_set = max(1, min(150, int(payload["sector_min"])))
                         self.blackboard.set_kv("focus_sector_min", sec_min_set)
                     except (TypeError, ValueError):
                         pass
                 if payload.get("sector_max") is not None:
                     try:
                         lo_bound = sec_min_set if sec_min_set is not None else 1
-                        sec_max_set = max(lo_bound, min(99, int(payload["sector_max"])))
+                        sec_max_set = max(lo_bound, min(150, int(payload["sector_max"])))
                         self.blackboard.set_kv("focus_sector_max", sec_max_set)
                     except (TypeError, ValueError):
                         pass
                 sec_raw = payload.get("sector")
                 if sec_raw is not None:
                     try:
-                        sec_int = max(1, min(99, int(sec_raw)))
+                        sec_int = max(1, min(150, int(sec_raw)))
                         self.blackboard.set_kv("next_tess_sector", sec_int)
                     except (TypeError, ValueError):
                         pass
