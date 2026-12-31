@@ -736,6 +736,7 @@ def vet_transit_candidate_fail_closed(candidate_packet: Mapping[str, Any]) -> Di
     n_transits = int(n_transits_raw) if n_transits_raw is not None else 0
     odd_even_sigma = _safe_float(candidate_packet.get("odd_even_sigma"))
     secondary_snr = _safe_float(candidate_packet.get("secondary_snr"))
+    secondary_depth_ppm = _safe_float(candidate_packet.get("secondary_depth_ppm"))
     centroid_sigma = _safe_float(candidate_packet.get("centroid_sigma"))
     v_shape_ratio = _safe_float(candidate_packet.get("v_shape_ratio"))
     implied_rp_rjup = _safe_float(candidate_packet.get("implied_rp_rjup"))
@@ -776,7 +777,10 @@ def vet_transit_candidate_fail_closed(candidate_packet: Mapping[str, Any]) -> Di
     if odd_even_sigma is None or odd_even_sigma >= 3.0:
         gate1_pass = False
         reasons.append("gate1:odd_even_depth_mismatch")
-    if secondary_snr is None or secondary_snr >= 3.5:
+    sec_depth_ratio_significant = True
+    if secondary_depth_ppm is not None and depth_ppm is not None and depth_ppm > 0.0:
+        sec_depth_ratio_significant = (secondary_depth_ppm / depth_ppm) >= 0.15
+    if secondary_snr is None or (secondary_snr >= 3.5 and sec_depth_ratio_significant):
         gate1_pass = False
         reasons.append("gate1:secondary_eclipse_detected")
     if eccentric_sec_flag:
@@ -1751,6 +1755,12 @@ class AstroHunterAgent(BaseSwarmAgent):
             sde_val = _safe_float(_extract_attr_or_key(bls, "sde", "best_sde"))
             n_tr_val = int(_extract_attr_or_key(bls, "n_transits", default=0) or 0)
 
+            sec_dep_ppm_val = _safe_float(_extract_attr_or_key(bls, "secondary_depth_ppm"))
+            if sec_dep_ppm_val is None:
+                sec_dep_frac = _safe_float(_extract_attr_or_key(bls, "secondary_depth"))
+                if sec_dep_frac is not None:
+                    sec_dep_ppm_val = sec_dep_frac * 1e6
+
             packet: Dict[str, Any] = {
                 "astro_queue_id": item_id,
                 "tic_id": tic_id,
@@ -1767,6 +1777,7 @@ class AstroHunterAgent(BaseSwarmAgent):
                 "n_transits": n_tr_val,
                 "odd_even_sigma": _safe_float(_extract_attr_or_key(bls, "odd_even_sigma")),
                 "secondary_snr": _safe_float(_extract_attr_or_key(bls, "secondary_snr")),
+                "secondary_depth_ppm": sec_dep_ppm_val,
                 "centroid_sigma": _safe_float(_extract_attr_or_key(bls, "centroid_sigma", "centroid_offset_sigma")),
                 "raw_fits_path": str(saved_fits) if saved_fits is not None else raw_path_str,
                 "source_engine": "acdso.astro",

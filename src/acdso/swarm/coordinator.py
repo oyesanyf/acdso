@@ -345,11 +345,41 @@ def _stop_flag_file(local_root: Path) -> Path:
 
 
 def _write_daemon_state(local_root: Path, state: Mapping[str, Any]) -> None:
+    """Atomically write ``daemon_state.json`` with Windows lock-retry safety.
+
+    On Windows, concurrent readers (such as the WebUI polling ``/api/swarm/status``
+    or antivirus scanners) can transiently hold a read handle on ``daemon_state.json``,
+    causing ``os.replace`` to raise ``PermissionError`` (WinError 5). Retry with a
+    unique temp file and fall back cleanly so a transient lock never kills a 24/7 loop.
+    """
     local_root.mkdir(parents=True, exist_ok=True)
     sf = _state_file(local_root)
-    tmp = sf.with_suffix(".json.tmp")
-    tmp.write_text(strict_json_dumps(dict(state), indent=2) + "\n", encoding="utf-8")
-    os.replace(tmp, sf)
+    payload = strict_json_dumps(dict(state), indent=2) + "\n"
+    tmp = local_root / f"daemon_state.{os.getpid()}.{time.time_ns()}.tmp"
+    try:
+        tmp.write_text(payload, encoding="utf-8")
+        replaced = False
+        for attempt in range(10):
+            try:
+                os.replace(tmp, sf)
+                replaced = True
+                break
+            except (PermissionError, OSError):
+                if attempt < 9:
+                    time.sleep(0.03 * float(attempt + 1))
+        if not replaced:
+            try:
+                sf.write_text(payload, encoding="utf-8")
+            except OSError:
+                pass
+    except OSError:
+        pass
+    finally:
+        if tmp.exists():
+            try:
+                tmp.unlink()
+            except OSError:
+                pass
 
 
 def get_daemon_status(local_root: Optional[Path] = None) -> Dict[str, Any]:
@@ -1010,10 +1040,12 @@ class SwarmCoordinator:
                     if not due_tracks:
                         due_tracks = list(selected)
 
-                    # Proactively trigger ScientificStrategistAgent whenever pending detector_quirk
-                    # messages await diagnosis (don't wait for literature_interval_sec)
+                    # Proactively trigger ScientificStrategistAgent on pending detector_quirk messages
+                    # ONLY when the user enabled cognitive/literature tracks — never hijack a pure
+                    # `--tracks astro` planet-hunting daemon with a blocking multi-model LLM cycle.
                     if (
-                        "literature" not in due_tracks
+                        ("literature" in selected or "strategist" in selected)
+                        and "literature" not in due_tracks
                         and "strategist" not in due_tracks
                         and self.blackboard.pending_message_count("scientific_strategist") > 0
                     ):

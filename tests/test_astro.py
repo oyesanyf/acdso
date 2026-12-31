@@ -44,8 +44,16 @@ from acdso.astro import (
 )
 from acdso.webui.auto_config import auto_configure_folder, auto_configure_upload, scan_folder_dataset
 
-HAS_ASTROPY = importlib.util.find_spec("astropy") is not None
-HAS_MATPLOTLIB = importlib.util.find_spec("matplotlib") is not None
+def _can_import(mod_name: str) -> bool:
+    try:
+        importlib.import_module(mod_name)
+        return True
+    except ImportError:
+        return False
+
+
+HAS_ASTROPY = _can_import("astropy.io.fits")
+HAS_MATPLOTLIB = _can_import("matplotlib.pyplot")
 
 
 def _make_synthetic_tess_lc(

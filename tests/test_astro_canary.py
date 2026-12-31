@@ -183,3 +183,76 @@ def test_calibrate_swarm_compute_defaults_scales_by_free_ram_and_cpus() -> None:
     assert low["tier"] == "low_memory_safe"
     assert low["recommended_astro_batch"] == 1
     assert low["recommended_astro_workers"] == 1
+
+
+def test_canary_passes_overnight_edge_seeds_178_and_212() -> None:
+    for seed in (178, 212):
+        rep = run_synthetic_canary_calibration(seed=seed, max_workers=4)
+        assert rep["all_passed"] is True, f"Seed {seed} failed: {rep['failed_case_ids']}"
+        assert rep["true_positive_rate"] == 1.0
+        assert rep["false_positive_rate"] == 0.0
+
+
+def test_write_daemon_state_retries_transient_winerror5_lock(tmp_path: Path, monkeypatch) -> None:
+    import os
+    from acdso.swarm import coordinator as coord_mod
+
+    real_replace = os.replace
+    attempts = {"count": 0}
+
+    def flaky_replace(src, dst):
+        attempts["count"] += 1
+        if attempts["count"] <= 3:
+            raise PermissionError(13, "Access is denied", str(dst))
+        return real_replace(src, dst)
+
+    monkeypatch.setattr(coord_mod.os, "replace", flaky_replace)
+    coord_mod._write_daemon_state(tmp_path, {"status": "running", "pid": 12345, "cycles_completed": 86})
+
+    assert attempts["count"] == 4
+    saved = json.loads((tmp_path / "daemon_state.json").read_text(encoding="utf-8"))
+    assert saved["status"] == "running"
+    assert saved["cycles_completed"] == 86
+    assert list(tmp_path.glob("*.tmp")) == []
+
+
+def test_astro_only_run_forever_never_hijacked_by_pending_strategist_messages(tmp_path: Path) -> None:
+    from acdso.swarm.agents import SwarmAgentConfig
+    from acdso.swarm.coordinator import SwarmConfig, SwarmCoordinator
+
+    bb = SwarmBlackboard(tmp_path / "no_hijack.sqlite3")
+    try:
+        bb.publish_message("astro_vetter", "scientific_strategist", "detector_quirk", {"tic_id": 1})
+        cfg = SwarmConfig(
+            local_root=tmp_path,
+            repo_root=tmp_path,
+            tracks=("astro",),
+            keep_awake=False,
+            auto_git_commit=False,
+            auto_git_push=False,
+            agent_config=SwarmAgentConfig(
+                local_root=tmp_path,
+                repo_root=tmp_path,
+                allow_remote_astro=False,
+                allow_remote_minerva=False,
+                allow_remote_arxiv=False,
+                allow_ollama=False,
+                auto_publish_reports=False,
+                enable_periodic_canary=False,
+            ),
+        )
+        coord = SwarmCoordinator(cfg, blackboard=bb)
+        called = {"strategist": False}
+
+        def fail_if_called():
+            called["strategist"] = True
+            raise AssertionError("strategist must not run during astro-only run_forever")
+
+        coord.scientific_strategist.run_cycle = fail_if_called  # type: ignore[method-assign]
+        coord.astro_hunter.run_cycle = lambda: {"items_processed": 0, "needs_backoff": False}  # type: ignore[method-assign]
+        coord.astro_vetter.run_cycle = lambda: {"items_processed": 0, "needs_backoff": False}  # type: ignore[method-assign]
+        res = coord.run_forever(max_cycles=1)
+        assert res["cycles_completed"] == 1
+        assert called["strategist"] is False
+    finally:
+        bb.close()

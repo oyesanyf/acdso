@@ -670,6 +670,7 @@ def _evaluate_one_canary(spec: CanaryCaseSpec, seed: int) -> Dict[str, Any]:
         "n_transits": int(cand.n_transits),
         "odd_even_sigma": float(cand.odd_even_sigma),
         "secondary_snr": float(cand.secondary_snr),
+        "secondary_depth_ppm": float(cand.secondary_depth) * 1e6,
         "centroid_sigma": float(cand.centroid_offset_sigma) if cand.centroid_offset_sigma is not None else 0.0,
         "v_shape_ratio": morph.get("v_shape_metric"),
         "grazing_v_shape_flag": bool(morph.get("grazing_v_shape_flag", False)),
