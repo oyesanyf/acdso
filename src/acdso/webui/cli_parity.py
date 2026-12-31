@@ -680,15 +680,15 @@ def register_cli_parity_routes(
             dir_id = bb.enqueue_directive(target_agent, directive, body)
             if directive == "focus_sector":
                 if body.get("sector_min") is not None:
-                    s_min = max(1, min(99, int(body["sector_min"])))
+                    s_min = max(1, min(150, int(body["sector_min"])))
                     bb.set_kv("focus_sector_min", s_min)
                     applied["focus_sector_min"] = s_min
                 if body.get("sector_max") is not None:
-                    s_max = max(1, min(99, int(body["sector_max"])))
+                    s_max = max(1, min(150, int(body["sector_max"])))
                     bb.set_kv("focus_sector_max", s_max)
                     applied["focus_sector_max"] = s_max
                 if body.get("sector") is not None:
-                    sec = max(1, min(99, int(body["sector"])))
+                    sec = max(1, min(150, int(body["sector"])))
                     bb.set_kv("next_tess_sector", sec)
                     applied["next_tess_sector"] = sec
                 if body.get("tmag_max") is not None:

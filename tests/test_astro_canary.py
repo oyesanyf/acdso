@@ -135,3 +135,20 @@ def test_webui_canary_endpoint_and_status_payload(tmp_path: Path, monkeypatch) -
     assert st["canary"]["passed_cases"] == 8
     assert st["blackboard"]["astro_summary"]["candidates_audited"] == 0
     assert json.loads((Path(st["canary"]["report_path"])).read_text(encoding="utf-8"))["all_passed"] is True
+
+    # Focus sector directive supports 2026+ TESS sectors up to 150 (not clamped at 99)
+    assert 'id="focusSectorMax" min="1" max="150"' in html
+    focus_resp = client.post(
+        "/api/swarm/directive",
+        json={
+            "local_root": str(swarm_root),
+            "target_agent": "astro_hunter",
+            "directive": "focus_sector",
+            "payload": {"sector_min": 100, "sector_max": 120, "sector": 104},
+        },
+    )
+    assert focus_resp.status_code == 200
+    applied = focus_resp.get_json()["applied"]
+    assert applied["focus_sector_min"] == 100
+    assert applied["focus_sector_max"] == 120
+    assert applied["next_tess_sector"] == 104

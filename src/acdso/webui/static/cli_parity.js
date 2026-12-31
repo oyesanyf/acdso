@@ -668,7 +668,7 @@
     const astro = bb.astro_summary || {};
     const queues = bb.queues || {};
     const astroQ = queues.astro || {};
-    const kv = bb.kv_state || {};
+    const kv = bb.kv || bb.kv_state || {};
     const disk = kv.sentinel_disk_status || {};
 
     if (d.activity) {
