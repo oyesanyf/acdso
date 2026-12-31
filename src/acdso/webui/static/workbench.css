@@ -1255,10 +1255,32 @@
   }
 
   .progress-fill {
+    position: relative;
+    overflow: hidden;
     background: linear-gradient(90deg, #22d3ee 0%, #6366f1 55%, #34d399 100%);
     border-radius: 999px;
     block-size: 100%;
-    transition: width .3s ease;
+    transition: inline-size .3s ease, width .3s ease;
+  }
+
+  .progress-fill.running::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgba(255, 255, 255, .36) 50%,
+      transparent 100%
+    );
+    transform: translateX(-100%);
+    animation: acdso-shimmer 1.6s ease-in-out infinite;
+    will-change: transform;
+  }
+
+  @keyframes acdso-shimmer {
+    0% { transform: translateX(-100%); }
+    100% { transform: translateX(120%); }
   }
 
   .live-dot {
@@ -1270,11 +1292,165 @@
     box-shadow: 0 0 8px var(--ok);
     margin-inline-end: 4px;
     animation: acdso-pulse 1.8s ease-in-out infinite;
+    will-change: transform, opacity;
+  }
+
+  .run-spinner {
+    display: inline-block;
+    inline-size: 11px;
+    block-size: 11px;
+    border-radius: 999px;
+    border: 2px solid rgba(52, 211, 153, .28);
+    border-top-color: var(--ok);
+    animation: acdso-spin .85s linear infinite;
+    vertical-align: -1px;
+    flex: none;
+    will-change: transform;
+  }
+
+  @keyframes acdso-spin {
+    to { transform: rotate(360deg); }
   }
 
   @keyframes acdso-pulse {
     0%, 100% { opacity: 1; transform: scale(1); }
     50% { opacity: .45; transform: scale(.85); }
+  }
+
+  .live-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: .02em;
+    border: 1px solid var(--line);
+    background: var(--panel-2);
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  .live-pill.running {
+    color: var(--ok);
+    border-color: rgba(52, 211, 153, .55);
+    background: rgba(16, 185, 129, .14);
+    box-shadow: 0 0 0 1px rgba(52, 211, 153, .12);
+  }
+
+  .live-pill.stopped {
+    color: var(--warn);
+    border-color: rgba(251, 191, 36, .45);
+    background: rgba(245, 158, 11, .10);
+  }
+
+  .live-pill.failed {
+    color: var(--err);
+    border-color: rgba(251, 113, 133, .55);
+    background: rgba(244, 63, 94, .12);
+  }
+
+  .live-pill.finished {
+    color: var(--accent);
+    border-color: rgba(56, 189, 248, .50);
+    background: rgba(56, 189, 248, .12);
+  }
+
+  .daemon-live-strip {
+    margin-block-end: 10px;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: rgba(15, 23, 42, .52);
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+
+  :root[data-theme="light"] .daemon-live-strip {
+    background: var(--panel-2);
+  }
+
+  .daemon-live-strip.is-running {
+    border-color: rgba(52, 211, 153, .42);
+  }
+
+  .daemon-live-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    font-size: 12.5px;
+  }
+
+  .daemon-live-phase {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .daemon-live-clock {
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+  }
+
+  .daemon-live-clock.stale {
+    color: var(--warn);
+  }
+
+  .target-chip-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .target-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    border: 1px solid var(--line);
+    background: var(--panel-2);
+    color: var(--muted);
+  }
+
+  .target-chip.scanning {
+    border-color: rgba(56, 189, 248, .50);
+    background: rgba(56, 189, 248, .12);
+    color: var(--accent);
+  }
+
+  .target-chip.deep_vetting {
+    border-color: rgba(167, 139, 250, .55);
+    background: rgba(139, 92, 246, .16);
+    color: var(--violet);
+  }
+
+  .target-chip.done,
+  .target-chip.vetted {
+    border-color: rgba(52, 211, 153, .45);
+    background: rgba(16, 185, 129, .12);
+    color: var(--ok);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .live-dot,
+    .run-spinner,
+    .progress-fill.running::after {
+      animation: none;
+    }
+    .progress-fill.running::after {
+      display: none;
+    }
   }
 
   .terminal-bar {

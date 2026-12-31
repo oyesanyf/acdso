@@ -13,9 +13,11 @@ from __future__ import annotations
 import json
 import math
 import os
+import re
 import shlex
 import sys
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Mapping
 
@@ -196,6 +198,178 @@ def _tail_text_file(path: Path, max_lines: int = 120) -> list[str]:
     return lines[-n:]
 
 
+_CYCLE_DONE_RE = re.compile(r"\[CYCLE\s+(\d+)\]\s+Done\b", re.IGNORECASE)
+_ASTRO_SCAN_RE = re.compile(r"\[ASTRO\]\s+Scanning\s+.*?\bTIC\s+(\d+)(?:.*?Sector\s+(\d+))?", re.IGNORECASE)
+_ASTRO_DEEP_RE = re.compile(r"\[ASTRO\]\s+Deep-vetting\s+TIC\s+(\d+)", re.IGNORECASE)
+_ASTRO_DONE_RE = re.compile(r"\[ASTRO\]\s+Done\s+TIC\s+(\d+)", re.IGNORECASE)
+_ASTRO_VET_RE = re.compile(r"\[VET\]\s+TIC\s+(\d+)", re.IGNORECASE)
+
+
+def _parse_iso_epoch(raw: Any) -> float | None:
+    if not isinstance(raw, str) or not raw.strip():
+        return None
+    text = raw.strip()
+    if text.endswith("Z"):
+        text = text[:-1] + "+00:00"
+    try:
+        dt = datetime.fromisoformat(text)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return float(dt.timestamp())
+    except ValueError:
+        return None
+
+
+def _summarize_live_daemon_activity(
+    daemon: Mapping[str, Any],
+    lines: list[str],
+    log_path: Path,
+) -> dict[str, Any]:
+    """Derive live running phase, active TICs, progress %, and timers from daemon state + log tail."""
+    now = time.time()
+    running = bool(daemon.get("running"))
+    pid = daemon.get("pid")
+    state_raw = daemon.get("state")
+    state: Mapping[str, Any] = state_raw if isinstance(state_raw, Mapping) else {}
+    tracks_raw = state.get("tracks")
+    tracks: list[str] = [str(t) for t in tracks_raw] if isinstance(tracks_raw, list) else []
+    cycles_completed = int(state.get("cycles_completed") or 0)
+    current_cycle = (cycles_completed + 1) if running else cycles_completed
+
+    mtime_epoch: float | None = None
+    log_age_sec: float | None = None
+    log_size_bytes = 0
+    if log_path.is_file():
+        try:
+            st = log_path.stat()
+            mtime_epoch = float(st.st_mtime)
+            log_age_sec = max(0.0, round(now - mtime_epoch, 1))
+            log_size_bytes = int(st.st_size)
+        except OSError:
+            pass
+
+    cycle_start_epoch = _parse_iso_epoch(state.get("updated_at_utc")) or _parse_iso_epoch(state.get("started_at_utc"))
+    cycle_elapsed_sec = (
+        max(0.0, round(now - cycle_start_epoch, 1))
+        if (running and cycle_start_epoch is not None)
+        else 0.0
+    )
+
+    # Slice lines belonging to the active cycle (after the most recent [CYCLE N] Done)
+    last_cycle_idx = -1
+    for idx, ln in enumerate(lines):
+        if _CYCLE_DONE_RE.search(ln):
+            last_cycle_idx = idx
+    tail = lines[last_cycle_idx + 1 :] if last_cycle_idx >= 0 else list(lines)
+
+    scanned_order: list[int] = []
+    scanned_sector: dict[int, int] = {}
+    deep_set: set[int] = set()
+    done_set: set[int] = set()
+    vet_set: set[int] = set()
+    last_line = ""
+    for ln in lines:
+        s = ln.strip()
+        if s:
+            last_line = s
+
+    for ln in tail:
+        m_sc = _ASTRO_SCAN_RE.search(ln)
+        if m_sc:
+            tid = int(m_sc.group(1))
+            if tid not in scanned_order:
+                scanned_order.append(tid)
+            if m_sc.group(2):
+                scanned_sector[tid] = int(m_sc.group(2))
+            continue
+        m_dv = _ASTRO_DEEP_RE.search(ln)
+        if m_dv:
+            deep_set.add(int(m_dv.group(1)))
+            continue
+        m_dn = _ASTRO_DONE_RE.search(ln)
+        if m_dn:
+            tid = int(m_dn.group(1))
+            done_set.add(tid)
+            deep_set.discard(tid)
+            continue
+        m_vt = _ASTRO_VET_RE.search(ln)
+        if m_vt:
+            vet_set.add(int(m_vt.group(1)))
+            continue
+
+    active_targets: list[dict[str, Any]] = []
+    for tid in scanned_order:
+        if tid in vet_set:
+            st_lbl = "vetted"
+        elif tid in done_set:
+            st_lbl = "done"
+        elif tid in deep_set:
+            st_lbl = "deep_vetting"
+        else:
+            st_lbl = "scanning"
+        active_targets.append(
+            {
+                "tic_id": tid,
+                "sector": scanned_sector.get(tid),
+                "stage": st_lbl,
+            }
+        )
+
+    in_flight = [t for t in active_targets if t["stage"] in ("scanning", "deep_vetting")]
+    deep_list = [t["tic_id"] for t in active_targets if t["stage"] == "deep_vetting"]
+    scan_count = len(scanned_order)
+    done_count = len(done_set)
+    vet_count = len(vet_set)
+
+    if not running:
+        phase = "Stopped"
+        phase_pct = 0
+    elif scan_count > 0:
+        sectors_seen = sorted({int(s) for s in scanned_sector.values() if s})
+        sec_hint = f" (Sector {','.join(str(s) for s in sectors_seen[:2])})" if sectors_seen else ""
+        if deep_list:
+            phase = f"Deep-vetting {len(deep_list)} star{'s' if len(deep_list) != 1 else ''}{sec_hint}"
+        elif in_flight:
+            phase = f"Scanning {len(in_flight)}/{scan_count} star{'s' if scan_count != 1 else ''}{sec_hint}"
+        elif vet_count < done_count:
+            phase = f"Adversarial Vetting ({vet_count}/{done_count})"
+        else:
+            phase = f"Finalizing Cycle #{current_cycle} ({vet_count} vetted)"
+        # Smooth progress: 12% start + up to 84% across scan -> deep_vet -> done -> vet
+        denom = max(1, scan_count * 2)
+        weighted = done_count + vet_count + (0.45 * len(deep_list))
+        phase_pct = max(12, min(96, round(12 + (weighted / denom) * 84)))
+    elif "autoresearch" in tracks:
+        phase = f"Running Autoresearch / Swarm Cycle #{current_cycle}"
+        phase_pct = 25
+    else:
+        phase = f"Running Cycle #{current_cycle} ({', '.join(tracks) or 'astro'})"
+        phase_pct = 18
+
+    return {
+        "running": running,
+        "pid": pid,
+        "tracks": tracks,
+        "cycles_completed": cycles_completed,
+        "current_cycle": current_cycle,
+        "cycle_started_epoch": cycle_start_epoch,
+        "cycle_elapsed_sec": cycle_elapsed_sec,
+        "last_cycle_elapsed_sec": state.get("last_cycle_elapsed_sec"),
+        "log_mtime_epoch": mtime_epoch,
+        "log_age_sec": log_age_sec,
+        "log_size_bytes": log_size_bytes,
+        "current_phase": phase,
+        "phase_percent": phase_pct,
+        "scanning_in_cycle": scan_count,
+        "deep_vetting_in_cycle": len(deep_list),
+        "done_in_cycle": done_count,
+        "vetted_in_cycle": vet_count,
+        "active_targets": active_targets[:16],
+        "last_line": last_line[:240],
+        "server_time_epoch": round(now, 3),
+    }
+
+
 def _json_body() -> tuple[dict[str, Any] | None, tuple[Any, int] | None]:
     raw = request.get_json(silent=True)
     if raw is None:
@@ -247,6 +421,8 @@ def register_cli_parity_routes(
                 snap = bb.snapshot(recent_limit=15)
 
         log_path = local_root / "logs" / "swarm_daemon.log"
+        tail_lines = _tail_text_file(log_path, max_lines=80)
+        activity = _summarize_live_daemon_activity(daemon, tail_lines, log_path)
         return jsonify(
             _sanitize_json(
                 {
@@ -255,6 +431,7 @@ def register_cli_parity_routes(
                     "log_file": str(log_path),
                     "log_exists": log_path.is_file(),
                     "daemon": daemon,
+                    "activity": activity,
                     "blackboard": snap,
                 }
             )
@@ -322,8 +499,20 @@ def register_cli_parity_routes(
         try:
             local_root = _resolve_swarm_root(payload.get("local_root"))
             tracks = str(payload.get("tracks") or "astro").strip() or "astro"
-            if tracks not in ("both", "all", "astro", "minerva", "literature", "strategist"):
+            allowed_track_tokens = {
+                "both",
+                "all",
+                "astro",
+                "minerva",
+                "literature",
+                "strategist",
+                "autoresearch",
+                "sentinel",
+            }
+            tokens = [tok.strip().lower() for tok in tracks.split(",") if tok.strip()]
+            if not tokens or any(tok not in allowed_track_tokens for tok in tokens):
                 return jsonify(error=f"Unsupported tracks value: {tracks}"), 400
+            tracks = ",".join(tokens)
             astro_batch = max(1, min(16, int(payload.get("astro_batch", 4))))
             astro_workers = max(1, min(8, int(payload.get("astro_workers", 4))))
             min_free_gb = max(1.0, float(payload.get("min_free_disk_gb", 25.0)))
@@ -516,12 +705,22 @@ def register_cli_parity_routes(
         max_lines = request.args.get("lines", type=int, default=120)
         log_path = local_root / "logs" / "swarm_daemon.log"
         lines = _tail_text_file(log_path, max_lines=max_lines)
+        from acdso.swarm.coordinator import get_daemon_status
+
+        daemon = get_daemon_status(local_root)
+        activity = _summarize_live_daemon_activity(daemon, lines, log_path)
         return jsonify(
-            ok=True,
-            log_file=str(log_path),
-            exists=log_path.is_file(),
-            lines=lines,
-            count=len(lines),
+            _sanitize_json(
+                {
+                    "ok": True,
+                    "log_file": str(log_path),
+                    "exists": log_path.is_file(),
+                    "lines": lines,
+                    "count": len(lines),
+                    "daemon": daemon,
+                    "activity": activity,
+                }
+            )
         )
 
     # ------------------------------------------------------------------

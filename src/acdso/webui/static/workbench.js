@@ -32,11 +32,45 @@
     columnsBlocked: false,
     logLines: [],
     inspectorData: null,
+    inspectorPath: null,
     inspectorTab: 'overview',
     paretoAxis: 'train_time_s',
     autoInspectedJob: null,
     selectedCompare: new Set(),
+    restoringWorkbenchSession: false,
   };
+
+  function persistWorkbenchSession(extra) {
+    if (state.restoringWorkbenchSession) return;
+    const patch = {
+      workbench: Object.assign(
+        {
+          activeSource: state.activeSource,
+          uploadId: state.uploadId,
+          folderPath: state.folderPath,
+          goalMode: state.goalMode,
+          task: $('f_task') ? $('f_task').value : 'auto',
+          runMode: $('runMode') ? $('runMode').value : 'autonomous',
+          inspectorPath: state.inspectorPath,
+          inspectorTab: state.inspectorTab,
+          paretoAxis: state.paretoAxis,
+          predict: collectColumnValues('f_predict'),
+          target: collectColumnValues('f_target'),
+          exclude: collectColumnValues('f_exclude'),
+          autoresearch: $('f_autoresearch') ? Boolean($('f_autoresearch').checked) : false,
+        },
+        extra || {}
+      ),
+    };
+    if (globalScope.ACDSOSession && typeof globalScope.ACDSOSession.patch === 'function') {
+      globalScope.ACDSOSession.patch(patch);
+    } else {
+      try {
+        const prev = JSON.parse(localStorage.getItem('acdso.ui.session.v1') || '{}');
+        localStorage.setItem('acdso.ui.session.v1', JSON.stringify(Object.assign(prev, patch)));
+      } catch (_) {}
+    }
+  }
 
   function esc(s) {
     return Charts.esc
@@ -173,6 +207,7 @@
     } else if (!opts || !opts.skipAutoConfig) {
       runAutoConfigure({ silent: true });
     }
+    persistWorkbenchSession();
   }
 
   function applyLoadedFolder(data) {
@@ -258,6 +293,7 @@
     } else {
       runAutoConfigure({ silent: true });
     }
+    persistWorkbenchSession();
   }
 
   async function loadLocalFolder(rawPath) {
@@ -1133,8 +1169,8 @@
   }
 
   if ($('form')) {
-    $('form').addEventListener('input', refreshCommand);
-    $('form').addEventListener('change', refreshCommand);
+    $('form').addEventListener('input', () => { refreshCommand(); persistWorkbenchSession(); });
+    $('form').addEventListener('change', () => { refreshCommand(); persistWorkbenchSession(); });
   }
 
   /* ── column-role validation & horizon suggestion ────────────────────── */
@@ -1491,9 +1527,11 @@
   function renderProgress(prog, jobStatus) {
     const wrap = $('progressWrap');
     if (!wrap) return;
+    const isRun = jobStatus === 'running' || jobStatus === 'queued';
+    if ($('progressFill')) $('progressFill').classList.toggle('running', isRun);
     const steps = Array.from($('pipelineStepper').querySelectorAll('.step'));
     if (!prog) {
-      if (jobStatus === 'running' || jobStatus === 'queued') {
+      if (isRun) {
         wrap.style.display = 'block';
         $('progressLabel').textContent = jobStatus === 'queued' ? 'Queued — waiting for active run…' : 'Running pipeline…';
         $('progressPct').textContent = jobStatus === 'queued' ? 'queued' : '…';
@@ -1849,10 +1887,12 @@
       return;
     }
     state.inspectorData = r.data;
+    state.inspectorPath = path;
     if (r.data.kind === 'csv') state.inspectorTab = 'predictions';
     else if (r.data.kind === 'audit') state.inspectorTab = 'models';
     else state.inspectorTab = 'overview';
     renderInspector();
+    persistWorkbenchSession();
   }
 
   function setInspectorTab(tab) {
@@ -1861,6 +1901,7 @@
       btn.setAttribute('aria-selected', btn.dataset.tab === tab ? 'true' : 'false');
     });
     renderInspector();
+    persistWorkbenchSession();
   }
 
   document.querySelectorAll('#reportInspector .tab-btn').forEach((btn) => {
@@ -2469,6 +2510,86 @@
     }
   }
 
+  async function hydrateLastWorkbenchJob(jobId) {
+    if (!jobId) return;
+    const r = await safeFetchJson('/api/job/' + encodeURIComponent(jobId) + '?cursor=0');
+    if (!r.ok || !r.data) return;
+    const d = r.data;
+    if (d.status === 'running' || d.status === 'queued') {
+      startJobTracking(d.job_id || jobId, d.command);
+      return;
+    }
+    state.jobId = d.job_id || jobId;
+    resetLogView('');
+    if (d.command && $('cmd')) $('cmd').textContent = d.command;
+    if (d.lines && d.lines.length) {
+      appendLogChunk(d.lines);
+      state.cursor = typeof d.cursor === 'number' ? d.cursor : d.lines.length;
+    }
+    if ($('elapsed') && d.elapsed != null) $('elapsed').textContent = d.elapsed + 's elapsed';
+    if ($('logfile') && d.log_file) $('logfile').textContent = 'log: ' + d.log_file;
+    setStatus(d.status, d.returncode);
+    renderProgress(d.progress, d.status);
+    renderArtifacts(d.artifacts);
+  }
+
+  async function restoreWorkbenchSession() {
+    let wb = null;
+    try {
+      const sr = await safeFetchJson('/api/ui-session');
+      if (sr.ok && sr.data && sr.data.session && sr.data.session.workbench) {
+        wb = sr.data.session.workbench;
+      }
+    } catch (_) {}
+    if (!wb) {
+      try {
+        const localObj = JSON.parse(localStorage.getItem('acdso.ui.session.v1') || '{}');
+        if (localObj && localObj.workbench) wb = localObj.workbench;
+      } catch (_) {}
+    }
+    if (!wb || typeof wb !== 'object') return;
+
+    state.restoringWorkbenchSession = true;
+    try {
+      if (wb.activeSource === 'folder' && wb.folderPath) {
+        if ($('folderPathInput')) $('folderPathInput').value = wb.folderPath;
+        await loadLocalFolder(wb.folderPath);
+      } else if (wb.uploadId) {
+        const ur = await safeFetchJson('/api/uploads/' + encodeURIComponent(wb.uploadId));
+        if (ur.ok && ur.data) {
+          applyLoadedUpload(ur.data, { skipAutoConfig: true });
+          if ($('recentUploads')) $('recentUploads').value = wb.uploadId;
+        }
+      }
+      if (wb.task && $('f_task')) {
+        $('f_task').value = wb.task;
+        syncTaskOptsVisibility();
+      }
+      if (wb.goalMode && ['predict', 'train', 'physics'].includes(wb.goalMode)) {
+        setGoalMode(wb.goalMode, { skipCheck: true });
+      }
+      if (wb.runMode && $('runMode')) {
+        $('runMode').value = wb.runMode;
+        $('runMode').dispatchEvent(new Event('change', { bubbles: true }));
+      }
+      if (Array.isArray(wb.predict) && wb.predict.length) setColumnSelect('f_predict', wb.predict);
+      if (Array.isArray(wb.target) && wb.target.length) setColumnSelect('f_target', wb.target);
+      if (Array.isArray(wb.exclude) && wb.exclude.length) setColumnSelect('f_exclude', wb.exclude);
+      if ($('f_autoresearch') && typeof wb.autoresearch === 'boolean') {
+        $('f_autoresearch').checked = wb.autoresearch;
+      }
+      renderTargetPicker();
+      refreshCommand();
+      if (wb.paretoAxis) state.paretoAxis = wb.paretoAxis;
+      if (wb.inspectorPath) {
+        await inspectReport(wb.inspectorPath);
+        if (wb.inspectorTab) setInspectorTab(wb.inspectorTab);
+      }
+    } finally {
+      state.restoringWorkbenchSession = false;
+    }
+  }
+
   /* ── workbench initialization & active-job reconnect ───────────────── */
   async function initWorkbench() {
     initShortcutsAndDenseMode();
@@ -2482,8 +2603,13 @@
     ]);
     if (healthRes.ok && healthRes.data) {
       if (healthRes.data.rust_backend) renderRustBadge(healthRes.data.rust_backend);
-      if (healthRes.data.active_job) startJobTracking(healthRes.data.active_job);
+      if (healthRes.data.active_job) {
+        startJobTracking(healthRes.data.active_job, healthRes.data.active_job_info && healthRes.data.active_job_info.command);
+      } else if (healthRes.data.latest_job && healthRes.data.latest_job.job_id) {
+        await hydrateLastWorkbenchJob(healthRes.data.latest_job.job_id);
+      }
     }
+    await restoreWorkbenchSession();
   }
 
   // Expose testable functions for Node VM tests & inspection
