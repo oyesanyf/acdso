@@ -2060,6 +2060,18 @@ def test_swarm_tqdm_progress_bars_and_cli_flags(
     parsed_no_tqdm = cli_mod._build_parser().parse_args(["--once", "--tracks", "astro", "--no-tqdm"])
     assert parsed_no_tqdm.no_tqdm is True
 
+    # 4. Closed stdout during detached daemon exit must never crash with ValueError
+    import io
+    import sys
+    from unittest.mock import patch
+
+    closed_buf = io.StringIO()
+    closed_buf.close()
+    with patch.object(sys, "stdout", closed_buf):
+        cli_mod._safe_print_json({"status": "stopped", "cycles_completed": 84})
+        cli_mod._flush_streams_best_effort()
+
+
 
 
 

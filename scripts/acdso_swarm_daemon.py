@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import importlib.util
+import os
 import sys
 from pathlib import Path
 from typing import Optional, Sequence
@@ -157,6 +158,15 @@ def _build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _safe_print_json(payload: object) -> None:
+    """Print JSON to stdout without crashing if stdout is closed/detached."""
+    try:
+        if sys.stdout is not None and not getattr(sys.stdout, "closed", False):
+            print(strict_json_dumps(payload, indent=2), flush=True)
+    except (OSError, ValueError):
+        pass
+
+
 def main(argv: Optional[Sequence[str]] = None) -> int:
     args = _build_parser().parse_args(argv)
     local_root = Path(args.local_root)
@@ -284,15 +294,32 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                     f"(novel={astro_s.get('novel_promoted', 0)})\n"
                 )
                 sys.stderr.flush()
-            print(strict_json_dumps(res, indent=2))
+            _safe_print_json(res)
             return 0
         res = coord.run_forever(
             max_cycles=args.max_cycles,
             max_duration_sec=args.max_duration_sec,
         )
-        print(strict_json_dumps(res, indent=2))
+        _safe_print_json(res)
         return 0
 
 
+def _flush_streams_best_effort() -> None:
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            if stream is not None and not getattr(stream, "closed", False):
+                stream.flush()
+        except (OSError, ValueError):
+            pass
+
+
 if __name__ == "__main__":
-    raise SystemExit(main())
+    _rc = main()
+    _flush_streams_best_effort()
+    if "--run-forever" in sys.argv:
+        # SwarmCoordinator.__exit__ has already closed SQLite, deleted the PID file,
+        # and persisted daemon_state.json="stopped". Exit immediately so orphaned
+        # non-daemon HTTP/FITS worker threads from timed-out tracks cannot wedge
+        # Python's concurrent.futures atexit handler as an immortal zombie process.
+        os._exit(_rc)
+    raise SystemExit(_rc)
