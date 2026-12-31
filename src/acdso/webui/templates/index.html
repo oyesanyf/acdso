@@ -761,8 +761,11 @@
     <div class="workspace-grid">
       <section>
         <div class="card">
-          <div class="row" style="justify-content:space-between; margin-bottom:10px">
-            <h2 style="margin:0">24/7 Swarm Daemon Control</h2>
+          <div class="row" style="justify-content:space-between; margin-bottom:10px; gap:8px; flex-wrap:wrap">
+            <div class="row" style="gap:8px; align-items:center">
+              <h2 style="margin:0">24/7 Swarm Daemon Control</h2>
+              <span id="swarmControlStatePill" class="live-pill stopped" role="status" aria-live="polite">Checking&hellip;</span>
+            </div>
             <button type="button" id="swarmRefreshBtn" class="sm">Refresh status</button>
           </div>
           <div class="grid-2">
@@ -793,6 +796,10 @@
               <input type="number" id="swarmWorkers" min="1" max="8" value="4">
             </div>
           </div>
+          <div id="swarmComputeBar" class="compute-cal-bar">
+            <span id="swarmComputeText" class="hint" style="margin:0">Detecting available RAM &amp; CPUs for auto-calibrated defaults&hellip;</span>
+            <button type="button" id="swarmAutoCalibrateBtn" class="sm">Auto-Calibrate</button>
+          </div>
           <div class="row" style="gap:16px; margin-bottom:12px">
             <label class="row" style="font-weight:400; gap:6px; margin:0">
               <input type="checkbox" id="swarmKeepAwake" checked> Keep Windows awake
@@ -801,12 +808,13 @@
               <input type="checkbox" id="swarmGitPush"> Auto git push (<code class="inline">autonomous/discoveries</code>)
             </label>
           </div>
-          <div class="row" style="gap:8px; margin-bottom:10px">
-            <button type="button" id="swarmStartBtn" class="success">Start 24/7 Daemon</button>
-            <button type="button" id="swarmStopBtn" class="danger">Stop Daemon</button>
+          <div class="row daemon-control-actions" style="gap:8px; margin-bottom:8px">
+            <button type="button" id="swarmStartBtn" class="success" aria-disabled="false">Start 24/7 Daemon</button>
+            <button type="button" id="swarmStopBtn" class="danger" aria-disabled="false">Stop Daemon</button>
             <button type="button" id="swarmRunOnceBtn" class="violet">Run 1 Cycle (--once)</button>
           </div>
-          <div class="row" style="gap:8px">
+          <div id="swarmActionStatus" class="daemon-action-status" role="status" aria-live="polite">Checking 24/7 daemon status&hellip;</div>
+          <div class="row" style="gap:8px; margin-top:10px">
             <button type="button" id="swarmInstallAutostartBtn" class="sm">Install Windows AtLogOn Autostart</button>
             <button type="button" id="swarmRemoveAutostartBtn" class="sm">Remove Autostart</button>
             <button type="button" id="swarmResetBreakersBtn" class="sm">Reset All Breakers</button>

@@ -39,6 +39,7 @@ from acdso.swarm.coordinator import (  # noqa: E402
     DEFAULT_AUTOSTART_TASK_NAME,
     SwarmConfig,
     SwarmCoordinator,
+    calibrate_swarm_compute_defaults,
     get_daemon_status,
     install_windows_autostart,
     normalize_tracks,
@@ -106,14 +107,14 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--astro-batch",
         type=int,
-        default=1,
-        help="Number of TESS stars processed per astro cycle (1..16; can also be set via focus_sector directive).",
+        default=0,
+        help="Number of TESS stars processed per astro cycle (1..16; 0 = auto-calibrate from free RAM & CPUs).",
     )
     parser.add_argument(
         "--astro-workers",
         type=int,
-        default=1,
-        help="Concurrent semaphore-bounded astro worker threads per cycle (1..8).",
+        default=0,
+        help="Concurrent semaphore-bounded astro worker threads per cycle (1..8; 0 = auto-calibrate from free RAM & CPUs).",
     )
     parser.add_argument(
         "--max-cycles",
@@ -197,6 +198,17 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         print(strict_json_dumps({"daemon": daemon, "blackboard": snap}, indent=2))
         return 0
 
+    eff_astro_batch = int(args.astro_batch)
+    eff_astro_workers = int(args.astro_workers)
+    if eff_astro_batch <= 0 or eff_astro_workers <= 0:
+        cal = calibrate_swarm_compute_defaults()
+        if eff_astro_batch <= 0:
+            eff_astro_batch = int(cal["recommended_astro_batch"])
+        if eff_astro_workers <= 0:
+            eff_astro_workers = int(cal["recommended_astro_workers"])
+    eff_astro_batch = max(1, min(16, eff_astro_batch))
+    eff_astro_workers = max(1, min(8, eff_astro_workers))
+
     if args.start:
         res = spawn_daemon_process(
             local_root=local_root,
@@ -204,8 +216,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             tracks=str(args.tracks),
             keep_awake=keep_awake,
             git_push=git_push,
-            astro_batch=int(args.astro_batch),
-            astro_workers=int(args.astro_workers),
+            astro_batch=eff_astro_batch,
+            astro_workers=eff_astro_workers,
         )
         print(strict_json_dumps(res, indent=2))
         return 0
@@ -243,8 +255,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         repo_root=repo_root,
         tracks=tracks,
         min_free_disk_gb=float(args.min_free_disk_gb),
-        astro_batch=max(1, int(args.astro_batch)),
-        astro_workers=max(1, int(args.astro_workers)),
+        astro_batch=eff_astro_batch,
+        astro_workers=eff_astro_workers,
         console_progress=show_console,
         use_tqdm=use_tqdm,
         keep_awake=keep_awake,

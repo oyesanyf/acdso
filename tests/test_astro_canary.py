@@ -138,6 +138,12 @@ def test_webui_canary_endpoint_and_status_payload(tmp_path: Path, monkeypatch) -
 
     # Focus sector directive supports 2026+ TESS sectors up to 150 (not clamped at 99)
     assert 'id="focusSectorMax" min="1" max="150"' in html
+    assert 'id="swarmControlStatePill"' in html
+    assert 'id="swarmActionStatus"' in html
+    assert 'id="swarmAutoCalibrateBtn"' in html
+    assert isinstance(st.get("compute_profile"), dict)
+    assert 1 <= int(st["compute_profile"]["recommended_astro_workers"]) <= 8
+    assert 1 <= int(st["compute_profile"]["recommended_astro_batch"]) <= 16
     focus_resp = client.post(
         "/api/swarm/directive",
         json={
@@ -152,3 +158,28 @@ def test_webui_canary_endpoint_and_status_payload(tmp_path: Path, monkeypatch) -
     assert applied["focus_sector_min"] == 100
     assert applied["focus_sector_max"] == 120
     assert applied["next_tess_sector"] == 104
+
+
+def test_calibrate_swarm_compute_defaults_scales_by_free_ram_and_cpus() -> None:
+    from acdso.swarm.coordinator import calibrate_swarm_compute_defaults
+
+    hi = calibrate_swarm_compute_defaults(free_ram_gb=180.0, total_ram_gb=220.0, cpu_count=24)
+    assert hi["tier"] == "workstation_high_ram"
+    assert hi["recommended_astro_batch"] == 6
+    assert hi["recommended_astro_workers"] == 6
+    assert hi["max_safe_workers"] == 8
+
+    mid = calibrate_swarm_compute_defaults(free_ram_gb=24.0, total_ram_gb=32.0, cpu_count=8)
+    assert mid["tier"] == "desktop_standard"
+    assert mid["recommended_astro_batch"] == 4
+    assert mid["recommended_astro_workers"] == 4
+
+    lap = calibrate_swarm_compute_defaults(free_ram_gb=10.0, total_ram_gb=16.0, cpu_count=4)
+    assert lap["tier"] == "laptop_balanced"
+    assert lap["recommended_astro_batch"] == 2
+    assert lap["recommended_astro_workers"] == 2
+
+    low = calibrate_swarm_compute_defaults(free_ram_gb=4.0, total_ram_gb=8.0, cpu_count=4)
+    assert low["tier"] == "low_memory_safe"
+    assert low["recommended_astro_batch"] == 1
+    assert low["recommended_astro_workers"] == 1

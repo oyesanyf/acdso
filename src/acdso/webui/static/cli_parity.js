@@ -134,6 +134,11 @@
     selectedCandidateId: null,
     latestPromoted: [],
     restoringSession: false,
+    daemonTransition: null,
+    daemonTransitionStartedMs: 0,
+    lastDaemon: null,
+    lastComputeProfile: null,
+    userTouchedCompute: false,
   };
 
   function getLocalRootParam() {
@@ -642,6 +647,152 @@
       if ($('cliJobElapsed')) $('cliJobElapsed').textContent = txt;
       if (cliState.activeJobIsAutoresearch && $('arJobElapsed')) $('arJobElapsed').textContent = txt;
     }
+
+    if (cliState.daemonTransition && cliState.daemonTransitionStartedMs > 0) {
+      const trSec = Math.max(0, Math.floor((nowMs - cliState.daemonTransitionStartedMs) / 1000));
+      const box = $('swarmActionStatus');
+      if (box) {
+        const verb = cliState.daemonTransition === 'stopping'
+          ? 'Stopping 24/7 daemon gracefully (writes stop.flag, waits up to 15s)… '
+          : 'Starting detached 24/7 planet-hunting daemon… ';
+        box.innerHTML =
+          '<progress aria-label="' + esc(cliState.daemonTransition) + '" class="loading-spinner"></progress>' +
+          '<span>' + esc(verb + trSec + 's') + '</span>';
+      }
+    }
+  }
+
+  function renderDaemonControlState(daemon, activity) {
+    const running = Boolean(daemon && daemon.running);
+    const pid = daemon && daemon.pid ? daemon.pid : null;
+    const tr = cliState.daemonTransition;
+    const pill = $('swarmControlStatePill');
+    const startBtn = $('swarmStartBtn');
+    const stopBtn = $('swarmStopBtn');
+    const actionBox = $('swarmActionStatus');
+
+    if (tr === 'starting') {
+      if (pill) {
+        pill.className = 'live-pill transitioning';
+        pill.innerHTML = '<progress aria-label="Starting daemon" class="loading-spinner"></progress>STARTING&hellip;';
+      }
+      if (startBtn) {
+        startBtn.setAttribute('aria-disabled', 'true');
+        startBtn.setAttribute('aria-busy', 'true');
+        startBtn.classList.remove('is-active-state');
+        startBtn.innerHTML = '<progress aria-label="Starting" class="loading-spinner"></progress>Starting&hellip;';
+      }
+      if (stopBtn) {
+        stopBtn.setAttribute('aria-disabled', 'true');
+        stopBtn.setAttribute('aria-busy', 'false');
+        stopBtn.textContent = 'Stop Daemon';
+      }
+      if (actionBox) {
+        actionBox.className = 'daemon-action-status is-transitioning';
+        actionBox.innerHTML = '<progress aria-label="Starting daemon" class="loading-spinner"></progress><span>Starting detached 24/7 planet-hunting daemon&hellip;</span>';
+      }
+      return;
+    }
+
+    if (tr === 'stopping') {
+      if (pill) {
+        pill.className = 'live-pill transitioning';
+        pill.innerHTML = '<progress aria-label="Stopping daemon" class="loading-spinner"></progress>STOPPING&hellip;';
+      }
+      if (startBtn) {
+        startBtn.setAttribute('aria-disabled', 'true');
+        startBtn.setAttribute('aria-busy', 'false');
+        startBtn.classList.remove('is-active-state');
+        startBtn.textContent = 'Start 24/7 Daemon';
+      }
+      if (stopBtn) {
+        stopBtn.setAttribute('aria-disabled', 'true');
+        stopBtn.setAttribute('aria-busy', 'true');
+        stopBtn.innerHTML = '<progress aria-label="Stopping" class="loading-spinner"></progress>Stopping&hellip;';
+      }
+      if (actionBox) {
+        actionBox.className = 'daemon-action-status is-transitioning';
+        actionBox.innerHTML = '<progress aria-label="Stopping daemon" class="loading-spinner"></progress><span>Stopping 24/7 daemon gracefully (writes stop.flag, waits up to 15s)&hellip;</span>';
+      }
+      return;
+    }
+
+    if (running) {
+      const cyc = activity && activity.current_cycle ? (' &bull; Cycle #' + esc(activity.current_cycle)) : '';
+      if (pill) {
+        pill.className = 'live-pill running';
+        pill.innerHTML = '<span class="live-dot" aria-hidden="true"></span>RUNNING &bull; PID ' + esc(pid || '?') + cyc;
+      }
+      if (startBtn) {
+        startBtn.setAttribute('aria-disabled', 'true');
+        startBtn.setAttribute('aria-busy', 'false');
+        startBtn.classList.add('is-active-state');
+        startBtn.innerHTML = '<span class="live-dot" aria-hidden="true"></span>Running (PID ' + esc(pid || '?') + ')';
+      }
+      if (stopBtn) {
+        stopBtn.setAttribute('aria-disabled', 'false');
+        stopBtn.setAttribute('aria-busy', 'false');
+        stopBtn.textContent = 'Stop Daemon';
+      }
+      if (actionBox) {
+        const tracksTxt = (daemon && daemon.state && Array.isArray(daemon.state.tracks) && daemon.state.tracks.length)
+          ? daemon.state.tracks.join(', ')
+          : 'astro, sentinel';
+        actionBox.className = 'daemon-action-status is-running';
+        actionBox.innerHTML =
+          '<span class="live-dot" aria-hidden="true"></span>' +
+          '<span><strong>Active</strong> &mdash; PID ' + esc(pid || '?') + ' (' + esc(tracksTxt) + '). Click <strong>Stop Daemon</strong> to shut down cleanly.</span>';
+      }
+    } else {
+      if (pill) {
+        pill.className = 'live-pill stopped-clear';
+        pill.innerHTML = '<span class="stopped-dot" aria-hidden="true"></span>STOPPED';
+      }
+      if (startBtn) {
+        startBtn.setAttribute('aria-disabled', 'false');
+        startBtn.setAttribute('aria-busy', 'false');
+        startBtn.classList.remove('is-active-state');
+        startBtn.textContent = 'Start 24/7 Daemon';
+      }
+      if (stopBtn) {
+        stopBtn.setAttribute('aria-disabled', 'true');
+        stopBtn.setAttribute('aria-busy', 'false');
+        stopBtn.textContent = 'Stopped';
+      }
+      if (actionBox) {
+        actionBox.className = 'daemon-action-status is-stopped';
+        actionBox.innerHTML =
+          '<span class="stopped-dot" aria-hidden="true"></span>' +
+          '<span><strong>Stopped</strong> &mdash; 24/7 daemon is not running. Click <strong>Start 24/7 Daemon</strong> to begin hunting.</span>';
+      }
+    }
+  }
+
+  function renderComputeProfile(profile, forceApply) {
+    if (!profile || typeof profile !== 'object') return;
+    cliState.lastComputeProfile = profile;
+    const txt = $('swarmComputeText');
+    if (txt) {
+      const freeGb = fmtNum(profile.free_ram_gb, 1);
+      const totGb = fmtNum(profile.total_ram_gb, 0);
+      const cpus = profile.cpu_count != null ? profile.cpu_count : '?';
+      const recB = profile.recommended_astro_batch || 4;
+      const recW = profile.recommended_astro_workers || 4;
+      txt.innerHTML =
+        '<strong>Auto-Calibrated Hardware:</strong> ' +
+        esc(freeGb) + ' GB free / ' + esc(totGb) + ' GB RAM &middot; ' + esc(cpus) +
+        ' CPUs &rarr; recommended <strong>' + esc(recB) + ' stars &times; ' + esc(recW) + ' workers</strong>';
+    }
+    if (forceApply || !cliState.userTouchedCompute) {
+      const bEl = $('swarmBatch');
+      const wEl = $('swarmWorkers');
+      if (bEl && profile.recommended_astro_batch) bEl.value = String(profile.recommended_astro_batch);
+      if (wEl && profile.recommended_astro_workers) wEl.value = String(profile.recommended_astro_workers);
+      if (forceApply && !cliState.restoringSession) {
+        cliState.userTouchedCompute = true;
+        persistSessionPatch({ cliControls: snapshotControlValues() });
+      }
+    }
   }
 
   function ensureClockTicker() {
@@ -673,6 +824,11 @@
 
     if (d.activity) {
       renderLiveDaemonActivity(d.activity);
+    }
+    cliState.lastDaemon = daemon;
+    renderDaemonControlState(daemon, d.activity || null);
+    if (d.compute_profile) {
+      renderComputeProfile(d.compute_profile, false);
     }
 
     const running = Boolean(daemon.running);
@@ -1276,31 +1432,78 @@
       $('kpiPromotedTile').addEventListener('click', openFoundCandidates);
     }
 
+    if ($('swarmAutoCalibrateBtn')) {
+      $('swarmAutoCalibrateBtn').addEventListener('click', async () => {
+        if (cliState.lastComputeProfile) {
+          renderComputeProfile(cliState.lastComputeProfile, true);
+          flashMsg('swarmMsg', 'Applied hardware-calibrated defaults: ' + (cliState.lastComputeProfile.reason || 'updated'), 'ok');
+          return;
+        }
+        await loadSwarmStatus();
+        if (cliState.lastComputeProfile) {
+          renderComputeProfile(cliState.lastComputeProfile, true);
+          flashMsg('swarmMsg', 'Applied hardware-calibrated defaults: ' + (cliState.lastComputeProfile.reason || 'updated'), 'ok');
+        }
+      });
+    }
+
     if ($('swarmStartBtn')) {
       $('swarmStartBtn').addEventListener('click', async () => {
+        if ($('swarmStartBtn').getAttribute('aria-disabled') === 'true') {
+          if (cliState.lastDaemon && cliState.lastDaemon.running) {
+            flashMsg('swarmMsg', '24/7 daemon is already running (PID ' + (cliState.lastDaemon.pid || '?') + '). Stop it first to restart with new settings.', 'ok');
+          }
+          return;
+        }
+        cliState.daemonTransition = 'starting';
+        cliState.daemonTransitionStartedMs = Date.now();
+        renderDaemonControlState(cliState.lastDaemon, cliState.lastActivity);
         flashMsg('swarmMsg', 'Starting 24/7 autonomous discovery swarm...', 'ok');
         const r = await apiJson('/api/swarm/start', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(collectSwarmPayload()),
         });
-        if (!r.ok) { flashMsg('swarmMsg', 'Start failed: ' + r.error, 'err'); return; }
+        cliState.daemonTransition = null;
+        cliState.daemonTransitionStartedMs = 0;
+        if (!r.ok) {
+          renderDaemonControlState(cliState.lastDaemon, cliState.lastActivity);
+          flashMsg('swarmMsg', 'Start failed: ' + r.error, 'err');
+          return;
+        }
         flashMsg('swarmMsg', (r.data && r.data.message) || 'Daemon started.', 'ok');
-        setTimeout(() => { loadSwarmStatus(); loadSwarmLogs(); }, 800);
+        await loadSwarmStatus();
+        setTimeout(() => { loadSwarmStatus(); loadSwarmLogs(); }, 900);
       });
     }
 
     if ($('swarmStopBtn')) {
       $('swarmStopBtn').addEventListener('click', async () => {
-        flashMsg('swarmMsg', 'Sending graceful stop signal to 24/7 daemon...', 'warn');
+        if ($('swarmStopBtn').getAttribute('aria-disabled') === 'true') {
+          if (!cliState.daemonTransition) {
+            flashMsg('swarmMsg', '24/7 daemon is already stopped.', 'ok');
+          }
+          return;
+        }
+        cliState.daemonTransition = 'stopping';
+        cliState.daemonTransitionStartedMs = Date.now();
+        renderDaemonControlState(cliState.lastDaemon, cliState.lastActivity);
+        flashMsg('swarmMsg', 'Sending graceful stop signal to 24/7 daemon (waits up to 15s)...', 'warn');
         const r = await apiJson('/api/swarm/stop', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(collectSwarmPayload()),
         });
-        if (!r.ok) { flashMsg('swarmMsg', 'Stop failed: ' + r.error, 'err'); return; }
+        cliState.daemonTransition = null;
+        cliState.daemonTransitionStartedMs = 0;
+        if (!r.ok) {
+          renderDaemonControlState(cliState.lastDaemon, cliState.lastActivity);
+          flashMsg('swarmMsg', 'Stop failed: ' + r.error, 'err');
+          return;
+        }
         flashMsg('swarmMsg', (r.data && r.data.message) || 'Daemon stopped.', 'ok');
-        loadSwarmStatus();
+        await loadSwarmStatus();
+        loadSwarmLogs();
       });
     }
 
@@ -1377,7 +1580,7 @@
       $('applyFocusBtn').addEventListener('click', async () => {
         const p = {
           sector_min: Number($('focusSectorMin').value || 72),
-          sector_max: Number($('focusSectorMax').value || 95),
+          sector_max: Number($('focusSectorMax').value || 110),
           tmag_max: Number($('focusTmagMax').value || 12.0),
           max_rstar_rsun: Number($('focusRstarMax').value || 2.0),
           skip_known_planets: Boolean($('focusSkipKnown').checked),
@@ -1549,6 +1752,9 @@
       if (!el) continue;
       const handler = () => {
         if (cliState.restoringSession) return;
+        if (id === 'swarmBatch' || id === 'swarmWorkers') {
+          cliState.userTouchedCompute = true;
+        }
         persistSessionPatch({ cliControls: snapshotControlValues() });
       };
       el.addEventListener('change', handler);
@@ -1611,6 +1817,9 @@
       ? Object.assign({}, localSess, serverSess)
       : Object.assign({}, serverSess, localSess);
 
+    if (merged.cliControls && (merged.cliControls.swarmBatch != null || merged.cliControls.swarmWorkers != null)) {
+      cliState.userTouchedCompute = true;
+    }
     applyControlValues(merged.cliControls);
 
     if (typeof merged.candFilter === 'string' && merged.candFilter) {
