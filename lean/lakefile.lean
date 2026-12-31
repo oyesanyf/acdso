@@ -17,3 +17,7 @@ lean_lib LeanML where
 @[default_target]
 lean_lib LeanMLTests where
   srcDir := "."
+
+@[default_target]
+lean_exe acdso_astro_cert where
+  root := `AcdsoFormal.AstroCertMain

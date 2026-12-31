@@ -899,6 +899,20 @@
         </div>
 
         <div class="card">
+          <div class="row" style="justify-content:space-between; margin-bottom:8px; flex-wrap:wrap; gap:8px">
+            <div class="row" style="gap:8px; align-items:center">
+              <h2 style="margin:0">Lean 4 Formal Vetting Engine (<code class="inline">lake.exe</code>)</h2>
+              <span id="swarmLeanBadge" class="live-pill stopped" role="status" aria-live="polite">Checking&hellip;</span>
+            </div>
+            <div class="row" style="gap:6px">
+              <button type="button" id="swarmCheckLeanBtn" class="sm">Check Lean 4</button>
+              <button type="button" id="swarmProvisionLeanBtn" class="sm primary">Provision &amp; Build Lean 4</button>
+            </div>
+          </div>
+          <p id="swarmLeanSummary" class="hint" style="margin:0">Cross-checks every exoplanet promotion against formally proven <code class="inline">AcdsoFormal.Astro</code> theorems (zero <code class="inline">sorry</code>). Auto-provisions <code class="inline">elan</code> / <code class="inline">lake</code> with <code class="inline">--no-modify-path</code> on fresh computers.</p>
+        </div>
+
+        <div class="card">
           <h2>Agent Heartbeats &amp; Circuit Breakers</h2>
           <div class="table-wrapper" tabindex="0" role="region" aria-label="Swarm agent heartbeats">
             <table>
@@ -1297,6 +1311,9 @@
     <button type="submit" value="close" class="primary sm" autofocus>Close</button>
   </form>
 </dialog>
+
+<div id="acdsoToastRegion" class="toast-region" popover="manual" role="region" aria-label="Action notifications"></div>
+<div id="acdsoAriaLive" class="sr-only" aria-live="polite" aria-atomic="true"></div>
 
 <script>window.__ACDSO_FLAG_META__ = {{ flag_meta | safe }};</script>
 <script src="/static/charts.js"></script>

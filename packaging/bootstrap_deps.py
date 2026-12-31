@@ -342,6 +342,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--in-place", action="store_true", help="Install into the currently active Python interpreter.")
     parser.add_argument("--wheelhouse", default=None, help="Optional offline wheelhouse directory.")
     parser.add_argument("--check-only", action="store_true", help="Inspect missing packages without installing.")
+    parser.add_argument("--with-lean", action="store_true", help="Also auto-provision Lean 4 / lake.exe (--no-modify-path) and build acdso_astro_cert.")
     parser.add_argument("--json", action="store_true", help="Emit JSON status summary to stdout.")
     parser.add_argument("--quiet", "-q", action="store_true", help="Suppress pip progress output.")
     args = parser.parse_args(argv)
@@ -360,6 +361,27 @@ def main(argv: list[str] | None = None) -> int:
         check_only=bool(args.check_only),
         quiet=bool(args.quiet or args.json),
     )
+    if args.with_lean and (app_root / "lean" / "lakefile.lean").is_file():
+        src_dir = app_root / "src"
+        if src_dir.is_dir() and str(src_dir) not in sys.path:
+            sys.path.insert(0, str(src_dir))
+        try:
+            from acdso.formal.lean_provisioner import (
+                detect_lean_astro_certifier,
+                ensure_astro_certifier_binary,
+            )
+
+            if args.check_only:
+                result["lean_astro_certifier"] = detect_lean_astro_certifier(app_root / "lean")
+            else:
+                result["lean_astro_certifier"] = ensure_astro_certifier_binary(
+                    lean_dir=app_root / "lean",
+                    auto_provision=True,
+                    run_axiom_audit=True,
+                    quiet=bool(args.quiet or args.json),
+                )
+        except Exception as exc:  # noqa: BLE001
+            result["lean_astro_certifier"] = {"ok": False, "error": str(exc)}
     if args.json:
         print(json.dumps(result))
     elif not args.quiet:

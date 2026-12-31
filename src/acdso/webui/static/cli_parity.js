@@ -10,11 +10,35 @@
     ));
   }
 
-  function flashMsg(targetId, text, kind) {
+  function uiFeedback() {
+    return globalScope.ACDSOFeedback || null;
+  }
+
+  function flashMsg(targetId, text, kind, opts) {
     const el = $(targetId);
-    if (!el) return;
-    el.textContent = text || '';
-    el.className = text ? ('msg ' + (kind || 'ok')) : 'msg';
+    if (el) {
+      el.textContent = text || '';
+      el.className = text ? ('msg ' + (kind || 'ok')) : 'msg';
+    }
+    const fb = uiFeedback();
+    if (fb && text && !(opts && opts.noToast) && !cliState.restoringSession) {
+      fb.toast(text, kind || 'ok', opts);
+    }
+  }
+
+  function runBtnAction(btn, fn, opts) {
+    const fb = uiFeedback();
+    if (fb && typeof fb.runAction === 'function') {
+      return fb.runAction(btn, fn, opts);
+    }
+    return Promise.resolve().then(fn);
+  }
+
+  function pulseBtn(btn, kind, label, ms) {
+    const fb = uiFeedback();
+    if (fb && typeof fb.pulse === 'function') {
+      fb.pulse(btn, kind, label, ms);
+    }
   }
 
   async function apiJson(url, opts) {
@@ -1019,6 +1043,37 @@
         sChips.innerHTML = '';
       }
     }
+
+    // Lean 4 Formal Vetting Engine status
+    const leanInfo = d.lean_astro_certifier || null;
+    const lBadge = $('swarmLeanBadge');
+    const lSum = $('swarmLeanSummary');
+    if (lBadge && lSum && leanInfo && typeof leanInfo === 'object') {
+      if (leanInfo.fresh && leanInfo.binary_available) {
+        lBadge.className = 'live-pill running';
+        lBadge.innerHTML = '<span class="live-dot" aria-hidden="true"></span>LEAN 4 CERTIFIED';
+        const sha7 = leanInfo.binary_sha256 ? String(leanInfo.binary_sha256).slice(0, 7) : '-';
+        lSum.innerHTML =
+          'Native <code class="inline">acdso_astro_cert</code> binary verified (zero <code class="inline">sorry</code>) &middot; Toolchain: <code class="inline">' +
+          esc(leanInfo.pinned_toolchain || 'v4.36.0') + '</code> &middot; SHA: <code class="inline">' + esc(sha7) + '</code>.';
+      } else if (leanInfo.blocked_by_os_policy) {
+        lBadge.className = 'live-pill stopped';
+        lBadge.textContent = 'OS POLICY BLOCKED (MIRROR)';
+        lSum.innerHTML =
+          'Windows Application Control blocked <code class="inline">lake.exe</code> (<code class="inline">WinError 4551</code>) on this PC. Running 1-to-1 Lean-proven integer mirror locally while Linux/CI/other PCs run the compiled binary.';
+      } else if (leanInfo.lake_available) {
+        lBadge.className = 'live-pill stopped';
+        lBadge.textContent = 'LAKE READY (BUILD NEEDED)';
+        lSum.innerHTML =
+          'Lean 4 &amp; <code class="inline">lake</code> detected (<code class="inline">' + esc(leanInfo.pinned_toolchain || 'v4.36.0') +
+          '</code>). Click <strong>Provision &amp; Build Lean 4</strong> to compile <code class="inline">acdso_astro_cert</code>.';
+      } else {
+        lBadge.className = 'live-pill stopped';
+        lBadge.textContent = 'NEEDS PROVISION';
+        lSum.innerHTML =
+          'Lean 4 / <code class="inline">lake</code> not installed on this computer yet. Click <strong>Provision &amp; Build Lean 4</strong> to auto-install user-local (<code class="inline">--no-modify-path</code>) and build <code class="inline">acdso_astro_cert</code>.';
+      }
+    }
   }
 
   async function loadSwarmLogs() {
@@ -1188,10 +1243,18 @@
     }).join('');
 
     tbody.querySelectorAll('.inspect-cand-btn').forEach((btn) => {
-      btn.addEventListener('click', () => inspectCandidate(btn.dataset.cid));
+      btn.addEventListener('click', () => runBtnAction(
+        btn,
+        () => inspectCandidate(btn.dataset.cid),
+        { busyLabel: 'Loading…', doneLabel: 'Opened', okToast: 'Loaded observatory audit for candidate #' + (btn.dataset.cid || '') + '.' }
+      ));
     });
     tbody.querySelectorAll('.deep-vet-row-btn').forEach((btn) => {
-      btn.addEventListener('click', () => launchDeepVet(btn.dataset.tic));
+      btn.addEventListener('click', () => runBtnAction(
+        btn,
+        () => launchDeepVet(btn.dataset.tic),
+        { busyLabel: 'Launching…', doneLabel: 'Launched' }
+      ));
     });
   }
 
@@ -1215,6 +1278,13 @@
     const pkt = (c.audit && c.audit.packet) || {};
     if (title) title.textContent = 'Observatory Audit: ' + (c.target_name || ('TIC ' + c.tic_id)) + ' (ID #' + c.id + ')';
     if (summary) {
+      const vetObj = (c.audit && c.audit.vetting) || {};
+      const leanCert = vetObj.lean_formal_certificate || {};
+      const leanTxt = leanCert.verification_mode === 'lean4_compiled_binary'
+        ? ('Lean 4=' + (leanCert.lean_certified ? 'CERTIFIED' : 'REJECTED'))
+        : (leanCert.verification_mode === 'python_mirror_fallback'
+            ? 'Lean 4=Mirror Fallback'
+            : 'Lean 4=-');
       const tpfTxt = pkt.tpf_centroid_sigma != null
         ? ('TPF=' + fmtNum(pkt.tpf_centroid_sigma, 2) + ' sigma')
         : 'TPF=MISSING (unverified)';
@@ -1232,6 +1302,7 @@
         rpTxt,
         'LC Centroid=' + fmtNum(c.centroid_sigma, 2) + ' sigma',
         tpfTxt,
+        leanTxt,
       ];
       summary.innerHTML = pills.map((p) => '<span class="pill">' + esc(p) + '</span>').join('');
     }
@@ -1296,8 +1367,13 @@
         btn.addEventListener('click', () => {
           const pr = presets[Number(btn.dataset.idx)];
           if (!pr) return;
+          presetsRow.querySelectorAll('.cli-preset-btn').forEach((b) => b.classList.remove('preset-selected'));
+          btn.classList.add('preset-selected');
           sel.value = pr.entrypoint;
           if ($('cliArgsInput')) $('cliArgsInput').value = pr.args;
+          if ($('cliConsoleCmd')) $('cliConsoleCmd').textContent = 'python ' + pr.entrypoint + (pr.args ? (' ' + pr.args) : '');
+          pulseBtn(btn, 'ok', null, 900);
+          flashMsg('cliMsg', 'Loaded preset "' + pr.label + '" — click Run CLI Command to execute.', 'ok');
         });
       });
     }
@@ -1403,7 +1479,15 @@
       );
     }).join('');
     tbody.querySelectorAll('.ar-inspect-btn').forEach((btn) => {
-      btn.addEventListener('click', () => loadAutoresearchDetail(btn.dataset.sessionId || ''));
+      btn.addEventListener('click', () => {
+        tbody.querySelectorAll('.ar-inspect-btn').forEach((b) => b.classList.remove('preset-selected'));
+        btn.classList.add('preset-selected');
+        runBtnAction(
+          btn,
+          () => loadAutoresearchDetail(btn.dataset.sessionId || ''),
+          { busyLabel: 'Loading…', okToast: 'Loaded trial ledger for ' + (btn.dataset.sessionId || 'session') + '.' }
+        );
+      });
     });
     const wanted = cliState.selectedArSessionId && sessions.some((s) => s.session_id === cliState.selectedArSessionId)
       ? cliState.selectedArSessionId
@@ -1506,12 +1590,42 @@
 
   /* ── Wire Button Handlers ── */
   function bindHandlers() {
-    if ($('swarmRefreshBtn')) $('swarmRefreshBtn').addEventListener('click', () => { loadSwarmStatus(); loadSwarmLogs(); });
-    if ($('swarmLogRefreshBtn')) $('swarmLogRefreshBtn').addEventListener('click', loadSwarmLogs);
+    if ($('swarmRefreshBtn')) {
+      $('swarmRefreshBtn').addEventListener('click', () => runBtnAction(
+        $('swarmRefreshBtn'),
+        async () => { await Promise.all([loadSwarmStatus(), loadSwarmLogs()]); return { ok: true }; },
+        { busyLabel: 'Refreshing…', doneLabel: 'Updated', okToast: 'Swarm status & live log refreshed.' }
+      ));
+    }
+    if ($('swarmLogRefreshBtn')) {
+      $('swarmLogRefreshBtn').addEventListener('click', () => runBtnAction(
+        $('swarmLogRefreshBtn'),
+        async () => { await loadSwarmLogs(); return { ok: true }; },
+        { busyLabel: 'Refreshing…', doneLabel: 'Updated', okToast: '24/7 daemon log refreshed.' }
+      ));
+    }
     if ($('swarmLogLines')) $('swarmLogLines').addEventListener('change', loadSwarmLogs);
-    if ($('cliJobStopBtn')) $('cliJobStopBtn').addEventListener('click', stopActiveCliJob);
-    if ($('cliConsoleStopBtn')) $('cliConsoleStopBtn').addEventListener('click', stopActiveCliJob);
-    if ($('arJobStopBtn')) $('arJobStopBtn').addEventListener('click', stopActiveCliJob);
+    if ($('cliJobStopBtn')) {
+      $('cliJobStopBtn').addEventListener('click', () => runBtnAction(
+        $('cliJobStopBtn'),
+        stopActiveCliJob,
+        { busyLabel: 'Stopping…', okToast: 'Stop signal sent to foreground job.' }
+      ));
+    }
+    if ($('cliConsoleStopBtn')) {
+      $('cliConsoleStopBtn').addEventListener('click', () => runBtnAction(
+        $('cliConsoleStopBtn'),
+        stopActiveCliJob,
+        { busyLabel: 'Stopping…', okToast: 'Stop signal sent to CLI job.' }
+      ));
+    }
+    if ($('arJobStopBtn')) {
+      $('arJobStopBtn').addEventListener('click', () => runBtnAction(
+        $('arJobStopBtn'),
+        stopActiveCliJob,
+        { busyLabel: 'Stopping…', okToast: 'Stop signal sent to Autoresearch run.' }
+      ));
+    }
 
     const openFoundCandidates = () => {
       const hasNovel = cliState.latestPromoted.some((c) => String(c.novelty_status || '') === 'NOVEL_CANDIDATE');
@@ -1535,18 +1649,19 @@
     }
 
     if ($('swarmAutoCalibrateBtn')) {
-      $('swarmAutoCalibrateBtn').addEventListener('click', async () => {
-        if (cliState.lastComputeProfile) {
-          renderComputeProfile(cliState.lastComputeProfile, true);
-          flashMsg('swarmMsg', 'Applied hardware-calibrated defaults: ' + (cliState.lastComputeProfile.reason || 'updated'), 'ok');
-          return;
-        }
-        await loadSwarmStatus();
-        if (cliState.lastComputeProfile) {
-          renderComputeProfile(cliState.lastComputeProfile, true);
-          flashMsg('swarmMsg', 'Applied hardware-calibrated defaults: ' + (cliState.lastComputeProfile.reason || 'updated'), 'ok');
-        }
-      });
+      $('swarmAutoCalibrateBtn').addEventListener('click', () => runBtnAction(
+        $('swarmAutoCalibrateBtn'),
+        async () => {
+          if (!cliState.lastComputeProfile) await loadSwarmStatus();
+          if (cliState.lastComputeProfile) {
+            renderComputeProfile(cliState.lastComputeProfile, true);
+            flashMsg('swarmMsg', 'Applied hardware-calibrated defaults: ' + (cliState.lastComputeProfile.reason || 'updated'), 'ok');
+            return { ok: true };
+          }
+          return { ok: false, error: 'Could not read hardware compute profile.' };
+        },
+        { busyLabel: 'Calibrating…', doneLabel: 'Applied' }
+      ));
     }
 
     if ($('swarmStartBtn')) {
@@ -1610,145 +1725,226 @@
     }
 
     if ($('swarmRunOnceBtn')) {
-      $('swarmRunOnceBtn').addEventListener('click', async () => {
-        flashMsg('swarmMsg', 'Launching single foreground discovery cycle (--once)...', 'ok');
-        const r = await apiJson('/api/swarm/run-once', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(collectSwarmPayload()),
-        });
-        if (!r.ok || !r.data) { flashMsg('swarmMsg', 'Run-once failed: ' + (r.error || 'busy'), 'err'); return; }
-        flashMsg('swarmMsg', 'Streaming cycle live (job ' + r.data.job_id + ').', 'ok');
-        trackCliJob(r.data.job_id, r.data.command);
-      });
+      $('swarmRunOnceBtn').addEventListener('click', () => runBtnAction(
+        $('swarmRunOnceBtn'),
+        async () => {
+          flashMsg('swarmMsg', 'Launching single foreground discovery cycle (--once)...', 'ok');
+          const r = await apiJson('/api/swarm/run-once', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(collectSwarmPayload()),
+          });
+          if (!r.ok || !r.data) { flashMsg('swarmMsg', 'Run-once failed: ' + (r.error || 'busy'), 'err'); return { ok: false, error: r.error || 'busy' }; }
+          flashMsg('swarmMsg', 'Streaming cycle live (job ' + r.data.job_id + ').', 'ok');
+          trackCliJob(r.data.job_id, r.data.command);
+          return { ok: true };
+        },
+        { busyLabel: 'Launching…', doneLabel: 'Streaming', silentToast: true }
+      ));
     }
 
     if ($('swarmInstallAutostartBtn')) {
-      $('swarmInstallAutostartBtn').addEventListener('click', async () => {
-        const body = Object.assign({ action: 'install' }, collectSwarmPayload());
-        const r = await apiJson('/api/swarm/autostart', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(body),
-        });
-        flashMsg('swarmMsg', r.ok ? ((r.data && r.data.message) || 'Autostart installed.') : ('Autostart failed: ' + r.error), r.ok ? 'ok' : 'err');
-      });
+      $('swarmInstallAutostartBtn').addEventListener('click', () => runBtnAction(
+        $('swarmInstallAutostartBtn'),
+        async () => {
+          const body = Object.assign({ action: 'install' }, collectSwarmPayload());
+          const r = await apiJson('/api/swarm/autostart', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+          });
+          flashMsg('swarmMsg', r.ok ? ((r.data && r.data.message) || 'Autostart installed.') : ('Autostart failed: ' + r.error), r.ok ? 'ok' : 'err');
+          return { ok: r.ok, error: r.error };
+        },
+        { busyLabel: 'Installing…', doneLabel: 'Installed', silentToast: true }
+      ));
     }
 
     if ($('swarmRemoveAutostartBtn')) {
-      $('swarmRemoveAutostartBtn').addEventListener('click', async () => {
-        const r = await apiJson('/api/swarm/autostart', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: 'remove' }),
-        });
-        flashMsg('swarmMsg', r.ok ? ((r.data && r.data.message) || 'Autostart removed.') : ('Remove failed: ' + r.error), r.ok ? 'ok' : 'err');
-      });
+      $('swarmRemoveAutostartBtn').addEventListener('click', () => runBtnAction(
+        $('swarmRemoveAutostartBtn'),
+        async () => {
+          const r = await apiJson('/api/swarm/autostart', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'remove' }),
+          });
+          flashMsg('swarmMsg', r.ok ? ((r.data && r.data.message) || 'Autostart removed.') : ('Remove failed: ' + r.error), r.ok ? 'ok' : 'err');
+          return { ok: r.ok, error: r.error };
+        },
+        { busyLabel: 'Removing…', doneLabel: 'Removed', silentToast: true }
+      ));
     }
 
     if ($('swarmResetBreakersBtn')) {
-      $('swarmResetBreakersBtn').addEventListener('click', async () => {
-        const r = await apiJson('/api/swarm/reset-breaker', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ track: 'all' }),
-        });
-        flashMsg('swarmMsg', r.ok ? 'All swarm circuit breakers reset to closed.' : ('Reset failed: ' + r.error), r.ok ? 'ok' : 'err');
-        loadSwarmStatus();
-      });
+      $('swarmResetBreakersBtn').addEventListener('click', () => runBtnAction(
+        $('swarmResetBreakersBtn'),
+        async () => {
+          const r = await apiJson('/api/swarm/reset-breaker', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ track: 'all' }),
+          });
+          flashMsg('swarmMsg', r.ok ? 'All swarm circuit breakers reset to closed.' : ('Reset failed: ' + r.error), r.ok ? 'ok' : 'err');
+          await loadSwarmStatus();
+          return { ok: r.ok, error: r.error };
+        },
+        { busyLabel: 'Resetting…', doneLabel: 'Reset', silentToast: true }
+      ));
     }
 
     if ($('swarmRunCanaryBtn')) {
-      $('swarmRunCanaryBtn').addEventListener('click', async () => {
-        flashMsg('swarmMsg', 'Launching quarantined Positive + Negative Synthetic Canary Calibration...', 'ok');
-        const body = { seed: Math.floor(Date.now() / 1000) % 100000, workers: 4 };
-        const lr = $('swarmLocalRoot') ? String($('swarmLocalRoot').value || '').trim() : '';
-        if (lr) body.local_root = lr;
-        const r = await apiJson('/api/astro/canary/run', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(body),
-        });
-        if (!r.ok || !r.data) {
-          flashMsg('swarmMsg', 'Canary launch failed: ' + (r.error || 'busy'), 'err');
-          return;
-        }
-        flashMsg('swarmMsg', 'Running 8 synthetic canary controls live (job ' + r.data.job_id + ') — strictly quarantined from real discoveries.', 'ok');
-        trackCliJob(r.data.job_id, r.data.command);
-      });
+      $('swarmRunCanaryBtn').addEventListener('click', () => runBtnAction(
+        $('swarmRunCanaryBtn'),
+        async () => {
+          flashMsg('swarmMsg', 'Launching quarantined Positive + Negative Synthetic Canary Calibration...', 'ok');
+          const body = { seed: Math.floor(Date.now() / 1000) % 100000, workers: 4 };
+          const lr = $('swarmLocalRoot') ? String($('swarmLocalRoot').value || '').trim() : '';
+          if (lr) body.local_root = lr;
+          const r = await apiJson('/api/astro/canary/run', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+          });
+          if (!r.ok || !r.data) {
+            flashMsg('swarmMsg', 'Canary launch failed: ' + (r.error || 'busy'), 'err');
+            return { ok: false, error: r.error || 'busy' };
+          }
+          flashMsg('swarmMsg', 'Running 8 synthetic canary controls live (job ' + r.data.job_id + ') — strictly quarantined from real discoveries.', 'ok');
+          trackCliJob(r.data.job_id, r.data.command);
+          return { ok: true };
+        },
+        { busyLabel: 'Launching…', doneLabel: 'Running', silentToast: true }
+      ));
     }
 
-    async function launchFindingsSync(cleanOnly) {
-      const label = cleanOnly ? 'Cleaning & deduping local SQLite blackboard...' : 'Cleaning, deduping & syncing multi-PC findings to GitHub...';
-      flashMsg('swarmMsg', label, 'ok');
-      const body = { clean_only: Boolean(cleanOnly), push: !cleanOnly };
-      const lr = $('swarmLocalRoot') ? String($('swarmLocalRoot').value || '').trim() : '';
-      if (lr) body.local_root = lr;
-      const r = await apiJson('/api/swarm/sync-findings', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      });
-      if (!r.ok || !r.data) {
-        flashMsg('swarmMsg', 'Findings sync failed: ' + (r.error || 'busy'), 'err');
-        return;
-      }
-      flashMsg('swarmMsg', 'Streaming SQLite clean/dedupe/sync (job ' + r.data.job_id + ')...', 'ok');
-      trackCliJob(r.data.job_id, r.data.command);
+    async function launchFindingsSync(cleanOnly, btn) {
+      return runBtnAction(
+        btn,
+        async () => {
+          const label = cleanOnly ? 'Cleaning & deduping local SQLite blackboard...' : 'Cleaning, deduping & syncing multi-PC findings to GitHub...';
+          flashMsg('swarmMsg', label, 'ok');
+          const body = { clean_only: Boolean(cleanOnly), push: !cleanOnly };
+          const lr = $('swarmLocalRoot') ? String($('swarmLocalRoot').value || '').trim() : '';
+          if (lr) body.local_root = lr;
+          const r = await apiJson('/api/swarm/sync-findings', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+          });
+          if (!r.ok || !r.data) {
+            flashMsg('swarmMsg', 'Findings sync failed: ' + (r.error || 'busy'), 'err');
+            return { ok: false, error: r.error || 'busy' };
+          }
+          flashMsg('swarmMsg', 'Streaming SQLite clean/dedupe/sync (job ' + r.data.job_id + ')...', 'ok');
+          trackCliJob(r.data.job_id, r.data.command);
+          return { ok: true };
+        },
+        { busyLabel: cleanOnly ? 'Cleaning…' : 'Syncing…', doneLabel: 'Streaming', silentToast: true }
+      );
     }
-    if ($('swarmCleanOnlyBtn')) $('swarmCleanOnlyBtn').addEventListener('click', () => launchFindingsSync(true));
-    if ($('swarmSyncGithubBtn')) $('swarmSyncGithubBtn').addEventListener('click', () => launchFindingsSync(false));
+    if ($('swarmCleanOnlyBtn')) $('swarmCleanOnlyBtn').addEventListener('click', () => launchFindingsSync(true, $('swarmCleanOnlyBtn')));
+    if ($('swarmSyncGithubBtn')) $('swarmSyncGithubBtn').addEventListener('click', () => launchFindingsSync(false, $('swarmSyncGithubBtn')));
+
+    if ($('swarmCheckLeanBtn')) {
+      $('swarmCheckLeanBtn').addEventListener('click', () => runBtnAction(
+        $('swarmCheckLeanBtn'),
+        async () => {
+          await loadSwarmStatus();
+          const badgeTxt = $('swarmLeanBadge') ? $('swarmLeanBadge').textContent : 'checked';
+          flashMsg('swarmMsg', 'Lean 4 status checked: ' + badgeTxt, 'ok');
+          return { ok: true };
+        },
+        { busyLabel: 'Checking…', doneLabel: 'Checked', silentToast: true }
+      ));
+    }
+
+    if ($('swarmProvisionLeanBtn')) {
+      $('swarmProvisionLeanBtn').addEventListener('click', () => runBtnAction(
+        $('swarmProvisionLeanBtn'),
+        async () => {
+          flashMsg('swarmMsg', 'Starting Zero-Touch Lean 4 / lake.exe provision & acdso_astro_cert build...', 'ok');
+          const r = await apiJson('/api/formal/provision-lean', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({}),
+          });
+          if (!r.ok || !r.data) {
+            flashMsg('swarmMsg', 'Lean 4 provision launch failed: ' + (r.error || 'busy'), 'err');
+            return { ok: false, error: r.error || 'busy' };
+          }
+          flashMsg('swarmMsg', 'Streaming Lean 4 provision/build (job ' + r.data.job_id + ')...', 'ok');
+          trackCliJob(r.data.job_id, r.data.command);
+          return { ok: true };
+        },
+        { busyLabel: 'Launching…', doneLabel: 'Building', silentToast: true }
+      ));
+    }
 
     if ($('applyFocusBtn')) {
-      $('applyFocusBtn').addEventListener('click', async () => {
-        const p = {
-          sector_min: Number($('focusSectorMin').value || 72),
-          sector_max: Number($('focusSectorMax').value || 110),
-          tmag_max: Number($('focusTmagMax').value || 12.0),
-          max_rstar_rsun: Number($('focusRstarMax').value || 2.0),
-          skip_known_planets: Boolean($('focusSkipKnown').checked),
-          purge_known_toi_queued: Boolean($('focusPurgeKnown').checked),
-          astro_batch: Number($('swarmBatch').value || 4),
-          astro_workers: Number($('swarmWorkers').value || 4),
-        };
-        const nextSecVal = String($('focusNextSector').value || '').trim();
-        if (nextSecVal) p.sector = Number(nextSecVal);
-        const body = { target_agent: 'astro_hunter', directive: 'focus_sector', payload: p };
-        const lr = $('swarmLocalRoot') ? String($('swarmLocalRoot').value || '').trim() : '';
-        if (lr) body.local_root = lr;
-        const r = await apiJson('/api/swarm/directive', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(body),
-        });
-        flashMsg('swarmMsg', r.ok ? 'Updated live swarm focus settings.' : ('Directive failed: ' + r.error), r.ok ? 'ok' : 'err');
-        loadSwarmStatus();
-      });
+      $('applyFocusBtn').addEventListener('click', () => runBtnAction(
+        $('applyFocusBtn'),
+        async () => {
+          const p = {
+            sector_min: Number($('focusSectorMin').value || 72),
+            sector_max: Number($('focusSectorMax').value || 110),
+            tmag_max: Number($('focusTmagMax').value || 12.0),
+            max_rstar_rsun: Number($('focusRstarMax').value || 2.0),
+            skip_known_planets: Boolean($('focusSkipKnown').checked),
+            purge_known_toi_queued: Boolean($('focusPurgeKnown').checked),
+            astro_batch: Number($('swarmBatch').value || 4),
+            astro_workers: Number($('swarmWorkers').value || 4),
+          };
+          const nextSecVal = String($('focusNextSector').value || '').trim();
+          if (nextSecVal) p.sector = Number(nextSecVal);
+          const body = { target_agent: 'astro_hunter', directive: 'focus_sector', payload: p };
+          const lr = $('swarmLocalRoot') ? String($('swarmLocalRoot').value || '').trim() : '';
+          if (lr) body.local_root = lr;
+          const r = await apiJson('/api/swarm/directive', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+          });
+          flashMsg('swarmMsg', r.ok ? ('Updated live swarm focus: Sectors ' + p.sector_min + '–' + p.sector_max + ', Tmag ≤ ' + p.tmag_max + '.') : ('Directive failed: ' + r.error), r.ok ? 'ok' : 'err');
+          await loadSwarmStatus();
+          return { ok: r.ok, error: r.error };
+        },
+        { busyLabel: 'Applying…', doneLabel: 'Saved', silentToast: true }
+      ));
     }
 
     if ($('enqueueTicBtn')) {
-      $('enqueueTicBtn').addEventListener('click', async () => {
+      $('enqueueTicBtn').addEventListener('click', () => {
         const rawTic = String($('enqueueTicInput').value || '').trim().toUpperCase().replace(/^TIC\s*/, '');
         const tid = Number(rawTic);
         if (!Number.isInteger(tid) || tid <= 0) {
-          flashMsg('swarmMsg', 'Enter a valid numeric TIC ID to enqueue.', 'err');
+          pulseBtn($('enqueueTicBtn'), 'err', 'Enter TIC ID', 1300);
+          flashMsg('swarmMsg', 'Enter a valid numeric TIC ID to enqueue (e.g. 150428135).', 'err');
+          if ($('enqueueTicInput') && typeof $('enqueueTicInput').focus === 'function') $('enqueueTicInput').focus();
           return;
         }
-        const tname = String($('enqueueTicName').value || '').trim() || ('TIC ' + tid);
-        const body = {
-          target_agent: 'astro_hunter',
-          directive: 'vet_star',
-          payload: { tic_id: tid, target_name: tname, priority: 1000 },
-        };
-        const lr = $('swarmLocalRoot') ? String($('swarmLocalRoot').value || '').trim() : '';
-        if (lr) body.local_root = lr;
-        const r = await apiJson('/api/swarm/directive', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(body),
-        });
-        flashMsg('swarmMsg', r.ok ? ('Queued priority target ' + tname + ' (TIC ' + tid + ').') : ('Queue failed: ' + r.error), r.ok ? 'ok' : 'err');
-        loadSwarmStatus();
+        runBtnAction(
+          $('enqueueTicBtn'),
+          async () => {
+            const tname = String($('enqueueTicName').value || '').trim() || ('TIC ' + tid);
+            const body = {
+              target_agent: 'astro_hunter',
+              directive: 'vet_star',
+              payload: { tic_id: tid, target_name: tname, priority: 1000 },
+            };
+            const lr = $('swarmLocalRoot') ? String($('swarmLocalRoot').value || '').trim() : '';
+            if (lr) body.local_root = lr;
+            const r = await apiJson('/api/swarm/directive', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(body),
+            });
+            flashMsg('swarmMsg', r.ok ? ('Queued priority target ' + tname + ' (TIC ' + tid + ').') : ('Queue failed: ' + r.error), r.ok ? 'ok' : 'err');
+            await loadSwarmStatus();
+            return { ok: r.ok, error: r.error };
+          },
+          { busyLabel: 'Queueing…', doneLabel: 'Queued', silentToast: true }
+        );
       });
     }
 
@@ -1759,10 +1955,20 @@
         btn.classList.add('active');
         cliState.candFilter = btn.dataset.filter || 'all';
         if (!cliState.restoringSession) persistSessionPatch({ candFilter: cliState.candFilter });
-        loadCandidates();
+        runBtnAction(
+          btn,
+          async () => { await loadCandidates(); return { ok: true }; },
+          { okToast: 'Filtered candidates: ' + (btn.textContent || cliState.candFilter) + '.' }
+        );
       });
     });
-    if ($('candRefreshBtn')) $('candRefreshBtn').addEventListener('click', loadCandidates);
+    if ($('candRefreshBtn')) {
+      $('candRefreshBtn').addEventListener('click', () => runBtnAction(
+        $('candRefreshBtn'),
+        async () => { await loadCandidates(); return { ok: true }; },
+        { busyLabel: 'Refreshing…', doneLabel: 'Updated', okToast: 'Exoplanet candidates table refreshed.' }
+      ));
+    }
     if ($('candSearchInput')) {
       $('candSearchInput').addEventListener('keydown', (e) => {
         if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); loadCandidates(); }
@@ -1774,42 +1980,97 @@
     if ($('candidateDetailCloseBtn')) {
       $('candidateDetailCloseBtn').addEventListener('click', () => {
         if ($('candidateDetailBox')) $('candidateDetailBox').style.display = 'none';
+        const fb = uiFeedback();
+        if (fb) fb.toast('Closed observatory audit detail.', 'info', { durationMs: 1800 });
       });
     }
-    if ($('deepVetRunBtn')) $('deepVetRunBtn').addEventListener('click', () => launchDeepVet(null));
+    if ($('deepVetRunBtn')) {
+      $('deepVetRunBtn').addEventListener('click', () => {
+        const ticVal = String($('deepVetTicInput') ? $('deepVetTicInput').value : '').trim();
+        if (!ticVal) {
+          pulseBtn($('deepVetRunBtn'), 'err', 'Enter TIC ID', 1300);
+          flashMsg('candMsg', 'Enter a TIC ID (for example 150428135 for TOI-700) or click a Quick benchmark button.', 'err');
+          if ($('deepVetTicInput') && typeof $('deepVetTicInput').focus === 'function') $('deepVetTicInput').focus();
+          return;
+        }
+        runBtnAction($('deepVetRunBtn'), () => launchDeepVet(null), { busyLabel: 'Launching…', doneLabel: 'Launched', silentToast: true });
+      });
+    }
     document.querySelectorAll('.deep-vet-preset').forEach((btn) => {
       btn.addEventListener('click', () => {
-        if ($('deepVetTicInput')) $('deepVetTicInput').value = btn.dataset.tic || '';
+        document.querySelectorAll('.deep-vet-preset').forEach((b) => b.classList.remove('preset-selected'));
+        btn.classList.add('preset-selected');
+        if ($('deepVetTicInput')) {
+          $('deepVetTicInput').value = btn.dataset.tic || '';
+          if (typeof $('deepVetTicInput').focus === 'function') $('deepVetTicInput').focus();
+        }
+        pulseBtn(btn, 'ok', null, 900);
+        flashMsg('candMsg', 'Selected benchmark ' + (btn.textContent || btn.dataset.tic || '') + ' — click Run Deep-Vetting to start.', 'ok');
       });
     });
 
     // Autoresearch tab handlers
-    if ($('arLaunchBtn')) $('arLaunchBtn').addEventListener('click', launchAutoresearch);
-    if ($('arEnqueueBtn')) $('arEnqueueBtn').addEventListener('click', enqueueAutoresearch);
-    if ($('arRefreshBtn')) $('arRefreshBtn').addEventListener('click', loadAutoresearchSessions);
+    if ($('arLaunchBtn')) {
+      $('arLaunchBtn').addEventListener('click', () => runBtnAction(
+        $('arLaunchBtn'),
+        launchAutoresearch,
+        { busyLabel: 'Launching…', doneLabel: 'Running', silentToast: true }
+      ));
+    }
+    if ($('arEnqueueBtn')) {
+      $('arEnqueueBtn').addEventListener('click', () => runBtnAction(
+        $('arEnqueueBtn'),
+        enqueueAutoresearch,
+        { busyLabel: 'Queueing…', doneLabel: 'Queued', silentToast: true }
+      ));
+    }
+    if ($('arRefreshBtn')) {
+      $('arRefreshBtn').addEventListener('click', () => runBtnAction(
+        $('arRefreshBtn'),
+        async () => { await loadAutoresearchSessions(); return { ok: true }; },
+        { busyLabel: 'Refreshing…', doneLabel: 'Updated', okToast: 'Autoresearch leaderboard refreshed.' }
+      ));
+    }
 
     // MINERvA / Fusion / CLI Console handlers
-    if ($('minervaRefreshBtn')) $('minervaRefreshBtn').addEventListener('click', loadMinervaInfo);
-    if ($('fusionRefreshBtn')) $('fusionRefreshBtn').addEventListener('click', loadFusionInfo);
+    if ($('minervaRefreshBtn')) {
+      $('minervaRefreshBtn').addEventListener('click', () => runBtnAction(
+        $('minervaRefreshBtn'),
+        async () => { await loadMinervaInfo(); return { ok: true }; },
+        { busyLabel: 'Refreshing…', doneLabel: 'Updated', okToast: 'MINERvA HEP status & milestones refreshed.' }
+      ));
+    }
+    if ($('fusionRefreshBtn')) {
+      $('fusionRefreshBtn').addEventListener('click', () => runBtnAction(
+        $('fusionRefreshBtn'),
+        async () => { await loadFusionInfo(); return { ok: true }; },
+        { busyLabel: 'Probing…', doneLabel: 'Probed', okToast: 'Local Ollama / Fusion telemetry updated.' }
+      ));
+    }
     if ($('cliRunBtn')) {
-      $('cliRunBtn').addEventListener('click', async () => {
-        const ep = $('cliEntrypointSelect') ? $('cliEntrypointSelect').value : '';
-        const args = $('cliArgsInput') ? $('cliArgsInput').value : '';
-        const queue = $('cliQueueIfBusy') ? Boolean($('cliQueueIfBusy').checked) : false;
-        if (!ep) { flashMsg('cliMsg', 'Select a CLI entrypoint first.', 'err'); return; }
-        flashMsg('cliMsg', 'Running ' + ep + ' ' + args + '...', 'ok');
-        const r = await apiJson('/api/cli/run', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ entrypoint: ep, args, queue }),
-        });
-        if (!r.ok || !r.data) {
-          flashMsg('cliMsg', 'CLI launch failed: ' + (r.error || 'busy'), 'err');
-          return;
-        }
-        flashMsg('cliMsg', 'Streaming CLI output (job ' + r.data.job_id + ').', 'ok');
-        trackCliJob(r.data.job_id, r.data.command);
-      });
+      $('cliRunBtn').addEventListener('click', () => runBtnAction(
+        $('cliRunBtn'),
+        async () => {
+          const ep = $('cliEntrypointSelect') ? $('cliEntrypointSelect').value : '';
+          const args = $('cliArgsInput') ? $('cliArgsInput').value : '';
+          const queue = $('cliQueueIfBusy') ? Boolean($('cliQueueIfBusy').checked) : false;
+          if (!ep) { flashMsg('cliMsg', 'Select a CLI entrypoint first.', 'err'); return { ok: false, error: 'Select a CLI entrypoint first.' }; }
+          flashMsg('cliMsg', 'Running ' + ep + ' ' + args + '...', 'ok');
+          const r = await apiJson('/api/cli/run', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ entrypoint: ep, args, queue }),
+          });
+          if (!r.ok || !r.data) {
+            flashMsg('cliMsg', 'CLI launch failed: ' + (r.error || 'busy'), 'err');
+            return { ok: false, error: r.error || 'busy' };
+          }
+          flashMsg('cliMsg', 'Streaming CLI output (job ' + r.data.job_id + ').', 'ok');
+          trackCliJob(r.data.job_id, r.data.command);
+          return { ok: true };
+        },
+        { busyLabel: 'Launching…', doneLabel: 'Running', silentToast: true }
+      ));
     }
   }
 
@@ -1831,7 +2092,11 @@
     applyTheme(saved);
     if (btn) {
       btn.addEventListener('click', () => {
-        applyTheme(root.getAttribute('data-theme') === 'light' ? 'dark' : 'light');
+        const nextMode = root.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+        applyTheme(nextMode);
+        pulseBtn(btn, 'ok', null, 800);
+        const fb = uiFeedback();
+        if (fb) fb.toast(nextMode === 'light' ? 'Switched to Daylight Studio theme.' : 'Switched to Cosmic Dark theme.', 'info', { durationMs: 2000, triggerEl: btn });
       });
     }
   }
