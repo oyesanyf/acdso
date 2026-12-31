@@ -1,0 +1,302 @@
+{
+  "run_id": "fusion_strategy_20261231_062450_488",
+  "track": "fusion",
+  "title": "ACDSO Multi-Model LLM Fusion Scientific Strategy",
+  "published_at_utc": "2026-12-31T06:24:50.488488+00:00",
+  "local_report_dir": "C:\\dataset\\acdso_24x7\\reports\\fusion\\fusion_strategy_20261231_062450_488",
+  "repo_report_rel": "reports/runs/autonomous_24x7/fusion/fusion_strategy_20261231_062450_488",
+  "github_urls": {
+    "repository": "https://github.com/oyesanyf/acdso",
+    "publish_branch": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries",
+    "main_branch": "https://github.com/oyesanyf/acdso/tree/main",
+    "discovery_log": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/docs/autonomous_discoveries/DISCOVERY_LOG.md",
+    "report_tree": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261231_062450_488",
+    "report_readme": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261231_062450_488/README.md",
+    "report_summary_json": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261231_062450_488/summary.json",
+    "report_main_tree": "https://github.com/oyesanyf/acdso/tree/main/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261231_062450_488"
+  },
+  "figures": [],
+  "data": {
+    "backend": "ollama_multi_model_fusion",
+    "participating_models": [
+      "qwen2.5:7b",
+      "gemma2:9b",
+      "glm4:9b"
+    ],
+    "agreement_score": 0.5505,
+    "quirks_diagnosed": 5,
+    "directives_posted": [],
+    "strategy": {
+      "domain": "both",
+      "questions": [
+        {
+          "rank": 1,
+          "domain": "astro",
+          "question": "What is the prevalence of planets with masses between 10 and 20 Earth masses in the exoplanet mass-ratio distribution?",
+          "rationale": "The recent paper 'A Universal Cutoff in the Exoplanet Mass-Ratio Distribution from Gaia DR4' suggests a universal cutoff in the distribution, but the exact prevalence of planets in the 10-20 Earth mass range is not well understood.",
+          "falsifiable_check": "Analysis of exoplanet candidates from upcoming TESS sectors (Sector 82) should reveal a statistically significant number of planets in this mass range, or none, depending on the distribution.",
+          "recommended_directive": {
+            "target_agent": "TESS",
+            "directive": "Monitor Sector 82 for exoplanet candidates with masses between 10 and 20 Earth masses.",
+            "payload": {
+              "sector": 82,
+              "mass_range": [
+                10,
+                20
+              ],
+              "planet_type": "gas giant"
+            }
+          }
+        },
+        {
+          "rank": 2,
+          "domain": "astro",
+          "question": "How do the evolutionary histories of exoplanets around low-mass stars affect their habitability?",
+          "rationale": "The paper 'Evolutionary habitable-zone histories of known exoplanets: pre-main-sequence hot starts and ocean condensation around low-mass stars' hints at the importance of pre-main-sequence heating, but the full impact on habitability is not clear.",
+          "falsifiable_check": "Simulations of exoplanet atmospheres and climates around low-mass stars should show clear differences in habitability based on the timing and duration of pre-main-sequence heating.",
+          "recommended_directive": {
+            "target_agent": "Exoplanet Atmosphere Modeling Software",
+            "directive": "Simulate the climate and atmosphere of exoplanets around low-mass stars with and without pre-main-sequence heating.",
+            "payload": {
+              "star_type": "low-mass",
+              "heating_events": [
+                "pre-main-sequence",
+                "none"
+              ]
+            }
+          }
+        },
+        {
+          "rank": 3,
+          "domain": "minerva",
+          "question": "Can the MPD physics performance be optimized in Xe+W fixed-target collisions at 2.87 GeV?",
+          "rationale": "The paper 'MPD physics performance studies in the fixed-target Xe+W collisions at $\\sqrt{s_\\mathrm{NN}}=2.87$ GeV' suggests ongoing studies, but the optimal conditions for maximizing physics performance are not yet determined.",
+          "falsifiable_check": "Experiments should show a clear improvement in the detection of specific particles or events when optimized conditions are applied.",
+          "recommended_directive": {
+            "target_agent": "MPD Experiment Team",
+            "directive": "Optimize the Xe+W fixed-target collision setup to maximize the detection of specific particles or events.",
+            "payload": {
+              "target_element": "Xe",
+              "beam_element": "W",
+              "energy": 2.87,
+              "optimization_target": "specific particle detection"
+            }
+          }
+        },
+        {
+          "rank": 4,
+          "domain": "minerva",
+          "question": "What are the effects of transverse mass distributions on the $Λ(1405)$ particle?",
+          "rationale": "The paper 'Resolving the Two-Pole Puzzle through Transverse-Mass Distributions: The Case of $Λ(1405)$' indicates that the transverse mass distributions are crucial, but the full impact on the particle's properties is not yet clear.",
+          "falsifiable_check": "Measurements of the $Λ(1405)$ particle should show distinct differences in its properties when analyzed using transverse mass distributions.",
+          "recommended_directive": {
+            "target_agent": "Minerva Experiment Team",
+            "directive": "Measure the $Λ(1405)$ particle using transverse mass distributions and compare with standard methods.",
+            "payload": {
+              "particle": "Λ(1405)",
+              "analysis_method": "transverse mass distribution"
+            }
+          }
+        }
+      ],
+      "plain_language_briefing": "Next steps include monitoring exoplanet candidates for specific mass ranges, studying the effects of stellar evolution on exoplanet habitability, optimizing particle detection in fixed-target collisions, and analyzing transverse mass distributions for specific particles."
+    },
+    "quirk_diagnoses": [
+      {
+        "domain": "astro",
+        "anomaly_summary": "TIC 237114978 (TIC 237114978, sector 14) passed Gate 0 (SNR=1743.2809707852225, P=0.6480636717397018d) but failed adversarial vetting: gate1:secondary_eclipse_detected, gate1:eccentric_secondary_eclipse_detected, gate1:giant_companion_radius_gt_2.2_rjup, gate1:sinusoidal_ellipsoidal_modulation, gate2:centroid_shift_exceeds_3sigma",
+        "hypotheses": [
+          {
+            "hypothesis": "The transit depth and duration are consistent with a secondary eclipse event, possibly due to a giant companion.",
+            "classification": "astrophysical_false_positive",
+            "likelihood": "high"
+          },
+          {
+            "hypothesis": "The transit signal is a blended eclipsing binary (BEB) with complex light curves causing the secondary eclipse detection, eccentric shape, and sinusoidal modulation.",
+            "classification": "genuine_physics_signal",
+            "likelihood": "high"
+          },
+          {
+            "hypothesis": "Calibration or software artifact: The centroid shift could be due to a calibration issue or a software error.",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "high"
+          },
+          {
+            "hypothesis": "Detector hardware quirk: The centroid shift might be indicative of a hardware issue in the detector.",
+            "classification": "detector_hardware_quirk",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "Astrophysical false positive: The observed features could be due to a chance alignment of events or a rare astrophysical phenomenon.",
+            "classification": "astrophysical_false_positive",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "Genuine physics signal: The observed features could be a genuine signal from an unknown astrophysical process.",
+            "classification": "genuine_physics_signal",
+            "likelihood": "low"
+          },
+          {
+            "hypothesis": "Ambiguous requires human review: The observed features are not clearly classified and require further investigation.",
+            "classification": "ambiguous_requires_human_review",
+            "likelihood": "high"
+          }
+        ],
+        "falsifiable_next_checks": [
+          "Perform a detailed analysis of the light curve for TIC 237114978 to confirm the presence of secondary eclipse events.",
+          "Check for any known instrumental artifacts or calibration issues during the observation period of sector 14.",
+          "Compare the centroid shift with known patterns of centroid drift or other known artifacts in the TESS data.",
+          "Run a cross-check with other sectors to see if the centroid shift is consistent across multiple observations.",
+          "Visually inspect the light curve for sector 14 of TIC 237114978, looking for signs of a blended eclipsing binary (e.g., asymmetric transit depths, multiple peaks in the transit profile).",
+          "Compare the light curve of TIC 237114978 to similar systems with confirmed blended eclipsing binaries to assess the plausibility of the hypothesis.",
+          "Run the transit modeling algorithm with different assumptions and parameters to see if the results change.",
+          "Investigate the performance of the transit modeling algorithm on a larger sample of known blended eclipsing binaries."
+        ],
+        "affected_gates": [
+          "gate1:secondary_eclipse_detected",
+          "gate1:eccentric_secondary_eclipse_detected",
+          "gate1:giant_companion_radius_gt_2.2_rjup",
+          "gate1:sinusoidal_ellipsoidal_modulation",
+          "gate2:centroid_shift_exceeds_3sigma"
+        ],
+        "requires_human_review": true,
+        "overrides_gates": false,
+        "overrides_blinding": false
+      },
+      {
+        "domain": "astro",
+        "anomaly_summary": "TIC 365968814 (TIC 365968814, sector 15) passed Gate 0 (SNR=11.770363458127305, P=15.063229889757654d) but failed adversarial vetting: gate1:eccentric_secondary_eclipse_detected, gate1:v_shaped_grazing_eb",
+        "hypotheses": [
+          {
+            "hypothesis": "The detected eccentric secondary eclipse and v-shaped grazing EB are genuine astrophysical phenomena.",
+            "classification": "genuine_physics_signal",
+            "likelihood": "high"
+          },
+          {
+            "hypothesis": "The detection of an eccentric secondary eclipse and v-shaped grazing EB could be an astrophysical false positive due to instrumental noise or calibration issues.",
+            "classification": "astrophysical_false_positive",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "The detection of an eccentric secondary eclipse and v-shaped grazing EB could be a calibration or software artifact.",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "medium"
+          }
+        ],
+        "falsifiable_next_checks": [
+          "Re-analyze the data with a different transit fitting model to see if the eccentricity and v-shaped grazing EB persist.",
+          "Perform a blind analysis on a subset of the data to rule out the possibility of a false positive.",
+          "Check the instrument calibration and software for known issues that could cause such anomalies.",
+          "Conduct a cross-validation with independent data sets to confirm the presence of the EB.",
+          "Observe additional sectors to confirm the periodicity and nature of the transit.",
+          "Perform a detailed light curve analysis to check for the presence of a secondary eclipse and its shape.",
+          "Examine the light curve for additional features suggestive of a blended eclipsing binary, such as a double-peaked transit or variations in transit depth over time.",
+          "Investigate the radial velocity measurements for the system to confirm the presence of two stars and their orbital parameters."
+        ],
+        "affected_gates": [
+          "gate1"
+        ],
+        "requires_human_review": true,
+        "overrides_gates": false,
+        "overrides_blinding": false
+      },
+      {
+        "domain": "astro",
+        "anomaly_summary": "TIC 236716467 (TIC 236716467, sector 14) passed Gate 0 (SNR=115.3290825112344, P=11.527163187743401d) but failed adversarial vetting: gate1:eccentric_secondary_eclipse_detected, gate1:non_persistent_out_of_sample_sectors",
+        "hypotheses": [
+          {
+            "hypothesis": "Blended background eclipsing binary (BEB) producing odd/even depth asymmetry or photocenter centroid shift.",
+            "classification": "astrophysical_false_positive",
+            "likelihood": "high"
+          }
+        ],
+        "falsifiable_next_checks": [
+          "Inspect in-transit vs out-of-transit difference image centroid and odd/even depth sigma at 2x orbital period."
+        ],
+        "affected_gates": [
+          "Gate 1",
+          "Gate 2"
+        ],
+        "requires_human_review": true,
+        "overrides_gates": false,
+        "overrides_blinding": false
+      },
+      {
+        "domain": "astro",
+        "anomaly_summary": "TIC 263931812 (TIC 263931812, sector 40) passed Gate 0 (SNR=1495.6688092566324, P=18.241934193096853d) but failed adversarial vetting: gate1:giant_companion_radius_gt_2.2_rjup, gate2:centroid_shift_exceeds_3sigma",
+        "hypotheses": [
+          {
+            "hypothesis": "The transit signal is blended with another eclipsing binary, causing an artificially large radius estimate and centroid shift.",
+            "classification": "astrophysical_false_positive",
+            "likelihood": "high"
+          },
+          {
+            "hypothesis": "The observed centroid shift could be due to a calibration issue in the TESS data processing pipeline.",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "high"
+          },
+          {
+            "hypothesis": "The high SNR and significant depth suggest a genuine astrophysical signal, possibly a blended system.",
+            "classification": "genuine_physics_signal",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "The failure to meet the giant companion radius and centroid shift criteria might be due to a detector hardware quirk.",
+            "classification": "detector_hardware_quirk",
+            "likelihood": "low"
+          }
+        ],
+        "falsifiable_next_checks": [
+          "Compare the transit light curve to other TESS sectors for this target to identify potential systematic errors.",
+          "Examine the transit light curve for signs of additional eclipses or variations that could indicate a blended binary system.",
+          "Inspect the detector hardware for any anomalies that could cause the observed centroid shift.",
+          "Reprocess the data with a different centroiding algorithm to check for calibration issues.",
+          "Perform a thorough analysis of the transit light curve to check for the presence of a blended eclipsing binary (BEB) by comparing the transit depth asymmetry with known BEB systems.",
+          "Review the timing of the reaction-wheel momentum dumps for sector 40 and cross-reference with the transit timing to determine if there is a correlation.",
+          "Run a simulation of the reaction-wheel momentum dump aliasing into the BLS peak to see if it can reproduce the observed centroid shift.",
+          "Observe the same transit in a different sector to see if the behavior is consistent across sectors."
+        ],
+        "affected_gates": [
+          "gate1:giant_companion_radius_gt_2.2_rjup",
+          "gate2:centroid_shift_exceeds_3sigma"
+        ],
+        "requires_human_review": true,
+        "overrides_gates": false,
+        "overrides_blinding": false
+      },
+      {
+        "domain": "astro",
+        "anomaly_summary": "TIC 279979547 (TIC 279979547, sector 73) passed Gate 0 (SNR=490.16490865942694, P=8.429548800895283d) but failed adversarial vetting: gate1:giant_companion_radius_gt_2.2_rjup",
+        "hypotheses": [
+          {
+            "hypothesis": "Legacy/base GENIE anatuple carries unity central-value weight (mc_cvweight_totalXsec == 1.0) requiring explicit MnvTune-v1/2p2h/RPA reweighting.",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "high"
+          },
+          {
+            "hypothesis": "Blended background eclipsing binary (BEB) producing odd/even depth asymmetry or photocenter centroid shift.",
+            "classification": "astrophysical_false_positive",
+            "likelihood": "high"
+          }
+        ],
+        "falsifiable_next_checks": [
+          "Inspect inspect_mc_tune_branches() for RPA/2p2h/non-res-pion weight branches and verify flux-averaged normalization against published inclusive xsec.",
+          "Inspect in-transit vs out-of-transit difference image centroid and odd/even depth sigma at 2x orbital period."
+        ],
+        "affected_gates": [
+          "Gate 0",
+          "Gate 1",
+          "Gate 2"
+        ],
+        "requires_human_review": true,
+        "overrides_gates": false,
+        "overrides_blinding": false
+      }
+    ],
+    "human_oversight": {
+      "overrides_gates": false,
+      "overrides_blinding": false,
+      "requires_human_review": true
+    }
+  }
+}
