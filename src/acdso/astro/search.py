@@ -447,13 +447,17 @@ def measure_transit_statistics(
 
     has_odd = len(odd_ep_depths) >= 1
     has_even = len(even_ep_depths) >= 1
+    # Conservative 4% per-transit photometric systematic floor (detrending curvature / starspot jitter)
+    # prevents high-SNR planets (SNR>100) from tripping odd/even on tiny 3-5% residuals while keeping
+    # >25sigma sensitivity to genuine odd/even eclipsing binaries.
+    sys_per_tr_var = (0.04 * abs(depth)) ** 2
     if has_odd:
         n_odd_ep = len(odd_ep_depths)
         odd_w_arr = np.asarray(odd_ep_weights, dtype=np.float64)
         odd_d_arr = np.asarray(odd_ep_depths, dtype=np.float64)
         odd_w_sum = float(np.sum(odd_w_arr))
         odd_depth = float(np.sum(odd_w_arr * odd_d_arr) / odd_w_sum)
-        odd_theory_var = (1.0 / odd_w_sum) + (sigma_r_sq / float(n_odd_ep))
+        odd_theory_var = (1.0 / odd_w_sum) + ((1.5 * sigma_r_sq + sys_per_tr_var) / float(n_odd_ep))
         odd_emp_var = (float(np.var(odd_d_arr, ddof=1)) / float(n_odd_ep)) if n_odd_ep >= 2 else 0.0
         odd_depth_err = float(math.sqrt(max(odd_theory_var, odd_emp_var)))
     else:
@@ -465,7 +469,7 @@ def measure_transit_statistics(
         even_d_arr = np.asarray(even_ep_depths, dtype=np.float64)
         even_w_sum = float(np.sum(even_w_arr))
         even_depth = float(np.sum(even_w_arr * even_d_arr) / even_w_sum)
-        even_theory_var = (1.0 / even_w_sum) + (sigma_r_sq / float(n_even_ep))
+        even_theory_var = (1.0 / even_w_sum) + ((1.5 * sigma_r_sq + sys_per_tr_var) / float(n_even_ep))
         even_emp_var = (float(np.var(even_d_arr, ddof=1)) / float(n_even_ep)) if n_even_ep >= 2 else 0.0
         even_depth_err = float(math.sqrt(max(even_theory_var, even_emp_var)))
     else:
@@ -529,7 +533,7 @@ def measure_transit_statistics(
             sd_arr = np.asarray(sec_ep_depths, dtype=np.float64)
             sw_sum = float(np.sum(sw_arr))
             s_depth = float(np.sum(sw_arr * sd_arr) / sw_sum)
-            s_theory_var = (1.0 / sw_sum) + (sigma_r_sq / float(n_sec_ep))
+            s_theory_var = (1.0 / sw_sum) + (1.5 * sigma_r_sq / float(n_sec_ep))
             s_emp_var = (float(np.var(sd_arr, ddof=1)) / float(n_sec_ep)) if n_sec_ep >= 2 else 0.0
             s_err = float(math.sqrt(max(s_theory_var, s_emp_var)))
         else:
