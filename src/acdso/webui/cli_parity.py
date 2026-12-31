@@ -202,7 +202,7 @@ _CYCLE_DONE_RE = re.compile(r"\[CYCLE\s+(\d+)\]\s+Done\b", re.IGNORECASE)
 _ASTRO_SCAN_RE = re.compile(r"\[ASTRO\]\s+Scanning\s+.*?\bTIC\s+(\d+)(?:.*?Sector\s+(\d+))?", re.IGNORECASE)
 _ASTRO_DEEP_RE = re.compile(r"\[ASTRO\]\s+Deep-vetting\s+TIC\s+(\d+)", re.IGNORECASE)
 _ASTRO_DONE_RE = re.compile(r"\[ASTRO\]\s+Done\s+TIC\s+(\d+)", re.IGNORECASE)
-_ASTRO_VET_RE = re.compile(r"\[VET\]\s+TIC\s+(\d+)", re.IGNORECASE)
+_ASTRO_VET_RE = re.compile(r"\[VET\]\s+TIC\s+(\d+)(.*)", re.IGNORECASE)
 
 
 def _parse_iso_epoch(raw: Any) -> float | None:
@@ -267,6 +267,7 @@ def _summarize_live_daemon_activity(
     deep_set: set[int] = set()
     done_set: set[int] = set()
     vet_set: set[int] = set()
+    promoted_set: set[int] = set()
     last_line = ""
     for ln in lines:
         s = ln.strip()
@@ -294,12 +295,17 @@ def _summarize_live_daemon_activity(
             continue
         m_vt = _ASTRO_VET_RE.search(ln)
         if m_vt:
-            vet_set.add(int(m_vt.group(1)))
+            tid = int(m_vt.group(1))
+            vet_set.add(tid)
+            if "PROMOTED" in m_vt.group(2).upper():
+                promoted_set.add(tid)
             continue
 
     active_targets: list[dict[str, Any]] = []
     for tid in scanned_order:
-        if tid in vet_set:
+        if tid in promoted_set:
+            st_lbl = "promoted"
+        elif tid in vet_set:
             st_lbl = "vetted"
         elif tid in done_set:
             st_lbl = "done"
@@ -364,6 +370,7 @@ def _summarize_live_daemon_activity(
         "deep_vetting_in_cycle": len(deep_list),
         "done_in_cycle": done_count,
         "vetted_in_cycle": vet_count,
+        "promoted_in_cycle": len(promoted_set),
         "active_targets": active_targets[:16],
         "last_line": last_line[:240],
         "server_time_epoch": round(now, 3),
@@ -416,9 +423,26 @@ def register_cli_parity_routes(
         daemon = get_daemon_status(local_root)
         bb_path = local_root / "swarm_blackboard.sqlite3"
         snap: dict[str, Any] | None = None
+        latest_promoted: list[dict[str, Any]] = []
         if bb_path.is_file():
             with SwarmBlackboard(bb_path) as bb:
                 snap = bb.snapshot(recent_limit=15)
+                prom_rows = bb.list_planet_candidates(limit=5, promoted_only=True)
+                for pr in prom_rows:
+                    latest_promoted.append(
+                        {
+                            "id": pr.get("id"),
+                            "tic_id": pr.get("tic_id"),
+                            "target_name": pr.get("target_name"),
+                            "sector": pr.get("sector"),
+                            "period_days": pr.get("period_days"),
+                            "depth_ppm": pr.get("depth_ppm"),
+                            "snr": pr.get("snr"),
+                            "novelty_status": pr.get("novelty_status"),
+                            "exofop_match": pr.get("exofop_match"),
+                            "discovered_at": pr.get("discovered_at"),
+                        }
+                    )
 
         log_path = local_root / "logs" / "swarm_daemon.log"
         tail_lines = _tail_text_file(log_path, max_lines=80)
@@ -432,6 +456,7 @@ def register_cli_parity_routes(
                     "log_exists": log_path.is_file(),
                     "daemon": daemon,
                     "activity": activity,
+                    "latest_promoted": latest_promoted,
                     "blackboard": snap,
                 }
             )

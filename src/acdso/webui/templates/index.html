@@ -17,6 +17,7 @@
   </div>
   <span class="sub">risk-aware AutoML, 24/7 exoplanet hunter, MINERvA HEP &amp; full CLI workbench</span>
   <div class="header-tools">
+    <button type="button" id="headerDiscoveryAlert" class="sm discovery-flash-pill" style="display:none" title="Promoted exoplanet discovery found — click to inspect"></button>
     <button type="button" id="headerSwarmBadge" class="sm swarm-header-pill" title="Open 24/7 Planet Hunter & Swarm console">Swarm: checking&hellip;</button>
     <span id="rustBadge" class="pill rust-badge" style="display:none"></span>
     <button type="button" id="themeToggleBtn" class="sm" aria-pressed="false" title="Switch between Cosmic Dark and Daylight Studio theme">Light Theme</button>
@@ -30,7 +31,7 @@
   <div id="workspaceTablist" class="workspace-tablist" role="tablist" aria-label="ACDSO Workspaces">
     <button type="button" id="ws-tab-workbench" class="ws-tab" role="tab" data-workspace="workbench" aria-selected="true" tabindex="0">AutoML &amp; Physics Workbench</button>
     <button type="button" id="ws-tab-swarm" class="ws-tab" role="tab" data-workspace="swarm" aria-selected="false" tabindex="-1">24/7 Planet Hunter &amp; Swarm</button>
-    <button type="button" id="ws-tab-candidates" class="ws-tab" role="tab" data-workspace="candidates" aria-selected="false" tabindex="-1">Exoplanet Candidates &amp; Deep-Vet</button>
+    <button type="button" id="ws-tab-candidates" class="ws-tab" role="tab" data-workspace="candidates" aria-selected="false" tabindex="-1">Exoplanet Candidates &amp; Deep-Vet <span id="candTabBadge" class="ws-tab-found-badge" style="display:none"></span></button>
     <button type="button" id="ws-tab-autoresearch" class="ws-tab" role="tab" data-workspace="autoresearch" aria-selected="false" tabindex="-1">Autoresearch Ratchet</button>
     <button type="button" id="ws-tab-cli" class="ws-tab" role="tab" data-workspace="cli" aria-selected="false" tabindex="-1">MINERvA, Fusion &amp; CLI Console</button>
   </div>
@@ -752,7 +753,7 @@
     <div class="kpi-strip" id="swarmKpiStrip">
       <div class="kpi-tile accent-emerald"><span class="kpi-label">24/7 Daemon</span><strong id="kpiDaemonState" class="kpi-value">&mdash;</strong><span id="kpiDaemonSub" class="hint"></span></div>
       <div class="kpi-tile accent-cyan"><span class="kpi-label">Stars Audited</span><strong id="kpiAudited" class="kpi-value">0</strong><span id="kpiSectorSub" class="hint"></span></div>
-      <div class="kpi-tile accent-gold"><span class="kpi-label">Promoted Planets</span><strong id="kpiPromoted" class="kpi-value">0</strong><span id="kpiNovelSub" class="hint"></span></div>
+      <div class="kpi-tile accent-gold" id="kpiPromotedTile"><span class="kpi-label">Promoted Planets</span><strong id="kpiPromoted" class="kpi-value">0</strong><span id="kpiNovelSub" class="hint"></span></div>
       <div class="kpi-tile accent-violet"><span class="kpi-label">Astro Queue</span><strong id="kpiQueue" class="kpi-value">0</strong><span id="kpiRetrySub" class="hint"></span></div>
       <div class="kpi-tile accent-sky"><span class="kpi-label">Disk Headroom</span><strong id="kpiDisk" class="kpi-value">&mdash;</strong><span id="kpiKeepAwakeSub" class="hint"></span></div>
     </div>
@@ -917,6 +918,14 @@
               </select>
               <button type="button" id="swarmLogRefreshBtn" class="sm">Refresh</button>
             </div>
+          </div>
+
+          <div id="swarmDiscoveryBanner" class="discovery-alert-banner" style="display:none" role="status" aria-live="polite">
+            <div class="discovery-alert-main">
+              <span class="found-beacon-dot" aria-hidden="true"></span>
+              <div id="swarmDiscoveryText" class="discovery-alert-text"></div>
+            </div>
+            <button type="button" id="swarmDiscoveryInspectBtn" class="sm success">Inspect Discovery</button>
           </div>
 
           <div id="swarmLiveActivityBox" class="daemon-live-strip" aria-live="polite">

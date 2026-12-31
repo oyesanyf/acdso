@@ -132,6 +132,7 @@
     lastActivityFetchedMs: 0,
     selectedArSessionId: null,
     selectedCandidateId: null,
+    latestPromoted: [],
     restoringSession: false,
   };
 
@@ -569,6 +570,7 @@
           deep_vetting: 'deep-vet',
           done: 'done',
           vetted: 'vetted',
+          promoted: 'FOUND!',
         };
         chipsEl.innerHTML = targets.map((t) => {
           const st = String(t.stage || 'scanning');
@@ -678,6 +680,58 @@
     const promoted = Number(astro.candidates_promoted || 0);
     const novel = Number(astro.novel_promoted || 0);
     const nextSec = astro.next_tess_sector != null ? astro.next_tess_sector : '?';
+    const latestProm = Array.isArray(d.latest_promoted) ? d.latest_promoted : [];
+    cliState.latestPromoted = latestProm;
+
+    // Persistent flashing-green discovery alerts across header, Candidates tab, KPI tile & Swarm log card
+    const alertBtn = $('headerDiscoveryAlert');
+    if (alertBtn) {
+      if (promoted > 0) {
+        alertBtn.style.display = 'inline-flex';
+        const label = novel > 0
+          ? ('FOUND: ' + novel + ' NOVEL (' + promoted + ' PROMOTED)')
+          : ('FOUND: ' + promoted + ' PROMOTED');
+        alertBtn.innerHTML = '<span class="found-beacon-dot" aria-hidden="true"></span>' + esc(label);
+      } else {
+        alertBtn.style.display = 'none';
+      }
+    }
+
+    const tabBadge = $('candTabBadge');
+    if (tabBadge) {
+      if (promoted > 0) {
+        tabBadge.style.display = 'inline-flex';
+        tabBadge.innerHTML = '<span class="found-beacon-dot" aria-hidden="true" style="inline-size:7px;block-size:7px"></span>' + esc(promoted);
+      } else {
+        tabBadge.style.display = 'none';
+      }
+    }
+
+    const promTile = $('kpiPromotedTile');
+    if (promTile) {
+      promTile.classList.toggle('discovery-found-flash', promoted > 0);
+    }
+
+    const discBanner = $('swarmDiscoveryBanner');
+    const discText = $('swarmDiscoveryText');
+    if (discBanner && discText) {
+      if (promoted > 0) {
+        discBanner.style.display = 'flex';
+        const topNovel = latestProm.find((c) => String(c.novelty_status || '') === 'NOVEL_CANDIDATE') || latestProm[0];
+        const headline = novel > 0
+          ? ('DISCOVERY FOUND: ' + novel + ' NOVEL candidate' + (novel === 1 ? '' : 's') + ' (' + promoted + ' total promoted)')
+          : ('DISCOVERY FOUND: ' + promoted + ' promoted exoplanet candidate' + (promoted === 1 ? '' : 's'));
+        const detail = topNovel
+          ? ('Latest: ' + (topNovel.target_name || ('TIC ' + topNovel.tic_id)) +
+             ' (TIC ' + topNovel.tic_id + ') · P=' + fmtNum(topNovel.period_days, 4) +
+             'd · Depth=' + fmtNum(topNovel.depth_ppm, 0) + 'ppm · SNR=' + fmtNum(topNovel.snr, 1) +
+             ' · ' + (topNovel.novelty_status || 'PROMOTED'))
+          : 'Open Exoplanet Candidates & Deep-Vet to inspect full Gate 0–2 audits.';
+        discText.innerHTML = esc(headline) + '<span class="discovery-alert-sub">' + esc(detail) + '</span>';
+      } else {
+        discBanner.style.display = 'none';
+      }
+    }
 
     if (hdr) {
       hdr.innerHTML = running
@@ -815,9 +869,9 @@
       const g2 = '<span class="gate-badge ' + (c.gate2_pass ? 'pass' : 'fail') + '">G2</span>';
       const isNovel = Boolean(c.promoted && String(c.novelty_status || '') === 'NOVEL_CANDIDATE');
       const statusBadge = c.promoted
-        ? '<span class="gate-badge ' + (isNovel ? 'novel' : 'pass') + '">PROMOTED &bull; ' + esc(c.novelty_status || 'PASS') + '</span>'
+        ? '<span class="gate-badge found-flash ' + (isNovel ? 'novel' : 'pass') + '"><span class="found-beacon-dot" aria-hidden="true" style="inline-size:7px;block-size:7px;margin-inline-end:4px;vertical-align:middle"></span>PROMOTED &bull; ' + esc(c.novelty_status || 'PASS') + '</span>'
         : '<span class="gate-badge fail">REJECTED</span>';
-      const rowCls = isNovel ? ' class="row-novel"' : (c.promoted ? ' class="row-promoted"' : '');
+      const rowCls = c.promoted ? (' class="row-found-flash ' + (isNovel ? 'row-novel' : 'row-promoted') + '"') : '';
       const reason = c.promoted
         ? esc(c.exofop_match || c.novelty_status || 'PASS')
         : esc((c.failure_reasons || []).slice(0, 2).join(', ') || c.novelty_status || '-');
@@ -1036,16 +1090,19 @@
       tbody.innerHTML = '<tr><td colspan="6" class="hint">No autoresearch sessions recorded yet. Launch one above.</td></tr>';
       return;
     }
-    tbody.innerHTML = sessions.map((s) => (
-      '<tr class="ar-session-row" data-session-id="' + esc(s.session_id) + '" style="cursor:pointer">' +
-      '<th><button type="button" class="sm ar-inspect-btn" data-session-id="' + esc(s.session_id) + '">' + esc(s.session_id) + '</button></th>' +
-      '<td>' + esc(s.domain) + '</td>' +
-      '<td>' + esc(s.ratchet_mode) + '</td>' +
-      '<td>' + fmtNum(s.best_metric, 5) + ' <span class="hint">(' + esc(s.metric_name || '') + ')</span></td>' +
-      '<td>' + esc(s.trials_completed || 0) + ' (' + esc(s.keeps_count || 0) + ' kept)</td>' +
-      '<td><span class="pill">' + esc(s.status) + '</span></td>' +
-      '</tr>'
-    )).join('');
+    tbody.innerHTML = sessions.map((s) => {
+      const hasKeeps = Number(s.keeps_count || 0) > 0;
+      return (
+        '<tr class="ar-session-row' + (hasKeeps ? ' row-found-flash' : '') + '" data-session-id="' + esc(s.session_id) + '" style="cursor:pointer">' +
+        '<th><button type="button" class="sm ar-inspect-btn" data-session-id="' + esc(s.session_id) + '">' + esc(s.session_id) + '</button></th>' +
+        '<td>' + esc(s.domain) + '</td>' +
+        '<td>' + esc(s.ratchet_mode) + '</td>' +
+        '<td>' + fmtNum(s.best_metric, 5) + ' <span class="hint">(' + esc(s.metric_name || '') + ')</span></td>' +
+        '<td>' + esc(s.trials_completed || 0) + ' (<span class="' + (hasKeeps ? 'gate-badge found-flash' : '') + '">' + esc(s.keeps_count || 0) + ' kept</span>)</td>' +
+        '<td><span class="pill">' + esc(s.status) + '</span></td>' +
+        '</tr>'
+      );
+    }).join('');
     tbody.querySelectorAll('.ar-inspect-btn').forEach((btn) => {
       btn.addEventListener('click', () => loadAutoresearchDetail(btn.dataset.sessionId || ''));
     });
@@ -1156,6 +1213,27 @@
     if ($('cliJobStopBtn')) $('cliJobStopBtn').addEventListener('click', stopActiveCliJob);
     if ($('cliConsoleStopBtn')) $('cliConsoleStopBtn').addEventListener('click', stopActiveCliJob);
     if ($('arJobStopBtn')) $('arJobStopBtn').addEventListener('click', stopActiveCliJob);
+
+    const openFoundCandidates = () => {
+      const hasNovel = cliState.latestPromoted.some((c) => String(c.novelty_status || '') === 'NOVEL_CANDIDATE');
+      const targetFilter = hasNovel ? 'novel' : 'promoted';
+      cliState.candFilter = targetFilter;
+      document.querySelectorAll('.cand-filter-btn').forEach((b) => {
+        b.classList.toggle('active', (b.dataset.filter || 'all') === targetFilter);
+      });
+      persistSessionPatch({ candFilter: targetFilter });
+      selectWorkspace('candidates', false);
+      const topItem = cliState.latestPromoted.find((c) => String(c.novelty_status || '') === 'NOVEL_CANDIDATE') || cliState.latestPromoted[0];
+      if (topItem && topItem.id != null) {
+        setTimeout(() => inspectCandidate(topItem.id), 250);
+      }
+    };
+    if ($('headerDiscoveryAlert')) $('headerDiscoveryAlert').addEventListener('click', openFoundCandidates);
+    if ($('swarmDiscoveryInspectBtn')) $('swarmDiscoveryInspectBtn').addEventListener('click', openFoundCandidates);
+    if ($('kpiPromotedTile')) {
+      $('kpiPromotedTile').style.cursor = 'pointer';
+      $('kpiPromotedTile').addEventListener('click', openFoundCandidates);
+    }
 
     if ($('swarmStartBtn')) {
       $('swarmStartBtn').addEventListener('click', async () => {

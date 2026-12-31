@@ -1586,6 +1586,10 @@ class TestWebUIIconsAndFullCliParity:
         html = client.get("/").get_data(as_text=True)
         css = client.get("/static/workbench.css").get_data(as_text=True)
         for token in (
+            'id="headerDiscoveryAlert"',
+            'id="candTabBadge"',
+            'id="kpiPromotedTile"',
+            'id="swarmDiscoveryBanner"',
             'id="swarmDaemonLivePill"',
             'id="swarmLiveActivityBox"',
             'id="swarmActivityPhase"',
@@ -1600,8 +1604,10 @@ class TestWebUIIconsAndFullCliParity:
             assert token in html, f"Missing live status HTML token {token!r}"
         assert "prefers-reduced-motion: reduce" in css
         assert ".daemon-live-strip" in css
+        assert "@keyframes acdso-found-flash" in css
+        assert ".discovery-found-flash" in css
 
-        # 2. Seed a live PID + daemon_state.json + active scanning/deep-vetting log tail
+        # 2. Seed a live PID + daemon_state.json + active scanning/deep-vetting/promoted log tail
         swarm_root = tmp_path / "live_swarm_root"
         (swarm_root / "logs").mkdir(parents=True, exist_ok=True)
         monkeypatch.setenv("ACDSO_SWARM_ROOT", str(swarm_root))
@@ -1626,7 +1632,9 @@ class TestWebUIIconsAndFullCliParity:
                     "[19:31:40] [CYCLE 122] Done in 367.7s | Audited=765 | Promoted=4 (novel=2) | Queued=31 | Next Sector=66",
                     "[19:31:40] [ASTRO] Scanning TIC 316283624 (TIC 316283624, Sector 65)...",
                     "[19:31:40] [ASTRO] Scanning TIC 440868083 (TIC 440868083, Sector 65)...",
+                    "[19:31:40] [ASTRO] Scanning TIC 150428135 (TOI-700, Sector 65)...",
                     "[19:32:01] [ASTRO] Deep-vetting TIC 440868083 (P=10.5d, depth=900ppm, SNR=12.1, n_tr=5)...",
+                    "[19:32:05] [VET] TIC 150428135 (TOI-700) -> PROMOTED (NOVEL_CANDIDATE)",
                 ]
             )
             + "\n",
@@ -1638,17 +1646,21 @@ class TestWebUIIconsAndFullCliParity:
         act = lg.get_json()["activity"]
         assert act["running"] is True
         assert act["current_cycle"] == 123
-        assert act["scanning_in_cycle"] == 2
+        assert act["scanning_in_cycle"] == 3
         assert act["deep_vetting_in_cycle"] == 1
+        assert act["promoted_in_cycle"] == 1
         assert act["phase_percent"] >= 12
         assert "Deep-vetting" in act["current_phase"]
         stages = {t["tic_id"]: t["stage"] for t in act["active_targets"]}
         assert stages[316283624] == "scanning"
         assert stages[440868083] == "deep_vetting"
+        assert stages[150428135] == "promoted"
 
         st = client.get("/api/swarm/status")
         assert st.status_code == 200
-        assert st.get_json()["activity"]["current_cycle"] == 123
+        st_json = st.get_json()
+        assert st_json["activity"]["current_cycle"] == 123
+        assert isinstance(st_json["latest_promoted"], list)
 
         # 3. Verify server-backed UI session persists across app restarts and rejects oversized payloads
         put_r = client.put(
