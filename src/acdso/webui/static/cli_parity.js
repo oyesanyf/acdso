@@ -655,7 +655,7 @@
     const hdr = $('headerSwarmBadge');
     if (!r.ok || !r.data) {
       if (hdr) {
-        hdr.textContent = 'Swarm: offline';
+        hdr.textContent = r.status === 0 ? 'Swarm: reconnecting…' : 'Swarm: offline';
         hdr.className = 'sm swarm-header-pill';
       }
       return;
@@ -800,6 +800,12 @@
     const nLines = sel ? Number(sel.value || 120) : 120;
     const r = await apiJson(withRoot('/api/swarm/logs?lines=' + encodeURIComponent(nLines)));
     if (!r.ok || !r.data) {
+      const termMeta = $('swarmTerminalMeta');
+      const hasExisting = pre.textContent && !pre.textContent.startsWith('Loading') && !pre.textContent.startsWith('Could not read');
+      if (r.status === 0 && hasExisting) {
+        if (termMeta) termMeta.textContent = 'swarm_daemon.log · reconnecting…';
+        return;
+      }
       pre.textContent = 'Could not read swarm_daemon.log: ' + (r.error || 'unknown error');
       return;
     }

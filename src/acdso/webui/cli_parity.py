@@ -16,10 +16,27 @@ import os
 import re
 import shlex
 import sys
+import threading
 import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Mapping
+
+_SWARM_IMPORT_LOCK = threading.Lock()
+_SWARM_IMPORTED = False
+
+
+def _ensure_swarm_loaded() -> None:
+    """Serialize lazy import of acdso.swarm across Waitress threads to prevent _ModuleLock deadlocks."""
+    global _SWARM_IMPORTED
+    if _SWARM_IMPORTED:
+        return
+    with _SWARM_IMPORT_LOCK:
+        if _SWARM_IMPORTED:
+            return
+        import acdso.swarm.blackboard  # noqa: F401
+        import acdso.swarm.coordinator  # noqa: F401
+        _SWARM_IMPORTED = True
 
 from flask import Flask, jsonify, request, send_file
 
@@ -417,6 +434,7 @@ def register_cli_parity_routes(
         except ValueError as exc:
             return jsonify(error=str(exc)), 400
 
+        _ensure_swarm_loaded()
         from acdso.swarm.blackboard import SwarmBlackboard
         from acdso.swarm.coordinator import get_daemon_status
 
@@ -478,6 +496,7 @@ def register_cli_parity_routes(
         except (TypeError, ValueError) as exc:
             return jsonify(error=f"Invalid swarm start parameter: {exc}"), 400
 
+        _ensure_swarm_loaded()
         from acdso.swarm.coordinator import spawn_daemon_process
 
         try:
@@ -506,6 +525,7 @@ def register_cli_parity_routes(
         except ValueError as exc:
             return jsonify(error=str(exc)), 400
 
+        _ensure_swarm_loaded()
         from acdso.swarm.coordinator import request_daemon_stop
 
         res = request_daemon_stop(local_root)
@@ -598,6 +618,7 @@ def register_cli_parity_routes(
         except ValueError as exc:
             return jsonify(error=str(exc)), 400
 
+        _ensure_swarm_loaded()
         from acdso.swarm.coordinator import install_windows_autostart, remove_windows_autostart
 
         if action == "install":
@@ -632,6 +653,7 @@ def register_cli_parity_routes(
         if not directive:
             return jsonify(error="Missing required 'directive' field."), 400
 
+        _ensure_swarm_loaded()
         from acdso.swarm.blackboard import SwarmBlackboard
 
         local_root.mkdir(parents=True, exist_ok=True)
@@ -711,6 +733,7 @@ def register_cli_parity_routes(
             else (track,)
         )
 
+        _ensure_swarm_loaded()
         from acdso.swarm.blackboard import SwarmBlackboard
 
         bb_path = local_root / "swarm_blackboard.sqlite3"
@@ -730,6 +753,7 @@ def register_cli_parity_routes(
         max_lines = request.args.get("lines", type=int, default=120)
         log_path = local_root / "logs" / "swarm_daemon.log"
         lines = _tail_text_file(log_path, max_lines=max_lines)
+        _ensure_swarm_loaded()
         from acdso.swarm.coordinator import get_daemon_status
 
         daemon = get_daemon_status(local_root)
@@ -765,6 +789,7 @@ def register_cli_parity_routes(
         if not bb_path.is_file():
             return jsonify(ok=True, count=0, candidates=[])
 
+        _ensure_swarm_loaded()
         from acdso.swarm.blackboard import SwarmBlackboard
 
         promoted_only = filt in ("promoted", "novel")
@@ -836,6 +861,7 @@ def register_cli_parity_routes(
         if not bb_path.is_file():
             return jsonify(error="Swarm blackboard database not found."), 404
 
+        _ensure_swarm_loaded()
         from acdso.swarm.blackboard import SwarmBlackboard
 
         with SwarmBlackboard(bb_path) as bb:
@@ -910,6 +936,7 @@ def register_cli_parity_routes(
         queue_counts: dict[str, int] = {}
         strategic_focus: Any = None
         if bb_path.is_file():
+            _ensure_swarm_loaded()
             from acdso.swarm.blackboard import SwarmBlackboard
 
             with SwarmBlackboard(bb_path) as bb:
@@ -941,6 +968,7 @@ def register_cli_parity_routes(
         except ValueError as exc:
             return jsonify(error=str(exc)), 400
 
+        _ensure_swarm_loaded()
         from acdso.swarm.llm_fusion import probe_ollama_detailed
 
         ollama_info = probe_ollama_detailed(timeout_sec=0.4)
@@ -1048,6 +1076,7 @@ def register_cli_parity_routes(
         bb_path = local_root / "swarm_blackboard.sqlite3"
         sessions: list[dict[str, Any]] = []
         if bb_path.is_file():
+            _ensure_swarm_loaded()
             from acdso.swarm.blackboard import SwarmBlackboard
 
             with SwarmBlackboard(bb_path) as bb:
@@ -1080,6 +1109,7 @@ def register_cli_parity_routes(
         session_row: dict[str, Any] | None = None
         trials: list[dict[str, Any]] = []
         if bb_path.is_file():
+            _ensure_swarm_loaded()
             from acdso.swarm.blackboard import SwarmBlackboard
 
             with SwarmBlackboard(bb_path) as bb:
@@ -1165,6 +1195,7 @@ def register_cli_parity_routes(
         if err is not None:
             return err
         assert payload is not None
+        _ensure_swarm_loaded()
         from acdso.autoresearch.spec import DOMAIN_NAMES, PROPOSER_MODES, RATCHET_MODES, SANDBOX_BACKENDS
         from acdso.swarm.blackboard import SwarmBlackboard
 
