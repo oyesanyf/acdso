@@ -1270,6 +1270,167 @@ class SwarmBlackboard:
             item["audit"] = {}
         return item
 
+    def get_all_planet_candidates_raw(self) -> List[Dict[str, Any]]:
+        """Return every row in ``planet_candidates`` (raw ``audit_json``) for cleaning & deduping."""
+        conn = self._get_connection()
+        rows = conn.execute("SELECT * FROM planet_candidates ORDER BY id ASC").fetchall()
+        return [_row_to_dict(r) for r in rows]
+
+    def update_planet_candidate_clean_state(
+        self,
+        candidate_id: int,
+        *,
+        gate0_pass: bool,
+        gate1_pass: bool,
+        gate2_pass: bool,
+        promoted: bool,
+        novelty_status: str,
+        audit_json: str,
+    ) -> None:
+        """Atomically update a candidate's gates, promotion flag, novelty status, and audit payload."""
+        clean_nov = sanitize_clean_text(str(novelty_status)) or "UNCLASSIFIED"
+        with self._write_tx() as conn:
+            conn.execute(
+                """
+                UPDATE planet_candidates
+                SET gate0_pass = ?,
+                    gate1_pass = ?,
+                    gate2_pass = ?,
+                    promoted = ?,
+                    novelty_status = ?,
+                    audit_json = ?
+                WHERE id = ?
+                """,
+                (
+                    1 if gate0_pass else 0,
+                    1 if gate1_pass else 0,
+                    1 if gate2_pass else 0,
+                    1 if promoted else 0,
+                    clean_nov,
+                    audit_json,
+                    int(candidate_id),
+                ),
+            )
+
+    def delete_planet_candidates_by_ids(self, candidate_ids: Sequence[int]) -> int:
+        """Delete duplicate/collapsed candidate rows by primary key in safe chunks."""
+        ids = sorted({int(i) for i in candidate_ids})
+        if not ids:
+            return 0
+        deleted = 0
+        chunk_size = 400
+        with self._write_tx() as conn:
+            for start in range(0, len(ids), chunk_size):
+                chunk = ids[start : start + chunk_size]
+                placeholders = ",".join("?" for _ in chunk)
+                cur = conn.execute(
+                    f"DELETE FROM planet_candidates WHERE id IN ({placeholders})",
+                    chunk,
+                )
+                deleted += int(cur.rowcount or 0)
+        return deleted
+
+    def requeue_astro_target_priority(
+        self,
+        *,
+        tic_id: int,
+        target_name: str,
+        sector: int = 0,
+        priority: int = 950,
+    ) -> int:
+        """Re-enqueue a TIC at high priority (resetting existing queue row or inserting new)."""
+        now = utc_now_iso()
+        clean_name = sanitize_clean_text(str(target_name or f"TIC {int(tic_id)}"))
+        with self._write_tx() as conn:
+            existing = conn.execute(
+                "SELECT id FROM astro_queue WHERE tic_id = ? ORDER BY id DESC LIMIT 1",
+                (int(tic_id),),
+            ).fetchone()
+            if existing is not None:
+                qid = int(existing["id"])
+                conn.execute(
+                    """
+                    UPDATE astro_queue
+                    SET status = 'queued',
+                        priority = MAX(priority, ?),
+                        attempts = 0,
+                        next_retry_at = NULL,
+                        last_error = NULL,
+                        updated_at = ?
+                    WHERE id = ?
+                    """,
+                    (int(priority), now, qid),
+                )
+                return qid
+            cur = conn.execute(
+                """
+                INSERT INTO astro_queue (
+                    tic_id, target_name, mission, sector, priority, status,
+                    attempts, next_retry_at, raw_fits_path, last_error, updated_at
+                )
+                VALUES (?, ?, 'TESS', ?, ?, 'queued', 0, NULL, NULL, NULL, ?)
+                """,
+                (int(tic_id), clean_name, int(sector), int(priority), now),
+            )
+            return int(cur.lastrowid or 0)
+
+    def list_completed_astro_tic_ids(self) -> List[int]:
+        """Return sorted unique TIC IDs already completed/audited in local SQLite."""
+        conn = self._get_connection()
+        rows = conn.execute(
+            """
+            SELECT DISTINCT tic_id FROM (
+                SELECT tic_id FROM astro_queue WHERE status = 'completed'
+                UNION
+                SELECT tic_id FROM planet_candidates
+            )
+            ORDER BY tic_id ASC
+            """
+        ).fetchall()
+        return [int(r["tic_id"]) for r in rows if r["tic_id"] is not None]
+
+    def mark_peer_audited_tics(self, tic_ids: Sequence[int]) -> int:
+        """Record TIC IDs already audited by peer computers as completed in ``astro_queue``."""
+        unique_tics = sorted({int(t) for t in tic_ids if int(t) > 0})
+        if not unique_tics:
+            return 0
+        now = utc_now_iso()
+        existing_set = set(self.list_completed_astro_tic_ids())
+        to_mark = [t for t in unique_tics if t not in existing_set]
+        if not to_mark:
+            return 0
+        inserted = 0
+        with self._write_tx() as conn:
+            for tid in to_mark:
+                # Skip if already queued at high explicit priority (>= 500) locally
+                hi_row = conn.execute(
+                    "SELECT 1 FROM astro_queue WHERE tic_id = ? AND status = 'queued' AND priority >= 500 LIMIT 1",
+                    (tid,),
+                ).fetchone()
+                if hi_row is not None:
+                    continue
+                # Cancel any low-priority duplicate queued entry for this peer-audited TIC
+                conn.execute(
+                    """
+                    UPDATE astro_queue
+                    SET status = 'completed', last_error = 'audited_by_peer_node', updated_at = ?
+                    WHERE tic_id = ? AND status = 'queued' AND priority < 500
+                    """,
+                    (now, tid),
+                )
+                cur = conn.execute(
+                    """
+                    INSERT OR IGNORE INTO astro_queue (
+                        tic_id, target_name, mission, sector, priority, status,
+                        attempts, next_retry_at, raw_fits_path, last_error, updated_at
+                    )
+                    VALUES (?, ?, 'TESS', 0, 50, 'completed', 0, NULL, NULL, 'audited_by_peer_node', ?)
+                    """,
+                    (tid, f"TIC {tid}", now),
+                )
+                inserted += int(cur.rowcount or 0)
+        return inserted
+
     # ------------------------------------------------------------------
     # MINERvA Queue & Milestones
     # ------------------------------------------------------------------

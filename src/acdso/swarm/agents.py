@@ -142,6 +142,9 @@ class SwarmAgentConfig:
     enable_periodic_canary: bool = True
     canary_interval_sec: float = 1800.0
     canary_initial_delay_sec: float = 120.0
+    enable_findings_sync: bool = True
+    findings_sync_interval_sec: float = 900.0
+    findings_sync_initial_delay_sec: float = 180.0
     allow_remote_arxiv: bool = True
     allow_ollama: bool = True
     max_astro_batch: int = 1
@@ -1388,12 +1391,13 @@ class AstroHunterAgent(BaseSwarmAgent):
                                 )
                                 filtered_known_count += len(known_tics)
 
+                            already_audited_tics = set(self.blackboard.list_completed_astro_tic_ids())
                             ranked_dwarfs = filter_and_rank_dwarf_tic_rows(
                                 raw_dicts,
                                 max_tmag=tmag_cap,
                                 max_rstar_rsun=max_rstar,
                                 max_contratio=0.5,
-                                exclude_tics=known_tics,
+                                exclude_tics=known_tics | already_audited_tics,
                             )
                             if ranked_dwarfs:
                                 source_used = "stsci_mast_bright_dwarf_spoc"
@@ -2315,6 +2319,23 @@ class AstroVetterAgent(BaseSwarmAgent):
                 repo_report_dir=str(pub_res.repo_report_dir),
             )
             pub_dict = pub_res.to_dict()
+            # Trigger immediate multi-computer SQLite clean, dedupe & GitHub catalog sync on promotion
+            if self.config.enable_findings_sync:
+                try:
+                    from acdso.swarm.findings_sync import sync_findings_with_github
+
+                    sync_findings_with_github(
+                        self.blackboard,
+                        local_root=self.config.local_root,
+                        repo_root=self.config.resolved_repo_root(),
+                        publisher=self.publisher,
+                        push=bool(self.publisher.auto_git_push),
+                        clean_local=True,
+                        requeue_missing_tpf=False,
+                        import_remote=True,
+                    )
+                except Exception:  # noqa: BLE001
+                    pass
         elif bool(vet["gate0_pass"]) and not promoted:
             # High-SNR signal failed Gate 1 or Gate 2 (e.g. eclipsing binary / centroid blend): notify strategist
             self.blackboard.publish_message(
@@ -3677,10 +3698,60 @@ class SwarmSentinelAgent(BaseSwarmAgent):
             )
         return report
 
+    def run_periodic_findings_sync_if_due(self, *, force: bool = False) -> Optional[Dict[str, Any]]:
+        """Periodically clean/dedupe local SQLite findings and sync multi-PC catalog with GitHub."""
+        if not force and not self.config.enable_findings_sync:
+            return None
+        interval = max(120.0, float(self.config.findings_sync_interval_sec))
+        initial_delay = max(0.0, float(self.config.findings_sync_initial_delay_sec))
+        now = time.time()
+        last_ts_raw = self.blackboard.get_kv("sentinel_findings_sync_last_epoch", None)
+        last_ts = float(last_ts_raw) if isinstance(last_ts_raw, (int, float)) else None
+        if not force and last_ts is None and initial_delay > 0.0:
+            self.blackboard.set_kv("sentinel_findings_sync_last_epoch", round(now - interval + initial_delay, 3))
+            return None
+        if not force and last_ts is not None and (now - last_ts) < interval:
+            return None
+
+        from acdso.swarm.findings_sync import clean_and_dedupe_blackboard, sync_findings_with_github
+
+        self.blackboard.set_kv("sentinel_findings_sync_last_epoch", round(now, 3))
+        if self.publisher is not None and self.config.auto_publish_reports:
+            sync_res = sync_findings_with_github(
+                self.blackboard,
+                local_root=self.config.local_root,
+                repo_root=self.config.resolved_repo_root(),
+                publisher=self.publisher,
+                push=bool(self.publisher.auto_git_push),
+                clean_local=True,
+                requeue_missing_tpf=True,
+                import_remote=True,
+            )
+            fleet = sync_res.get("fleet") or {}
+            _console_log(
+                self.config.console_progress,
+                f"[SYNC] Fleet SQLite clean/dedupe/sync complete (node={sync_res.get('node_id')}, "
+                f"nodes={fleet.get('node_count', 1)}, verified={fleet.get('verified_promoted_count', 0)}, "
+                f"audited={fleet.get('global_audited_tic_count', 0)}, pushed={sync_res.get('pushed')})",
+            )
+            return sync_res
+
+        # Offline / no-publisher mode: still clean & dedupe local SQLite safely
+        clean_res = clean_and_dedupe_blackboard(
+            self.blackboard,
+            requeue_missing_tpf=True,
+            prune_duplicate_rows=True,
+        )
+        return {"ok": True, "mode": "local_clean_only", "clean_summary": clean_res}
+
     def step(self, directives: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
         force_evict = any(str(d.get("directive") or "").lower() == "evict_cache" for d in directives)
         force_canary = any(
             str(d.get("directive") or "").lower() in ("run_canary", "canary_calibration")
+            for d in directives
+        )
+        force_sync = any(
+            str(d.get("directive") or "").lower() in ("sync_findings", "clean_dedupe_sync")
             for d in directives
         )
         disk_report = self.enforce_disk_guard(force_evict=force_evict)
@@ -3700,14 +3771,28 @@ class SwarmSentinelAgent(BaseSwarmAgent):
                     "error": sanitize_clean_text(str(exc)),
                 },
             )
+        sync_report: Optional[Dict[str, Any]] = None
+        try:
+            sync_report = self.run_periodic_findings_sync_if_due(force=force_sync)
+        except Exception as exc:  # noqa: BLE001
+            self.blackboard.set_kv(
+                "last_findings_sync_status",
+                {
+                    "ok": False,
+                    "synced_at_utc": utc_now_iso(),
+                    "error": sanitize_clean_text(str(exc)),
+                },
+            )
         return {
             "task": "sentinel_health",
             "items_processed": int(disk_report["evicted_count"])
             + int(reclaimed["astro_reclaimed"])
             + int(reclaimed["minerva_reclaimed"])
-            + (1 if canary_report is not None else 0),
+            + (1 if canary_report is not None else 0)
+            + (1 if sync_report is not None else 0),
             "disk": disk_report,
             "reclaimed_claims": reclaimed,
             "canary": canary_report,
+            "findings_sync": sync_report,
             "needs_backoff": False,
         }

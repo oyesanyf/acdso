@@ -57,6 +57,20 @@ from acdso.swarm.coordinator import (
     request_daemon_stop,
     spawn_daemon_process,
 )
+from acdso.swarm.findings_sync import (
+    AUDITED_TICS_JSON_NAME,
+    FINDINGS_CATALOG_JSON_NAME,
+    FINDINGS_CATALOG_MD_NAME,
+    NODES_SUBDIR_NAME,
+    clean_and_dedupe_blackboard,
+    export_node_shard,
+    import_fleet_catalog_to_blackboard,
+    merge_multi_node_shards,
+    periods_match_or_alias,
+    render_findings_catalog_markdown,
+    resolve_node_id,
+    sync_findings_with_github,
+)
 from acdso.swarm.llm_fusion import (
     ALLOWED_ADAPTER_IMPORTS,
     BLOCKED_EXTERNAL_CLOUD_HOSTS,
@@ -183,4 +197,17 @@ __all__ = [
     "spawn_daemon_process",
     "install_windows_autostart",
     "remove_windows_autostart",
+    # Multi-Computer SQLite Findings Persistence, Cleaning, Deduping & GitHub Sync
+    "AUDITED_TICS_JSON_NAME",
+    "FINDINGS_CATALOG_JSON_NAME",
+    "FINDINGS_CATALOG_MD_NAME",
+    "NODES_SUBDIR_NAME",
+    "clean_and_dedupe_blackboard",
+    "export_node_shard",
+    "import_fleet_catalog_to_blackboard",
+    "merge_multi_node_shards",
+    "periods_match_or_alias",
+    "render_findings_catalog_markdown",
+    "resolve_node_id",
+    "sync_findings_with_github",
 ]

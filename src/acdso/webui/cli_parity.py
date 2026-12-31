@@ -73,6 +73,13 @@ ALLOWED_CLI_ENTRYPOINTS: tuple[dict[str, str], ...] = (
         "example_args": "--seed 42 --workers 4",
     },
     {
+        "id": "scripts/sync_swarm_findings.py",
+        "rel_path": "scripts/sync_swarm_findings.py",
+        "label": "Multi-PC SQLite Clean, Dedupe & GitHub Sync (sync_swarm_findings.py)",
+        "category": "Swarm & Planet Hunter",
+        "example_args": "--clean-only",
+    },
+    {
         "id": "scripts/astro_transit_benchmark.py",
         "rel_path": "scripts/astro_transit_benchmark.py",
         "label": "TESS Transit Benchmark (astro_transit_benchmark.py)",
@@ -482,6 +489,8 @@ def register_cli_parity_routes(
         kv_map = snap.get("kv", snap.get("kv_state", {})) if isinstance(snap, Mapping) else {}
         canary_status = kv_map.get("sentinel_canary_status") if isinstance(kv_map, Mapping) else None
         canary_history = kv_map.get("sentinel_canary_history") if isinstance(kv_map, Mapping) else []
+        findings_sync_status = kv_map.get("last_findings_sync_status") if isinstance(kv_map, Mapping) else None
+        findings_clean_summary = kv_map.get("last_findings_clean_summary") if isinstance(kv_map, Mapping) else None
         compute_profile = calibrate_swarm_compute_defaults()
         return jsonify(
             _sanitize_json(
@@ -496,6 +505,8 @@ def register_cli_parity_routes(
                     "latest_promoted": latest_promoted,
                     "canary": canary_status,
                     "canary_history": canary_history if isinstance(canary_history, list) else [],
+                    "findings_sync": findings_sync_status,
+                    "findings_clean": findings_clean_summary,
                     "blackboard": snap,
                 }
             )
@@ -987,6 +998,56 @@ def register_cli_parity_routes(
             "--local-root",
             str(local_root),
         ]
+        if want_queue:
+            job, qpos = manager.enqueue(argv)
+            invalidate_reports_cache()
+            return (
+                jsonify(job_id=job.id, command=job.command, status=job.status, queue_position=qpos),
+                202 if qpos > 0 else 200,
+            )
+        try:
+            job = manager.start(argv)
+        except RuntimeError as exc:
+            return jsonify(error=str(exc), queueable=True), 409
+        invalidate_reports_cache()
+        return jsonify(job_id=job.id, command=job.command, status=job.status, queue_position=0)
+
+    @app.post("/api/swarm/sync-findings")
+    def swarm_sync_findings() -> Any:
+        payload, err = _json_body()
+        if err is not None:
+            return err
+        assert payload is not None
+        script = REPO_ROOT / "scripts" / "sync_swarm_findings.py"
+        if not script.is_file():
+            return jsonify(error=f"Findings sync script not found: {script}"), 404
+        try:
+            local_root = _resolve_swarm_root(payload.get("local_root"))
+            clean_only = bool(payload.get("clean_only", False))
+            push = bool(payload.get("push", True))
+            requeue_tpf = bool(payload.get("requeue_missing_tpf", True))
+            node_id = str(payload.get("node_id") or "").strip()
+            want_queue = bool(payload.get("queue", False))
+        except (TypeError, ValueError) as exc:
+            return jsonify(error=f"Invalid sync-findings parameter: {exc}"), 400
+
+        argv = [
+            sys.executable,
+            str(script),
+            "--local-root",
+            str(local_root),
+            "--repo-root",
+            str(REPO_ROOT),
+        ]
+        if node_id:
+            argv.extend(["--node-id", node_id])
+        if clean_only:
+            argv.append("--clean-only")
+        elif not push:
+            argv.append("--no-push")
+        if not requeue_tpf:
+            argv.append("--no-requeue-tpf")
+
         if want_queue:
             job, qpos = manager.enqueue(argv)
             invalidate_reports_cache()
