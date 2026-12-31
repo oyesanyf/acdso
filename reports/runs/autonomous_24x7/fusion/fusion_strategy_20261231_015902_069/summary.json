@@ -1,0 +1,228 @@
+{
+  "run_id": "fusion_strategy_20261231_015902_069",
+  "track": "fusion",
+  "title": "ACDSO Multi-Model LLM Fusion Scientific Strategy",
+  "published_at_utc": "2026-12-31T01:59:02.069197+00:00",
+  "local_report_dir": "C:\\dataset\\acdso_24x7\\reports\\fusion\\fusion_strategy_20261231_015902_069",
+  "repo_report_rel": "reports/runs/autonomous_24x7/fusion/fusion_strategy_20261231_015902_069",
+  "github_urls": {
+    "repository": "https://github.com/oyesanyf/acdso",
+    "publish_branch": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries",
+    "main_branch": "https://github.com/oyesanyf/acdso/tree/main",
+    "discovery_log": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/docs/autonomous_discoveries/DISCOVERY_LOG.md",
+    "report_tree": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261231_015902_069",
+    "report_readme": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261231_015902_069/README.md",
+    "report_summary_json": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261231_015902_069/summary.json",
+    "report_main_tree": "https://github.com/oyesanyf/acdso/tree/main/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261231_015902_069"
+  },
+  "figures": [],
+  "data": {
+    "backend": "ollama_multi_model_fusion",
+    "participating_models": [
+      "qwen2.5:7b",
+      "gemma2:9b",
+      "glm4:9b"
+    ],
+    "agreement_score": 0.5618,
+    "quirks_diagnosed": 2,
+    "directives_posted": [],
+    "strategy": {
+      "domain": "both",
+      "questions": [
+        {
+          "rank": 1,
+          "domain": "astro",
+          "question": "Can the observed universal cutoff in the exoplanet mass-ratio distribution be explained by a physical mechanism such as tidal forces or planet-planet interactions?",
+          "rationale": "The recent paper 'A Universal Cutoff in the Exoplanet Mass-Ratio Distribution from Gaia DR4' suggests a universal cutoff in the mass-ratio distribution of exoplanets. Understanding the physical mechanism behind this cutoff is crucial for our understanding of planetary formation and evolution.",
+          "falsifiable_check": "By analyzing the tidal forces and planet-planet interactions in simulated planetary systems, we can determine if these mechanisms can produce a similar cutoff.",
+          "recommended_directive": {
+            "target_agent": "exoplanet simulation software",
+            "directive": "Run simulations of planetary systems with varying tidal forces and planet-planet interactions to test the hypothesis.",
+            "payload": {
+              "parameters": {
+                "tidal_force_range": [
+                  0.01,
+                  1.0
+                ],
+                "planet_mass_ratio_range": [
+                  0.1,
+                  10.0
+                ],
+                "planet_distance_range": [
+                  0.1,
+                  10.0
+                ]
+              },
+              "number_of_simulations": 1000
+            }
+          }
+        },
+        {
+          "rank": 2,
+          "domain": "astro",
+          "question": "How do pre-main-sequence hot starts and ocean condensation around low-mass stars affect the habitability of exoplanets?",
+          "rationale": "The paper 'Evolutionary habitable-zone histories of known exoplanets: pre-main-sequence hot starts and ocean condensation around low-mass stars' suggests that these factors can significantly impact the habitability of exoplanets. Further investigation is needed to understand their effects.",
+          "falsifiable_check": "By modeling the thermal evolution of exoplanets around low-mass stars, we can predict the impact of pre-main-sequence hot starts and ocean condensation on their habitability.",
+          "recommended_directive": {
+            "target_agent": "exoplanet thermal evolution model",
+            "directive": "Run simulations of exoplanets around low-mass stars with varying pre-main-sequence hot starts and ocean condensation.",
+            "payload": {
+              "parameters": {
+                "star_mass_range": [
+                  0.1,
+                  1.0
+                ],
+                "ocean_mass_fraction_range": [
+                  0.01,
+                  0.1
+                ],
+                "hot_start_temperature_range": [
+                  1000,
+                  5000
+                ]
+              },
+              "number_of_simulations": 500
+            }
+          }
+        },
+        {
+          "rank": 3,
+          "domain": "minerva",
+          "question": "Can the observed transverse-mass distributions in $Λ(1405)$ decays be used to resolve the two-pole puzzle?",
+          "rationale": "The paper 'Resolving the Two-Pole Puzzle through Transverse-Mass Distributions: The Case of $Λ(1405)$' suggests that the two-pole puzzle in $Λ(1405)$ decays can be resolved by analyzing transverse-mass distributions. Further investigation is needed to confirm this hypothesis.",
+          "falsifiable_check": "By comparing the observed transverse-mass distributions with theoretical predictions, we can determine if the two-pole puzzle is resolved.",
+          "recommended_directive": {
+            "target_agent": "particle physics simulation software",
+            "directive": "Run simulations of $Λ(1405)$ decays and compare the transverse-mass distributions with observed data.",
+            "payload": {
+              "parameters": {
+                "decay_mode": [
+                  "π+π-",
+                  "π0π0"
+                ],
+                "transverse_momentum_range": [
+                  0.1,
+                  1.0
+                ],
+                "number_of_events": 100000
+              }
+            }
+          }
+        },
+        {
+          "rank": 4,
+          "domain": "minerva",
+          "question": "How do proton-tagged $Z$ plus invisible searches at the LHC impact the search for dark matter particles?",
+          "rationale": "The paper 'Resonance and Recoil Mass Reconstruction in Proton-Tagged $Z$ plus Invisible Searches at the LHC' suggests that these searches can provide valuable information about dark matter particles. Further investigation is needed to understand their impact.",
+          "falsifiable_check": "By analyzing the data from proton-tagged $Z$ plus invisible searches, we can determine if any dark matter signals are present.",
+          "recommended_directive": {
+            "target_agent": "LHC data analysis team",
+            "directive": "Analyze the data from proton-tagged $Z$ plus invisible searches for potential dark matter signals.",
+            "payload": {
+              "parameters": {
+                "search_window": [
+                  100,
+                  1000
+                ],
+                "event_threshold": 5
+              }
+            }
+          }
+        }
+      ],
+      "plain_language_briefing": "The next steps in our scientific investigation include understanding the physical mechanism behind the universal cutoff in the exoplanet mass-ratio distribution, the impact of pre-main-sequence hot starts and ocean condensation on exoplanet habitability, and the role of proton-tagged $Z$ plus invisible searches at the LHC in dark matter detection."
+    },
+    "quirk_diagnoses": [
+      {
+        "domain": "astro",
+        "anomaly_summary": "TIC 157792619 (TIC 157792619, sector 9) passed Gate 0 (SNR=17.77272857141663, P=8.73275433895757d) but failed adversarial vetting: gate1:odd_even_depth_mismatch, gate1:secondary_eclipse_detected, gate1:eccentric_secondary_eclipse_detected, gate1:v_shaped_grazing_eb, gate1:single_transit_outlier_dominance",
+        "hypotheses": [
+          {
+            "hypothesis": "Blended background eclipsing binary (BEB) producing odd/even depth asymmetry or photocenter centroid shift.",
+            "classification": "astrophysical_false_positive",
+            "likelihood": "high"
+          }
+        ],
+        "falsifiable_next_checks": [
+          "Inspect in-transit vs out-of-transit difference image centroid and odd/even depth sigma at 2x orbital period."
+        ],
+        "affected_gates": [
+          "Gate 1",
+          "Gate 2"
+        ],
+        "requires_human_review": true,
+        "overrides_gates": false,
+        "overrides_blinding": false
+      },
+      {
+        "domain": "astro",
+        "anomaly_summary": "TIC 149109912 (TIC 149109912, sector 38) passed Gate 0 (SNR=45.09999339688906, P=1.1513614594644717d) but failed adversarial vetting: gate1:secondary_eclipse_detected, gate1:eccentric_secondary_eclipse_detected, gate2:centroid_shift_exceeds_3sigma",
+        "hypotheses": [
+          {
+            "hypothesis": "The secondary eclipse is real, indicating a blended eclipsing binary (BEB) system.",
+            "classification": "genuine_physics_signal",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "The secondary eclipse detection is a false positive due to noise or systematic effects.",
+            "classification": "astrophysical_false_positive",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "Calibration or software artifact in centroid calculation or secondary eclipse detection algorithms.",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "high"
+          },
+          {
+            "hypothesis": "Detector hardware quirk causing centroid shift or secondary eclipse detection error.",
+            "classification": "detector_hardware_quirk",
+            "likelihood": "medium"
+          },
+          {
+            "hypothesis": "Astrophysical false positive due to a real but rare event, such as a transient event or a rare astrophysical phenomenon.",
+            "classification": "astrophysical_false_positive",
+            "likelihood": "low"
+          },
+          {
+            "hypothesis": "Genuine physics signal, such as a new type of exoplanet atmosphere feature or a new type of transit event.",
+            "classification": "genuine_physics_signal",
+            "likelihood": "low"
+          },
+          {
+            "hypothesis": "Ambiguous result requiring further investigation and human review.",
+            "classification": "ambiguous_requires_human_review",
+            "likelihood": "medium"
+          }
+        ],
+        "falsifiable_next_checks": [
+          "Re-run the analysis with a different centroid calculation algorithm.",
+          "Check for consistent centroid shifts across multiple sectors and transits.",
+          "Investigate the secondary eclipse detection algorithm for false positives.",
+          "Conduct a control analysis with a known non-eclipsing star to check for consistent behavior.",
+          "Perform a blind analysis where the TIC ID is not known to the analysis software.",
+          "Observe additional transits to confirm the odd/even asymmetry and secondary eclipse detection.",
+          "Perform a thorough review of the centroid shift data to identify any known software or calibration issues.",
+          "Compare the transit light curve with known BEB systems to see if the pattern matches.",
+          "Run the data through a different pipeline to see if the centroid shift persists.",
+          "Visually inspect the light curve for sector 38, focusing on the secondary eclipse region.",
+          "Compare the light curve of TIC 149109912 to similar systems known to be BEBs.",
+          "Perform a spectral analysis to search for evidence of multiple stellar components.",
+          "Investigate potential instrumental artifacts that could mimic secondary eclipses."
+        ],
+        "affected_gates": [
+          "gate1:secondary_eclipse_detected",
+          "gate1:eccentric_secondary_eclipse_detected",
+          "gate2:centroid_shift_exceeds_3sigma"
+        ],
+        "requires_human_review": true,
+        "overrides_gates": false,
+        "overrides_blinding": false
+      }
+    ],
+    "human_oversight": {
+      "overrides_gates": false,
+      "overrides_blinding": false,
+      "requires_human_review": true
+    }
+  }
+}
