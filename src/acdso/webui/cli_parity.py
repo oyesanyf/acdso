@@ -474,12 +474,15 @@ def register_cli_parity_routes(
                         }
                     )
 
+        from acdso.swarm.coordinator import calibrate_swarm_compute_defaults
+
         log_path = local_root / "logs" / "swarm_daemon.log"
         tail_lines = _tail_text_file(log_path, max_lines=80)
         activity = _summarize_live_daemon_activity(daemon, tail_lines, log_path)
         kv_map = snap.get("kv", snap.get("kv_state", {})) if isinstance(snap, Mapping) else {}
         canary_status = kv_map.get("sentinel_canary_status") if isinstance(kv_map, Mapping) else None
         canary_history = kv_map.get("sentinel_canary_history") if isinstance(kv_map, Mapping) else []
+        compute_profile = calibrate_swarm_compute_defaults()
         return jsonify(
             _sanitize_json(
                 {
@@ -489,6 +492,7 @@ def register_cli_parity_routes(
                     "log_exists": log_path.is_file(),
                     "daemon": daemon,
                     "activity": activity,
+                    "compute_profile": compute_profile,
                     "latest_promoted": latest_promoted,
                     "canary": canary_status,
                     "canary_history": canary_history if isinstance(canary_history, list) else [],
@@ -503,18 +507,21 @@ def register_cli_parity_routes(
         if err is not None:
             return err
         assert payload is not None
+        _ensure_swarm_loaded()
+        from acdso.swarm.coordinator import calibrate_swarm_compute_defaults, spawn_daemon_process
+
+        cal = calibrate_swarm_compute_defaults()
         try:
             local_root = _resolve_swarm_root(payload.get("local_root"))
             tracks = str(payload.get("tracks") or "astro").strip() or "astro"
-            astro_batch = max(1, min(16, int(payload.get("astro_batch", 4))))
-            astro_workers = max(1, min(8, int(payload.get("astro_workers", 4))))
+            raw_b = int(payload.get("astro_batch") or 0)
+            raw_w = int(payload.get("astro_workers") or 0)
+            astro_batch = max(1, min(16, raw_b if raw_b > 0 else int(cal["recommended_astro_batch"])))
+            astro_workers = max(1, min(8, raw_w if raw_w > 0 else int(cal["recommended_astro_workers"])))
             keep_awake = bool(payload.get("keep_awake", True))
             git_push = bool(payload.get("git_push", True))
         except (TypeError, ValueError) as exc:
             return jsonify(error=f"Invalid swarm start parameter: {exc}"), 400
-
-        _ensure_swarm_loaded()
-        from acdso.swarm.coordinator import spawn_daemon_process
 
         try:
             res = spawn_daemon_process(
@@ -575,8 +582,14 @@ def register_cli_parity_routes(
             if not tokens or any(tok not in allowed_track_tokens for tok in tokens):
                 return jsonify(error=f"Unsupported tracks value: {tracks}"), 400
             tracks = ",".join(tokens)
-            astro_batch = max(1, min(16, int(payload.get("astro_batch", 4))))
-            astro_workers = max(1, min(8, int(payload.get("astro_workers", 4))))
+            _ensure_swarm_loaded()
+            from acdso.swarm.coordinator import calibrate_swarm_compute_defaults
+
+            cal = calibrate_swarm_compute_defaults()
+            raw_b = int(payload.get("astro_batch") or 0)
+            raw_w = int(payload.get("astro_workers") or 0)
+            astro_batch = max(1, min(16, raw_b if raw_b > 0 else int(cal["recommended_astro_batch"])))
+            astro_workers = max(1, min(8, raw_w if raw_w > 0 else int(cal["recommended_astro_workers"])))
             min_free_gb = max(1.0, float(payload.get("min_free_disk_gb", 25.0)))
             keep_awake = bool(payload.get("keep_awake", True))
             git_push = bool(payload.get("git_push", False))

@@ -185,6 +185,114 @@ class SwarmConfig:
         return max(4, min(8, cpus))
 
 
+def _read_available_ram_gb() -> Tuple[float, float]:
+    """Return ``(free_ram_gb, total_ram_gb)`` using runtime available memory (never total-only)."""
+    try:
+        psutil_mod = importlib.import_module("psutil")
+        vm = psutil_mod.virtual_memory()
+        return (
+            max(0.5, float(vm.available) / (1024.0**3)),
+            max(0.5, float(vm.total) / (1024.0**3)),
+        )
+    except Exception:
+        pass
+
+    if _is_windows():
+        try:
+            class _MemoryStatusEx(ctypes.Structure):
+                _fields_ = [
+                    ("dwLength", ctypes.c_ulong),
+                    ("dwMemoryLoad", ctypes.c_ulong),
+                    ("ullTotalPhys", ctypes.c_ulonglong),
+                    ("ullAvailPhys", ctypes.c_ulonglong),
+                    ("ullTotalPageFile", ctypes.c_ulonglong),
+                    ("ullAvailPageFile", ctypes.c_ulonglong),
+                    ("ullTotalVirtual", ctypes.c_ulonglong),
+                    ("ullAvailVirtual", ctypes.c_ulonglong),
+                    ("ullAvailExtendedVirtual", ctypes.c_ulonglong),
+                ]
+
+            stat = _MemoryStatusEx()
+            stat.dwLength = ctypes.sizeof(_MemoryStatusEx)
+            windll = getattr(ctypes, "windll", None)
+            if windll is not None and windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(stat)):
+                return (
+                    max(0.5, float(stat.ullAvailPhys) / (1024.0**3)),
+                    max(0.5, float(stat.ullTotalPhys) / (1024.0**3)),
+                )
+        except Exception:
+            pass
+    else:
+        try:
+            meminfo = Path("/proc/meminfo").read_text(encoding="utf-8", errors="replace")
+            avail_kb: Optional[float] = None
+            tot_kb: Optional[float] = None
+            for ln in meminfo.splitlines():
+                if ln.startswith("MemAvailable:"):
+                    avail_kb = float(ln.split()[1])
+                elif ln.startswith("MemTotal:"):
+                    tot_kb = float(ln.split()[1])
+            if avail_kb is not None and tot_kb is not None:
+                return (max(0.5, avail_kb / (1024.0**2)), max(0.5, tot_kb / (1024.0**2)))
+        except Exception:
+            pass
+
+    return (8.0, 16.0)
+
+
+def calibrate_swarm_compute_defaults(
+    *,
+    free_ram_gb: Optional[float] = None,
+    total_ram_gb: Optional[float] = None,
+    cpu_count: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Calibrate recommended ``astro_batch`` & ``astro_workers`` from runtime free RAM and CPUs.
+
+    Strictly sizes against **runtime available RAM** (never total physical RAM) and caps
+    concurrent astro threads safely so NASA MAST / ESA Gaia TAP services stay responsive.
+    """
+    detected_free, detected_total = _read_available_ram_gb()
+    free_gb = max(0.5, float(free_ram_gb) if free_ram_gb is not None else detected_free)
+    tot_gb = max(free_gb, float(total_ram_gb) if total_ram_gb is not None else detected_total)
+    cpus = max(1, int(cpu_count) if cpu_count is not None else int(os.cpu_count() or 4))
+
+    if free_gb >= 48.0 and cpus >= 8:
+        tier = "workstation_high_ram"
+        workers = 6
+        batch = 6
+        max_safe = 8
+        note = "capped at 6 default (max 8) for MAST/Gaia rate limits"
+    elif free_gb >= 16.0 and cpus >= 4:
+        tier = "desktop_standard"
+        workers = 4
+        batch = 4
+        max_safe = 6
+        note = "balanced desktop throughput"
+    elif free_gb >= 8.0 and cpus >= 2:
+        tier = "laptop_balanced"
+        workers = 2
+        batch = 2
+        max_safe = 4
+        note = "memory-conscious concurrency"
+    else:
+        tier = "low_memory_safe"
+        workers = 1
+        batch = 1
+        max_safe = 2
+        note = "anti-OOM low-free-RAM guard"
+
+    return {
+        "free_ram_gb": round(free_gb, 2),
+        "total_ram_gb": round(tot_gb, 2),
+        "cpu_count": cpus,
+        "tier": tier,
+        "recommended_astro_batch": batch,
+        "recommended_astro_workers": workers,
+        "max_safe_workers": max_safe,
+        "reason": f"{free_gb:.1f} GB free / {tot_gb:.0f} GB RAM · {cpus} CPUs -> {batch} stars/cycle x {workers} workers ({note})",
+    }
+
+
 def pid_is_alive(pid: int) -> bool:
     """Check whether OS process ``pid`` is currently alive (cross-platform)."""
     if pid <= 0:
@@ -379,10 +487,16 @@ def spawn_daemon_process(
         "--tracks",
         str(tracks),
     ]
-    if astro_batch is not None and int(astro_batch) >= 1:
-        cmd.extend(["--astro-batch", str(int(astro_batch))])
-    if astro_workers is not None and int(astro_workers) >= 1:
-        cmd.extend(["--astro-workers", str(int(astro_workers))])
+    eff_batch = int(astro_batch) if astro_batch is not None and int(astro_batch) >= 1 else 0
+    eff_workers = int(astro_workers) if astro_workers is not None and int(astro_workers) >= 1 else 0
+    if eff_batch <= 0 or eff_workers <= 0:
+        cal = calibrate_swarm_compute_defaults()
+        if eff_batch <= 0:
+            eff_batch = int(cal["recommended_astro_batch"])
+        if eff_workers <= 0:
+            eff_workers = int(cal["recommended_astro_workers"])
+    cmd.extend(["--astro-batch", str(max(1, min(16, eff_batch)))])
+    cmd.extend(["--astro-workers", str(max(1, min(8, eff_workers)))])
     if not keep_awake:
         cmd.append("--no-keep-awake")
     if not git_push:
