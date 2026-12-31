@@ -1,17 +1,17 @@
 {
-  "updated_at_utc": "2026-12-31T08:34:42.185059+00:00",
+  "updated_at_utc": "2026-12-31T08:53:05.600011+00:00",
   "latest_track": "fusion",
-  "latest_run_id": "fusion_strategy_20261231_083442_184",
+  "latest_run_id": "fusion_strategy_20261231_085305_599",
   "latest_title": "ACDSO Multi-Model LLM Fusion Scientific Strategy",
   "github_urls": {
     "repository": "https://github.com/oyesanyf/acdso",
     "publish_branch": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries",
     "main_branch": "https://github.com/oyesanyf/acdso/tree/main",
     "discovery_log": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/docs/autonomous_discoveries/DISCOVERY_LOG.md",
-    "report_tree": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261231_083442_184",
-    "report_readme": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261231_083442_184/README.md",
-    "report_summary_json": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261231_083442_184/summary.json",
-    "report_main_tree": "https://github.com/oyesanyf/acdso/tree/main/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261231_083442_184"
+    "report_tree": "https://github.com/oyesanyf/acdso/tree/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261231_085305_599",
+    "report_readme": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261231_085305_599/README.md",
+    "report_summary_json": "https://github.com/oyesanyf/acdso/blob/autonomous/discoveries/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261231_085305_599/summary.json",
+    "report_main_tree": "https://github.com/oyesanyf/acdso/tree/main/reports/runs/autonomous_24x7/fusion/fusion_strategy_20261231_085305_599"
   },
   "summary": {
     "backend": "deterministic_fallback",
@@ -20,7 +20,7 @@
     "quirks_diagnosed": 5,
     "directives_posted": [
       {
-        "directive_id": 99,
+        "directive_id": 100,
         "target_agent": "astro_hunter",
         "directive": "focus_sector"
       }
@@ -62,14 +62,14 @@
         {
           "rank": 3,
           "domain": "astro",
-          "question": "Which bright (Tmag < 12.5) M- and K-dwarf targets in TESS Sector 83 exhibit multi-transit signals passing Gate 0-2 odd/even and centroid vetting?",
-          "rationale": "Audited 1105 candidates so far; prioritizing bright red/orange dwarfs maximizes transit depth SNR and suppresses blended eclipsing binaries.",
+          "question": "Which bright (Tmag < 12.5) M- and K-dwarf targets in TESS Sector 85 exhibit multi-transit signals passing Gate 0-2 odd/even and centroid vetting?",
+          "rationale": "Audited 1135 candidates so far; prioritizing bright red/orange dwarfs maximizes transit depth SNR and suppresses blended eclipsing binaries.",
           "falsifiable_check": "Require SNR >= 7.1, SDE >= 6.5, odd/even < 3 sigma, centroid < 3 sigma.",
           "recommended_directive": {
             "target_agent": "astro_hunter",
             "directive": "focus_sector",
             "payload": {
-              "sector": 83,
+              "sector": 85,
               "tmag_max": 12.5
             }
           }
@@ -80,7 +80,7 @@
     "quirk_diagnoses": [
       {
         "domain": "astro",
-        "anomaly_summary": "TIC 299943844 (TIC 299943844, sector 1) passed Gate 0 (SNR=12.412710957938605, P=19.499707783880982d) but failed adversarial vetting: gate1:eccentric_secondary_eclipse_detected, gate1:v_shaped_grazing_eb, gate1:single_transit_outlier_dominance, gate1:non_persistent_out_of_sample_sectors",
+        "anomaly_summary": "TIC 179378612 (TIC 179378612, sector 27) passed Gate 0 (SNR=17.927692747314243, P=15.168192764325632d) but failed adversarial vetting: gate1:eccentric_secondary_eclipse_detected, gate1:non_persistent_out_of_sample_sectors",
         "hypotheses": [
           {
             "hypothesis": "Blended background eclipsing binary (BEB) producing odd/even depth asymmetry or photocenter centroid shift.",
@@ -101,7 +101,7 @@
       },
       {
         "domain": "astro",
-        "anomaly_summary": "TIC 125755119 (TIC 125755119, sector 42) passed Gate 0 (SNR=460.8091426344556, P=0.9660133141013205d) but failed adversarial vetting: gate1:secondary_eclipse_detected, gate1:sinusoidal_ellipsoidal_modulation, gate2:centroid_shift_exceeds_3sigma",
+        "anomaly_summary": "TIC 229738635 (TIC 229738635, sector 14) passed Gate 0 (SNR=19.178436586235023, P=11.69126726412903d) but failed adversarial vetting: gate1:eccentric_secondary_eclipse_detected, gate1:v_shaped_grazing_eb, gate1:non_persistent_out_of_sample_sectors",
         "hypotheses": [
           {
             "hypothesis": "Blended background eclipsing binary (BEB) producing odd/even depth asymmetry or photocenter centroid shift.",
@@ -122,7 +122,7 @@
       },
       {
         "domain": "astro",
-        "anomaly_summary": "TIC 232084837 (TIC 232084837, sector 1) passed Gate 0 (SNR=53.521648332194395, P=1.084068374000793d) but failed adversarial vetting: gate1:secondary_eclipse_detected, gate1:sinusoidal_ellipsoidal_modulation, gate1:single_transit_outlier_dominance, gate1:non_persistent_out_of_sample_sectors",
+        "anomaly_summary": "TIC 80949569 (TIC 80949569, sector 20) passed Gate 0 (SNR=11.356895076876498, P=13.593810181933526d) but failed adversarial vetting: gate1:eccentric_secondary_eclipse_detected, gate1:v_shaped_grazing_eb, gate1:single_transit_outlier_dominance",
         "hypotheses": [
           {
             "hypothesis": "Legacy/base GENIE anatuple carries unity central-value weight (mc_cvweight_totalXsec == 1.0) requiring explicit MnvTune-v1/2p2h/RPA reweighting.",
@@ -150,32 +150,27 @@
       },
       {
         "domain": "astro",
-        "anomaly_summary": "TIC 177113903 (TIC 177113903, sector 1) passed Gate 0 (SNR=18.01463414974941, P=13.12414554919996d) but failed adversarial vetting: gate1:eccentric_secondary_eclipse_detected, gate1:v_shaped_grazing_eb, gate1:non_persistent_out_of_sample_sectors",
+        "anomaly_summary": "TIC 366119793 (TIC 366119793, sector 14) passed Gate 0 (SNR=33.95135999082839, P=15.311609183409612d) but failed adversarial vetting: gate1:eccentric_secondary_eclipse_detected, gate1:non_persistent_out_of_sample_sectors",
         "hypotheses": [
           {
-            "hypothesis": "The transit signal is from a blended eclipsing binary (BEB) with an eccentric secondary eclipse.",
-            "classification": "genuine_physics_signal",
-            "likelihood": "medium"
+            "hypothesis": "Legacy/base GENIE anatuple carries unity central-value weight (mc_cvweight_totalXsec == 1.0) requiring explicit MnvTune-v1/2p2h/RPA reweighting.",
+            "classification": "calibration_or_software_artifact",
+            "likelihood": "high"
           },
           {
-            "hypothesis": "The 'v-shaped grazing' feature is due to a systematic error in the transit modeling algorithm.",
-            "classification": "calibration_or_software_artifact",
-            "likelihood": "low"
-          },
-          {
-            "hypothesis": "The 'non-persistent out-of-sample sectors' are caused by data gaps or noise spikes.",
-            "classification": "calibration_or_software_artifact",
-            "likelihood": "medium"
+            "hypothesis": "Blended background eclipsing binary (BEB) producing odd/even depth asymmetry or photocenter centroid shift.",
+            "classification": "astrophysical_false_positive",
+            "likelihood": "high"
           }
         ],
         "falsifiable_next_checks": [
-          "Examine the transit light curve for additional features consistent with a BEB, such as a double-peaked secondary eclipse or variations in transit depth across sectors.",
-          "Compare the transit parameters (period, depth, eccentricity) with other sectors of the same target to identify any inconsistencies.",
-          "Investigate the data quality in the 'non-persistent out-of-sample sectors' for potential artifacts or noise.",
-          "Re-run the transit modeling algorithm with different assumptions about the system's geometry and orbital parameters."
+          "Inspect inspect_mc_tune_branches() for RPA/2p2h/non-res-pion weight branches and verify flux-averaged normalization against published inclusive xsec.",
+          "Inspect in-transit vs out-of-transit difference image centroid and odd/even depth sigma at 2x orbital period."
         ],
         "affected_gates": [
-          "gate1"
+          "Gate 0",
+          "Gate 1",
+          "Gate 2"
         ],
         "requires_human_review": true,
         "overrides_gates": false,
@@ -183,7 +178,7 @@
       },
       {
         "domain": "astro",
-        "anomaly_summary": "TIC 220458085 (TIC 220458085, sector 6) passed Gate 0 (SNR=13.023791185922784, P=13.999976343731067d) but failed adversarial vetting: gate1:eccentric_secondary_eclipse_detected, gate1:non_persistent_out_of_sample_sectors",
+        "anomaly_summary": "TIC 219872017 (TIC 219872017, sector 14) passed Gate 0 (SNR=67.07361691204306, P=19.21800509369773d) but failed adversarial vetting: gate1:eccentric_secondary_eclipse_detected, gate1:non_persistent_out_of_sample_sectors",
         "hypotheses": [
           {
             "hypothesis": "Blended background eclipsing binary (BEB) producing odd/even depth asymmetry or photocenter centroid shift.",
