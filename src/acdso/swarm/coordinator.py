@@ -165,6 +165,9 @@ class SwarmConfig:
     use_publish_worktree: bool = True
     literature_interval_sec: float = 1800.0
     sentinel_interval_sec: float = 60.0
+    enable_periodic_canary: bool = True
+    canary_interval_sec: float = 1800.0
+    canary_initial_delay_sec: float = 120.0
     agent_config: Optional[SwarmAgentConfig] = None
 
     def resolved_repo_root(self) -> Path:
@@ -606,6 +609,9 @@ class SwarmCoordinator:
             min_free_disk_gb=self.config.min_free_disk_gb,
             max_astro_batch=max(1, int(self.config.astro_batch)),
             astro_workers=max(1, int(self.config.astro_workers)),
+            enable_periodic_canary=bool(self.config.enable_periodic_canary),
+            canary_interval_sec=float(self.config.canary_interval_sec),
+            canary_initial_delay_sec=float(self.config.canary_initial_delay_sec),
             console_progress=bool(self.config.console_progress),
             use_tqdm=bool(self.config.use_tqdm),
         )

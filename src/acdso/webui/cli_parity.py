@@ -66,6 +66,13 @@ ALLOWED_CLI_ENTRYPOINTS: tuple[dict[str, str], ...] = (
         "example_args": "--tic-id 150428135 --max-sectors 4",
     },
     {
+        "id": "scripts/run_astro_canary.py",
+        "rel_path": "scripts/run_astro_canary.py",
+        "label": "Synthetic Canary Calibration Suite (run_astro_canary.py)",
+        "category": "Swarm & Planet Hunter",
+        "example_args": "--seed 42 --workers 4",
+    },
+    {
         "id": "scripts/astro_transit_benchmark.py",
         "rel_path": "scripts/astro_transit_benchmark.py",
         "label": "TESS Transit Benchmark (astro_transit_benchmark.py)",
@@ -126,6 +133,11 @@ CLI_PRESETS: tuple[dict[str, str], ...] = (
         "label": "Swarm Status Summary",
         "entrypoint": "scripts/acdso_swarm_daemon.py",
         "args": "--status --summary",
+    },
+    {
+        "label": "Run Synthetic Canary Calibration (Pos+Neg)",
+        "entrypoint": "scripts/run_astro_canary.py",
+        "args": "--seed 42 --workers 4",
     },
     {
         "label": "Deep-Vet TOI-700 (Benchmark)",
@@ -465,6 +477,9 @@ def register_cli_parity_routes(
         log_path = local_root / "logs" / "swarm_daemon.log"
         tail_lines = _tail_text_file(log_path, max_lines=80)
         activity = _summarize_live_daemon_activity(daemon, tail_lines, log_path)
+        kv_map = snap.get("kv", snap.get("kv_state", {})) if isinstance(snap, Mapping) else {}
+        canary_status = kv_map.get("sentinel_canary_status") if isinstance(kv_map, Mapping) else None
+        canary_history = kv_map.get("sentinel_canary_history") if isinstance(kv_map, Mapping) else []
         return jsonify(
             _sanitize_json(
                 {
@@ -475,6 +490,8 @@ def register_cli_parity_routes(
                     "daemon": daemon,
                     "activity": activity,
                     "latest_promoted": latest_promoted,
+                    "canary": canary_status,
+                    "canary_history": canary_history if isinstance(canary_history, list) else [],
                     "blackboard": snap,
                 }
             )
@@ -907,6 +924,47 @@ def register_cli_parity_routes(
             str(cache_dir),
             "--output",
             str(out_json),
+        ]
+        if want_queue:
+            job, qpos = manager.enqueue(argv)
+            invalidate_reports_cache()
+            return (
+                jsonify(job_id=job.id, command=job.command, status=job.status, queue_position=qpos),
+                202 if qpos > 0 else 200,
+            )
+        try:
+            job = manager.start(argv)
+        except RuntimeError as exc:
+            return jsonify(error=str(exc), queueable=True), 409
+        invalidate_reports_cache()
+        return jsonify(job_id=job.id, command=job.command, status=job.status, queue_position=0)
+
+    @app.post("/api/astro/canary/run")
+    def astro_canary_run() -> Any:
+        payload, err = _json_body()
+        if err is not None:
+            return err
+        assert payload is not None
+        script = REPO_ROOT / "scripts" / "run_astro_canary.py"
+        if not script.is_file():
+            return jsonify(error=f"Canary calibration script not found: {script}"), 404
+        try:
+            seed = int(payload.get("seed", 42))
+            workers = max(1, min(8, int(payload.get("workers", 4))))
+            local_root = _resolve_swarm_root(payload.get("local_root"))
+            want_queue = bool(payload.get("queue", False))
+        except (TypeError, ValueError) as exc:
+            return jsonify(error=f"Invalid canary parameter: {exc}"), 400
+
+        argv = [
+            sys.executable,
+            str(script),
+            "--seed",
+            str(seed),
+            "--workers",
+            str(workers),
+            "--local-root",
+            str(local_root),
         ]
         if want_queue:
             job, qpos = manager.enqueue(argv)
