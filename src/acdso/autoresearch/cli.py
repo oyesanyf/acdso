@@ -9,6 +9,8 @@ Supports all 12 ACDSO scientific & ML domain tracks:
 from __future__ import annotations
 
 import argparse
+import json
+import sys
 from pathlib import Path
 from typing import Optional, Sequence
 
@@ -170,6 +172,20 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         task=args.task,
     )
 
+    def _emit_progress(phase: int, total: int, name: str, status: str, detail: str = "") -> None:
+        if args.quiet:
+            return
+        payload = {
+            "phase": int(phase),
+            "total": int(total),
+            "name": str(name),
+            "status": str(status),
+            "detail": str(detail),
+        }
+        sys.stderr.write("[ACDSO_PROGRESS] " + json.dumps(payload, ensure_ascii=False) + "\n")
+        sys.stderr.flush()
+
+    total_phases = cfg.max_trials + 2
     engine = AutoresearchEngine(cfg)
     if not args.quiet:
         print(
@@ -178,6 +194,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             f"| budget={budget.time_budget_s:.0f}s",
             flush=True,
         )
+    _emit_progress(
+        0,
+        total_phases,
+        f"Autoresearch ({cfg.domain}) Baseline",
+        "running",
+        f"session={engine.session_id}, trials={cfg.max_trials}",
+    )
 
     init_out = engine.init_session(run_baseline=True)
     if not args.quiet and init_out.get("baseline_trial"):
@@ -186,6 +209,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             f"  [trial 0 | {b['status']}] {b['metric_name']}={b['metric']} | "
             f"time={b['train_time_s']:.3f}s | mem={b['peak_mem_mb']:.1f}MB | sha={b['commit_sha'][:10]}",
             flush=True,
+        )
+        _emit_progress(
+            1,
+            total_phases,
+            f"Autoresearch ({cfg.domain}) Baseline Done",
+            "running",
+            f"{b['metric_name']}={b['metric']} | starting {cfg.max_trials} mutation trials",
         )
 
     def _on_trial(rec: TrialRecord) -> None:
@@ -196,16 +226,37 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 f"proposer={rec.proposer_backend} | {rec.description}",
                 flush=True,
             )
+            _emit_progress(
+                min(total_phases - 1, int(rec.trial_id) + 1),
+                total_phases,
+                f"Autoresearch Trial {rec.trial_id}/{cfg.max_trials}",
+                "running",
+                f"{rec.status} | {rec.metric_name}={rec.metric} ({rec.proposer_backend})",
+            )
 
     loop_out = engine.run_loop(n_trials=cfg.max_trials, on_trial=_on_trial)
 
     export_out = None
     if not args.no_export:
+        _emit_progress(
+            total_phases - 1,
+            total_phases,
+            "Autoresearch Sealed Holdout Export",
+            "running",
+            f"session={engine.session_id}",
+        )
         export_out = engine.export_champion(
             publish_to_repo=bool(args.publish_repo),
             auto_git_commit=not bool(args.no_git_push),
             auto_git_push=not bool(args.no_git_push),
         )
+    _emit_progress(
+        total_phases,
+        total_phases,
+        f"Autoresearch ({cfg.domain}) Complete",
+        "done",
+        f"best={loop_out.get('best_metric')} | keeps={loop_out.get('keeps_count', 0)}",
+    )
 
     final_summary = {
         "session_id": engine.session_id,

@@ -41,17 +41,99 @@
     return Number.isFinite(n) ? n.toFixed(digits) : '-';
   }
 
+  const SESSION_STORAGE_KEY = 'acdso.ui.session.v1';
+
+  function readLocalSession() {
+    try {
+      const raw = localStorage.getItem(SESSION_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') return parsed;
+      }
+    } catch (_) {}
+    return {};
+  }
+
+  function writeLocalSession(patch) {
+    const merged = Object.assign(readLocalSession(), patch || {}, { _updated_at: Date.now() / 1000 });
+    try { localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(merged)); } catch (_) {}
+    return merged;
+  }
+
+  let _serverSyncTimer = null;
+  let _pendingServerPatch = {};
+
+  function flushServerSession(useBeacon) {
+    const payload = _pendingServerPatch;
+    if (!payload || !Object.keys(payload).length) return;
+    _pendingServerPatch = {};
+    const bodyStr = JSON.stringify({ session: payload });
+    if (useBeacon && typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
+      try {
+        const blob = new Blob([bodyStr], { type: 'application/json' });
+        navigator.sendBeacon('/api/ui-session', blob);
+        return;
+      } catch (_) {}
+    }
+    try {
+      fetch('/api/ui-session', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: bodyStr,
+        keepalive: Boolean(useBeacon),
+      }).catch(() => {});
+    } catch (_) {}
+  }
+
+  function persistSessionPatch(patch, immediate) {
+    if (!patch || typeof patch !== 'object') return;
+    writeLocalSession(patch);
+    Object.assign(_pendingServerPatch, patch);
+    if (_serverSyncTimer) {
+      clearTimeout(_serverSyncTimer);
+      _serverSyncTimer = null;
+    }
+    if (immediate) {
+      flushServerSession(false);
+    } else {
+      _serverSyncTimer = setTimeout(() => {
+        _serverSyncTimer = null;
+        flushServerSession(false);
+      }, 350);
+    }
+  }
+
+  function fmtDuration(sec) {
+    const s = Math.max(0, Math.floor(Number(sec) || 0));
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const rem = s % 60;
+    if (h > 0) return h + 'h ' + m + 'm ' + rem + 's';
+    if (m > 0) return m + 'm ' + rem + 's';
+    return rem + 's';
+  }
+
   const cliState = {
     activeWorkspace: 'workbench',
     candFilter: 'all',
     swarmTimer: null,
     logTimer: null,
+    clockTimer: null,
     activeJobId: null,
+    activeJobStatus: null,
+    activeJobStartedMs: null,
+    activeJobIsAutoresearch: false,
     activeSse: null,
     activePoll: null,
     activeCursor: 0,
     activeLogLines: [],
     entrypointsLoaded: false,
+    lastActivity: null,
+    lastActivityFetchedMs: 0,
+    selectedArSessionId: null,
+    selectedCandidateId: null,
+    latestPromoted: [],
+    restoringSession: false,
   };
 
   function getLocalRootParam() {
@@ -67,12 +149,24 @@
   }
 
   /* ── Accessible Workspace Tabs (with keyboard nav & find-in-page beforematch) ── */
+  const VALID_WORKSPACES = new Set(['workbench', 'swarm', 'candidates', 'autoresearch', 'cli']);
+
   function selectWorkspace(name, focusTab) {
+    if (!VALID_WORKSPACES.has(name)) name = 'workbench';
     const tabs = Array.from(document.querySelectorAll('.ws-tab[role="tab"]'));
     const panels = Array.from(document.querySelectorAll('[data-workspace-panel]'));
     if (!tabs.length) return;
 
     cliState.activeWorkspace = name;
+    if (!cliState.restoringSession) {
+      persistSessionPatch({ activeWorkspace: name });
+      try {
+        const targetHash = '#tab=' + encodeURIComponent(name);
+        if (globalScope.location && globalScope.location.hash !== targetHash && globalScope.history && typeof globalScope.history.replaceState === 'function') {
+          globalScope.history.replaceState(null, '', targetHash);
+        }
+      } catch (_) {}
+    }
     for (const tab of tabs) {
       const isSel = tab.dataset.workspace === name;
       tab.setAttribute('aria-selected', isSel ? 'true' : 'false');
@@ -161,31 +255,60 @@
     }
   }
 
-  function setCliProgress(prog, status) {
-    const fill = $('cliProgressFill');
-    const lbl = $('cliProgressLabel');
-    const pct = $('cliProgressPct');
+  function isForegroundJobActive() {
+    return cliState.activeJobStatus === 'running' || cliState.activeJobStatus === 'queued';
+  }
+
+  function isAutoresearchCommand(cmd) {
+    const s = String(cmd || '').toLowerCase();
+    return s.includes('acdso_autoresearch') || s.includes('--autoresearch');
+  }
+
+  function updateProgressPair(fillId, trackId, lblId, pctId, prog, status) {
+    const fill = $(fillId);
+    const lbl = $(lblId);
+    const pct = $(pctId);
+    const track = $(trackId);
     if (!fill || !lbl || !pct) return;
+    const isRun = status === 'running' || status === 'queued';
+    fill.classList.toggle('running', isRun);
     if (!prog) {
       if (status === 'finished') {
         fill.style.width = '100%';
         pct.textContent = '100%';
         lbl.textContent = 'Completed';
-      } else if (status === 'running') {
-        fill.style.width = '8%';
-        pct.textContent = '8%';
-        lbl.textContent = 'Running...';
+        if (track) track.setAttribute('aria-valuenow', '100');
+      } else if (status === 'failed' || status === 'cancelled') {
+        pct.textContent = status;
+        lbl.textContent = status === 'cancelled' ? 'Stopped' : 'Failed';
+      } else if (isRun) {
+        fill.style.width = status === 'queued' ? '5%' : '12%';
+        pct.textContent = status === 'queued' ? 'queued' : '12%';
+        lbl.textContent = status === 'queued' ? 'Queued — waiting for active run...' : 'Running...';
+        if (track) track.setAttribute('aria-valuenow', status === 'queued' ? '5' : '12');
       }
       return;
     }
     const p = Math.max(0, Math.min(100, Number(prog.percent || 0)));
     fill.style.width = p + '%';
     pct.textContent = p + '%';
+    if (track) track.setAttribute('aria-valuenow', String(p));
     const detail = prog.detail ? (' — ' + prog.detail) : '';
     lbl.textContent = (prog.name || 'Running') + detail;
   }
 
+  function setCliProgress(prog, status) {
+    updateProgressPair('cliProgressFill', null, 'cliProgressLabel', 'cliProgressPct', prog, status);
+    if (cliState.activeJobIsAutoresearch || cliState.activeWorkspace === 'autoresearch') {
+      updateProgressPair('arProgressFill', 'arProgressTrack', 'arProgressLabel', 'arProgressPct', prog, status);
+    }
+  }
+
   function setCliBadges(status, rc, elapsed) {
+    cliState.activeJobStatus = status || null;
+    if (elapsed != null && (status === 'running' || status === 'queued')) {
+      cliState.activeJobStartedMs = Date.now() - Math.max(0, Number(elapsed) * 1000);
+    }
     const label = status === 'failed' && rc != null ? ('failed (exit ' + rc + ')') : (status || '');
     for (const id of ['cliJobStatus', 'cliConsoleStatus']) {
       const el = $(id);
@@ -198,35 +321,76 @@
         el.className = 'status ' + status;
       }
     }
+    const arPill = $('arJobStatus');
+    if (arPill && (cliState.activeJobIsAutoresearch || !status || status === 'running' || status === 'queued')) {
+      const isRun = status === 'running' || status === 'queued';
+      if (!status) {
+        arPill.className = 'live-pill stopped';
+        arPill.textContent = 'IDLE';
+      } else if (isRun) {
+        arPill.className = 'live-pill running';
+        arPill.innerHTML = '<span class="live-dot" aria-hidden="true"></span>' + esc(status.toUpperCase());
+      } else {
+        arPill.className = 'live-pill ' + (status === 'finished' ? 'finished' : 'failed');
+        arPill.textContent = label.toUpperCase();
+      }
+    }
+    const elapsedText = elapsed != null ? fmtDuration(elapsed) : '';
     const elEl = $('cliJobElapsed');
-    if (elEl && elapsed != null) elEl.textContent = elapsed + 's';
+    if (elEl && elapsed != null) elEl.textContent = elapsedText + ' elapsed';
+    const arEl = $('arJobElapsed');
+    if (arEl && elapsed != null && (cliState.activeJobIsAutoresearch || status === 'running')) {
+      arEl.textContent = elapsedText + ' elapsed';
+    }
     const active = status === 'running' || status === 'queued';
     if ($('cliJobStopBtn')) $('cliJobStopBtn').disabled = !active;
     if ($('cliConsoleStopBtn')) $('cliConsoleStopBtn').disabled = !active;
+    if ($('arJobStopBtn')) $('arJobStopBtn').disabled = !(active && cliState.activeJobIsAutoresearch);
   }
 
   function appendCliLog(lines) {
     if (!lines || !lines.length) return;
-    for (const ln of lines) cliState.activeLogLines.push(ln);
+    let sawTrialLine = false;
+    for (const ln of lines) {
+      cliState.activeLogLines.push(ln);
+      if (cliState.activeJobIsAutoresearch && /\[trial\s+\d+\s*\|/i.test(ln)) {
+        sawTrialLine = true;
+      }
+    }
     if (cliState.activeLogLines.length > 1500) {
       cliState.activeLogLines = cliState.activeLogLines.slice(-1500);
     }
     const text = cliState.activeLogLines.join('\n');
-    for (const id of ['cliLiveLog', 'cliConsoleLog']) {
+    const targets = ['cliLiveLog', 'cliConsoleLog'];
+    if (cliState.activeJobIsAutoresearch) targets.push('arLiveLog');
+    for (const id of targets) {
       const pre = $(id);
       if (!pre) continue;
       pre.textContent = text;
       pre.scrollTop = pre.scrollHeight;
     }
+    if (sawTrialLine && cliState.activeWorkspace === 'autoresearch') {
+      loadAutoresearchSessions();
+    }
   }
 
-  function trackCliJob(jobId, command) {
+  function trackCliJob(jobId, command, opts) {
+    const options = opts || {};
     teardownCliStream();
     cliState.activeJobId = jobId;
     cliState.activeCursor = 0;
     cliState.activeLogLines = [];
+    cliState.activeJobStartedMs = Date.now();
+    cliState.activeJobIsAutoresearch = Boolean(options.isAutoresearch || isAutoresearchCommand(command));
+    persistSessionPatch({
+      lastJobId: jobId,
+      lastJobCommand: command || '',
+      lastJobIsAutoresearch: cliState.activeJobIsAutoresearch,
+    });
     if (command && $('cliConsoleCmd')) $('cliConsoleCmd').textContent = command;
-    for (const id of ['cliLiveLog', 'cliConsoleLog']) {
+    const logTargets = ['cliLiveLog', 'cliConsoleLog'];
+    if (cliState.activeJobIsAutoresearch) logTargets.push('arLiveLog');
+    for (const id of logTargets) {
       const pre = $(id);
       if (pre) pre.textContent = '';
     }
@@ -234,7 +398,7 @@
     setCliProgress(null, 'running');
 
     // Also keep main Workbench tab synced if user switches back to it
-    if (typeof globalScope.startJobTracking === 'function') {
+    if (!options.skipWorkbenchSync && typeof globalScope.startJobTracking === 'function') {
       try { globalScope.startJobTracking(jobId, command); } catch (_) {}
     }
 
@@ -245,6 +409,9 @@
       loadSwarmStatus();
       loadSwarmLogs();
       if (cliState.activeWorkspace === 'candidates') loadCandidates();
+      if (cliState.activeJobIsAutoresearch || cliState.activeWorkspace === 'autoresearch') {
+        loadAutoresearchSessions();
+      }
       if (typeof globalScope.loadQueue === 'function') {
         try { globalScope.loadQueue(); } catch (_) {}
       }
@@ -257,6 +424,9 @@
         const r = await apiJson('/api/job/' + encodeURIComponent(jobId) + '?cursor=' + cliState.activeCursor);
         if (!r.ok || !r.data) return;
         const d = r.data;
+        if (d.command && !cliState.activeJobIsAutoresearch && isAutoresearchCommand(d.command)) {
+          cliState.activeJobIsAutoresearch = true;
+        }
         if (d.lines && d.lines.length) {
           appendCliLog(d.lines);
           cliState.activeCursor = typeof d.cursor === 'number' ? d.cursor : (cliState.activeCursor + d.lines.length);
@@ -293,6 +463,8 @@
         es.addEventListener('status', (ev) => {
           try {
             const p = JSON.parse(ev.data);
+            if (p.command && isAutoresearchCommand(p.command)) cliState.activeJobIsAutoresearch = true;
+            if (p.command && $('cliConsoleCmd')) $('cliConsoleCmd').textContent = p.command;
             setCliBadges(p.status, p.returncode, p.elapsed);
           } catch (_) {}
         });
@@ -316,6 +488,27 @@
     startPoll();
   }
 
+  async function hydrateCompletedJob(jobId) {
+    if (!jobId) return;
+    const r = await apiJson('/api/job/' + encodeURIComponent(jobId) + '?cursor=0');
+    if (!r.ok || !r.data) return;
+    const d = r.data;
+    cliState.activeJobId = d.job_id || jobId;
+    cliState.activeJobIsAutoresearch = isAutoresearchCommand(d.command);
+    cliState.activeLogLines = [];
+    if (d.command && $('cliConsoleCmd')) $('cliConsoleCmd').textContent = d.command;
+    if (d.status === 'running' || d.status === 'queued') {
+      trackCliJob(cliState.activeJobId, d.command, { isAutoresearch: cliState.activeJobIsAutoresearch });
+      return;
+    }
+    if (d.lines && d.lines.length) {
+      appendCliLog(d.lines);
+      cliState.activeCursor = typeof d.cursor === 'number' ? d.cursor : d.lines.length;
+    }
+    setCliBadges(d.status, d.returncode, d.elapsed);
+    setCliProgress(d.progress, d.status);
+  }
+
   async function stopActiveCliJob() {
     if (!cliState.activeJobId) return;
     const r = await apiJson('/api/job/' + encodeURIComponent(cliState.activeJobId) + '/stop', { method: 'POST' });
@@ -324,13 +517,145 @@
     }
   }
 
+  /* ── Live 24/7 Daemon Activity Banner & 1-Second Ticker ── */
+  function renderLiveDaemonActivity(activity) {
+    if (!activity || typeof activity !== 'object') return;
+    cliState.lastActivity = activity;
+    cliState.lastActivityFetchedMs = Date.now();
+
+    const running = Boolean(activity.running);
+    const pill = $('swarmDaemonLivePill');
+    if (pill) {
+      if (running) {
+        pill.className = 'live-pill running';
+        pill.innerHTML =
+          '<span class="live-dot" aria-hidden="true"></span>RUNNING &bull; PID ' +
+          esc(activity.pid || '?') +
+          ' &bull; Cycle #' + esc(activity.current_cycle || 1);
+      } else {
+        pill.className = 'live-pill stopped';
+        pill.textContent = 'STOPPED';
+      }
+    }
+
+    const box = $('swarmLiveActivityBox');
+    if (box) box.classList.toggle('is-running', running);
+
+    const phaseEl = $('swarmActivityPhase');
+    if (phaseEl) {
+      phaseEl.innerHTML = running
+        ? '<span class="run-spinner" aria-hidden="true"></span>' + esc(activity.current_phase || 'Running 24/7 discovery cycle')
+        : esc(activity.current_phase || 'Daemon stopped — click Start 24/7 Daemon to resume');
+    }
+
+    const pct = running ? Math.max(8, Math.min(100, Number(activity.phase_percent || 15))) : 0;
+    const fill = $('swarmActivityFill');
+    const track = $('swarmActivityTrack');
+    if (fill) {
+      fill.style.width = pct + '%';
+      fill.classList.toggle('running', running);
+    }
+    if (track) track.setAttribute('aria-valuenow', String(pct));
+
+    const chipsEl = $('swarmActiveTargets');
+    if (chipsEl) {
+      const targets = Array.isArray(activity.active_targets) ? activity.active_targets : [];
+      if (!running || !targets.length) {
+        chipsEl.innerHTML = running
+          ? '<span class="target-chip scanning">Tracks: ' + esc((activity.tracks || ['astro']).join(', ')) + '</span>'
+          : '';
+      } else {
+        const stageLabels = {
+          scanning: 'scanning',
+          deep_vetting: 'deep-vet',
+          done: 'done',
+          vetted: 'vetted',
+          promoted: 'FOUND!',
+        };
+        chipsEl.innerHTML = targets.map((t) => {
+          const st = String(t.stage || 'scanning');
+          const sec = t.sector ? (' · S' + esc(t.sector)) : '';
+          return '<span class="target-chip ' + esc(st) + '">TIC ' + esc(t.tic_id) + sec + ' (' + esc(stageLabels[st] || st) + ')</span>';
+        }).join('');
+      }
+    }
+
+    const termMeta = $('swarmTerminalMeta');
+    if (termMeta) {
+      const kb = activity.log_size_bytes ? (Number(activity.log_size_bytes) / 1024).toFixed(1) + ' KB' : '';
+      termMeta.textContent = running
+        ? ('swarm_daemon.log · LIVE' + (kb ? ' · ' + kb : ''))
+        : ('swarm_daemon.log · stopped' + (kb ? ' · ' + kb : ''));
+    }
+
+    // Mirror 24/7 daemon running status into the top progress bar whenever no foreground job is running,
+    // so Tab 2 never misleadingly displays "0% Idle" while the 24/7 hunter is actively scanning.
+    if (!isForegroundJobActive() && running) {
+      const topFill = $('cliProgressFill');
+      const topLbl = $('cliProgressLabel');
+      const topPct = $('cliProgressPct');
+      const topStatus = $('cliJobStatus');
+      if (topFill) {
+        topFill.style.width = pct + '%';
+        topFill.classList.add('running');
+      }
+      if (topLbl) {
+        topLbl.textContent = '24/7 Daemon Active — Cycle #' + (activity.current_cycle || 1) + ' · ' + (activity.current_phase || 'Running');
+      }
+      if (topPct) topPct.textContent = pct + '%';
+      if (topStatus) {
+        topStatus.style.display = 'inline-block';
+        topStatus.className = 'status running';
+        topStatus.textContent = '24/7 running';
+      }
+    }
+
+    tickLiveClocks();
+  }
+
+  function tickLiveClocks() {
+    const nowMs = Date.now();
+    const act = cliState.lastActivity;
+    const clockEl = $('swarmActivityClock');
+    if (clockEl && act) {
+      const deltaSec = Math.max(0, (nowMs - cliState.lastActivityFetchedMs) / 1000);
+      if (act.running) {
+        const cycSec = (Number(act.cycle_elapsed_sec || 0)) + deltaSec;
+        const ageSec = act.log_age_sec != null ? (Number(act.log_age_sec) + deltaSec) : null;
+        const parts = ['Cycle #' + (act.current_cycle || 1), fmtDuration(cycSec) + ' elapsed'];
+        if (ageSec != null) parts.push('last log ' + fmtDuration(ageSec) + ' ago');
+        clockEl.textContent = parts.join(' · ');
+        clockEl.classList.toggle('stale', ageSec != null && ageSec > 360);
+        if (!isForegroundJobActive() && $('cliJobElapsed')) {
+          $('cliJobElapsed').textContent = fmtDuration(cycSec) + ' (cycle)';
+        }
+      } else {
+        const ageStr = act.log_age_sec != null ? ('last log ' + fmtDuration(act.log_age_sec) + ' ago') : 'stopped';
+        clockEl.textContent = 'Cycles completed: ' + (act.cycles_completed || 0) + ' · ' + ageStr;
+        clockEl.classList.remove('stale');
+      }
+    }
+
+    if (isForegroundJobActive() && cliState.activeJobStartedMs != null) {
+      const elSec = Math.max(0, (nowMs - cliState.activeJobStartedMs) / 1000);
+      const txt = fmtDuration(elSec) + ' elapsed';
+      if ($('cliJobElapsed')) $('cliJobElapsed').textContent = txt;
+      if (cliState.activeJobIsAutoresearch && $('arJobElapsed')) $('arJobElapsed').textContent = txt;
+    }
+  }
+
+  function ensureClockTicker() {
+    if (cliState.clockTimer) return;
+    cliState.clockTimer = setInterval(tickLiveClocks, 1000);
+  }
+
   /* ── 24/7 Swarm Status, Control & Live Log Tail ── */
   async function loadSwarmStatus() {
     const r = await apiJson(withRoot('/api/swarm/status'));
     const hdr = $('headerSwarmBadge');
     if (!r.ok || !r.data) {
       if (hdr) {
-        hdr.textContent = 'Swarm: offline';
+        hdr.textContent = r.status === 0 ? 'Swarm: reconnecting…' : 'Swarm: offline';
         hdr.className = 'sm swarm-header-pill';
       }
       return;
@@ -346,11 +671,67 @@
     const kv = bb.kv_state || {};
     const disk = kv.sentinel_disk_status || {};
 
+    if (d.activity) {
+      renderLiveDaemonActivity(d.activity);
+    }
+
     const running = Boolean(daemon.running);
     const audited = Number(astro.candidates_audited || 0);
     const promoted = Number(astro.candidates_promoted || 0);
     const novel = Number(astro.novel_promoted || 0);
     const nextSec = astro.next_tess_sector != null ? astro.next_tess_sector : '?';
+    const latestProm = Array.isArray(d.latest_promoted) ? d.latest_promoted : [];
+    cliState.latestPromoted = latestProm;
+
+    // Persistent flashing-green discovery alerts across header, Candidates tab, KPI tile & Swarm log card
+    const alertBtn = $('headerDiscoveryAlert');
+    if (alertBtn) {
+      if (promoted > 0) {
+        alertBtn.style.display = 'inline-flex';
+        const label = novel > 0
+          ? ('FOUND: ' + novel + ' NOVEL (' + promoted + ' PROMOTED)')
+          : ('FOUND: ' + promoted + ' PROMOTED');
+        alertBtn.innerHTML = '<span class="found-beacon-dot" aria-hidden="true"></span>' + esc(label);
+      } else {
+        alertBtn.style.display = 'none';
+      }
+    }
+
+    const tabBadge = $('candTabBadge');
+    if (tabBadge) {
+      if (promoted > 0) {
+        tabBadge.style.display = 'inline-flex';
+        tabBadge.innerHTML = '<span class="found-beacon-dot" aria-hidden="true" style="inline-size:7px;block-size:7px"></span>' + esc(promoted);
+      } else {
+        tabBadge.style.display = 'none';
+      }
+    }
+
+    const promTile = $('kpiPromotedTile');
+    if (promTile) {
+      promTile.classList.toggle('discovery-found-flash', promoted > 0);
+    }
+
+    const discBanner = $('swarmDiscoveryBanner');
+    const discText = $('swarmDiscoveryText');
+    if (discBanner && discText) {
+      if (promoted > 0) {
+        discBanner.style.display = 'flex';
+        const topNovel = latestProm.find((c) => String(c.novelty_status || '') === 'NOVEL_CANDIDATE') || latestProm[0];
+        const headline = novel > 0
+          ? ('DISCOVERY FOUND: ' + novel + ' NOVEL candidate' + (novel === 1 ? '' : 's') + ' (' + promoted + ' total promoted)')
+          : ('DISCOVERY FOUND: ' + promoted + ' promoted exoplanet candidate' + (promoted === 1 ? '' : 's'));
+        const detail = topNovel
+          ? ('Latest: ' + (topNovel.target_name || ('TIC ' + topNovel.tic_id)) +
+             ' (TIC ' + topNovel.tic_id + ') · P=' + fmtNum(topNovel.period_days, 4) +
+             'd · Depth=' + fmtNum(topNovel.depth_ppm, 0) + 'ppm · SNR=' + fmtNum(topNovel.snr, 1) +
+             ' · ' + (topNovel.novelty_status || 'PROMOTED'))
+          : 'Open Exoplanet Candidates & Deep-Vet to inspect full Gate 0–2 audits.';
+        discText.innerHTML = esc(headline) + '<span class="discovery-alert-sub">' + esc(detail) + '</span>';
+      } else {
+        discBanner.style.display = 'none';
+      }
+    }
 
     if (hdr) {
       hdr.innerHTML = running
@@ -419,8 +800,17 @@
     const nLines = sel ? Number(sel.value || 120) : 120;
     const r = await apiJson(withRoot('/api/swarm/logs?lines=' + encodeURIComponent(nLines)));
     if (!r.ok || !r.data) {
+      const termMeta = $('swarmTerminalMeta');
+      const hasExisting = pre.textContent && !pre.textContent.startsWith('Loading') && !pre.textContent.startsWith('Could not read');
+      if (r.status === 0 && hasExisting) {
+        if (termMeta) termMeta.textContent = 'swarm_daemon.log · reconnecting…';
+        return;
+      }
       pre.textContent = 'Could not read swarm_daemon.log: ' + (r.error || 'unknown error');
       return;
+    }
+    if (r.data.activity) {
+      renderLiveDaemonActivity(r.data.activity);
     }
     if (!r.data.exists || !r.data.lines.length) {
       pre.textContent = 'No log lines yet at ' + (r.data.log_file || 'swarm_daemon.log');
@@ -485,9 +875,9 @@
       const g2 = '<span class="gate-badge ' + (c.gate2_pass ? 'pass' : 'fail') + '">G2</span>';
       const isNovel = Boolean(c.promoted && String(c.novelty_status || '') === 'NOVEL_CANDIDATE');
       const statusBadge = c.promoted
-        ? '<span class="gate-badge ' + (isNovel ? 'novel' : 'pass') + '">PROMOTED &bull; ' + esc(c.novelty_status || 'PASS') + '</span>'
+        ? '<span class="gate-badge found-flash ' + (isNovel ? 'novel' : 'pass') + '"><span class="found-beacon-dot" aria-hidden="true" style="inline-size:7px;block-size:7px;margin-inline-end:4px;vertical-align:middle"></span>PROMOTED &bull; ' + esc(c.novelty_status || 'PASS') + '</span>'
         : '<span class="gate-badge fail">REJECTED</span>';
-      const rowCls = isNovel ? ' class="row-novel"' : (c.promoted ? ' class="row-promoted"' : '');
+      const rowCls = c.promoted ? (' class="row-found-flash ' + (isNovel ? 'row-novel' : 'row-promoted') + '"') : '';
       const reason = c.promoted
         ? esc(c.exofop_match || c.novelty_status || 'PASS')
         : esc((c.failure_reasons || []).slice(0, 2).join(', ') || c.novelty_status || '-');
@@ -706,26 +1096,36 @@
       tbody.innerHTML = '<tr><td colspan="6" class="hint">No autoresearch sessions recorded yet. Launch one above.</td></tr>';
       return;
     }
-    tbody.innerHTML = sessions.map((s) => (
-      '<tr class="ar-session-row" data-session-id="' + esc(s.session_id) + '" style="cursor:pointer">' +
-      '<th><button type="button" class="sm ar-inspect-btn" data-session-id="' + esc(s.session_id) + '">' + esc(s.session_id) + '</button></th>' +
-      '<td>' + esc(s.domain) + '</td>' +
-      '<td>' + esc(s.ratchet_mode) + '</td>' +
-      '<td>' + fmtNum(s.best_metric, 5) + ' <span class="hint">(' + esc(s.metric_name || '') + ')</span></td>' +
-      '<td>' + esc(s.trials_completed || 0) + ' (' + esc(s.keeps_count || 0) + ' kept)</td>' +
-      '<td><span class="pill">' + esc(s.status) + '</span></td>' +
-      '</tr>'
-    )).join('');
+    tbody.innerHTML = sessions.map((s) => {
+      const hasKeeps = Number(s.keeps_count || 0) > 0;
+      return (
+        '<tr class="ar-session-row' + (hasKeeps ? ' row-found-flash' : '') + '" data-session-id="' + esc(s.session_id) + '" style="cursor:pointer">' +
+        '<th><button type="button" class="sm ar-inspect-btn" data-session-id="' + esc(s.session_id) + '">' + esc(s.session_id) + '</button></th>' +
+        '<td>' + esc(s.domain) + '</td>' +
+        '<td>' + esc(s.ratchet_mode) + '</td>' +
+        '<td>' + fmtNum(s.best_metric, 5) + ' <span class="hint">(' + esc(s.metric_name || '') + ')</span></td>' +
+        '<td>' + esc(s.trials_completed || 0) + ' (<span class="' + (hasKeeps ? 'gate-badge found-flash' : '') + '">' + esc(s.keeps_count || 0) + ' kept</span>)</td>' +
+        '<td><span class="pill">' + esc(s.status) + '</span></td>' +
+        '</tr>'
+      );
+    }).join('');
     tbody.querySelectorAll('.ar-inspect-btn').forEach((btn) => {
       btn.addEventListener('click', () => loadAutoresearchDetail(btn.dataset.sessionId || ''));
     });
-    if (sessions[0] && sessions[0].session_id) {
-      loadAutoresearchDetail(sessions[0].session_id);
+    const wanted = cliState.selectedArSessionId && sessions.some((s) => s.session_id === cliState.selectedArSessionId)
+      ? cliState.selectedArSessionId
+      : (sessions[0] && sessions[0].session_id);
+    if (wanted) {
+      loadAutoresearchDetail(wanted);
     }
   }
 
   async function loadAutoresearchDetail(sessionId) {
     if (!sessionId) return;
+    cliState.selectedArSessionId = sessionId;
+    if (!cliState.restoringSession) {
+      persistSessionPatch({ selectedArSessionId: sessionId });
+    }
     const host = $('arChartHost');
     const tbody = $('arTrialsBody');
     const badge = $('arDetailBadge');
@@ -780,8 +1180,8 @@
       flashMsg('arMsg', 'Launch failed: ' + (r.error || 'busy'), 'err');
       return;
     }
-    flashMsg('arMsg', 'Autoresearch running (job ' + r.data.job_id + '). Watch live stream in CLI Console or click Refresh Sessions.', 'ok');
-    trackCliJob(r.data.job_id, r.data.command);
+    flashMsg('arMsg', 'Autoresearch running live (job ' + r.data.job_id + '). Trials stream below and update the leaderboard automatically.', 'ok');
+    trackCliJob(r.data.job_id, r.data.command, { isAutoresearch: true });
   }
 
   async function enqueueAutoresearch() {
@@ -818,6 +1218,28 @@
     if ($('swarmLogLines')) $('swarmLogLines').addEventListener('change', loadSwarmLogs);
     if ($('cliJobStopBtn')) $('cliJobStopBtn').addEventListener('click', stopActiveCliJob);
     if ($('cliConsoleStopBtn')) $('cliConsoleStopBtn').addEventListener('click', stopActiveCliJob);
+    if ($('arJobStopBtn')) $('arJobStopBtn').addEventListener('click', stopActiveCliJob);
+
+    const openFoundCandidates = () => {
+      const hasNovel = cliState.latestPromoted.some((c) => String(c.novelty_status || '') === 'NOVEL_CANDIDATE');
+      const targetFilter = hasNovel ? 'novel' : 'promoted';
+      cliState.candFilter = targetFilter;
+      document.querySelectorAll('.cand-filter-btn').forEach((b) => {
+        b.classList.toggle('active', (b.dataset.filter || 'all') === targetFilter);
+      });
+      persistSessionPatch({ candFilter: targetFilter });
+      selectWorkspace('candidates', false);
+      const topItem = cliState.latestPromoted.find((c) => String(c.novelty_status || '') === 'NOVEL_CANDIDATE') || cliState.latestPromoted[0];
+      if (topItem && topItem.id != null) {
+        setTimeout(() => inspectCandidate(topItem.id), 250);
+      }
+    };
+    if ($('headerDiscoveryAlert')) $('headerDiscoveryAlert').addEventListener('click', openFoundCandidates);
+    if ($('swarmDiscoveryInspectBtn')) $('swarmDiscoveryInspectBtn').addEventListener('click', openFoundCandidates);
+    if ($('kpiPromotedTile')) {
+      $('kpiPromotedTile').style.cursor = 'pointer';
+      $('kpiPromotedTile').addEventListener('click', openFoundCandidates);
+    }
 
     if ($('swarmStartBtn')) {
       $('swarmStartBtn').addEventListener('click', async () => {
@@ -955,6 +1377,7 @@
         document.querySelectorAll('.cand-filter-btn').forEach((b) => b.classList.remove('active'));
         btn.classList.add('active');
         cliState.candFilter = btn.dataset.filter || 'all';
+        if (!cliState.restoringSession) persistSessionPatch({ candFilter: cliState.candFilter });
         loadCandidates();
       });
     });
@@ -962,6 +1385,9 @@
     if ($('candSearchInput')) {
       $('candSearchInput').addEventListener('keydown', (e) => {
         if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); loadCandidates(); }
+      });
+      $('candSearchInput').addEventListener('input', () => {
+        if (!cliState.restoringSession) persistSessionPatch({ candSearch: $('candSearchInput').value });
       });
     }
     if ($('candidateDetailCloseBtn')) {
@@ -1029,21 +1455,169 @@
     }
   }
 
+  const PERSISTED_CONTROL_IDS = [
+    'swarmTracks', 'swarmLocalRoot', 'swarmBatch', 'swarmWorkers',
+    'swarmKeepAwake', 'swarmGitPush', 'swarmLogLines', 'swarmLogAutoFollow',
+    'focusSectorMin', 'focusSectorMax', 'focusNextSector', 'focusTmagMax',
+    'focusRstarMax', 'focusSkipKnown', 'focusPurgeKnown',
+    'deepVetTicInput', 'deepVetMaxSectors',
+    'arDomainSelect', 'arRatchetSelect', 'arTrialsInput', 'arBudgetInput',
+    'arProposerSelect', 'arSandboxSelect',
+    'cliEntrypointSelect', 'cliArgsInput', 'cliQueueIfBusy',
+  ];
+
+  function snapshotControlValues() {
+    const out = {};
+    for (const id of PERSISTED_CONTROL_IDS) {
+      const el = $(id);
+      if (!el) continue;
+      out[id] = el.type === 'checkbox' ? Boolean(el.checked) : el.value;
+    }
+    return out;
+  }
+
+  function applyControlValues(controls) {
+    if (!controls || typeof controls !== 'object') return;
+    for (const id of PERSISTED_CONTROL_IDS) {
+      if (!(id in controls)) continue;
+      const el = $(id);
+      if (!el) continue;
+      const v = controls[id];
+      if (el.type === 'checkbox') el.checked = Boolean(v);
+      else if (v != null && String(v) !== '') el.value = String(v);
+    }
+  }
+
+  function bindSessionAutosave() {
+    for (const id of PERSISTED_CONTROL_IDS) {
+      const el = $(id);
+      if (!el) continue;
+      const handler = () => {
+        if (cliState.restoringSession) return;
+        persistSessionPatch({ cliControls: snapshotControlValues() });
+      };
+      el.addEventListener('change', handler);
+      if (el.tagName === 'INPUT' && el.type !== 'checkbox') {
+        el.addEventListener('input', handler);
+      }
+    }
+
+    // Flush pending session changes when leaving or hiding the page, and re-sync live status on return
+    globalScope.addEventListener('pagehide', () => flushServerSession(true));
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') {
+          flushServerSession(true);
+        } else if (document.visibilityState === 'visible') {
+          loadSwarmStatus();
+          if (cliState.activeWorkspace === 'swarm') loadSwarmLogs();
+          if (cliState.activeWorkspace === 'autoresearch') loadAutoresearchSessions();
+          if (cliState.activeWorkspace === 'candidates') loadCandidates();
+          reconnectActiveOrLastJob();
+        }
+      });
+    }
+  }
+
+  async function reconnectActiveOrLastJob() {
+    const hr = await apiJson('/api/health');
+    if (!hr.ok || !hr.data) return;
+    const h = hr.data;
+    if (h.active_job) {
+      const cmd = (h.active_job_info && h.active_job_info.command) || '';
+      if (cliState.activeJobId !== h.active_job || !isForegroundJobActive()) {
+        trackCliJob(h.active_job, cmd, {
+          isAutoresearch: isAutoresearchCommand(cmd),
+          skipWorkbenchSync: true,
+        });
+      }
+      return;
+    }
+    if (!cliState.activeJobId && h.latest_job && h.latest_job.job_id) {
+      await hydrateCompletedJob(h.latest_job.job_id);
+    }
+  }
+
+  async function restoreFullSession() {
+    cliState.restoringSession = true;
+    let localSess = readLocalSession();
+    let serverSess = {};
+    try {
+      const sr = await apiJson('/api/ui-session');
+      if (sr.ok && sr.data && sr.data.session && typeof sr.data.session === 'object') {
+        serverSess = sr.data.session;
+      }
+    } catch (_) {}
+
+    // Prefer whichever snapshot is fresher (server survives cross-port/browser restarts; local has instant edits)
+    const serverTs = Number(serverSess._updated_at || 0);
+    const localTs = Number(localSess._updated_at || 0);
+    const merged = serverTs >= localTs
+      ? Object.assign({}, localSess, serverSess)
+      : Object.assign({}, serverSess, localSess);
+
+    applyControlValues(merged.cliControls);
+
+    if (typeof merged.candFilter === 'string' && merged.candFilter) {
+      cliState.candFilter = merged.candFilter;
+      document.querySelectorAll('.cand-filter-btn').forEach((b) => {
+        b.classList.toggle('active', (b.dataset.filter || 'all') === cliState.candFilter);
+      });
+    }
+    if (typeof merged.candSearch === 'string' && $('candSearchInput')) {
+      $('candSearchInput').value = merged.candSearch;
+    }
+    if (typeof merged.selectedArSessionId === 'string' && merged.selectedArSessionId) {
+      cliState.selectedArSessionId = merged.selectedArSessionId;
+    }
+
+    // URL hash (#tab=...) overrides saved tab if explicitly deep-linked
+    let targetTab = typeof merged.activeWorkspace === 'string' ? merged.activeWorkspace : 'workbench';
+    try {
+      const rawHash = globalScope.location ? String(globalScope.location.hash || '') : '';
+      const m = rawHash.match(/tab=([a-z0-9_-]+)/i);
+      if (m && VALID_WORKSPACES.has(m[1])) targetTab = m[1];
+    } catch (_) {}
+
+    selectWorkspace(targetTab, false);
+    cliState.restoringSession = false;
+
+    // Restore CLI entrypoint selection after entrypoints finish loading if on CLI tab
+    if (merged.cliControls && merged.cliControls.cliEntrypointSelect && targetTab === 'cli') {
+      setTimeout(() => applyControlValues(merged.cliControls), 350);
+    }
+
+    await reconnectActiveOrLastJob();
+  }
+
   function initCliParity() {
     initThemeToggle();
     initWorkspaceTabs();
     bindHandlers();
+    bindSessionAutosave();
+    ensureClockTicker();
     // Lightweight initial header swarm badge check (does not block Workbench startup)
     loadSwarmStatus();
+    restoreFullSession();
   }
+
+  globalScope.ACDSOSession = {
+    read: readLocalSession,
+    patch: persistSessionPatch,
+    flush: flushServerSession,
+  };
 
   globalScope.ACDSOCliParity = {
     selectWorkspace,
     loadSwarmStatus,
+    loadSwarmLogs,
+    renderLiveDaemonActivity,
     loadCandidates,
     launchDeepVet,
     loadAutoresearchSessions,
     loadAutoresearchDetail,
+    trackCliJob,
+    reconnectActiveOrLastJob,
   };
 
   initCliParity();

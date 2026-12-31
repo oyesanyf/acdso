@@ -78,7 +78,9 @@ MAX_PERSISTED_UPLOADS = 50
 
 _UPLOAD_INDEX_LOCK = threading.Lock()
 _REPORT_CACHE_LOCK = threading.Lock()
+_UI_SESSION_LOCK = threading.Lock()
 _REPORT_CACHE: dict[str, Any] = {"sig": None, "items": []}
+_MAX_UI_SESSION_BYTES = 65_536
 
 _UPLOAD_FILE_RE = re.compile(r"^(?P<stem>.+)_(?P<id>[0-9a-f]{12})$", re.IGNORECASE)
 _PROGRESS_RE = re.compile(r"^\[ACDSO_PROGRESS\]\s*(\{.*\})\s*$")
@@ -1279,6 +1281,14 @@ class JobManager:
         swarm_batch_total = 0
         swarm_done = 0
         swarm_vet = 0
+        ar_total_trials = 0
+        try:
+            for idx_a, tok in enumerate(job.argv):
+                if tok == "--trials" and idx_a + 1 < len(job.argv):
+                    ar_total_trials = max(1, int(job.argv[idx_a + 1]))
+                    break
+        except (TypeError, ValueError):
+            ar_total_trials = 0
         try:
             with job.log_path.open("w", encoding="utf-8", errors="replace") as log:
                 log.write(f"$ {job.command}\n")
@@ -1293,8 +1303,37 @@ class JobManager:
                         display_line = _format_progress_line(prog)
                     else:
                         display_line = line
-                        # Also synthesize live progress bars from Swarm CLI output lines
-                        if "[ACDSO] Starting" in line and "astro_batch=" in line:
+                        # Also synthesize live progress bars from Swarm & Autoresearch CLI output lines
+                        if "[ACDSO-Autoresearch] Starting" in line:
+                            tot_ar = (ar_total_trials + 2) if ar_total_trials > 0 else 5
+                            job.set_progress(
+                                {
+                                    "phase": 0,
+                                    "total": tot_ar,
+                                    "name": "Autoresearch Baseline",
+                                    "status": "running",
+                                    "percent": 8,
+                                    "detail": line.split("]", 1)[-1].strip()[:120],
+                                }
+                            )
+                        elif "[trial " in line:
+                            m_tr = re.search(r"\[trial\s+(\d+)\s*\|\s*([^\]]+)\]", line)
+                            if m_tr:
+                                tr_num = int(m_tr.group(1))
+                                tr_st = m_tr.group(2).strip()
+                                tot_ar = (ar_total_trials + 2) if ar_total_trials > 0 else max(4, tr_num + 2)
+                                pct_ar = min(96, max(12, round(((tr_num + 1) / tot_ar) * 100)))
+                                job.set_progress(
+                                    {
+                                        "phase": tr_num + 1,
+                                        "total": tot_ar,
+                                        "name": f"Autoresearch Trial {tr_num}/{ar_total_trials or '?'}",
+                                        "status": "running",
+                                        "percent": pct_ar,
+                                        "detail": f"{tr_st} — {line.split(']', 1)[-1].strip()[:100]}",
+                                    }
+                                )
+                        elif "[ACDSO] Starting" in line and "astro_batch=" in line:
                             m_b = re.search(r"astro_batch=(\d+)", line)
                             if m_b:
                                 swarm_batch_total = max(1, int(m_b.group(1)))
@@ -1661,7 +1700,7 @@ def _all_report_files() -> list[dict[str, Any]]:
                         continue
                     if not entry.is_file(follow_symlinks=False):
                         continue
-                    if name.lower().endswith(".log"):
+                    if name.startswith(".") or name.lower().endswith(".log"):
                         continue
                     try:
                         st = entry.stat(follow_symlinks=False)
@@ -1810,8 +1849,13 @@ def _resolve_report_target(rel: str) -> tuple[Path | None, tuple[str, int] | Non
         return None, ("Path outside the reports directory", 403)
 
     log_base = LOG_DIR.resolve()
-    if target == log_base or log_base in target.parents or "webui_logs" in target.relative_to(base).parts:
-        return None, ("Access to webui_logs via report API is forbidden", 403)
+    if (
+        target == log_base
+        or log_base in target.parents
+        or "webui_logs" in target.relative_to(base).parts
+        or any(part.startswith(".") for part in target.relative_to(base).parts)
+    ):
+        return None, ("Access to internal WebUI state via report API is forbidden", 403)
 
     if not target.is_file():
         return None, ("No such artifact", 404)
@@ -3050,6 +3094,7 @@ def create_app() -> Flask:
             cursor = init_cursor
             last_prog_key: str | None = None
             last_status: str | None = None
+            last_heartbeat = time.monotonic()
             started = time.monotonic()
 
             try:
@@ -3074,8 +3119,10 @@ def create_app() -> Flask:
                     last_prog_key = prog_key
                     yield _sse("progress", {"progress": progress, "status": status})
 
-                if status != last_status:
+                now_mono = time.monotonic()
+                if status != last_status or (status in ("queued", "running") and (now_mono - last_heartbeat) >= 2.0):
                     last_status = status
+                    last_heartbeat = now_mono
                     yield _sse(
                         "status",
                         {
@@ -3370,19 +3417,106 @@ def create_app() -> Flask:
         _invalidate_reports_cache()
         return jsonify(deleted=[rel])
 
+    def _ui_session_path() -> Path:
+        return REPORTS_DIR / ".webui_session.json"
+
+    @app.get("/api/ui-session")
+    def ui_session_get():
+        path = _ui_session_path()
+        data: dict[str, Any] = {}
+        with _UI_SESSION_LOCK:
+            if path.is_file():
+                try:
+                    raw = json.loads(path.read_text(encoding="utf-8", errors="replace"))
+                    if isinstance(raw, dict):
+                        data = raw
+                except Exception:  # noqa: BLE001
+                    data = {}
+        return jsonify(_sanitize_json_value({"ok": True, "session": data}))
+
+    @app.put("/api/ui-session")
+    @app.post("/api/ui-session")
+    def ui_session_put():
+        payload, err_resp = _json_dict_payload()
+        if err_resp is not None:
+            return err_resp
+        assert payload is not None
+        session_patch = payload.get("session") if isinstance(payload.get("session"), dict) else payload
+        if not isinstance(session_patch, dict):
+            return jsonify(error="Session payload must be a JSON object."), 400
+        replace_all = bool(payload.get("replace", False))
+        path = _ui_session_path()
+        with _UI_SESSION_LOCK:
+            current: dict[str, Any] = {}
+            if not replace_all and path.is_file():
+                try:
+                    raw = json.loads(path.read_text(encoding="utf-8", errors="replace"))
+                    if isinstance(raw, dict):
+                        current = raw
+                except Exception:  # noqa: BLE001
+                    current = {}
+            for k, v in session_patch.items():
+                if k == "replace":
+                    continue
+                if isinstance(k, str) and len(k) <= 80:
+                    current[k] = _sanitize_json_value(v)
+            current["_updated_at"] = round(time.time(), 3)
+            encoded = json.dumps(current, ensure_ascii=False)
+            if len(encoded.encode("utf-8")) > _MAX_UI_SESSION_BYTES:
+                return jsonify(error="Session payload exceeds 64 KB limit."), 413
+            REPORTS_DIR.mkdir(parents=True, exist_ok=True)
+            tmp = path.with_suffix(f".{uuid.uuid4().hex[:8]}.tmp")
+            try:
+                tmp.write_text(encoded, encoding="utf-8")
+                os.replace(tmp, path)
+            finally:
+                tmp.unlink(missing_ok=True)
+        return jsonify(_sanitize_json_value({"ok": True, "session": current}))
+
     @app.get("/api/health")
     def health():
         from acdso._rust_accel import rust_backend_info
 
         active = manager.active_job
+        active_info = None
+        if active is not None and active.status in ("running", "queued"):
+            with active._lock:
+                active_info = {
+                    "job_id": active.id,
+                    "status": active.status,
+                    "command": active.command,
+                    "started_at": active.started_at,
+                    "elapsed": round(time.time() - active.started_at, 1),
+                    "progress": dict(active.progress) if active.progress is not None else None,
+                }
+        recent_jobs = manager.recent(limit=1)
+        latest_info = None
+        if recent_jobs:
+            lj = recent_jobs[0]
+            with lj._lock:
+                latest_info = {
+                    "job_id": lj.id,
+                    "status": lj.status,
+                    "returncode": lj.returncode,
+                    "command": lj.command,
+                    "started_at": lj.started_at,
+                    "elapsed": round(time.time() - lj.started_at, 1),
+                    "progress": dict(lj.progress) if lj.progress is not None else None,
+                }
         return jsonify(
-            ok=True,
-            repo_root=str(REPO_ROOT),
-            runner=str(RUNNER),
-            runner_present=RUNNER.is_file(),
-            active_job=active.id if active and active.status == "running" else None,
-            queue_length=len(manager.list_queue()),
-            rust_backend=rust_backend_info(),
+            _sanitize_json_value(
+                {
+                    "ok": True,
+                    "repo_root": str(REPO_ROOT),
+                    "runner": str(RUNNER),
+                    "runner_present": RUNNER.is_file(),
+                    "active_job": active.id if active and active.status == "running" else None,
+                    "active_job_info": active_info,
+                    "latest_job": latest_info,
+                    "queue_length": len(manager.list_queue()),
+                    "rust_backend": rust_backend_info(),
+                }
+            )
         )
 
     @app.errorhandler(HTTPException)

@@ -1570,4 +1570,131 @@ class TestWebUIIconsAndFullCliParity:
         joined = "\n".join(final["lines"])
         assert "ACDSO 24/7 Planet Hunter Status" in joined
 
+        # 7. /api/health reports latest_job even after completion for page-leave session recovery
+        h_resp = client.get("/api/health")
+        assert h_resp.status_code == 200
+        h_data = h_resp.get_json()
+        assert h_data["latest_job"] is not None
+        assert h_data["latest_job"]["job_id"] == jid
+        assert h_data["latest_job"]["status"] == "finished"
+
+    def test_live_daemon_activity_summary_and_ui_session_persistence(self, client, tmp_path, monkeypatch):
+        import os
+        from acdso.webui import create_app
+
+        # 1. Verify live daemon activity elements & Autoresearch live panel exist in HTML + CSS
+        html = client.get("/").get_data(as_text=True)
+        css = client.get("/static/workbench.css").get_data(as_text=True)
+        for token in (
+            'id="headerDiscoveryAlert"',
+            'id="candTabBadge"',
+            'id="kpiPromotedTile"',
+            'id="swarmDiscoveryBanner"',
+            'id="swarmDaemonLivePill"',
+            'id="swarmLiveActivityBox"',
+            'id="swarmActivityPhase"',
+            'id="swarmActivityClock"',
+            'id="swarmActivityFill"',
+            'id="swarmActiveTargets"',
+            'id="arLiveCard"',
+            'id="arJobStatus"',
+            'id="arProgressFill"',
+            'id="arLiveLog"',
+        ):
+            assert token in html, f"Missing live status HTML token {token!r}"
+        assert "prefers-reduced-motion: reduce" in css
+        assert ".daemon-live-strip" in css
+        assert "@keyframes acdso-found-flash" in css
+        assert ".discovery-found-flash" in css
+
+        # 2. Seed a live PID + daemon_state.json + active scanning/deep-vetting/promoted log tail
+        swarm_root = tmp_path / "live_swarm_root"
+        (swarm_root / "logs").mkdir(parents=True, exist_ok=True)
+        monkeypatch.setenv("ACDSO_SWARM_ROOT", str(swarm_root))
+        (swarm_root / "swarm_daemon.pid").write_text(f"{os.getpid()}\n", encoding="utf-8")
+        (swarm_root / "daemon_state.json").write_text(
+            json.dumps(
+                {
+                    "status": "running",
+                    "pid": os.getpid(),
+                    "started_at_utc": "2026-12-30T13:18:22+00:00",
+                    "updated_at_utc": "2026-12-31T01:31:40+00:00",
+                    "tracks": ["astro", "sentinel"],
+                    "cycles_completed": 122,
+                    "last_cycle_elapsed_sec": 367.7,
+                }
+            ),
+            encoding="utf-8",
+        )
+        (swarm_root / "logs" / "swarm_daemon.log").write_text(
+            "\n".join(
+                [
+                    "[19:31:40] [CYCLE 122] Done in 367.7s | Audited=765 | Promoted=4 (novel=2) | Queued=31 | Next Sector=66",
+                    "[19:31:40] [ASTRO] Scanning TIC 316283624 (TIC 316283624, Sector 65)...",
+                    "[19:31:40] [ASTRO] Scanning TIC 440868083 (TIC 440868083, Sector 65)...",
+                    "[19:31:40] [ASTRO] Scanning TIC 150428135 (TOI-700, Sector 65)...",
+                    "[19:32:01] [ASTRO] Deep-vetting TIC 440868083 (P=10.5d, depth=900ppm, SNR=12.1, n_tr=5)...",
+                    "[19:32:05] [VET] TIC 150428135 (TOI-700) -> PROMOTED (NOVEL_CANDIDATE)",
+                ]
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+
+        lg = client.get("/api/swarm/logs?lines=50")
+        assert lg.status_code == 200
+        act = lg.get_json()["activity"]
+        assert act["running"] is True
+        assert act["current_cycle"] == 123
+        assert act["scanning_in_cycle"] == 3
+        assert act["deep_vetting_in_cycle"] == 1
+        assert act["promoted_in_cycle"] == 1
+        assert act["phase_percent"] >= 12
+        assert "Deep-vetting" in act["current_phase"]
+        stages = {t["tic_id"]: t["stage"] for t in act["active_targets"]}
+        assert stages[316283624] == "scanning"
+        assert stages[440868083] == "deep_vetting"
+        assert stages[150428135] == "promoted"
+
+        st = client.get("/api/swarm/status")
+        assert st.status_code == 200
+        st_json = st.get_json()
+        assert st_json["activity"]["current_cycle"] == 123
+        assert isinstance(st_json["latest_promoted"], list)
+
+        # 3. Verify server-backed UI session persists across app restarts and rejects oversized payloads
+        put_r = client.put(
+            "/api/ui-session",
+            json={
+                "session": {
+                    "activeWorkspace": "swarm",
+                    "candFilter": "novel",
+                    "workbench": {"uploadId": "abc123", "goalMode": "predict"},
+                }
+            },
+        )
+        assert put_r.status_code == 200
+        assert put_r.get_json()["ok"] is True
+
+        restarted_client = create_app().test_client()
+        get_r = restarted_client.get("/api/ui-session")
+        assert get_r.status_code == 200
+        sess = get_r.get_json()["session"]
+        assert sess["activeWorkspace"] == "swarm"
+        assert sess["candFilter"] == "novel"
+        assert sess["workbench"]["uploadId"] == "abc123"
+
+        # Internal session file must stay hidden from /api/reports and /api/report-summary
+        rep_paths = [r["path"] for r in restarted_client.get("/api/reports").get_json()["reports"]]
+        assert ".webui_session.json" not in rep_paths
+        assert restarted_client.get("/api/report-summary?path=.webui_session.json").status_code == 403
+
+        too_big = client.put("/api/ui-session", json={"session": {"blob": "x" * 70_000}})
+        assert too_big.status_code == 413
+
+        # 4. Verify /api/swarm/run-once accepts comma-separated autoresearch track presets
+        bad_tr = client.post("/api/swarm/run-once", json={"tracks": "not_a_real_track"})
+        assert bad_tr.status_code == 400
+
+
 
