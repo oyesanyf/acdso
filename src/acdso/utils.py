@@ -545,7 +545,7 @@ def measure_latency_ms_per_row(
         if rows <= 0:
             return 0.0
 
-        repeats = 5 if rows <= 256 else 1
+        repeats = 7 if rows <= 256 else 1
         if repeats > 1:
             _ = pipeline.predict(Xs)
             samples: List[float] = []
@@ -553,7 +553,9 @@ def measure_latency_ms_per_row(
                 t0 = time.perf_counter()
                 _ = pipeline.predict(Xs)
                 samples.append(float(time.perf_counter() - t0))
-            elapsed_s = float(np.median(samples))
+            # Minimum over warmed runs filters OS preemption / VM steal / GC pauses,
+            # since a model cannot execute faster than its intrinsic compute cost.
+            elapsed_s = float(min(samples))
         else:
             t0 = time.perf_counter()
             _ = pipeline.predict(Xs)

@@ -306,7 +306,7 @@ pub fn knee_point_index(front: &[CandidateMetrics], preference: &str) -> Result<
     let mb = normalize_vec(&m, true, m_floor);
     let tb = normalize_vec(&t, false, 1.00);
     let memb = normalize_vec(&mem, false, 0.25);
-    let latb = normalize_vec(&lat, false, 0.50);
+    let latb = normalize_vec(&lat, false, 1.50);
     let rb = normalize_vec(&r, false, 0.03);
     let robb = normalize_vec(&rob, false, 0.02);
 

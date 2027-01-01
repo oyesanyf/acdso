@@ -89,6 +89,43 @@ class TestRustBackendAndFallback:
             for pref in ("balanced", "accuracy", "speed", "low_risk"):
                 assert knee_point_selection(rs_front, preference=pref).name == py_knees[pref]
 
+    def test_knee_point_resists_sub_ms_latency_jitter_parity(self, monkeypatch):
+        """Sub-millisecond VM latency jitter must not flip Ridge to slower, less robust HuberRegressor."""
+        jittered = [
+            ("Ridge_alpha1.0", 0.983020, 0.080, 0.247, 1.002, 0.17487, 0.008328),
+            ("Ridge_alpha0.1", 0.983101, 0.080, 0.247, 0.262, 0.17495, 0.010476),
+            ("Ridge_alpha0.01", 0.983060, 0.080, 0.247, 0.849, 0.17498, 0.010774),
+            ("Ridge_alpha10", 0.979353, 0.080, 0.247, 0.652, 0.17760, 0.004184),
+            ("HuberRegressor", 0.982754, 0.501, 0.248, 0.177, 0.17475, 0.011431),
+            ("StackingEnsemble", 0.982549, 2.500, 2.693, 0.746, 0.17455, 0.008213),
+        ]
+        cands = [
+            CandidateResult(
+                name=nm,
+                pipeline=None,
+                metric=m,
+                train_time_s=t,
+                peak_mem_mb=mem,
+                latency_ms_per_row=lat,
+                risk_penalty=rp,
+                objectives=(m, math.log1p(t), math.log1p(mem), math.log1p(lat), rp, rob),
+            )
+            for nm, m, t, mem, lat, rp, rob in jittered
+        ]
+
+        monkeypatch.setenv("ACDSO_DISABLE_RUST", "1")
+        py_front = pareto_front(cands)
+        py_winner = knee_point_selection(py_front, preference="balanced").name
+        monkeypatch.delenv("ACDSO_DISABLE_RUST", raising=False)
+
+        assert py_winner in ("Ridge_alpha1.0", "Ridge_alpha0.1", "Ridge_alpha0.01")
+        assert py_winner != "HuberRegressor"
+
+        if rust_accel.get_rust_core() is not None:
+            rs_front = pareto_front(cands)
+            rs_winner = knee_point_selection(rs_front, preference="balanced").name
+            assert rs_winner == py_winner
+
     def test_vif_parity_rust_vs_python(self, monkeypatch):
         rng = np.random.RandomState(42)
         n = 150

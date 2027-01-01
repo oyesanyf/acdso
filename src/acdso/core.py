@@ -1904,7 +1904,7 @@ class _ACDSOEngineV3:
             cv_std = float(np.std(scores_arr))
             ft_ci = fold_times[ci]
             train_time_s = (
-                float(np.median(ft_ci)) * float(len(ft_ci))
+                float(np.percentile(ft_ci, 25)) * float(len(ft_ci))
                 if len(ft_ci) >= 3
                 else float(sum(ft_ci))
             )
