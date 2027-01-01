@@ -41,6 +41,7 @@ SRC_DIR = REPO_ROOT / "src"
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
+from acdso._subprocess import no_window_creationflags, no_window_startupinfo  # noqa: E402
 from acdso.physics.minerva_phase2 import (  # noqa: E402
     MAX_MUON_PZ_GEV,
     MAX_MUON_THETA_DEG,
@@ -820,6 +821,8 @@ def run_docker_harvester_verification(
             errors="replace",
             timeout=timeout_seconds,
             check=False,
+            creationflags=no_window_creationflags(),
+            startupinfo=no_window_startupinfo(),
         )
         if proc.returncode != 0:
             raise RuntimeError(

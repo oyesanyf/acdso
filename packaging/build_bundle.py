@@ -129,12 +129,19 @@ def build_bundle(
         shutil.rmtree(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
 
-    # 1. Native Rust launcher executable at bundle root
+    # 1. Native Rust launcher executables at bundle root (CLI + zero-console GUI subsystem)
     if launcher is not None:
         dst_launcher = output_dir / launcher.name
         shutil.copy2(launcher, dst_launcher)
         if os.name != "nt":
             dst_launcher.chmod(0o755)
+        gui_name = "acdso-gui.exe" if os.name == "nt" else "acdso-gui"
+        gui_cand = launcher.parent / gui_name
+        if gui_cand.is_file():
+            dst_gui = output_dir / gui_name
+            shutil.copy2(gui_cand, dst_gui)
+            if os.name != "nt":
+                dst_gui.chmod(0o755)
 
     # 2. Core Python scripts, requirements, docs, bootstrapper, and src/acdso package (incl. WebUI)
     for top_file in ("start.py", "run_acdso.py", "pyproject.toml", "requirements.txt", "README.md", "LICENSE"):
@@ -154,6 +161,8 @@ def build_bundle(
         "scripts/acdso_autoresearch.py",
         "scripts/run_deep_vet.py",
         "scripts/run_astro_canary.py",
+        "scripts/sync_swarm_findings.py",
+        "scripts/provision_lean_toolchain.py",
         "scripts/astro_transit_benchmark.py",
         "scripts/minerva_multiplicity_report.py",
         "scripts/minerva_phase2_mc_check.py",

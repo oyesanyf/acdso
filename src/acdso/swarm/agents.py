@@ -209,7 +209,7 @@ class SwarmProgressBar:
 
     def __enter__(self) -> SwarmProgressBar:
         global _ACTIVE_TQDM_BARS
-        if not self._enabled:
+        if not self._enabled or sys.stderr is None or getattr(sys.stderr, "closed", False):
             return self
         tqdm_cls = _get_tqdm_class()
         if tqdm_cls is None:
@@ -270,19 +270,22 @@ class SwarmProgressBar:
 
 def _console_log(enabled: bool, message: str) -> None:
     """Emit a flushed, thread-safe timestamped status line to stderr without breaking tqdm bars."""
-    if not enabled:
+    if not enabled or sys.stderr is None or getattr(sys.stderr, "closed", False):
         return
     ts = time.strftime("%H:%M:%S")
     line = f"[{ts}] {sanitize_clean_text(message)}"
     with _CONSOLE_LOCK:
-        if _ACTIVE_TQDM_BARS > 0:
-            tqdm_cls = _get_tqdm_class()
-            if tqdm_cls is not None and hasattr(tqdm_cls, "write"):
-                tqdm_cls.write(line, file=sys.stderr)
-                sys.stderr.flush()
-                return
-        sys.stderr.write(f"{line}\n")
-        sys.stderr.flush()
+        try:
+            if _ACTIVE_TQDM_BARS > 0:
+                tqdm_cls = _get_tqdm_class()
+                if tqdm_cls is not None and hasattr(tqdm_cls, "write"):
+                    tqdm_cls.write(line, file=sys.stderr)
+                    sys.stderr.flush()
+                    return
+            sys.stderr.write(f"{line}\n")
+            sys.stderr.flush()
+        except (OSError, ValueError):
+            pass
 
 
 def _extract_attr_or_key(obj: Any, *names: str, default: Any = None) -> Any:

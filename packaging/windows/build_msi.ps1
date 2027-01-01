@@ -54,10 +54,11 @@ if (-not $PythonExe) {
     throw "Could not locate Python executable. Pass -PythonExe."
 }
 
-# 3. Ensure native Rust launcher is built
+# 3. Ensure native Rust launchers (CLI + zero-console GUI) are built
 $LauncherExe = Join-Path $RepoRoot "target\release\acdso-launcher.exe"
-if (-not (Test-Path $LauncherExe)) {
-    Write-Host "[build_msi] Building acdso-launcher (release)..."
+$GuiLauncherExe = Join-Path $RepoRoot "target\release\acdso-gui.exe"
+if (-not (Test-Path $LauncherExe) -or -not (Test-Path $GuiLauncherExe)) {
+    Write-Host "[build_msi] Building acdso-launcher & acdso-gui (release)..."
     Push-Location $RepoRoot
     try {
         cargo build --release -p acdso-launcher

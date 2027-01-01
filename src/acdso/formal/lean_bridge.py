@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Literal, Optional, Sequence, Tuple, Union
 
 from acdso._rust_accel import get_rust_core
+from acdso._subprocess import no_window_creationflags, no_window_startupinfo
 from acdso.formal.types import (
     LeanInteractiveStep,
     LeanVerificationReport,
@@ -193,6 +194,8 @@ def _probe_version(binary_path: str, env: Dict[str, str], timeout_s: float = 5.0
             env=env,
             timeout=timeout_s,
             check=False,
+            creationflags=no_window_creationflags(),
+            startupinfo=no_window_startupinfo(),
         )
         if proc.returncode == 0:
             out = (proc.stdout or proc.stderr).strip().splitlines()
@@ -574,6 +577,8 @@ def _run_lean_json_stdin(
             cwd=cwd,
             timeout=timeout_s,
             check=False,
+            creationflags=no_window_creationflags(),
+            startupinfo=no_window_startupinfo(),
         )
     except (OSError, subprocess.SubprocessError) as exc:
         return -1, [], str(exc)
@@ -592,6 +597,8 @@ def _run_lean_json_stdin(
                 cwd=cwd,
                 timeout=timeout_s,
                 check=False,
+                creationflags=no_window_creationflags(),
+                startupinfo=no_window_startupinfo(),
             )
         except (OSError, subprocess.SubprocessError) as exc:
             return -1, [], str(exc)
@@ -1189,6 +1196,8 @@ def verify_lean_project(
                 env=proc_env,
                 timeout=120.0,
                 check=False,
+                creationflags=no_window_creationflags(),
+                startupinfo=no_window_startupinfo(),
             )
             lean_stdout = proc.stdout or ""
             lean_stderr = proc.stderr or ""
@@ -1216,6 +1225,8 @@ def verify_lean_project(
                         env=proc_env,
                         timeout=30.0,
                         check=False,
+                        creationflags=no_window_creationflags(),
+                        startupinfo=no_window_startupinfo(),
                     )
                     ax_out = f"{ax_proc.stdout}\n{ax_proc.stderr}"
                     combined_out = f"{combined_out}\n{ax_out}"
@@ -1249,6 +1260,8 @@ def verify_lean_project(
                     env=proc_env,
                     timeout=10.0,
                     check=False,
+                    creationflags=no_window_creationflags(),
+                    startupinfo=no_window_startupinfo(),
                 )
                 lg_msg = (lg_proc.stdout or lg_proc.stderr).strip()
                 if lg_msg:

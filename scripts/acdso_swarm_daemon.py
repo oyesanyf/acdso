@@ -167,9 +167,31 @@ def _safe_print_json(payload: object) -> None:
         pass
 
 
+def _ensure_windowless_log_streams(local_root: Path) -> None:
+    """When launched under ``pythonw.exe`` without redirected stdio (e.g. Task Scheduler),
+    bind ``sys.stdout`` and ``sys.stderr`` to ``<local_root>/logs/swarm_daemon.log``."""
+    if sys.stdout is not None and sys.stderr is not None:
+        return
+    try:
+        log_dir = local_root / "logs"
+        log_dir.mkdir(parents=True, exist_ok=True)
+        log_fh = (log_dir / "swarm_daemon.log").open("a", encoding="utf-8", buffering=1)
+        if sys.stdout is None:
+            sys.stdout = log_fh
+        if sys.stderr is None:
+            sys.stderr = log_fh
+    except OSError:
+        devnull = open(os.devnull, "w", encoding="utf-8")
+        if sys.stdout is None:
+            sys.stdout = devnull
+        if sys.stderr is None:
+            sys.stderr = devnull
+
+
 def main(argv: Optional[Sequence[str]] = None) -> int:
     args = _build_parser().parse_args(argv)
     local_root = Path(args.local_root)
+    _ensure_windowless_log_streams(local_root)
     repo_root = Path(args.repo_root).resolve()
     keep_awake = not bool(args.no_keep_awake)
     git_push = not bool(args.no_git_push)
@@ -273,7 +295,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         auto_git_commit=git_push,
         auto_git_push=git_push,
     )
-    if show_console:
+    if show_console and sys.stderr is not None and not getattr(sys.stderr, "closed", False):
         sys.stderr.write(
             f"[ACDSO] Starting {'single cycle (--once)' if args.once else '24/7 loop (--run-forever)'} | "
             f"tracks={','.join(tracks)} | astro_batch={cfg.astro_batch} | astro_workers={cfg.astro_workers} | "
@@ -283,7 +305,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     with SwarmCoordinator(cfg) as coord:
         if args.once:
             res = coord.run_once(tracks=tracks)
-            if show_console:
+            if show_console and sys.stderr is not None and not getattr(sys.stderr, "closed", False):
                 snap_done = coord.blackboard.snapshot(recent_limit=1)
                 astro_s = snap_done.get("astro_summary", {})
                 sys.stderr.write(

@@ -36,6 +36,12 @@ from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 from urllib.parse import urlparse
 
+_SCRIPTS_REPO_SRC = Path(__file__).resolve().parents[1] / "src"
+if _SCRIPTS_REPO_SRC.is_dir() and str(_SCRIPTS_REPO_SRC) not in sys.path:
+    sys.path.insert(0, str(_SCRIPTS_REPO_SRC))
+
+from acdso._subprocess import no_window_creationflags, no_window_startupinfo  # noqa: E402
+
 DEFAULT_PLAYLIST_1A_MC_1FILE = Path(
     r"C:\dataset\minerva\catalog\tutorial_ref\playlists\MAD_minervame1A_MC_xrd_1File.txt"
 )
@@ -525,6 +531,8 @@ def _run_xrdcp_atomic(
             timeout=timeout_sec,
             capture_output=True,
             text=True,
+            creationflags=no_window_creationflags(),
+            startupinfo=no_window_startupinfo(),
         )
         if not part_path.is_file() or part_path.stat().st_size == 0:
             raise RuntimeError(f"xrdcp produced empty file at {part_path}")
@@ -555,6 +563,8 @@ def _run_pelican_atomic(
             timeout=timeout_sec,
             capture_output=True,
             text=True,
+            creationflags=no_window_creationflags(),
+            startupinfo=no_window_startupinfo(),
         )
         if not part_path.is_file() or part_path.stat().st_size == 0:
             raise RuntimeError(f"pelican produced empty file at {part_path}")
@@ -679,6 +689,8 @@ def _docker_image_exists(image_name: str) -> bool:
             text=True,
             timeout=15,
             check=False,
+            creationflags=no_window_creationflags(),
+            startupinfo=no_window_startupinfo(),
         )
         return proc.returncode == 0
     except Exception:
@@ -877,6 +889,8 @@ def stream_multi_subrun_batch(
                 timeout=timeout_sec,
                 capture_output=True,
                 text=True,
+                creationflags=no_window_creationflags(),
+                startupinfo=no_window_startupinfo(),
             )
             for line in proc.stdout.splitlines():
                 if line.startswith("BATCH_META_JSON:"):
@@ -934,6 +948,8 @@ def stream_multi_subrun_batch(
                 timeout=timeout_sec,
                 capture_output=True,
                 text=True,
+                creationflags=no_window_creationflags(),
+                startupinfo=no_window_startupinfo(),
             )
             for line in (proc.stdout or "").splitlines():
                 if line.startswith("BATCH_META_JSON:"):
@@ -1056,6 +1072,8 @@ def stream_branch_filtered_root_subset(
                         timeout=timeout_sec,
                         capture_output=True,
                         text=True,
+                        creationflags=no_window_creationflags(),
+                        startupinfo=no_window_startupinfo(),
                     )
                 except subprocess.CalledProcessError as cpe:
                     err_tail = (cpe.stderr or cpe.stdout or "")[-1200:]
@@ -1617,6 +1635,8 @@ def probe_xrootd_opendata_playlists(
                     text=True,
                     timeout=timeout_sec,
                     check=False,
+                    creationflags=no_window_creationflags(),
+                    startupinfo=no_window_startupinfo(),
                 )
                 for line in (proc.stdout or "").splitlines():
                     if line.startswith("XROOTD_PROBE_JSON:"):

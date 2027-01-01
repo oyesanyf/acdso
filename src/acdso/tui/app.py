@@ -12,6 +12,12 @@ import sys
 from pathlib import Path
 from typing import Any, Callable
 
+from acdso._subprocess import (
+    no_window_creationflags,
+    no_window_startupinfo,
+    no_window_subprocess_kwargs,
+)
+
 REPO_ROOT = Path(__file__).resolve().parents[3]
 RUNNER = REPO_ROOT / "run_acdso.py"
 REPORTS_DIR = REPO_ROOT / "reports"
@@ -687,6 +693,8 @@ class FallbackTerminalUI:
             encoding="utf-8",
             errors="replace",
             env=env,
+            creationflags=no_window_creationflags(),
+            startupinfo=no_window_startupinfo(),
         )
         assert proc.stdout is not None
         for raw in proc.stdout:
@@ -1179,6 +1187,7 @@ def create_textual_app(initial_file: str | None = None):
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.STDOUT,
                 env=env,
+                **no_window_subprocess_kwargs(),
             )
             assert self._proc.stdout is not None
             while True:

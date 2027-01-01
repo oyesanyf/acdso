@@ -25,7 +25,7 @@ import subprocess
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional, Tuple
 
-from acdso._subprocess import no_window_creationflags
+from acdso._subprocess import no_window_creationflags, no_window_startupinfo
 from acdso.formal.lean_provisioner import (
     detect_lean_astro_certifier,
     ensure_astro_certifier_binary,
@@ -395,6 +395,7 @@ def verify_astro_candidate_lean(
                 timeout=float(timeout_sec),
                 check=False,
                 creationflags=no_window_creationflags(),
+                startupinfo=no_window_startupinfo(),
             )
             combined_err = (proc.stderr or "") + "\n" + (proc.stdout or "")
             if proc.returncode == 0 and (proc.stdout or "").strip():

@@ -42,6 +42,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT / "src") not in sys.path:
     sys.path.insert(0, str(REPO_ROOT / "src"))
 
+from acdso._subprocess import no_window_creationflags, no_window_startupinfo  # noqa: E402
 from acdso.physics.minerva_phase2 import (  # noqa: E402
     DEFAULT_BLIND_THETA_MAX_DEG,
     DEFAULT_BLIND_THETA_MIN_DEG,
@@ -237,6 +238,8 @@ def inspect_container_and_splines(
         errors="replace",
         timeout=120,
         check=True,
+        creationflags=no_window_creationflags(),
+        startupinfo=no_window_startupinfo(),
     )
     parts = proc.stdout.split("===SPLINES===")
     prov = json.loads(parts[0].strip()) if parts[0].strip() else {}
@@ -689,6 +692,8 @@ def run_one_generator_target(
             errors="replace",
             timeout=timeout_s,
             check=False,
+            creationflags=no_window_creationflags(),
+            startupinfo=no_window_startupinfo(),
         )
         if proc.returncode != 0:
             tail = "\n".join(((proc.stderr or "") + "\n" + (proc.stdout or "")).splitlines()[-35:])

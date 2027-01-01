@@ -37,6 +37,37 @@ if SRC.is_dir() and str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
 
+def _ensure_windowless_stdio() -> None:
+    """When launched via ``pythonw.exe`` without a console, bind stdio to a log file."""
+    if sys.stdout is not None and sys.stderr is not None:
+        return
+    try:
+        log_dir = REPO_ROOT / "reports" / "webui_logs"
+        log_dir.mkdir(parents=True, exist_ok=True)
+        fh = (log_dir / "webui_server.log").open("a", encoding="utf-8", buffering=1)
+        if sys.stdout is None:
+            sys.stdout = fh
+        if sys.stderr is None:
+            sys.stderr = fh
+    except OSError:
+        devnull = open(os.devnull, "w", encoding="utf-8")
+        if sys.stdout is None:
+            sys.stdout = devnull
+        if sys.stderr is None:
+            sys.stderr = devnull
+
+
+def _no_window_kwargs() -> dict[str, object]:
+    if sys.platform != "win32":
+        return {}
+    try:
+        from acdso._subprocess import no_window_subprocess_kwargs
+
+        return no_window_subprocess_kwargs()
+    except Exception:
+        return {"creationflags": int(getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000))}
+
+
 def _check_dependencies(auto_install: bool = True) -> None:
     hard_required = (
         ("flask", "flask"),
@@ -62,6 +93,7 @@ def _check_dependencies(auto_install: bool = True) -> None:
                 [sys.executable, "-m", "pip", "install", "--disable-pip-version-check", "--prefer-binary", "-r", str(req_file)],
                 cwd=str(REPO_ROOT),
                 check=False,
+                **_no_window_kwargs(),
             )
         else:
             print("Auto-installing packages: " + " ".join(missing))
@@ -69,6 +101,7 @@ def _check_dependencies(auto_install: bool = True) -> None:
                 [sys.executable, "-m", "pip", "install", "--disable-pip-version-check", "--prefer-binary", *missing],
                 cwd=str(REPO_ROOT),
                 check=False,
+                **_no_window_kwargs(),
             )
         if proc.returncode == 0:
             missing = [pip_name for module, pip_name in hard_required if importlib.util.find_spec(module) is None]
@@ -108,6 +141,7 @@ def _serve(app, host: str, port: int, debug: bool) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
+    _ensure_windowless_stdio()
     parser = argparse.ArgumentParser(
         description="Start the ACDSO web GUI",
         formatter_class=argparse.RawDescriptionHelpFormatter,

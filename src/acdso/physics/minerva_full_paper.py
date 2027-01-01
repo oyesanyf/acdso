@@ -56,6 +56,7 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, Set, Tuple, Uni
 
 import numpy as np
 
+from acdso._subprocess import no_window_creationflags, no_window_startupinfo
 from acdso.physics.covariance import correlated_chi2_summary
 from acdso.physics.io import iter_minerva_two_tree, iter_root_jagged, list_root_keys, load_root_table, read_root_meta_pot
 from acdso.physics.minerva_final import (
@@ -1966,6 +1967,8 @@ def run_live_root6_mat_docker_parity(
         errors="replace",
         timeout=60,
         check=False,
+        creationflags=no_window_creationflags(),
+        startupinfo=no_window_startupinfo(),
     )
     if prov_proc.returncode != 0:
         return {"available": False, "reason": f"Image {docker_image} unavailable: {prov_proc.stderr[-300:]}"}
@@ -2002,6 +2005,8 @@ def run_live_root6_mat_docker_parity(
         errors="replace",
         timeout=120,
         check=False,
+        creationflags=no_window_creationflags(),
+        startupinfo=no_window_startupinfo(),
     )
     blinding_combined = (blind_proc.stderr or "") + "\n" + (blind_proc.stdout or "")
     blinding_check = {
@@ -2176,6 +2181,8 @@ def run_live_root6_mat_docker_parity(
             errors="replace",
             timeout=timeout_s,
             check=False,
+            creationflags=no_window_creationflags(),
+            startupinfo=no_window_startupinfo(),
         )
         if proc.returncode != 0:
             raise RuntimeError(f"C++17 ROOT6 harvester failed on {label} (exit {proc.returncode}): {(proc.stderr or proc.stdout)[-800:]}")

@@ -40,7 +40,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
-from acdso._subprocess import no_window_creationflags
+from acdso._subprocess import no_window_creationflags, no_window_startupinfo
 from acdso.autoresearch.spec import BudgetLimits, sanitize_clean_text
 
 # ---------------------------------------------------------------------------
@@ -689,6 +689,8 @@ def _run_posix_rlimit(
                     stderr=err_fh,
                     start_new_session=True,
                     preexec_fn=_apply_limits,
+                    creationflags=no_window_creationflags(),
+                    startupinfo=no_window_startupinfo(),
                 )
             except Exception as exc:  # noqa: BLE001
                 raise SandboxContainmentError(f"Failed to launch POSIX rlimit worker: {exc}") from exc
@@ -780,6 +782,7 @@ def _run_docker_sandbox(
             timeout=3.0,
             check=False,
             creationflags=no_window_creationflags(),
+            startupinfo=no_window_startupinfo(),
         )
     except Exception as exc:  # noqa: BLE001
         raise SandboxContainmentError(
@@ -863,6 +866,7 @@ def _run_docker_sandbox(
             timeout=budget.outer_wall_timeout_s,
             check=False,
             creationflags=no_window_creationflags(),
+            startupinfo=no_window_startupinfo(),
         )
         exit_code = int(proc.returncode)
         stdout_text = sanitize_clean_text(proc.stdout or "")[-65536:]

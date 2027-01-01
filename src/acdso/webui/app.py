@@ -38,6 +38,7 @@ from flask import Flask, Response, jsonify, render_template, request, send_file,
 from werkzeug.exceptions import HTTPException
 from werkzeug.utils import secure_filename
 
+from acdso._subprocess import no_window_creationflags, no_window_startupinfo
 from .auto_config import (
     FolderDataset,
     auto_configure_folder,
@@ -1164,8 +1165,12 @@ class JobManager:
         if src_dir not in prev_py.split(os.pathsep):
             env["PYTHONPATH"] = f"{src_dir}{os.pathsep}{prev_py}" if prev_py else src_dir
 
-        no_window = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)
-        creationflags = (subprocess.CREATE_NEW_PROCESS_GROUP | no_window) if sys.platform == "win32" else 0
+        creationflags = (
+            no_window_creationflags(int(getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)))
+            if sys.platform == "win32"
+            else 0
+        )
+        startupinfo = no_window_startupinfo()
 
         with self._lock:
             with job._lock:
@@ -1191,6 +1196,7 @@ class JobManager:
                 bufsize=1,
                 env=env,
                 creationflags=creationflags,
+                startupinfo=startupinfo,
             )
         except Exception:
             with self._lock:
@@ -1255,7 +1261,8 @@ class JobManager:
                     capture_output=True,
                     timeout=5,
                     check=False,
-                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000),
+                    creationflags=no_window_creationflags(),
+                    startupinfo=no_window_startupinfo(),
                 )
             except Exception:
                 pass

@@ -51,7 +51,13 @@ class TestWindowsMsiInvariants:
         assert pkg.attrib.get("Scope") == "perUser"
         assert pkg.attrib.get("UpgradeCode")
 
-        # Verify Start Menu & Desktop shortcuts target acdso-launcher.exe with real custom icon
+        # Verify BOTH CLI launcher (acdso-launcher.exe) and zero-console GUI launcher (acdso-gui.exe)
+        files = root.findall(".//w:File", ns)
+        file_ids = {f.attrib.get("Id") for f in files}
+        assert "AcdsoLauncherExe" in file_ids
+        assert "AcdsoGuiExe" in file_ids
+
+        # Verify Start Menu & Desktop shortcuts target zero-console acdso-gui.exe with real custom icon
         icons = root.findall(".//w:Icon", ns)
         assert any(ic.attrib.get("Id") == "AcdsoAppIcon.ico" for ic in icons)
         props = root.findall(".//w:Property", ns)
@@ -66,15 +72,15 @@ class TestWindowsMsiInvariants:
         assert "DesktopAcdsoWebUI" in shortcut_ids
         for sid in ("StartMenuAcdsoWebUI", "DesktopAcdsoWebUI"):
             sc = next(s for s in shortcuts if s.attrib.get("Id") == sid)
-            assert sc.attrib.get("Target") == "[#AcdsoLauncherExe]"
+            assert sc.attrib.get("Target") == "[#AcdsoGuiExe]"
             assert sc.attrib.get("Icon") == "AcdsoAppIcon.ico"
 
-        # Verify automatic dependency bootstrapper AND browser launch in MSI
+        # Verify automatic dependency bootstrapper AND browser launch use zero-console acdso-gui.exe
         cas = root.findall(".//w:CustomAction", ns)
         bootstrap_ca = next((c for c in cas if c.attrib.get("Id") == "BootstrapAcdsoDeps"), None)
         assert bootstrap_ca is not None
-        assert bootstrap_ca.attrib.get("FileRef") == "AcdsoLauncherExe"
-        assert bootstrap_ca.attrib.get("ExeCommand") == "--bootstrap-deps"
+        assert bootstrap_ca.attrib.get("FileRef") == "AcdsoGuiExe"
+        assert "--bootstrap-deps" in (bootstrap_ca.attrib.get("ExeCommand") or "")
         assert bootstrap_ca.attrib.get("Execute") == "deferred"
 
         seq_customs = root.findall(".//w:InstallExecuteSequence/w:Custom", ns)
@@ -85,7 +91,7 @@ class TestWindowsMsiInvariants:
 
         launch_ca = next((c for c in cas if c.attrib.get("Id") == "LaunchAcdsoWebUI"), None)
         assert launch_ca is not None
-        assert launch_ca.attrib.get("FileRef") == "AcdsoLauncherExe"
+        assert launch_ca.attrib.get("FileRef") == "AcdsoGuiExe"
         assert launch_ca.attrib.get("Return") == "asyncNoWait"
 
         publishes = root.findall(".//w:Publish", ns)

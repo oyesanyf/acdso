@@ -49,6 +49,22 @@ OPTIONAL_RUNTIME_MODULES: tuple[str, ...] = (
 RECEIPT_FILENAME = ".acdso_deps_installed.json"
 
 
+def _no_window_subprocess_kwargs() -> dict[str, Any]:
+    """Stdlib-only zero-console-window kwargs for Windows subprocesses."""
+    if os.name != "nt":
+        return {}
+    kwargs: dict[str, Any] = {
+        "creationflags": int(getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000))
+    }
+    si_cls = getattr(subprocess, "STARTUPINFO", None)
+    if si_cls is not None:
+        si = si_cls()
+        si.dwFlags |= int(getattr(subprocess, "STARTF_USESHOWWINDOW", 0x00000001))
+        si.wShowWindow = int(getattr(subprocess, "SW_HIDE", 0))
+        kwargs["startupinfo"] = si
+    return kwargs
+
+
 def resolve_app_root(explicit: str | None = None) -> Path:
     if explicit:
         return Path(explicit).resolve()
@@ -136,7 +152,7 @@ def check_missing_modules(python_exe: Path | None = None) -> list[str]:
             encoding="utf-8",
             timeout=15,
             check=False,
-            creationflags=(getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000) if os.name == "nt" else 0),
+            **_no_window_subprocess_kwargs(),
         )
         if proc.returncode == 0 and proc.stdout.strip():
             parsed = json.loads(proc.stdout.strip().splitlines()[-1])
@@ -254,12 +270,14 @@ def bootstrap_dependencies(
             "missing_after": missing_before,
         }
 
-    # Create isolated venv when not installing in-place
+    # Create isolated venv when not installing in-place.
+    # Use with_pip=False and run ensurepip ourselves with CREATE_NO_WINDOW + SW_HIDE so
+    # Python's stdlib venv.EnvBuilder._setup_pip never flashes a visible console on Windows.
     if venv_dir is not None and not target_py.is_file():
         if not quiet:
             print(f"[acdso-bootstrap] Creating isolated virtual environment at {venv_dir} ...")
         venv_dir.parent.mkdir(parents=True, exist_ok=True)
-        builder = venv.EnvBuilder(with_pip=True, clear=False, symlinks=(os.name != "nt"))
+        builder = venv.EnvBuilder(with_pip=False, clear=False, symlinks=(os.name != "nt"))
         builder.create(str(venv_dir))
         if not target_py.is_file():
             # Fallback name `python` on some Unix builds
@@ -268,6 +286,16 @@ def bootstrap_dependencies(
                 target_py = alt_py
             else:
                 raise RuntimeError(f"Virtual environment created without Python binary: {target_py}")
+        subprocess.run(
+            [str(target_py), "-Im", "ensurepip", "--upgrade", "--default-pip"],
+            cwd=str(app_root),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            check=False,
+            **_no_window_subprocess_kwargs(),
+        )
 
     # Install requirements strictly via `<python> -m pip` (never bare pip.exe, never mutates PATH)
     pip_cmd = [
@@ -301,7 +329,7 @@ def bootstrap_dependencies(
         encoding="utf-8",
         errors="replace",
         check=False,
-        creationflags=(getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000) if os.name == "nt" else 0),
+        **_no_window_subprocess_kwargs(),
     )
     if proc.returncode != 0:
         err_tail = (proc.stderr or proc.stdout or "").strip()[-800:] if quiet else ""
