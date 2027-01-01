@@ -880,6 +880,51 @@ def vet_transit_candidate_fail_closed(candidate_packet: Mapping[str, Any]) -> Di
     }
 
 
+_GATE2_MISSING_SKIPPABLE_TAGS = frozenset(
+    {
+        "gate2:tpf_difference_image_missing",
+        "gate2:injection_recovery_missing",
+    }
+)
+
+
+def format_rejection_reasons_for_display(
+    failure_reasons: Sequence[str],
+    *,
+    gate0_pass: bool,
+    gate1_pass: bool,
+    tpf_skipped_pre_gate_failed: bool = False,
+) -> List[str]:
+    """Format rejection reasons for logs/UI while preserving raw fail-closed tags unchanged.
+
+    When a target already failed Gate 0 or Gate 1 and expensive pixel-level Gate 2
+    (TPF difference imaging + injection-recovery) was intentionally short-circuited,
+    collapse secondary ``*_missing`` Gate 2 tags into ``gate2:skipped_after_gate0_1_fail``
+    placed after the fatal Gate 0 / Gate 1 / measured Gate 2 reasons.
+    When a target PASSED both Gate 0 and Gate 1, preserve ``*_missing`` tags verbatim so
+    genuine missing-TPF / missing-Gate-2 survivors are never masked.
+    """
+    raw = [str(r) for r in failure_reasons if str(r).strip()]
+    if gate0_pass and gate1_pass:
+        return raw
+
+    short_circuited = bool(tpf_skipped_pre_gate_failed) or (not gate0_pass or not gate1_pass)
+    if not short_circuited:
+        return raw
+
+    primary: List[str] = []
+    saw_skipped_g2 = False
+    for tag in raw:
+        if tag in _GATE2_MISSING_SKIPPABLE_TAGS:
+            saw_skipped_g2 = True
+            continue
+        if tag not in primary:
+            primary.append(tag)
+    if saw_skipped_g2:
+        primary.append("gate2:skipped_after_gate0_1_fail")
+    return primary
+
+
 # ---------------------------------------------------------------------------
 # arXiv Atom API & Ollama 400ms Probe + Dynamic Free-Memory Model Sizing
 # ---------------------------------------------------------------------------
@@ -2039,6 +2084,10 @@ class AstroHunterAgent(BaseSwarmAgent):
                         packet["deep_vetting_warning"] = "; ".join(dv_warnings)
                 except Exception as dv_exc:  # noqa: BLE001
                     packet["deep_vetting_warning"] = sanitize_clean_text(str(dv_exc))
+            else:
+                # Target failed initial Gate 0 significance/transit-count pre-filter;
+                # intentionally skipped expensive TPF difference imaging & Gate 2 injection-recovery.
+                packet["tpf_skipped_pre_gate_failed"] = True
             msg_id = self.blackboard.publish_message(self.name, "astro_vetter", "transit_candidate", packet)
             self.blackboard.complete_astro_target(
                 item_id,
@@ -2395,7 +2444,13 @@ class AstroVetterAgent(BaseSwarmAgent):
                 f"SNR={candidate_row['snr'] or 0.0:.1f} ***",
             )
         else:
-            short_reasons = ", ".join(vet["failure_reasons"][:3]) or "gate_failed"
+            disp_reasons = format_rejection_reasons_for_display(
+                vet["failure_reasons"],
+                gate0_pass=bool(vet["gate0_pass"]),
+                gate1_pass=bool(vet["gate1_pass"]),
+                tpf_skipped_pre_gate_failed=bool(packet.get("tpf_skipped_pre_gate_failed", False)),
+            )
+            short_reasons = ", ".join(disp_reasons[:3]) or "gate_failed"
             _console_log(
                 self.config.console_progress,
                 f"[VET] TIC {tic_id} ({target_name}) -> REJECTED ({short_reasons})",

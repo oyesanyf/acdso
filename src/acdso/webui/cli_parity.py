@@ -869,6 +869,7 @@ def register_cli_parity_routes(
             return jsonify(ok=True, count=0, candidates=[])
 
         _ensure_swarm_loaded()
+        from acdso.swarm.agents import format_rejection_reasons_for_display
         from acdso.swarm.blackboard import SwarmBlackboard
 
         promoted_only = filt in ("promoted", "novel")
@@ -896,6 +897,20 @@ def register_cli_parity_routes(
             vet: dict[str, Any] = dict(vet_raw) if isinstance(vet_raw, Mapping) else {}
             lean_raw = vet.get("lean_formal_certificate")
             lean_cert: dict[str, Any] = dict(lean_raw) if isinstance(lean_raw, Mapping) else {}
+            g0_ok = bool(row.get("gate0_pass"))
+            g1_ok = bool(row.get("gate1_pass"))
+            tpf_skipped = bool(pkt.get("tpf_skipped_pre_gate_failed", False)) or (
+                pkt.get("tpf_centroid_sigma") is None
+                and (not g0_ok or not g1_ok)
+                and not pkt.get("deep_vetting_warning")
+            )
+            raw_reasons = [str(r) for r in (vet.get("failure_reasons") or [])]
+            display_reasons = format_rejection_reasons_for_display(
+                raw_reasons,
+                gate0_pass=g0_ok,
+                gate1_pass=g1_ok,
+                tpf_skipped_pre_gate_failed=tpf_skipped,
+            )
             out.append(
                 {
                     "id": row.get("id"),
@@ -914,7 +929,7 @@ def register_cli_parity_routes(
                     "tpf_centroid_sigma": pkt.get("tpf_centroid_sigma"),
                     "tpf_centroid_arcsec": pkt.get("tpf_centroid_arcsec"),
                     "tpf_off_target_centroid_flag": pkt.get("tpf_off_target_centroid_flag"),
-                    "tpf_skipped_pre_gate_failed": bool(pkt.get("tpf_skipped_pre_gate_failed", False)),
+                    "tpf_skipped_pre_gate_failed": tpf_skipped,
                     "gaia_ruwe": pkt.get("gaia_ruwe"),
                     "ruwe_binary_flag": pkt.get("ruwe_binary_flag"),
                     "tmag": pkt.get("tmag"),
@@ -925,15 +940,16 @@ def register_cli_parity_routes(
                     "deep_vetting_warning": pkt.get("deep_vetting_warning"),
                     "external_catalog_status": pkt.get("external_catalog_status"),
                     "non_persistent_oos_flag": pkt.get("non_persistent_oos_flag"),
-                    "gate0_pass": bool(row.get("gate0_pass")),
-                    "gate1_pass": bool(row.get("gate1_pass")),
+                    "gate0_pass": g0_ok,
+                    "gate1_pass": g1_ok,
                     "gate2_pass": bool(row.get("gate2_pass")),
                     "promoted": bool(row.get("promoted")),
                     "lean_certified": bool(lean_cert.get("lean_certified", False)),
                     "lean_verification_mode": lean_cert.get("verification_mode"),
                     "novelty_status": row.get("novelty_status"),
                     "exofop_match": row.get("exofop_match"),
-                    "failure_reasons": vet.get("failure_reasons") or [],
+                    "failure_reasons": raw_reasons,
+                    "display_reasons": display_reasons,
                     "discovered_at": row.get("discovered_at"),
                 }
             )

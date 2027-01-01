@@ -1161,9 +1161,12 @@
         ? '<span class="gate-badge found-flash ' + (isNovel ? 'novel' : 'pass') + '"><span class="found-beacon-dot" aria-hidden="true" style="inline-size:7px;block-size:7px;margin-inline-end:4px;vertical-align:middle"></span>PROMOTED &bull; ' + esc(c.novelty_status || 'PASS') + '</span>'
         : '<span class="gate-badge fail">REJECTED</span>';
       const rowCls = c.promoted ? (' class="row-found-flash ' + (isNovel ? 'row-novel' : 'row-promoted') + '"') : '';
+      const dispReasons = Array.isArray(c.display_reasons) && c.display_reasons.length
+        ? c.display_reasons
+        : (c.failure_reasons || []);
       const reason = c.promoted
         ? esc(c.exofop_match || c.novelty_status || 'PASS')
-        : esc((c.failure_reasons || []).slice(0, 2).join(', ') || c.novelty_status || '-');
+        : esc(dispReasons.slice(0, 3).join(', ') || c.novelty_status || '-');
       const secText = Array.isArray(c.sectors_stitched) && c.sectors_stitched.length
         ? c.sectors_stitched.join(',')
         : (c.sector != null ? String(c.sector) : '-');
@@ -1285,9 +1288,12 @@
         : (leanCert.verification_mode === 'python_mirror_fallback'
             ? 'Lean 4=Mirror Fallback'
             : 'Lean 4=-');
+      const tpfSkipped = Boolean(pkt.tpf_skipped_pre_gate_failed) || (
+        pkt.tpf_centroid_sigma == null && (!c.gate0_pass || !c.gate1_pass) && !pkt.deep_vetting_warning
+      );
       const tpfTxt = pkt.tpf_centroid_sigma != null
         ? ('TPF=' + fmtNum(pkt.tpf_centroid_sigma, 2) + ' sigma')
-        : 'TPF=MISSING (unverified)';
+        : (tpfSkipped ? 'TPF=Skipped (G0/G1 fail)' : 'TPF=MISSING (unverified)');
       const rpTxt = pkt.implied_rp_rearth != null
         ? ('Rp=' + fmtNum(pkt.implied_rp_rearth, 2) + ' Re' + (pkt.implied_rp_rjup != null ? (' (' + fmtNum(pkt.implied_rp_rjup, 2) + ' Rj)') : ''))
         : 'Rp=-';

@@ -258,3 +258,58 @@ def test_webui_lean_status_endpoint_and_button_feedback_assets(tmp_path: Path) -
     assert "btn-pressed-ripple" in wb_js
     assert "runBtnAction" in cp_js
     assert "preset-selected" in cp_js
+
+
+def test_format_rejection_reasons_distinguishes_short_circuit_from_true_missing_gate2() -> None:
+    from acdso.swarm.agents import format_rejection_reasons_for_display
+
+    # 1. Target failed Gate 0 / Gate 1 and intentionally short-circuited expensive Gate 2:
+    #    secondary *_missing tags collapse to gate2:skipped_after_gate0_1_fail while fatal
+    #    Gate 0/1 and measured LC centroid tags remain verbatim.
+    short_circ = format_rejection_reasons_for_display(
+        [
+            "gate0:fewer_than_3_transits",
+            "gate1:secondary_eclipse_detected",
+            "gate2:centroid_shift_exceeds_3sigma",
+            "gate2:tpf_difference_image_missing",
+            "gate2:injection_recovery_missing",
+        ],
+        gate0_pass=False,
+        gate1_pass=False,
+        tpf_skipped_pre_gate_failed=True,
+    )
+    assert short_circ == [
+        "gate0:fewer_than_3_transits",
+        "gate1:secondary_eclipse_detected",
+        "gate2:centroid_shift_exceeds_3sigma",
+        "gate2:skipped_after_gate0_1_fail",
+    ]
+
+    # 2. Target PASSED Gate 0 + Gate 1: missing TPF / injection-recovery tags MUST stay verbatim
+    #    so genuine unverified Gate 0+1 survivors are never masked.
+    true_missing = format_rejection_reasons_for_display(
+        [
+            "gate2:tpf_difference_image_missing",
+            "gate2:injection_recovery_missing",
+        ],
+        gate0_pass=True,
+        gate1_pass=True,
+        tpf_skipped_pre_gate_failed=False,
+    )
+    assert true_missing == [
+        "gate2:tpf_difference_image_missing",
+        "gate2:injection_recovery_missing",
+    ]
+
+    # 3. Underlying fail-closed vetter + Lean 4 certifier still emit raw missing tags unchanged
+    pkt = _valid_planet_packet(
+        n_transits=2,
+        tpf_centroid_sigma=None,
+        gate2_injection_passed=None,
+        tpf_skipped_pre_gate_failed=True,
+    )
+    verdict = vet_transit_candidate_fail_closed(pkt)
+    assert verdict["promoted"] is False
+    assert "gate0:fewer_than_3_transits" in verdict["failure_reasons"]
+    assert "gate2:tpf_difference_image_missing" in verdict["failure_reasons"]
+    assert "gate2:injection_recovery_missing" in verdict["failure_reasons"]
