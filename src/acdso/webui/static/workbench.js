@@ -86,11 +86,226 @@
     return Number.isFinite(n) ? n : NaN;
   }
 
-  function flash(text, kind, targetId = 'uploadMsg') {
+  /* ── Universal Tactile Button Feedback & Top-Layer Viewport Toast Stack ── */
+  const ACDSOFeedback = (function () {
+    let _toastSeq = 0;
+
+    function announceText(msg) {
+      if (!msg) return;
+      try {
+        if (typeof document !== 'undefined' && typeof document.ariaNotify === 'function') {
+          document.ariaNotify(String(msg));
+          return;
+        }
+      } catch (_) {}
+      const live = $('acdsoAriaLive');
+      if (live) {
+        live.textContent = '';
+        setTimeout(() => { live.textContent = String(msg); }, 20);
+      }
+    }
+
+    function openToastRegion(region) {
+      if (!region) return;
+      try {
+        if (typeof region.showPopover === 'function') {
+          if (!region.matches || !region.matches(':popover-open')) {
+            region.showPopover();
+          }
+          return;
+        }
+      } catch (_) {}
+      region.classList.add('is-open-fallback');
+    }
+
+    function closeToastRegionIfEmpty(region) {
+      if (!region || !region.children || region.children.length > 0) return;
+      try {
+        if (typeof region.hidePopover === 'function') {
+          if (!region.matches || region.matches(':popover-open')) {
+            region.hidePopover();
+          }
+          return;
+        }
+      } catch (_) {}
+      region.classList.remove('is-open-fallback');
+    }
+
+    function toast(message, kind, opts) {
+      const txt = String(message || '').trim();
+      if (!txt) return;
+      const options = opts || {};
+      const k = kind || 'info';
+      const durationMs = options.durationMs != null ? Number(options.durationMs) : (k === 'err' ? 6000 : 3800);
+      const openModal = typeof document !== 'undefined' && typeof document.querySelector === 'function'
+        ? document.querySelector('dialog[open]')
+        : null;
+      if (openModal && !options.force) {
+        announceText(txt);
+        return;
+      }
+      const region = $('acdsoToastRegion');
+      if (!region || typeof document === 'undefined' || typeof document.createElement !== 'function') {
+        announceText(txt);
+        return;
+      }
+      while (region.children && region.children.length >= 4 && region.firstElementChild) {
+        region.removeChild(region.firstElementChild);
+      }
+      const prevFocus = options.triggerEl || (document.activeElement && document.activeElement !== document.body ? document.activeElement : null);
+      const item = document.createElement('div');
+      item.className = 'acdso-toast ' + k;
+      item.dataset.toastId = String(++_toastSeq);
+
+      const body = document.createElement('div');
+      body.className = 'acdso-toast-body';
+      body.textContent = txt;
+
+      const closeBtn = document.createElement('button');
+      closeBtn.type = 'button';
+      closeBtn.className = 'acdso-toast-close';
+      closeBtn.setAttribute('aria-label', 'Dismiss notification');
+      closeBtn.textContent = '×';
+
+      item.appendChild(body);
+      item.appendChild(closeBtn);
+      region.appendChild(item);
+      openToastRegion(region);
+      announceText(txt);
+
+      const reveal = () => item.classList.add('is-visible');
+      if (typeof globalScope.requestAnimationFrame === 'function') {
+        globalScope.requestAnimationFrame(reveal);
+      } else {
+        reveal();
+      }
+
+      let timer = null;
+      let paused = false;
+
+      function dismiss(manual) {
+        if (timer) { clearTimeout(timer); timer = null; }
+        const wasFocused = item.contains && document.activeElement && item.contains(document.activeElement);
+        const nextSibling = item.nextElementSibling || item.previousElementSibling;
+        if (item.parentNode === region) {
+          region.removeChild(item);
+        }
+        closeToastRegionIfEmpty(region);
+        if (manual && wasFocused) {
+          const nextClose = nextSibling && nextSibling.querySelector ? nextSibling.querySelector('.acdso-toast-close') : null;
+          try {
+            if (nextClose && typeof nextClose.focus === 'function') nextClose.focus();
+            else if (prevFocus && typeof prevFocus.focus === 'function') prevFocus.focus();
+          } catch (_) {}
+        }
+      }
+
+      function armTimer() {
+        if (durationMs <= 0) return;
+        if (timer) clearTimeout(timer);
+        timer = setTimeout(() => {
+          if (!paused) dismiss(false);
+        }, durationMs);
+      }
+
+      closeBtn.addEventListener('click', () => dismiss(true));
+      item.addEventListener('mouseenter', () => { paused = true; if (timer) clearTimeout(timer); });
+      item.addEventListener('mouseleave', () => { paused = false; armTimer(); });
+      item.addEventListener('focusin', () => { paused = true; if (timer) clearTimeout(timer); });
+      item.addEventListener('focusout', () => { paused = false; armTimer(); });
+      armTimer();
+    }
+
+    function pulse(btn, kind, tempLabel, restoreMs) {
+      if (!btn || !btn.classList) return;
+      const cls = kind === 'err' ? 'btn-feedback-err' : 'btn-feedback-ok';
+      btn.classList.remove('btn-feedback-ok', 'btn-feedback-err');
+      btn.classList.add(cls);
+      const origHtml = btn.dataset && btn.dataset.acdsoOrigHtml != null ? btn.dataset.acdsoOrigHtml : btn.innerHTML;
+      if (tempLabel && btn.dataset) {
+        btn.dataset.acdsoOrigHtml = origHtml;
+        btn.textContent = String(tempLabel);
+      }
+      if (btn._acdsoPulseTimer) clearTimeout(btn._acdsoPulseTimer);
+      btn._acdsoPulseTimer = setTimeout(() => {
+        btn.classList.remove('btn-feedback-ok', 'btn-feedback-err');
+        if (tempLabel && btn.dataset && btn.dataset.acdsoOrigHtml != null && btn.getAttribute('aria-busy') !== 'true') {
+          btn.innerHTML = btn.dataset.acdsoOrigHtml;
+          delete btn.dataset.acdsoOrigHtml;
+        }
+      }, restoreMs || 1300);
+    }
+
+    async function runAction(btn, asyncFn, opts) {
+      const options = opts || {};
+      if (btn && btn.getAttribute && btn.getAttribute('aria-busy') === 'true') {
+        return null;
+      }
+      const origHtml = btn ? ((btn.dataset && btn.dataset.acdsoOrigHtml != null) ? btn.dataset.acdsoOrigHtml : btn.innerHTML) : '';
+      const wasDisabled = btn ? Boolean(btn.disabled) : false;
+      if (btn) {
+        if (btn.dataset) btn.dataset.acdsoOrigHtml = origHtml;
+        btn.setAttribute('aria-busy', 'true');
+        btn.disabled = true;
+        if (options.busyLabel) {
+          btn.innerHTML = '<progress aria-label="' + esc(options.busyLabel) + '" class="loading-spinner"></progress>' + esc(options.busyLabel);
+        }
+      }
+      let result = null;
+      let failed = false;
+      let errText = '';
+      try {
+        result = await asyncFn();
+        if (result && typeof result === 'object' && result.ok === false) {
+          failed = true;
+          errText = String(result.error || result.message || options.errorToast || 'Action failed.');
+        }
+      } catch (err) {
+        failed = true;
+        errText = String(err || options.errorToast || 'Action failed.');
+      } finally {
+        if (btn) {
+          btn.setAttribute('aria-busy', 'false');
+          btn.disabled = wasDisabled;
+          btn.innerHTML = origHtml;
+          if (btn.dataset) delete btn.dataset.acdsoOrigHtml;
+        }
+      }
+      if (failed) {
+        if (btn) pulse(btn, 'err', options.errLabel || null, 1400);
+        if (errText && !options.silentToast) toast(errText, 'err', { triggerEl: btn });
+      } else {
+        if (btn) pulse(btn, 'ok', options.doneLabel || null, 1200);
+        const okMsg = typeof options.okToast === 'function' ? options.okToast(result) : options.okToast;
+        if (okMsg && !options.silentToast) toast(okMsg, 'ok', { triggerEl: btn });
+      }
+      return result;
+    }
+
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      document.addEventListener('click', (ev) => {
+        const tgt = ev && ev.target && typeof ev.target.closest === 'function'
+          ? ev.target.closest('button')
+          : null;
+        if (!tgt || tgt.disabled || tgt.getAttribute('aria-disabled') === 'true') return;
+        tgt.classList.add('btn-pressed-ripple');
+        setTimeout(() => tgt.classList.remove('btn-pressed-ripple'), 220);
+      }, true);
+    }
+
+    return { toast, pulse, runAction, announceText };
+  })();
+  globalScope.ACDSOFeedback = ACDSOFeedback;
+
+  function flash(text, kind, targetId = 'uploadMsg', opts) {
     const el = $(targetId);
-    if (!el) return;
-    el.textContent = text || '';
-    el.className = text ? 'msg ' + kind : 'msg';
+    if (el) {
+      el.textContent = text || '';
+      el.className = text ? 'msg ' + kind : 'msg';
+    }
+    if (text && !(opts && opts.noToast) && !state.restoringWorkbenchSession) {
+      ACDSOFeedback.toast(text, kind || 'info');
+    }
   }
 
   async function safeFetchJson(url, opts) {
@@ -520,8 +735,20 @@
     }
   }
 
-  if ($('autoConfigBtn')) $('autoConfigBtn').addEventListener('click', () => runAutoConfigure());
-  if ($('autoConfigCmdBtn')) $('autoConfigCmdBtn').addEventListener('click', () => runAutoConfigure());
+  if ($('autoConfigBtn')) {
+    $('autoConfigBtn').addEventListener('click', () => ACDSOFeedback.runAction($('autoConfigBtn'), () => runAutoConfigure(), {
+      busyLabel: 'Synthesizing…',
+      doneLabel: 'Flags ready',
+      okToast: () => (state.uploadId || state.folderId) ? 'Auto-created optimal CLI flags.' : null,
+    }));
+  }
+  if ($('autoConfigCmdBtn')) {
+    $('autoConfigCmdBtn').addEventListener('click', () => ACDSOFeedback.runAction($('autoConfigCmdBtn'), () => runAutoConfigure(), {
+      busyLabel: 'Synthesizing…',
+      doneLabel: 'Flags ready',
+      okToast: () => (state.uploadId || state.folderId) ? 'Auto-created optimal CLI flags.' : null,
+    }));
+  }
 
   if ($('copyCmdBtn')) {
     $('copyCmdBtn').addEventListener('click', async () => {
@@ -547,9 +774,8 @@
         } catch (_) {}
       }
       const btn = $('copyCmdBtn');
-      const prev = btn.textContent;
-      btn.textContent = copied ? 'Copied!' : 'Copy failed';
-      setTimeout(() => { btn.textContent = prev; }, 1500);
+      ACDSOFeedback.pulse(btn, copied ? 'ok' : 'err', copied ? 'Copied!' : 'Copy failed', 1500);
+      ACDSOFeedback.toast(copied ? 'Copied CLI command to clipboard.' : 'Could not copy CLI command.', copied ? 'ok' : 'err', { triggerEl: btn });
     });
   }
 
@@ -641,8 +867,35 @@
     }
   }
 
-  if ($('loadRecentBtn')) $('loadRecentBtn').addEventListener('click', () => loadUploadById($('recentUploads').value));
-  if ($('refreshUploadsBtn')) $('refreshUploadsBtn').addEventListener('click', () => loadRecentUploads());
+  if ($('loadRecentBtn')) {
+    $('loadRecentBtn').addEventListener('click', () => {
+      const uid = $('recentUploads') ? $('recentUploads').value : '';
+      if (!uid) {
+        ACDSOFeedback.pulse($('loadRecentBtn'), 'err', 'Select a file', 1300);
+        flash('Select an uploaded dataset from the dropdown first.', 'warn', 'uploadMsg');
+        return;
+      }
+      ACDSOFeedback.runAction($('loadRecentBtn'), () => loadUploadById(uid), {
+        busyLabel: 'Loading…',
+        doneLabel: 'Loaded',
+      });
+    });
+  }
+  if ($('refreshUploadsBtn')) {
+    $('refreshUploadsBtn').addEventListener('click', () => ACDSOFeedback.runAction(
+      $('refreshUploadsBtn'),
+      async () => {
+        await loadRecentUploads();
+        const n = $('recentUploads') ? $('recentUploads').options.length : 0;
+        return { ok: true, count: n };
+      },
+      {
+        busyLabel: 'Refreshing…',
+        doneLabel: 'Refreshed',
+        okToast: (res) => 'Recent uploads refreshed (' + ((res && res.count) || 0) + ' item(s)).',
+      }
+    ));
+  }
 
   /* ── target goal toggle & searchable picker ────────────────────────── */
   function setGoalMode(mode, opts) {
@@ -681,9 +934,24 @@
     }
   }
 
-  if ($('goalPredictBtn')) $('goalPredictBtn').addEventListener('click', () => setGoalMode('predict'));
-  if ($('goalTrainBtn')) $('goalTrainBtn').addEventListener('click', () => setGoalMode('train'));
-  if ($('goalPhysicsBtn')) $('goalPhysicsBtn').addEventListener('click', () => setGoalMode('physics'));
+  if ($('goalPredictBtn')) {
+    $('goalPredictBtn').addEventListener('click', () => {
+      setGoalMode('predict');
+      ACDSOFeedback.toast('Goal mode: Predict & Train (--predict)', 'info', { durationMs: 2000, triggerEl: $('goalPredictBtn') });
+    });
+  }
+  if ($('goalTrainBtn')) {
+    $('goalTrainBtn').addEventListener('click', () => {
+      setGoalMode('train');
+      ACDSOFeedback.toast('Goal mode: Train Only (--target)', 'info', { durationMs: 2000, triggerEl: $('goalTrainBtn') });
+    });
+  }
+  if ($('goalPhysicsBtn')) {
+    $('goalPhysicsBtn').addEventListener('click', () => {
+      setGoalMode('physics');
+      ACDSOFeedback.toast('Goal mode: Physics / HEP (--task physics)', 'info', { durationMs: 2000, triggerEl: $('goalPhysicsBtn') });
+    });
+  }
 
   function activeTargetSelectId() {
     return state.goalMode === 'train' ? 'f_target' : 'f_predict';
@@ -800,7 +1068,19 @@
     }
   }
 
-  if ($('suggestTargetBtn')) $('suggestTargetBtn').addEventListener('click', loadTargetSuggestion);
+  if ($('suggestTargetBtn')) {
+    $('suggestTargetBtn').addEventListener('click', () => {
+      if (!state.uploadId) {
+        ACDSOFeedback.pulse($('suggestTargetBtn'), 'err', 'Load file first', 1400);
+        flash('Upload or load a dataset file first to suggest targets.', 'warn', 'uploadMsg');
+        return;
+      }
+      loadTargetSuggestion().then(() => {
+        ACDSOFeedback.pulse($('suggestTargetBtn'), 'ok', 'Suggested', 1200);
+        ACDSOFeedback.toast('Target column suggestions updated.', 'ok', { triggerEl: $('suggestTargetBtn') });
+      });
+    });
+  }
 
   function fmtVotes(votes) {
     if (!votes) return '';
@@ -1786,8 +2066,20 @@
     }
   }
 
-  if ($('jumpLatestBtn')) $('jumpLatestBtn').addEventListener('click', () => { $('log').scrollTop = $('log').scrollHeight; });
-  if ($('clearLogBtn')) $('clearLogBtn').addEventListener('click', () => { resetLogView(''); });
+  if ($('jumpLatestBtn')) {
+    $('jumpLatestBtn').addEventListener('click', () => {
+      if ($('log')) $('log').scrollTop = $('log').scrollHeight;
+      ACDSOFeedback.pulse($('jumpLatestBtn'), 'ok', 'At latest', 1000);
+      ACDSOFeedback.toast('Scrolled to latest live output.', 'info', { durationMs: 1800, triggerEl: $('jumpLatestBtn') });
+    });
+  }
+  if ($('clearLogBtn')) {
+    $('clearLogBtn').addEventListener('click', () => {
+      resetLogView('');
+      ACDSOFeedback.pulse($('clearLogBtn'), 'ok', 'Cleared', 1000);
+      ACDSOFeedback.toast('Log view cleared (saved on-disk log untouched).', 'info', { durationMs: 2200, triggerEl: $('clearLogBtn') });
+    });
+  }
   if ($('queueIfBusy')) {
     $('queueIfBusy').addEventListener('change', () => {
       if (state.sse || state.poll) {
@@ -2396,7 +2688,20 @@
   }
 
   if ($('reportFilter')) $('reportFilter').addEventListener('input', renderReportHistory);
-  if ($('reportRefresh')) $('reportRefresh').addEventListener('click', loadReportHistory);
+  if ($('reportRefresh')) {
+    $('reportRefresh').addEventListener('click', () => ACDSOFeedback.runAction(
+      $('reportRefresh'),
+      async () => {
+        await loadReportHistory();
+        return { ok: true, count: reportCache.length };
+      },
+      {
+        busyLabel: 'Refreshing…',
+        doneLabel: 'Refreshed',
+        okToast: (res) => 'Report history refreshed (' + ((res && res.count) || 0) + ' files).',
+      }
+    ));
+  }
   if ($('reportDeleteAll')) $('reportDeleteAll').addEventListener('click', deleteAllReports);
 
   /* ── TUI-ported keyboard shortcuts, dense mode & native <dialog> ───── */
@@ -2418,6 +2723,8 @@
       denseBtn.addEventListener('click', () => {
         const isOn = document.body && document.body.classList.contains('dense-mode');
         setDenseMode(!isOn);
+        ACDSOFeedback.pulse(denseBtn, 'ok', null, 800);
+        ACDSOFeedback.toast(!isOn ? 'Dense Mode enabled (compact TUI layout).' : 'Dense Mode disabled.', 'info', { durationMs: 2000, triggerEl: denseBtn });
       });
     }
 

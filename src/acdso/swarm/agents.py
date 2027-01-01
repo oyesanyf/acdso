@@ -846,13 +846,37 @@ def vet_transit_candidate_fail_closed(candidate_packet: Mapping[str, Any]) -> Di
         gate2_pass = False
         reasons.append("gate2:injection_recovery_missing")
 
+    # Formal Lean 4 independent gatekeeper cross-check (compiled acdso_astro_cert binary when
+    # available on host, or bit-exact integer mirror fallback when offline / OS policy-blocked)
+    from acdso.formal.astro_cert import verify_astro_candidate_lean
+
+    lean_cert = verify_astro_candidate_lean(
+        candidate_packet,
+        auto_provision=False,
+        allow_fallback=True,
+    )
+    lean_g0 = bool(lean_cert.get("gate0_pass"))
+    lean_g1 = bool(lean_cert.get("gate1_pass"))
+    lean_g2 = bool(lean_cert.get("gate2_pass"))
+    lean_prom = bool(lean_cert.get("promoted"))
+    for lr in lean_cert.get("failure_reasons") or []:
+        lrs = str(lr)
+        if lrs not in reasons:
+            reasons.append(lrs)
+
+    eff_g0 = bool(gate0_pass and lean_g0)
+    eff_g1 = bool(gate1_pass and lean_g1)
+    eff_g2 = bool(gate2_pass and lean_g2)
+    eff_promoted = bool(eff_g0 and eff_g1 and eff_g2 and lean_prom)
+
     return {
         "engine": "acdso.swarm.fail_closed_vetter",
-        "gate0_pass": gate0_pass,
-        "gate1_pass": gate1_pass,
-        "gate2_pass": gate2_pass,
-        "promoted": bool(gate0_pass and gate1_pass and gate2_pass),
+        "gate0_pass": eff_g0,
+        "gate1_pass": eff_g1,
+        "gate2_pass": eff_g2,
+        "promoted": eff_promoted,
         "failure_reasons": reasons,
+        "lean_formal_certificate": lean_cert,
     }
 
 

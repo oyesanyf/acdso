@@ -778,6 +778,33 @@ class SwarmCoordinator:
             "autoresearch": threading.Semaphore(1),
             "sentinel": threading.Semaphore(1),
         }
+
+        # Non-blocking one-shot Lean 4 / lake.exe auto-provisioning for fresh computers when
+        # hunting planets (strictly Zero-Touch --no-modify-path; skips under pytest or opt-out).
+        if (
+            "astro" in normalize_tracks(self.config.tracks)
+            and "PYTEST_CURRENT_TEST" not in os.environ
+            and os.environ.get("ACDSO_SKIP_LEAN_PROVISION", "").strip().lower() not in ("1", "true", "yes")
+            and (self.repo_root / "lean" / "lakefile.lean").is_file()
+        ):
+            def _bg_provision_lean() -> None:
+                try:
+                    from acdso.formal.lean_provisioner import ensure_astro_certifier_binary
+
+                    ensure_astro_certifier_binary(
+                        lean_dir=self.repo_root / "lean",
+                        auto_provision=True,
+                        run_axiom_audit=True,
+                        quiet=True,
+                    )
+                except Exception:  # noqa: BLE001
+                    pass
+
+            threading.Thread(
+                target=_bg_provision_lean,
+                name="acdso_lean_provisioner",
+                daemon=True,
+            ).start()
         self._autoresearch_agent: Any = None
         self._stop_event = threading.Event()
         self._last_track_run: Dict[str, float] = {}

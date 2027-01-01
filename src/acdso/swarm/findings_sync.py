@@ -253,6 +253,8 @@ def _compact_finding_record(
     vet_raw = audit.get("vetting")
     vet: Mapping[str, Any] = vet_raw if isinstance(vet_raw, Mapping) else {}
     reasons = [str(r) for r in (vet.get("failure_reasons") or [])]
+    lean_raw = vet.get("lean_formal_certificate")
+    lean_cert: Mapping[str, Any] = lean_raw if isinstance(lean_raw, Mapping) else {}
     nodes_raw = audit.get("source_nodes")
     nodes: List[str] = sorted({str(n) for n in nodes_raw if str(n).strip()} | {node_id}) if isinstance(nodes_raw, list) else [node_id]
 
@@ -289,6 +291,8 @@ def _compact_finding_record(
         "gate1_pass": bool(row.get("gate1_pass")),
         "gate2_pass": bool(row.get("gate2_pass")),
         "promoted": bool(row.get("promoted")),
+        "lean_certified": bool(lean_cert.get("lean_certified", False)),
+        "lean_verification_mode": str(lean_cert.get("verification_mode") or "unverified"),
         "novelty_status": sanitize_clean_text(str(row.get("novelty_status") or "UNCLASSIFIED")),
         "exofop_match": (
             sanitize_clean_text(str(row["exofop_match"])) if row.get("exofop_match") is not None else None

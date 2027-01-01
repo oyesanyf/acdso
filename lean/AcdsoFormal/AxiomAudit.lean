@@ -2,6 +2,7 @@ import AcdsoFormal.Spec
 import AcdsoFormal.SLT
 import AcdsoFormal.Privacy
 import AcdsoFormal.Physics
+import AcdsoFormal.Astro
 import AcdsoFormal.Pareto
 import AcdsoFormal.Autoresearch
 import AcdsoFormal.Optimization
@@ -43,6 +44,26 @@ import AcdsoFormal.ProofBridgeFixtures
 #print axioms AcdsoFormal.Physics.multiplicity_sum_rule_exact
 #print axioms AcdsoFormal.Physics.wiener_filter_bounds
 #print axioms AcdsoFormal.Physics.wiener_ac_exact_zero_residual
+#print axioms AcdsoFormal.Astro.undiluted_depth_ge_observed
+#print axioms AcdsoFormal.Astro.companion_radius_sq_monotone_in_rstar
+#print axioms AcdsoFormal.Astro.neb_flux_ratio_lower_bound
+#print axioms AcdsoFormal.Astro.durationPhysicalBool_iff
+#print axioms AcdsoFormal.Astro.gate0Bool_iff_Gate0Pass
+#print axioms AcdsoFormal.Astro.gate1Bool_iff_Gate1Pass
+#print axioms AcdsoFormal.Astro.gate2Bool_iff_Gate2Pass
+#print axioms AcdsoFormal.Astro.astroPromoteBool_iff_AstroPromotable
+#print axioms AcdsoFormal.Astro.missing_tpf_never_promoted
+#print axioms AcdsoFormal.Astro.missing_gate2_never_promoted
+#print axioms AcdsoFormal.Astro.off_target_tpf_never_promoted
+#print axioms AcdsoFormal.Astro.depth_over_cap_never_promoted
+#print axioms AcdsoFormal.Astro.giant_companion_never_promoted
+#print axioms AcdsoFormal.Astro.high_ruwe_never_promoted
+#print axioms AcdsoFormal.Astro.catalog_eb_never_promoted
+#print axioms AcdsoFormal.Astro.deep_unverified_radius_never_promoted
+#print axioms AcdsoFormal.Astro.fleet_merge_comm
+#print axioms AcdsoFormal.Astro.fleet_merge_assoc
+#print axioms AcdsoFormal.Astro.fleet_merge_idem
+#print axioms AcdsoFormal.Astro.refuted_dominates_promoted
 #print axioms AcdsoFormal.Pareto.feasibleBool_iff_Feasible
 #print axioms AcdsoFormal.Pareto.dominatesBool_iff_Dominates
 #print axioms AcdsoFormal.Pareto.dominates_irrefl

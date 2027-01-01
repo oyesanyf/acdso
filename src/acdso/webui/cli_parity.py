@@ -80,6 +80,13 @@ ALLOWED_CLI_ENTRYPOINTS: tuple[dict[str, str], ...] = (
         "example_args": "--clean-only",
     },
     {
+        "id": "scripts/provision_lean_toolchain.py",
+        "rel_path": "scripts/provision_lean_toolchain.py",
+        "label": "Lean 4 / lake.exe Provisioner & Astro Certifier Builder",
+        "category": "Formal Verification",
+        "example_args": "--check-only",
+    },
+    {
         "id": "scripts/astro_transit_benchmark.py",
         "rel_path": "scripts/astro_transit_benchmark.py",
         "label": "TESS Transit Benchmark (astro_transit_benchmark.py)",
@@ -145,6 +152,11 @@ CLI_PRESETS: tuple[dict[str, str], ...] = (
         "label": "Run Synthetic Canary Calibration (Pos+Neg)",
         "entrypoint": "scripts/run_astro_canary.py",
         "args": "--seed 42 --workers 4",
+    },
+    {
+        "label": "Provision & Build Lean 4 Astro Certifier",
+        "entrypoint": "scripts/provision_lean_toolchain.py",
+        "args": "",
     },
     {
         "label": "Deep-Vet TOI-700 (Benchmark)",
@@ -481,6 +493,7 @@ def register_cli_parity_routes(
                         }
                     )
 
+        from acdso.formal.lean_provisioner import detect_lean_astro_certifier
         from acdso.swarm.coordinator import calibrate_swarm_compute_defaults
 
         log_path = local_root / "logs" / "swarm_daemon.log"
@@ -492,6 +505,7 @@ def register_cli_parity_routes(
         findings_sync_status = kv_map.get("last_findings_sync_status") if isinstance(kv_map, Mapping) else None
         findings_clean_summary = kv_map.get("last_findings_clean_summary") if isinstance(kv_map, Mapping) else None
         compute_profile = calibrate_swarm_compute_defaults()
+        lean_certifier = detect_lean_astro_certifier(REPO_ROOT / "lean")
         return jsonify(
             _sanitize_json(
                 {
@@ -502,6 +516,7 @@ def register_cli_parity_routes(
                     "daemon": daemon,
                     "activity": activity,
                     "compute_profile": compute_profile,
+                    "lean_astro_certifier": lean_certifier,
                     "latest_promoted": latest_promoted,
                     "canary": canary_status,
                     "canary_history": canary_history if isinstance(canary_history, list) else [],
@@ -510,6 +525,29 @@ def register_cli_parity_routes(
                     "blackboard": snap,
                 }
             )
+        )
+
+    @app.post("/api/formal/provision-lean")
+    def formal_provision_lean() -> Any:
+        payload, err = _json_body()
+        if err is not None:
+            return err
+        assert payload is not None
+        script_path = REPO_ROOT / "scripts" / "provision_lean_toolchain.py"
+        if not script_path.is_file():
+            return jsonify(error=f"Lean provisioner script not found: {script_path}"), 404
+        cmd = [sys.executable, "-u", str(script_path)]
+        if bool(payload.get("check_only", False)):
+            cmd.append("--check-only")
+        if bool(payload.get("no_download", False)):
+            cmd.append("--no-download")
+        if bool(payload.get("force", False)):
+            cmd.append("--force")
+        return _start_background_cli_job(
+            manager,
+            cmd,
+            invalidate_reports_cache,
+            queue=bool(payload.get("queue", False)),
         )
 
     @app.post("/api/swarm/start")
@@ -856,6 +894,8 @@ def register_cli_parity_routes(
             pkt: dict[str, Any] = dict(pkt_raw) if isinstance(pkt_raw, Mapping) else {}
             vet_raw = audit_obj.get("vetting")
             vet: dict[str, Any] = dict(vet_raw) if isinstance(vet_raw, Mapping) else {}
+            lean_raw = vet.get("lean_formal_certificate")
+            lean_cert: dict[str, Any] = dict(lean_raw) if isinstance(lean_raw, Mapping) else {}
             out.append(
                 {
                     "id": row.get("id"),
@@ -889,6 +929,8 @@ def register_cli_parity_routes(
                     "gate1_pass": bool(row.get("gate1_pass")),
                     "gate2_pass": bool(row.get("gate2_pass")),
                     "promoted": bool(row.get("promoted")),
+                    "lean_certified": bool(lean_cert.get("lean_certified", False)),
+                    "lean_verification_mode": lean_cert.get("verification_mode"),
                     "novelty_status": row.get("novelty_status"),
                     "exofop_match": row.get("exofop_match"),
                     "failure_reasons": vet.get("failure_reasons") or [],
