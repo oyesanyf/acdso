@@ -40,6 +40,7 @@ from xml.sax.saxutils import escape as xml_escape
 
 import numpy as np
 
+from acdso._subprocess import no_window_creationflags, no_window_startupinfo
 from acdso.physics.covariance import correlated_chi2_summary
 from acdso.physics.minerva_phase2 import (
     DEFAULT_BLIND_THETA_MAX_DEG,
@@ -201,6 +202,8 @@ def detect_nuisance_environment(
                 errors="replace",
                 timeout=timeout_s,
                 check=False,
+                creationflags=no_window_creationflags(),
+                startupinfo=no_window_startupinfo(),
             )
             if proc.returncode == 0 and proc.stdout.strip():
                 docker_info["daemon_reachable"] = True
@@ -251,6 +254,8 @@ def inspect_nuisance_docker_provenance(
             errors="replace",
             timeout=timeout_s,
             check=False,
+            creationflags=no_window_creationflags(),
+            startupinfo=no_window_startupinfo(),
         )
         if proc.returncode == 0 and proc.stdout.strip():
             parsed = json.loads(proc.stdout.strip())
@@ -1113,6 +1118,8 @@ def run_nuisance_generator_pipeline(
         errors="replace",
         timeout=timeout_s,
         check=False,
+        creationflags=no_window_creationflags(),
+        startupinfo=no_window_startupinfo(),
     )
     if proc.returncode != 0:
         tail_err = "\n".join(((proc.stderr or "") + "\n" + (proc.stdout or "")).splitlines()[-40:])

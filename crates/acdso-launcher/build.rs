@@ -68,6 +68,7 @@ fn main() {
                         "cargo:rustc-link-arg-bin=acdso-launcher={}",
                         res_path.display()
                     );
+                    println!("cargo:rustc-link-arg-bin=acdso-gui={}", res_path.display());
                     return;
                 }
             }
@@ -88,6 +89,7 @@ fn main() {
                     "cargo:rustc-link-arg-bin=acdso-launcher={}",
                     obj_path.display()
                 );
+                println!("cargo:rustc-link-arg-bin=acdso-gui={}", obj_path.display());
             }
         }
     }

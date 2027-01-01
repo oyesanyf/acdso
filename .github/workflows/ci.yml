@@ -167,9 +167,13 @@ jobs:
           if ($inst.ExitCode -ne 0) { throw "Silent MSI install failed with exit $($inst.ExitCode)" }
 
           $installedLauncher = Join-Path $env:LOCALAPPDATA "Programs\ACDSO\acdso-launcher.exe"
+          $installedGui = Join-Path $env:LOCALAPPDATA "Programs\ACDSO\acdso-gui.exe"
           $installedReqs = Join-Path $env:LOCALAPPDATA "Programs\ACDSO\docs\requirements.txt"
           if (-not (Test-Path $installedLauncher)) {
             throw "Expected installed launcher missing at $installedLauncher"
+          }
+          if (-not (Test-Path $installedGui)) {
+            throw "Expected zero-console GUI launcher missing at $installedGui"
           }
           if (-not (Test-Path $installedReqs)) {
             throw "Expected docs/requirements.txt missing from MSI install at $installedReqs"

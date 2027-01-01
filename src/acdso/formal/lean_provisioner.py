@@ -32,7 +32,7 @@ import zipfile
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
-from acdso._subprocess import no_window_creationflags
+from acdso._subprocess import no_window_creationflags, no_window_startupinfo
 from acdso.formal.lean_bridge import (
     _STANDARD_LEAN_AXIOMS,
     _AXIOMS_OUTPUT_RE,
@@ -311,6 +311,7 @@ def _run_tool(
             timeout=float(timeout_sec),
             check=False,
             creationflags=no_window_creationflags(),
+            startupinfo=no_window_startupinfo(),
         )
         combined = (proc.stderr or "") + "\n" + (proc.stdout or "")
         blocked = proc.returncode != 0 and is_os_policy_block_error(combined)

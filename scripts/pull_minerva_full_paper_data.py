@@ -25,9 +25,12 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 from urllib.parse import urlparse
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
+if str(REPO_ROOT / "src") not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT / "src"))
 if str(REPO_ROOT / "scripts") not in sys.path:
     sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
+from acdso._subprocess import no_window_creationflags, no_window_startupinfo  # noqa: E402
 from pull_minerva_phase2_data import (  # noqa: E402
     DEFAULT_DOCKER_XROOTD_IMAGE,
     DEFAULT_PLAYLIST_1A_DATA_ALL,
@@ -135,6 +138,8 @@ print("DISCOVERY_JSON:" + json.dumps(out))
             errors="replace",
             timeout=timeout_sec,
             check=False,
+            creationflags=no_window_creationflags(),
+            startupinfo=no_window_startupinfo(),
         )
         for line in (proc.stdout or "").splitlines():
             if line.startswith("DISCOVERY_JSON:"):
@@ -289,6 +294,8 @@ if __name__ == "__main__":
             errors="replace",
             timeout=timeout_sec,
             check=False,
+            creationflags=no_window_creationflags(),
+            startupinfo=no_window_startupinfo(),
         )
         for line in (proc.stdout or "").splitlines():
             if line.startswith("BATCH_RESULTS_JSON:"):

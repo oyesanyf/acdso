@@ -52,6 +52,7 @@ from urllib.parse import urlparse
 
 import numpy as np
 
+from acdso._subprocess import no_window_creationflags, no_window_startupinfo
 from acdso.physics.covariance import correlated_chi2_summary
 from acdso.physics.io import iter_minerva_two_tree, list_root_keys, load_root_table
 from acdso.physics.minerva_final import (
@@ -155,6 +156,8 @@ def _docker_image_available(image_name: str, *, timeout_sec: int = 60) -> bool:
             text=True,
             timeout=timeout_sec,
             check=False,
+            creationflags=no_window_creationflags(),
+            startupinfo=no_window_startupinfo(),
         )
         return proc.returncode == 0
     except Exception:
@@ -243,6 +246,8 @@ def _run_xrootd_probe_via_docker(
                 text=True,
                 timeout=timeout_sec,
                 check=False,
+                creationflags=no_window_creationflags(),
+                startupinfo=no_window_startupinfo(),
             )
             for line in (proc.stdout or "").splitlines():
                 if line.startswith("XROOTD_PROBE_JSON:"):

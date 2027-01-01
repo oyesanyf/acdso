@@ -35,6 +35,8 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 import numpy as np
 
+from acdso._subprocess import no_window_creationflags, no_window_startupinfo
+
 DEFAULT_ROOT6_DOCKER_IMAGE: str = "acdso-minerva-mat:latest"
 
 # Branches preserved verbatim during lossless RNTuple -> TTree staging for ROOT 6.32 TChain
@@ -139,6 +141,8 @@ def _probe_root_version(root_config_cmd: List[str], *, timeout_s: float = 3.0) -
             errors="replace",
             timeout=timeout_s,
             check=False,
+            creationflags=no_window_creationflags(),
+            startupinfo=no_window_startupinfo(),
         )
         if proc.returncode == 0 and proc.stdout.strip():
             return proc.stdout.strip().splitlines()[0].strip()
@@ -185,6 +189,8 @@ def detect_root6_docker_image(
             errors="replace",
             timeout=timeout_s,
             check=False,
+            creationflags=no_window_creationflags(),
+            startupinfo=no_window_startupinfo(),
         )
     except Exception:  # noqa: BLE001
         return result
@@ -238,6 +244,8 @@ def inspect_root6_docker_provenance(
             errors="replace",
             timeout=timeout_s,
             check=False,
+            creationflags=no_window_creationflags(),
+            startupinfo=no_window_startupinfo(),
         )
         if proc.returncode == 0 and proc.stdout.strip():
             parsed = json.loads(proc.stdout.strip())
@@ -957,6 +965,8 @@ def run_root6_docker_harvester(
             errors="replace",
             timeout=timeout_s,
             check=False,
+            creationflags=no_window_creationflags(),
+            startupinfo=no_window_startupinfo(),
         )
         if proc.returncode != 0:
             raise RuntimeError(
@@ -1016,6 +1026,8 @@ def verify_docker_cpp_blinding_enforcement(
         errors="replace",
         timeout=timeout_s,
         check=False,
+        creationflags=no_window_creationflags(),
+        startupinfo=no_window_startupinfo(),
     )
     combined = ((proc.stderr or "") + "\n" + (proc.stdout or "")).strip()
     passed = (proc.returncode == 2) and ("BLINDING_VIOLATION" in combined)
@@ -1151,6 +1163,8 @@ def run_root6_cpp_harvester(
         errors="replace",
         timeout=timeout_s,
         check=False,
+        creationflags=no_window_creationflags(),
+        startupinfo=no_window_startupinfo(),
     )
     if proc.returncode != 0:
         raise RuntimeError(

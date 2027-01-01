@@ -32,7 +32,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple, Union
 
-from acdso._subprocess import no_window_creationflags
+from acdso._subprocess import (
+    no_window_creationflags,
+    no_window_startupinfo,
+    resolve_windowless_python,
+)
 from acdso.swarm.agents import (
     AstroHunterAgent,
     AstroVetterAgent,
@@ -504,7 +508,7 @@ def spawn_daemon_process(
     if not daemon_script.is_file():
         raise FileNotFoundError(f"Swarm daemon script not found: {daemon_script}")
 
-    py = python_exe or sys.executable
+    py = resolve_windowless_python(python_exe or sys.executable)
     cmd: List[str] = [
         py,
         str(daemon_script),
@@ -544,14 +548,13 @@ def spawn_daemon_process(
         except OSError:
             pass
 
-    creationflags = 0
-    start_new_session = False
-    if _is_windows():
-        creationflags = int(getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)) | int(
-            getattr(subprocess, "CREATE_NO_WINDOW", 0)
-        )
-    else:
-        start_new_session = True
+    creationflags = (
+        no_window_creationflags(int(getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)))
+        if _is_windows()
+        else 0
+    )
+    startupinfo = no_window_startupinfo() if _is_windows() else None
+    start_new_session = not _is_windows()
 
     with log_file.open("a", encoding="utf-8") as log_fh:
         proc = subprocess.Popen(
@@ -561,6 +564,7 @@ def spawn_daemon_process(
             stdout=log_fh,
             stderr=log_fh,
             creationflags=creationflags,
+            startupinfo=startupinfo,
             start_new_session=start_new_session,
         )
 
@@ -594,12 +598,13 @@ def install_windows_autostart(
     repo = Path(repo_root).resolve() if repo_root is not None else resolve_default_repo_root()
     root = Path(local_root) if local_root is not None else DEFAULT_LOCAL_SWARM_ROOT
     daemon_script = repo / "scripts" / "acdso_swarm_daemon.py"
-    py = python_exe or sys.executable
+    py = resolve_windowless_python(python_exe or sys.executable)
     clean_task_name = sanitize_clean_text(str(task_name)).strip() or DEFAULT_AUTOSTART_TASK_NAME
 
     arg_parts: List[str] = [
         f'"{daemon_script}"',
         "--run-forever",
+        "--no-tqdm",
         "--local-root",
         f'"{root}"',
         "--repo-root",
@@ -631,7 +636,16 @@ def install_windows_autostart(
             "dry_run": bool(dry_run),
             "platform": sys.platform,
             "task_name": clean_task_name,
-            "command": ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", ps_script],
+            "command": [
+                "powershell.exe",
+                "-NoProfile",
+                "-WindowStyle",
+                "Hidden",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-Command",
+                ps_script,
+            ],
             "message": (
                 "Dry-run autostart command generated."
                 if dry_run
@@ -640,7 +654,16 @@ def install_windows_autostart(
         }
 
     proc = subprocess.run(
-        ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", ps_script],
+        [
+            "powershell.exe",
+            "-NoProfile",
+            "-WindowStyle",
+            "Hidden",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-Command",
+            ps_script,
+        ],
         check=False,
         capture_output=True,
         text=True,
@@ -648,6 +671,7 @@ def install_windows_autostart(
         errors="replace",
         timeout=30.0,
         creationflags=no_window_creationflags(),
+        startupinfo=no_window_startupinfo(),
     )
     ok = proc.returncode == 0
     return {
@@ -696,6 +720,7 @@ def remove_windows_autostart(
         errors="replace",
         timeout=30.0,
         creationflags=no_window_creationflags(),
+        startupinfo=no_window_startupinfo(),
     )
     ok = proc.returncode == 0
     return {

@@ -51,14 +51,19 @@
               KeyPath="yes" />
       </Component>
 
+      <Component Id="GuiLauncherComponent" Directory="INSTALLFOLDER" Guid="C36D9E5F-7A2B-4C8D-9E12-4F5A6B7C8D93">
+        <File Id="AcdsoGuiExe"
+              Source="$(var.StageDir)\acdso-gui.exe"
+              KeyPath="yes" />
+      </Component>
+
       <Component Id="StartMenuShortcutComponent" Directory="ApplicationProgramsFolder" Guid="A14B9C3D-7E2F-48A1-9B5C-2D3E4F5A6B71">
         <Shortcut Id="StartMenuAcdsoWebUI"
                   Name="ACDSO WebUI"
                   Description="Launch ACDSO Risk-Optimized AutoML &amp; Discovery Workbench in your browser"
-                  Target="[#AcdsoLauncherExe]"
+                  Target="[#AcdsoGuiExe]"
                   Arguments="--web"
                   Icon="AcdsoAppIcon.ico"
-                  Show="minimized"
                   WorkingDirectory="INSTALLFOLDER" />
         <Shortcut Id="StartMenuUninstallAcdso"
                   Name="Uninstall ACDSO"
@@ -78,10 +83,9 @@
         <Shortcut Id="DesktopAcdsoWebUI"
                   Name="ACDSO WebUI"
                   Description="Launch ACDSO Risk-Optimized AutoML &amp; Discovery Workbench in your browser"
-                  Target="[#AcdsoLauncherExe]"
+                  Target="[#AcdsoGuiExe]"
                   Arguments="--web"
                   Icon="AcdsoAppIcon.ico"
-                  Show="minimized"
                   WorkingDirectory="INSTALLFOLDER" />
         <RegistryValue Root="HKCU"
                        Key="Software\ACDSO"
@@ -95,6 +99,7 @@
     <ComponentGroup Id="StagedBundleFiles" Directory="INSTALLFOLDER">
       <Files Include="$(var.StageDir)\**">
         <Exclude Files="$(var.StageDir)\acdso-launcher.exe" />
+        <Exclude Files="$(var.StageDir)\acdso-gui.exe" />
       </Files>
     </ComponentGroup>
 
@@ -103,10 +108,10 @@
       <ComponentGroupRef Id="StagedBundleFiles" />
     </Feature>
 
-    <!-- Auto-install docs/requirements.txt into isolated app-local .venv during MSI install -->
+    <!-- Auto-install docs/requirements.txt into isolated app-local .venv during MSI install (zero DOS window) -->
     <CustomAction Id="BootstrapAcdsoDeps"
-                  FileRef="AcdsoLauncherExe"
-                  ExeCommand="--bootstrap-deps"
+                  FileRef="AcdsoGuiExe"
+                  ExeCommand="--bootstrap-deps --quiet"
                   Execute="deferred"
                   Impersonate="yes"
                   Return="ignore" />
@@ -117,12 +122,12 @@
               Condition="NOT Installed AND NOT REMOVE" />
     </InstallExecuteSequence>
 
-    <!-- Launch ACDSO WebUI in the default browser on interactive Finish -->
+    <!-- Launch ACDSO WebUI in the default browser on interactive Finish (zero DOS window) -->
     <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Launch ACDSO WebUI in your default browser" />
     <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
 
     <CustomAction Id="LaunchAcdsoWebUI"
-                  FileRef="AcdsoLauncherExe"
+                  FileRef="AcdsoGuiExe"
                   ExeCommand="--web"
                   Execute="immediate"
                   Impersonate="yes"

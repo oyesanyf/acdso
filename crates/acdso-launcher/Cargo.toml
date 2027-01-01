@@ -4,10 +4,18 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "Native cross-platform ACDSO desktop & CLI launcher that boots the WebUI in the default browser with zero system PATH mutation"
+description = "Native cross-platform ACDSO desktop & CLI launcher that boots the WebUI in the default browser with zero system PATH mutation and zero Windows console popups"
+
+[lib]
+name = "acdso_launcher"
+path = "src/lib.rs"
 
 [[bin]]
 name = "acdso-launcher"
 path = "src/main.rs"
+
+[[bin]]
+name = "acdso-gui"
+path = "src/bin/acdso_gui.rs"
 
 [dependencies]
