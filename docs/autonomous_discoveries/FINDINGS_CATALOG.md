@@ -1,15 +1,16 @@
 # ACDSO Multi-Computer Verified Exoplanet Findings Catalog
 
-- **Last Synchronized (UTC)**: 2027-01-01T10:14:20.290197+00:00
+- **Last Synchronized (UTC)**: 2027-01-01T10:26:40.560677+00:00
 - **Participating Computers**: 2
-- **Unique Stars Audited (Fleet Total)**: 3837
-- **Verified Promoted Candidates**: 4 (Novel: 0)
-- **Verified False-Positive Refutations**: 2612
+- **Unique Stars Audited (Fleet Total)**: 3884
+- **Verified Promoted Candidates**: 5 (Novel: 1)
+- **Verified False-Positive Refutations**: 2639
 
 ## Verified Promoted Candidates (Deduplicated & Fail-Closed Cleaned)
 
 | TIC ID | Target | Sectors | Period (d) | Depth (ppm) | SNR | Tr | Tmag | R* (Rsun) | RUWE | Rp | LC / TPF sigma | Status | Nodes |
 |---:|---|---|---:|---:|---:|---:|---:|---:|---:|---|---|---|---|
+| 186691101 | TIC 186691101 | 91 | 7.1450 | 531 | 8.0 | 3 | 9.80 | 0.72 | 1.10 | 1.88 Re | 2.28 / 2.78 | NOVEL_CANDIDATE | desktop-allf760-cfbae0e8 |
 | 307210830 | L 98-59 | 2,5,8,9 | 3.6908 | 1630 | 62.3 | 25 | 9.41 | 0.31 | 1.27 | 1.45 Re | 0.74 / - | KNOWN_CONFIRMED (L 98-59 c) | desktop-allf760-cfbae0e8, yarnspin001-6c49115c |
 | 65212867 | TOI-1007.01 | 34 | 6.9986 | 2034 | 57.9 | 3 | 8.88 | 2.70 | 0.99 | 1.24 Rj | 0.79 / 0.76 | KNOWN_TOI (TOI-1007.01) | desktop-allf760-cfbae0e8 |
 | 181804752 | LP 791-18 | 9,36,63,90 | 4.9895 | 16742 | 20.5 | 4 | - | - | - | - | 1.66 / - | KNOWN_CONFIRMED (LP 791-18 c) | desktop-allf760-cfbae0e8, yarnspin001-6c49115c |
@@ -19,5 +20,5 @@
 
 | Node ID | Host | SQLite Rows | Promoted (Novel) | Unique Audited TICs | Last Sync (UTC) |
 |---|---|---:|---:|---:|---|
-| desktop-allf760-cfbae0e8 | DESKTOP-ALLF760 | 3753 | 4 (0) | 3837 | 2027-01-01T10:14:16.081016+00:00 |
+| desktop-allf760-cfbae0e8 | DESKTOP-ALLF760 | 3800 | 5 (1) | 3884 | 2027-01-01T10:26:36.290431+00:00 |
 | yarnspin001-6c49115c | yarnspin001 | 105 | 3 (0) | 102 | 2026-12-31T22:42:10.842491+00:00 |
