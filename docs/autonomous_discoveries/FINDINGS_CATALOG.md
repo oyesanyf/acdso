@@ -1,10 +1,10 @@
 # ACDSO Multi-Computer Verified Exoplanet Findings Catalog
 
-- **Last Synchronized (UTC)**: 2027-01-01T01:03:13.822796+00:00
+- **Last Synchronized (UTC)**: 2027-01-01T01:21:09.509485+00:00
 - **Participating Computers**: 2
-- **Unique Stars Audited (Fleet Total)**: 2623
+- **Unique Stars Audited (Fleet Total)**: 2637
 - **Verified Promoted Candidates**: 4 (Novel: 0)
-- **Verified False-Positive Refutations**: 1907
+- **Verified False-Positive Refutations**: 1916
 
 ## Verified Promoted Candidates (Deduplicated & Fail-Closed Cleaned)
 
@@ -19,5 +19,5 @@
 
 | Node ID | Host | SQLite Rows | Promoted (Novel) | Unique Audited TICs | Last Sync (UTC) |
 |---|---|---:|---:|---:|---|
-| desktop-allf760-cfbae0e8 | DESKTOP-ALLF760 | 2539 | 4 (0) | 2623 | 2027-01-01T01:03:10.432849+00:00 |
+| desktop-allf760-cfbae0e8 | DESKTOP-ALLF760 | 2553 | 4 (0) | 2637 | 2027-01-01T01:21:06.111060+00:00 |
 | yarnspin001-6c49115c | yarnspin001 | 105 | 3 (0) | 102 | 2026-12-31T22:42:10.842491+00:00 |
