@@ -337,11 +337,63 @@ def test_print_all_observatory_menus(print_client) -> None:
     assert r_bad_ar.status_code == 400
 
 
+def test_print_all_compendium_route_and_ui_button(print_client) -> None:
+    client, reports_dir, swarm_root = print_client
+    lr = str(swarm_root)
+
+    # Add a real physics report JSON under reports/ so Chapter 5 renders it inside the compendium
+    (reports_dir / "minerva_compendium_physics.json").write_text(
+        json.dumps(
+            {
+                "kind": "physics",
+                "task": "physics",
+                "root_opendata_audit": {
+                    "playlist1a_event_analysis": {
+                        "cutflow": {"total_events": 10000, "after_fiducial_z": 8000},
+                        "w_exp_regions": {
+                            "n_valid_w_events": 7500,
+                            "higher_res_region_1p4_to_1p8_gev": 2400,
+                            "frac_higher_res_1p4_to_1p8": 0.32,
+                        },
+                    }
+                },
+                "lean_formal_audit": {"passed": True, "physics_theorems": ["wiener_svd_psd_bound"]},
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    resp = client.get(f"/api/print/all?local_root={lr}&autoprint=1")
+    assert resp.status_code == 200
+    assert resp.headers.get("Cache-Control") == "no-store"
+    html_text = resp.get_data(as_text=True)
+
+    # Verify master header, TOC, page-break CSS, autoprint, and all 7 chapters
+    assert "Complete ACDSO Physics &amp; Observatory Compendium" in html_text
+    assert "Compendium Overview &amp; Table of Contents" in html_text
+    assert "break-before: page" in html_text
+    assert "window.print()" in html_text
+    assert "Chapter 1" in html_text  # 24/7 Swarm Observatory
+    assert "Chapter 2" in html_text  # Exoplanet Candidates Catalog
+    assert "Chapter 3.1" in html_text  # Promoted Candidate Deep-Vet Dossier
+    assert "TIC 379163992" in html_text
+    assert "Chapter 4" in html_text  # MINERvA HEP
+    assert "minervame1A" in html_text
+    assert "Chapter 5.1" in html_text  # Workbench Physics JSON
+    assert "wiener_svd_psd_bound" in html_text
+    assert "Chapter 6.1" in html_text  # Autoresearch Ratchet
+    assert "ar_phys_001" in html_text
+    assert "Chapter 7" in html_text  # Local Multi-Model AI Fusion
+    assert "Prioritize multi-sector TESS verification" in html_text
+
+
 def test_webui_html_and_css_expose_print_controls_across_all_menus(print_client) -> None:
     client, _, _ = print_client
     html_text = client.get("/").get_data(as_text=True)
     for btn_id in (
         "globalPrintBtn",
+        "globalPrintAllBtn",
+        "workbenchPrintAllBtn",
         "printInspectorBtn",
         "printCompareBtn",
         "swarmPrintBtn",

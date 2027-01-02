@@ -1673,6 +1673,17 @@
       });
     }
 
+    ['globalPrintAllBtn', 'workbenchPrintAllBtn'].forEach((btnId) => {
+      const el = $(btnId);
+      if (el) {
+        el.addEventListener('click', () => openPrintWindow(
+          withRoot('/api/print/all?autoprint=1'),
+          el,
+          'Complete ACDSO Physics & Observatory Compendium (All Menus)'
+        ));
+      }
+    });
+
     if ($('swarmPrintBtn')) {
       $('swarmPrintBtn').addEventListener('click', () => openPrintWindow(
         withRoot('/api/print/swarm?autoprint=1'),

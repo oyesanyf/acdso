@@ -373,6 +373,61 @@ pre {
   font-size: 11px;
   color: var(--muted);
 }
+.toc-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 8px;
+  margin: 10px 0 16px;
+}
+.toc-card {
+  display: block;
+  padding: 8px 11px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: 6px;
+  background: var(--surface-alt);
+  color: var(--ink);
+  text-decoration: none;
+  break-inside: avoid;
+}
+.toc-card:hover { border-color: var(--accent); background: var(--accent-soft); }
+.toc-card strong { display: block; font-size: 12px; color: var(--accent); }
+.toc-card span { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; }
+.chapter-break {
+  margin-top: 26px;
+  padding-top: 14px;
+  border-top: 2px solid var(--ink);
+}
+.chapter-banner {
+  margin: 0 0 12px;
+  padding: 9px 12px;
+  border-radius: 7px;
+  background: #f1f5f9;
+  border-left: 4px solid var(--accent);
+  break-after: avoid;
+  page-break-after: avoid;
+}
+.chapter-banner .chapter-kicker {
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  color: var(--accent);
+}
+.chapter-banner h2 {
+  margin: 2px 0 0;
+  font-size: 16px;
+  color: var(--ink);
+  border: 0;
+  padding: 0;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.chapter-banner p {
+  margin: 2px 0 0;
+  font-size: 11.5px;
+  color: var(--muted);
+}
 @media print {
   html, body {
     background: #ffffff !important;
@@ -390,7 +445,14 @@ pre {
     border-radius: 0 !important;
     box-shadow: none !important;
   }
-  .badge, .callout, .bar-fill, tbody tr.row-promoted {
+  .chapter-break {
+    break-before: page;
+    page-break-before: always;
+    margin-top: 0 !important;
+    padding-top: 0 !important;
+    border-top: 0 !important;
+  }
+  .badge, .callout, .bar-fill, .chapter-banner, tbody tr.row-promoted {
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
   }
@@ -965,6 +1027,36 @@ def _render_automl_json_body(summary: Mapping[str, Any]) -> str:
     return "\n".join(parts)
 
 
+def render_json_report_section(
+    rel_path: str,
+    raw_data: Any,
+    summary_data: Mapping[str, Any] | None = None,
+) -> tuple[str, str]:
+    """Dispatch a parsed JSON report into ``(kicker, body_html)`` for standalone or bundled printing."""
+    if not isinstance(raw_data, Mapping):
+        body_html = (
+            '<section class="section"><h2>JSON Content</h2>'
+            f"<pre>{_esc(json.dumps(raw_data, indent=2))}</pre></section>"
+        )
+        return "ACDSO JSON Report", body_html
+    if (
+        (isinstance(summary_data, Mapping) and summary_data.get("kind") == "physics")
+        or raw_data.get("kind") == "physics"
+        or raw_data.get("task") == "physics"
+        or "wiener_svd_benchmark" in raw_data
+        or "gate_runner" in raw_data
+        or "root_opendata_audit" in raw_data
+    ):
+        return "ACDSO Physics & HEP Report", _render_physics_json_body(rel_path, raw_data, summary_data or {})
+    if "tic_id" in raw_data and (
+        "primary_candidate" in raw_data or "trapezoid_morphology" in raw_data or "disposition" in raw_data
+    ):
+        return "ACDSO Exoplanet Deep-Vetting Report", _render_astro_deep_vet_json_body(raw_data)
+    return "ACDSO AutoML & Scientific Report", _render_automl_json_body(
+        summary_data if isinstance(summary_data, Mapping) else raw_data
+    )
+
+
 def render_printable_artifact(
     rel_path: str,
     target: Path,
@@ -982,31 +1074,8 @@ def render_printable_artifact(
 
     if suffix == ".json":
         raw_data = json.loads(target.read_text(encoding="utf-8", errors="replace"))
-        if not isinstance(raw_data, Mapping):
-            body_html = f'<section class="section"><h2>JSON Content</h2><pre>{_esc(json.dumps(raw_data, indent=2))}</pre></section>'
-            kicker = "ACDSO JSON Report"
-            subtitle = rel_path
-        elif (
-            (isinstance(summary_data, Mapping) and summary_data.get("kind") == "physics")
-            or raw_data.get("kind") == "physics"
-            or raw_data.get("task") == "physics"
-            or "wiener_svd_benchmark" in raw_data
-            or "gate_runner" in raw_data
-            or "root_opendata_audit" in raw_data
-        ):
-            body_html = _render_physics_json_body(rel_path, raw_data, summary_data or {})
-            kicker = "ACDSO Physics & HEP Report"
-            subtitle = f"Artifact: {rel_path}"
-        elif "tic_id" in raw_data and (
-            "primary_candidate" in raw_data or "trapezoid_morphology" in raw_data or "disposition" in raw_data
-        ):
-            body_html = _render_astro_deep_vet_json_body(raw_data)
-            kicker = "ACDSO Exoplanet Deep-Vetting Report"
-            subtitle = f"Artifact: {rel_path}"
-        else:
-            body_html = _render_automl_json_body(summary_data if isinstance(summary_data, Mapping) else raw_data)
-            kicker = "ACDSO AutoML & Scientific Report"
-            subtitle = f"Artifact: {rel_path}"
+        kicker, body_html = render_json_report_section(rel_path, raw_data, summary_data)
+        subtitle = rel_path if not isinstance(raw_data, Mapping) else f"Artifact: {rel_path}"
 
         return _wrap_print_document(
             title=Path(rel_path).name,
@@ -1746,6 +1815,256 @@ def render_printable_comparison_report(
         subtitle=f"Comparing {len(reports)} experiment reports against baseline {baseline}",
         body_html=body_html,
         meta_lines=[f"Runs: {len(reports)}"],
+        landscape=True,
+        autoprint=autoprint,
+    )
+
+
+def _extract_document_body(full_html: str) -> str:
+    """Extract the inner report body between ``</header>`` and ``<footer class=\"report-footer\">``."""
+    start_tag = "</header>"
+    end_tag = '<footer class="report-footer">'
+    s_idx = full_html.find(start_tag)
+    e_idx = full_html.find(end_tag)
+    if s_idx != -1 and e_idx != -1 and e_idx > s_idx:
+        return full_html[s_idx + len(start_tag) : e_idx].strip()
+    return full_html
+
+
+def _chapter_block(
+    *,
+    chapter_id: str,
+    number: str,
+    kicker: str,
+    title: str,
+    subtitle: str,
+    inner_html: str,
+) -> str:
+    return (
+        f'<div id="{_esc(chapter_id)}" class="chapter-break">'
+        '<div class="chapter-banner">'
+        f'<div class="chapter-kicker">Chapter {_esc(number)} &middot; {_esc(kicker)}</div>'
+        f"<h2>{_esc(title)}</h2>"
+        f"<p>{_esc(subtitle)}</p>"
+        "</div>"
+        f"{inner_html}"
+        "</div>"
+    )
+
+
+def render_printable_all_reports(
+    *,
+    swarm_status: Mapping[str, Any],
+    candidates: Sequence[Mapping[str, Any]],
+    promoted_dossiers: Sequence[Mapping[str, Any]],
+    minerva_milestones: Sequence[Mapping[str, Any]],
+    minerva_queue: Mapping[str, Any],
+    minerva_focus: Any,
+    physics_reports: Sequence[Mapping[str, Any]],
+    workbench_reports: Sequence[Mapping[str, Any]],
+    autoresearch_sessions: Sequence[Mapping[str, Any]],
+    ollama: Mapping[str, Any],
+    briefing: Any,
+    filter_label: str = "all",
+    autoprint: bool = False,
+) -> str:
+    """Render one unified, page-broken compendium covering ALL 5 ACDSO Physics & Observatory menus."""
+    bb = _as_map(swarm_status.get("blackboard"))
+    astro = _as_map(bb.get("astro_summary"))
+    daemon = _as_map(swarm_status.get("daemon"))
+    models_list = _as_list(ollama.get("models"))
+
+    n_audited = int(astro.get("candidates_audited") or 0)
+    n_prom = int(astro.get("candidates_promoted") or 0)
+    n_novel = int(astro.get("novel_promoted") or 0)
+    daemon_lbl = f"LIVE (PID {daemon.get('pid')})" if daemon.get("running") else "STOPPED"
+
+    summary_kpis = [
+        ("24/7 Observatory", daemon_lbl, f"Archive: {swarm_status.get('local_root') or '-'}"),
+        ("Stars Audited", _fmt_int(n_audited), f"Next Sector: {astro.get('next_tess_sector', '?')}"),
+        ("Promoted Planets", _fmt_int(n_prom), f"Novel: {n_novel} · Dossiers: {len(promoted_dossiers)}"),
+        ("MINERvA Milestones", _fmt_int(len(minerva_milestones)), f"Physics Files: {len(physics_reports)}"),
+        ("Workbench Reports", _fmt_int(len(workbench_reports)), "Rendered Full Summaries"),
+        ("Autoresearch Sessions", _fmt_int(len(autoresearch_sessions)), f"Local AI Models: {len(models_list)}"),
+    ]
+
+    toc_entries = [
+        ("ch-swarm", "1. 24/7 Planet Hunter & Swarm", f"Daemon {daemon_lbl} · {n_audited:,} stars audited · canary & fleet sync"),
+        ("ch-candidates", "2. Exoplanet Candidates Catalog", f"{len(candidates)} catalog rows ({n_prom} promoted, {n_novel} novel)"),
+        ("ch-dossiers", "3. Promoted Exoplanet Deep-Vet Dossiers", f"{len(promoted_dossiers)} full Gate 0–2, Lean 4 & Gaia DR3 dossiers"),
+        ("ch-minerva", "4. MINERvA HEP Track & Physics Index", f"{len(minerva_milestones)} milestones · {len(physics_reports)} physics/HEP artifacts"),
+        ("ch-workbench", "5. AutoML & Physics Workbench Reports", f"{len(workbench_reports)} structured JSON physics/AutoML summaries"),
+        ("ch-autoresearch", "6. Autoresearch Ratchet Sessions", f"{len(autoresearch_sessions)} formal ratchet sessions & trial ledgers"),
+        ("ch-fusion", "7. Local Multi-Model AI Fusion", f"Ollama {'REACHABLE' if ollama.get('reachable') else 'OFFLINE'} · {len(models_list)} local models"),
+    ]
+    toc_html = (
+        '<section class="section"><h2>Compendium Overview &amp; Table of Contents</h2>'
+        + _kpi_cards_html(summary_kpis)
+        + '<div class="toc-grid">'
+        + "".join(
+            f'<a class="toc-card" href="#{_esc(cid)}"><strong>{_esc(lbl)}</strong><span>{_esc(desc)}</span></a>'
+            for cid, lbl, desc in toc_entries
+        )
+        + "</div></section>"
+    )
+
+    # Chapter 1: 24/7 Swarm Observatory
+    ch1_body = _extract_document_body(render_printable_swarm_report(swarm_status, autoprint=False))
+    ch1_html = _chapter_block(
+        chapter_id="ch-swarm",
+        number="1",
+        kicker="24/7 Planet Hunter & Observatory Swarm",
+        title="Autonomous Discovery Swarm Executive Status",
+        subtitle=f"Archive Root: {swarm_status.get('local_root') or '-'} · Synthetic Canary & Multi-PC Fleet Sync",
+        inner_html=ch1_body,
+    )
+
+    # Chapter 2: Audited Exoplanet Candidates Table
+    ch2_body = _extract_document_body(
+        render_printable_candidates_table(candidates, filter_label=filter_label, autoprint=False)
+    )
+    ch2_html = _chapter_block(
+        chapter_id="ch-candidates",
+        number="2",
+        kicker="TESS Exoplanet Observatory",
+        title="Audited Exoplanet Candidates Catalog",
+        subtitle=f"Filter: {filter_label} · {len(candidates)} candidate rows",
+        inner_html=ch2_body,
+    )
+
+    # Chapter 3: Promoted Candidate Deep-Vet Dossiers
+    if promoted_dossiers:
+        dossier_blocks: list[str] = []
+        for idx, cand in enumerate(promoted_dossiers, start=1):
+            d_body = _extract_document_body(render_printable_candidate_audit(cand, autoprint=False))
+            d_tname = str(cand.get("target_name") or f"TIC {cand.get('tic_id')}")
+            d_tic = cand.get("tic_id")
+            d_nov = str(cand.get("novelty_status") or "PROMOTED")
+            dossier_blocks.append(
+                _chapter_block(
+                    chapter_id=f"ch-dossier-{idx}",
+                    number=f"3.{idx}",
+                    kicker="Promoted Candidate Deep-Vet Dossier",
+                    title=f"{d_tname} (TIC {d_tic})",
+                    subtitle=f"Candidate #{cand.get('id')} · Status: {d_nov} · Discovered: {cand.get('discovered_at') or '-'}",
+                    inner_html=d_body,
+                )
+            )
+        ch3_html = (
+            '<div id="ch-dossiers">'
+            + "\n".join(dossier_blocks)
+            + "</div>"
+        )
+    else:
+        ch3_html = _chapter_block(
+            chapter_id="ch-dossiers",
+            number="3",
+            kicker="Promoted Candidate Deep-Vet Dossiers",
+            title="Promoted Exoplanet Observatory Dossiers",
+            subtitle="Detailed Gate 0–2, Lean 4 certificate, Gaia DR3 & TPF dossiers",
+            inner_html='<section class="section"><div class="callout">No promoted exoplanet candidates are currently stored in the local blackboard.</div></section>',
+        )
+
+    # Chapter 4: MINERvA HEP Track & Physics Reports Index
+    ch4_body = _extract_document_body(
+        render_printable_minerva_report(
+            minerva_milestones,
+            minerva_queue,
+            minerva_focus,
+            physics_reports,
+            autoprint=False,
+        )
+    )
+    ch4_html = _chapter_block(
+        chapter_id="ch-minerva",
+        number="4",
+        kicker="MINERvA High-Energy Physics Observatory",
+        title="MINERvA HEP Track, Milestones & Physics Artifacts",
+        subtitle="Higher-Order Resonance Regime (1.4 <= W < 1.8 GeV) · Wiener-SVD Unfolding & Blinded Gates",
+        inner_html=ch4_body,
+    )
+
+    # Chapter 5: AutoML & Physics Workbench Structured Reports
+    if workbench_reports:
+        wb_blocks: list[str] = []
+        for idx, item in enumerate(workbench_reports, start=1):
+            rp = str(item.get("path") or f"report_{idx}.json")
+            kicker_lbl = str(item.get("kicker") or "ACDSO Report")
+            inner_b = str(item.get("body_html") or "")
+            wb_blocks.append(
+                _chapter_block(
+                    chapter_id=f"ch-wb-{idx}",
+                    number=f"5.{idx}",
+                    kicker=kicker_lbl,
+                    title=Path(rp).name,
+                    subtitle=f"Source: reports/{rp}",
+                    inner_html=inner_b,
+                )
+            )
+        ch5_html = '<div id="ch-workbench">' + "\n".join(wb_blocks) + "</div>"
+    else:
+        ch5_html = _chapter_block(
+            chapter_id="ch-workbench",
+            number="5",
+            kicker="AutoML & Physics Workbench",
+            title="AutoML & Physics Workbench Reports",
+            subtitle="Structured summaries of recent JSON reports under reports/",
+            inner_html='<section class="section"><div class="callout">No JSON AutoML or Physics summary reports found under <code>reports/</code> yet.</div></section>',
+        )
+
+    # Chapter 6: Autoresearch Ratchet Sessions
+    if autoresearch_sessions:
+        ar_blocks: list[str] = []
+        for idx, item in enumerate(autoresearch_sessions, start=1):
+            sess_obj = _as_map(item.get("session"))
+            trials_seq = [t for t in _as_list(item.get("trials")) if isinstance(t, Mapping)]
+            sid = str(sess_obj.get("session_id") or item.get("session_id") or f"session_{idx}")
+            ar_body = _extract_document_body(
+                render_printable_autoresearch_report(sess_obj, trials_seq, session_id=sid, autoprint=False)
+            )
+            ar_blocks.append(
+                _chapter_block(
+                    chapter_id=f"ch-ar-{idx}",
+                    number=f"6.{idx}",
+                    kicker="Formally Verified Autoresearch Ratchet",
+                    title=f"Autoresearch Session: {sid}",
+                    subtitle=f"Domain: {sess_obj.get('domain') or '-'} · Ratchet: {sess_obj.get('ratchet_mode') or '-'}",
+                    inner_html=ar_body,
+                )
+            )
+        ch6_html = '<div id="ch-autoresearch">' + "\n".join(ar_blocks) + "</div>"
+    else:
+        ch6_html = _chapter_block(
+            chapter_id="ch-autoresearch",
+            number="6",
+            kicker="Formally Verified Autoresearch Ratchet",
+            title="Autoresearch Ratchet Sessions",
+            subtitle="Bounded OS-contained trial ledgers & Pareto incumbent curves",
+            inner_html='<section class="section"><div class="callout">No Autoresearch Ratchet sessions recorded in the local blackboard yet.</div></section>',
+        )
+
+    # Chapter 7: Local Multi-Model AI Fusion & Scientific Briefing
+    ch7_body = _extract_document_body(render_printable_fusion_report(ollama, briefing, autoprint=False))
+    ch7_html = _chapter_block(
+        chapter_id="ch-fusion",
+        number="7",
+        kicker="Local Multi-Model AI Fusion",
+        title="Local Ollama Telemetry & Strategic Scientific Briefing",
+        subtitle="Zero-cloud local consensus deliberation & dynamic runtime sizing",
+        inner_html=ch7_body,
+    )
+
+    all_body = "\n".join([toc_html, ch1_html, ch2_html, ch3_html, ch4_html, ch5_html, ch6_html, ch7_html])
+    return _wrap_print_document(
+        title="Complete ACDSO Physics & Observatory Compendium",
+        kicker="ACDSO All-Menus Master Publication Report",
+        subtitle="Unified printable edition covering Swarm Observatory, Exoplanet Catalog & Deep-Vet Dossiers, MINERvA HEP, AutoML/Physics Reports, Autoresearch Ratchet & Local AI Fusion",
+        body_html=all_body,
+        meta_lines=[
+            "Chapters: 7 (All Menus)",
+            f"Audited: {n_audited:,} · Promoted: {n_prom}",
+            f"Reports Included: {len(workbench_reports)} · Dossiers: {len(promoted_dossiers)}",
+        ],
         landscape=True,
         autoprint=autoprint,
     )
