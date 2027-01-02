@@ -988,8 +988,7 @@ def register_cli_parity_routes(
         from acdso.swarm.blackboard import SwarmBlackboard
 
         with SwarmBlackboard(bb_path) as bb:
-            rows = bb.list_planet_candidates(limit=500)
-        match = next((r for r in rows if int(r.get("id") or -1) == candidate_id), None)
+            match = bb.get_planet_candidate(candidate_id=candidate_id)
         if match is None:
             return jsonify(error=f"Candidate {candidate_id} not found."), 404
         # Drop duplicate audit_json string since parsed `audit` dict is already present
@@ -1508,8 +1507,7 @@ def register_cli_parity_routes(
         from acdso.swarm.blackboard import SwarmBlackboard
 
         with SwarmBlackboard(bb_path) as bb:
-            rows = bb.list_planet_candidates(limit=1000)
-        match = next((r for r in rows if int(r.get("id") or -1) == candidate_id), None)
+            match = bb.get_planet_candidate(candidate_id=candidate_id)
         if match is None:
             return jsonify(error=f"Candidate {candidate_id} not found."), 404
         detail = {k: v for k, v in match.items() if k != "audit_json"}
