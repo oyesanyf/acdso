@@ -1539,7 +1539,9 @@ def register_cli_parity_routes(
                 queue_counts = dict(snap.get("queues", {}).get("minerva", {}))
                 strategic_focus = snap.get("kv_state", {}).get("minerva_strategic_focus")
 
-        reports_dir = REPO_ROOT / "reports"
+        from . import app as _webui_app
+
+        reports_dir = Path(getattr(_webui_app, "REPORTS_DIR", REPO_ROOT / "reports"))
         physics_reports: list[dict[str, Any]] = []
         if reports_dir.is_dir():
             def _safe_mtime(p: Path) -> float:
@@ -1638,3 +1640,141 @@ def register_cli_parity_routes(
             autoprint=autoprint,
         )
         return Response(html_doc, mimetype="text/html; charset=utf-8")
+
+    @app.get("/api/print/all")
+    def print_all_compendium() -> Any:
+        from .print_reports import render_json_report_section, render_printable_all_reports
+
+        try:
+            local_root = _resolve_swarm_root(request.args.get("local_root"))
+        except ValueError as exc:
+            return jsonify(error=str(exc)), 400
+
+        autoprint = request.args.get("autoprint") == "1"
+        include_rejected = request.args.get("include_rejected") == "1"
+        max_dossiers = max(0, min(request.args.get("max_dossiers", type=int, default=25), 50))
+        max_reports = max(0, min(request.args.get("max_reports", type=int, default=8), 20))
+        max_sessions = max(0, min(request.args.get("max_sessions", type=int, default=6), 15))
+
+        # 1. Swarm Observatory status
+        swarm_payload = _collect_swarm_status_payload(local_root)
+        swarm_payload["latest_promoted"] = swarm_payload.pop(
+            "latest_promoted_all", swarm_payload.get("latest_promoted", [])
+        )
+
+        # 2. Candidates table (all promoted first, plus recent audited rows)
+        cand_filter = "all" if include_rejected else "promoted"
+        candidates = _query_enriched_candidates(
+            local_root,
+            filt=cand_filter,
+            limit=200 if include_rejected else 100,
+        )
+        if not candidates and not include_rejected:
+            cand_filter = "all"
+            candidates = _query_enriched_candidates(local_root, filt="all", limit=60)
+
+        # 3. Full dossiers, MINERvA milestones, Autoresearch sessions & Fusion briefing from SQLite
+        bb_path = local_root / "swarm_blackboard.sqlite3"
+        promoted_dossiers: list[dict[str, Any]] = []
+        milestones: list[dict[str, Any]] = []
+        minerva_queue: dict[str, int] = {}
+        minerva_focus: Any = None
+        ar_bundles: list[dict[str, Any]] = []
+        briefing: Any = None
+
+        if bb_path.is_file():
+            _ensure_swarm_loaded()
+            from acdso.swarm.blackboard import SwarmBlackboard
+
+            with SwarmBlackboard(bb_path) as bb:
+                if max_dossiers > 0:
+                    raw_prom = bb.list_planet_candidates(limit=max_dossiers, promoted_only=True)
+                    promoted_dossiers = [{k: v for k, v in r.items() if k != "audit_json"} for r in raw_prom]
+                milestones = bb.list_minerva_milestones(limit=50)
+                snap = bb.snapshot(recent_limit=5)
+                minerva_queue = dict(snap.get("queues", {}).get("minerva", {}))
+                minerva_focus = snap.get("kv_state", {}).get("minerva_strategic_focus")
+                briefing = bb.get_kv("fusion_strategic_briefing")
+                if max_sessions > 0:
+                    sessions = bb.list_autoresearch_sessions(limit=max_sessions)
+                    for sess in sessions:
+                        sid = str(sess.get("session_id") or "")
+                        if not sid:
+                            continue
+                        trials = bb.list_autoresearch_trials(sid, limit=250)
+                        if not trials:
+                            tsv_path = local_root / "autoresearch" / "sessions" / sid / "results.tsv"
+                            if tsv_path.is_file():
+                                from acdso.autoresearch.spec import read_results_tsv
+
+                                trials = list(read_results_tsv(tsv_path))
+                        ar_bundles.append({"session_id": sid, "session": sess, "trials": trials})
+
+        # 4. Physics report index + latest structured JSON reports from reports/
+        from . import app as _webui_app
+
+        reports_dir = Path(getattr(_webui_app, "REPORTS_DIR", REPO_ROOT / "reports"))
+        physics_reports: list[dict[str, Any]] = []
+        workbench_reports: list[dict[str, Any]] = []
+        if reports_dir.is_dir():
+            def _safe_mtime_all(p: Path) -> float:
+                try:
+                    return p.stat().st_mtime if p.is_file() else 0.0
+                except OSError:
+                    return 0.0
+
+            all_files = sorted(reports_dir.rglob("*"), key=_safe_mtime_all, reverse=True)
+            for fp in all_files:
+                try:
+                    if not fp.is_file():
+                        continue
+                    rel = fp.relative_to(reports_dir).as_posix()
+                    size_bytes = int(fp.stat().st_size)
+                except OSError:
+                    continue
+                parts_rel = rel.split("/")
+                if "webui_logs" in parts_rel or any(part.startswith(".") for part in parts_rel):
+                    continue
+                low = rel.lower()
+                suf = fp.suffix.lower()
+                if (
+                    len(physics_reports) < 40
+                    and suf in (".html", ".json", ".md", ".csv", ".png", ".svg")
+                    and any(tok in low for tok in ("minerva", "physics", "hep", "wiener", "unfold", "technote", "root6"))
+                ):
+                    physics_reports.append({"path": rel, "kind": suf.lstrip("."), "size": size_bytes})
+
+                if len(workbench_reports) < max_reports and suf == ".json" and size_bytes <= 4 * 1024 * 1024:
+                    try:
+                        parsed = json.loads(fp.read_text(encoding="utf-8", errors="replace"))
+                        kicker_lbl, body_snip = render_json_report_section(rel, parsed, None)
+                        workbench_reports.append({"path": rel, "kicker": kicker_lbl, "body_html": body_snip})
+                    except Exception:  # noqa: BLE001
+                        continue
+
+        # 5. Local Ollama probe (strict 400ms cap)
+        _ensure_swarm_loaded()
+        from acdso.swarm.llm_fusion import probe_ollama_detailed
+
+        ollama_info = probe_ollama_detailed(timeout_sec=0.4)
+
+        html_doc = render_printable_all_reports(
+            swarm_status=swarm_payload,
+            candidates=candidates,
+            promoted_dossiers=promoted_dossiers,
+            minerva_milestones=milestones,
+            minerva_queue=minerva_queue,
+            minerva_focus=minerva_focus,
+            physics_reports=physics_reports,
+            workbench_reports=workbench_reports,
+            autoresearch_sessions=ar_bundles,
+            ollama=ollama_info,
+            briefing=briefing,
+            filter_label=cand_filter,
+            autoprint=autoprint,
+        )
+        return Response(
+            html_doc,
+            mimetype="text/html; charset=utf-8",
+            headers={"Cache-Control": "no-store"},
+        )

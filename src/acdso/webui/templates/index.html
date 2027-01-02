@@ -21,6 +21,7 @@
     <button type="button" id="headerSwarmBadge" class="sm swarm-header-pill" title="Open 24/7 Planet Hunter & Swarm console">Swarm: checking&hellip;</button>
     <span id="rustBadge" class="pill rust-badge" style="display:none"></span>
     <button type="button" id="globalPrintBtn" class="sm primary" title="Print current Physics / Observatory report (p)">Print Report</button>
+    <button type="button" id="globalPrintAllBtn" class="sm success" title="Print ALL Physics, Exoplanet, MINERvA, Autoresearch &amp; Fusion reports together in one PDF (Shift+P)">Print All</button>
     <button type="button" id="themeToggleBtn" class="sm" aria-pressed="false" title="Switch between Cosmic Dark and Daylight Studio theme">Light Theme</button>
     <button type="button" id="denseModeBtn" class="sm" aria-pressed="false" title="Toggle compact TUI-style dense layout (d)">Dense Mode</button>
     <button type="button" id="shortcutsBtn" class="sm" title="Keyboard shortcuts (?)">Shortcuts <kbd>?</kbd></button>
@@ -751,6 +752,7 @@
       <div class="row" style="margin-bottom:10px">
         <input type="text" id="reportFilter" placeholder="Filter by filename&hellip;" style="flex:1 1 auto">
         <button type="button" id="compareRunsBtn" class="sm primary" disabled>Compare selected (0)</button>
+        <button type="button" id="workbenchPrintAllBtn" class="sm success" title="Open one combined printable compendium containing ALL Physics, Exoplanet, MINERvA, Autoresearch &amp; Fusion reports">Print All Reports</button>
         <button type="button" id="reportRefresh" class="sm">Refresh</button>
         <button type="button" id="reportDeleteAll" class="sm danger">Delete all</button>
       </div>
@@ -1335,6 +1337,7 @@
       <tr><td><kbd>1</kbd> &ndash; <kbd>5</kbd></td><td>Switch Results Inspector tabs (Overview, Models &amp; Pareto, Risk, EDA, Predictions)</td></tr>
       <tr><td><kbd>d</kbd></td><td>Toggle Dense Mode (compact TUI layout)</td></tr>
       <tr><td><kbd>p</kbd></td><td>Print current Physics / Observatory report</td></tr>
+      <tr><td><kbd>Shift</kbd>+<kbd>P</kbd></td><td>Print ALL Physics &amp; Observatory reports together (Compendium)</td></tr>
       <tr><td><kbd>?</kbd></td><td>Open or close this shortcuts reference</td></tr>
       <tr><td><kbd>Esc</kbd></td><td>Dismiss dialog (or click outside)</td></tr>
     </tbody>

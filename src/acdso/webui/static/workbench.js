@@ -2849,6 +2849,9 @@
         e.preventDefault();
         const isOn = document.body && document.body.classList.contains('dense-mode');
         setDenseMode(!isOn);
+      } else if (e.key === 'P' && e.shiftKey) {
+        const allBtn = $('globalPrintAllBtn');
+        if (allBtn && !allBtn.disabled) { e.preventDefault(); allBtn.click(); }
       } else if (e.key === 'p' || e.key === 'P') {
         const btn = $('globalPrintBtn');
         if (btn && !btn.disabled) { e.preventDefault(); btn.click(); }
