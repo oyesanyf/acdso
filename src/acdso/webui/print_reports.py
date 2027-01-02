@@ -1315,6 +1315,11 @@ def render_printable_candidate_audit(
             if not isinstance(st, Mapping):
                 continue
             can_exp = bool(st.get("can_explain_observed_depth"))
+            can_exp_badge = (
+                '<span class="badge err">CAN EXPLAIN</span>'
+                if can_exp
+                else '<span class="badge ok">Ruled out</span>'
+            )
             nb_rows.append(
                 "<tr>"
                 f"<td class=\"mono\">{_esc(st.get('source_id'))}</td>"
@@ -1322,7 +1327,7 @@ def render_printable_candidate_audit(
                 f"<td class=\"num\">{_fmt_num(st.get('gmag'), 2)}</td>"
                 f"<td class=\"num\">{_fmt_num(st.get('delta_gmag'), 2)}</td>"
                 f"<td class=\"num\">{_fmt_num(st.get('ruwe'), 2)}</td>"
-                f"<td>{'<span class=\"badge err\">CAN EXPLAIN</span>' if can_exp else '<span class=\"badge ok\">Ruled out</span>'}</td>"
+                f"<td>{can_exp_badge}</td>"
                 "</tr>"
             )
         parts.append(
