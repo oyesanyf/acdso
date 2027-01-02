@@ -20,6 +20,7 @@
     <button type="button" id="headerDiscoveryAlert" class="sm discovery-flash-pill" style="display:none" title="Promoted exoplanet discovery found — click to inspect"></button>
     <button type="button" id="headerSwarmBadge" class="sm swarm-header-pill" title="Open 24/7 Planet Hunter & Swarm console">Swarm: checking&hellip;</button>
     <span id="rustBadge" class="pill rust-badge" style="display:none"></span>
+    <button type="button" id="globalPrintBtn" class="sm primary" title="Print current Physics / Observatory report (p)">Print Report</button>
     <button type="button" id="themeToggleBtn" class="sm" aria-pressed="false" title="Switch between Cosmic Dark and Daylight Studio theme">Light Theme</button>
     <button type="button" id="denseModeBtn" class="sm" aria-pressed="false" title="Toggle compact TUI-style dense layout (d)">Dense Mode</button>
     <button type="button" id="shortcutsBtn" class="sm" title="Keyboard shortcuts (?)">Shortcuts <kbd>?</kbd></button>
@@ -700,9 +701,12 @@
     </div>
 
     <div class="card" id="reportInspector">
-      <div class="row" style="justify-content:space-between; margin-bottom:8px">
+      <div class="row" style="justify-content:space-between; margin-bottom:8px; gap:8px; flex-wrap:wrap">
         <h2 style="margin:0">Results &amp; Report Inspector</h2>
-        <span class="hint" id="inspectorFile" style="margin:0"></span>
+        <div class="row" style="gap:8px; align-items:center">
+          <span class="hint" id="inspectorFile" style="margin:0"></span>
+          <button type="button" id="printInspectorBtn" class="sm primary" title="Open printable publication report for the currently inspected artifact">Print Report</button>
+        </div>
       </div>
       <div id="inspectorMsg" class="msg" role="status"></div>
       <div class="tabs" role="tablist" aria-label="Report inspection views">
@@ -720,7 +724,10 @@
     <div class="card" id="compareCard" style="display:none">
       <div class="row" style="justify-content:space-between; margin-bottom:8px">
         <h2 style="margin:0">Experiment Run Comparison</h2>
-        <button type="button" id="closeCompareBtn" class="sm">Close</button>
+        <div class="row" style="gap:6px">
+          <button type="button" id="printCompareBtn" class="sm primary">Print Comparison</button>
+          <button type="button" id="closeCompareBtn" class="sm">Close</button>
+        </div>
       </div>
       <div id="compareBody" class="hint" style="margin:0"></div>
     </div>
@@ -733,6 +740,14 @@
     <div class="card">
       <h2>Report History <span class="hint" style="display:inline">(everything in reports/)</span></h2>
       <div id="reportMsg" class="msg" role="status"></div>
+      <div class="row" style="margin-bottom:8px; gap:6px; flex-wrap:wrap">
+        <span class="hint" style="margin:0">Quick filter:</span>
+        <button type="button" class="sm report-quick-filter active" data-q="">All</button>
+        <button type="button" class="sm report-quick-filter" data-q="minerva">Physics / MINERvA</button>
+        <button type="button" class="sm report-quick-filter" data-q="physics">Physics JSON</button>
+        <button type="button" class="sm report-quick-filter" data-q="astro">Exoplanet / Astro</button>
+        <button type="button" class="sm report-quick-filter" data-q="fusion">Fusion</button>
+      </div>
       <div class="row" style="margin-bottom:10px">
         <input type="text" id="reportFilter" placeholder="Filter by filename&hellip;" style="flex:1 1 auto">
         <button type="button" id="compareRunsBtn" class="sm primary" disabled>Compare selected (0)</button>
@@ -766,7 +781,10 @@
               <h2 style="margin:0">24/7 Swarm Daemon Control</h2>
               <span id="swarmControlStatePill" class="live-pill stopped" role="status" aria-live="polite">Checking&hellip;</span>
             </div>
-            <button type="button" id="swarmRefreshBtn" class="sm">Refresh status</button>
+            <div class="row" style="gap:6px">
+              <button type="button" id="swarmPrintBtn" class="sm primary" title="Open printable 24/7 Observatory executive report">Print Report</button>
+              <button type="button" id="swarmRefreshBtn" class="sm">Refresh status</button>
+            </div>
           </div>
           <div class="grid-2">
             <div class="field">
@@ -1038,6 +1056,7 @@
             <button type="button" class="cand-filter-btn" data-filter="rejected">Rejected</button>
           </div>
           <input type="search" id="candSearchInput" aria-label="Search candidates" placeholder="Search TIC or name&hellip;" style="width:200px">
+          <button type="button" id="candPrintTableBtn" class="sm primary" title="Open printable landscape catalog of filtered exoplanet candidates">Print Table</button>
           <button type="button" id="candRefreshBtn" class="sm">Refresh</button>
         </div>
       </div>
@@ -1071,7 +1090,10 @@
       <div id="candidateDetailBox" class="audit-detail-box" style="display:none; margin-top:14px">
         <div class="row" style="justify-content:space-between; margin-bottom:8px">
           <strong id="candidateDetailTitle">Candidate Audit Detail</strong>
-          <button type="button" id="candidateDetailCloseBtn" class="sm">Close</button>
+          <div class="row" style="gap:6px">
+            <button type="button" id="candidateDetailPrintBtn" class="sm primary" title="Open printable Observatory Audit Dossier for this candidate">Print Audit Report</button>
+            <button type="button" id="candidateDetailCloseBtn" class="sm">Close</button>
+          </div>
         </div>
         <div id="candidateDetailSummary" class="pill-row" style="margin-bottom:8px"></div>
         <pre class="log" id="candidateDetailJson" style="block-size:240px"></pre>
@@ -1198,9 +1220,12 @@
         </div>
 
         <div class="card">
-          <div class="row" style="justify-content:space-between; margin-bottom:8px">
+          <div class="row" style="justify-content:space-between; margin-bottom:8px; gap:8px; flex-wrap:wrap">
             <h2 style="margin:0">Stepped Incumbent Ratchet Progress</h2>
-            <span id="arDetailBadge" class="pill">Select a session</span>
+            <div class="row" style="gap:6px; align-items:center">
+              <span id="arDetailBadge" class="pill">Select a session</span>
+              <button type="button" id="arPrintSessionBtn" class="sm primary" title="Print Autoresearch session chart and trial ledger">Print Report</button>
+            </div>
           </div>
           <div id="arChartHost" class="chart-wrap">
             <p class="hint" style="margin:12px">Select an autoresearch session on the left to inspect its stepped incumbent curve and trial history.</p>
@@ -1251,9 +1276,12 @@
         </div>
 
         <div class="card">
-          <div class="row" style="justify-content:space-between; margin-bottom:8px">
+          <div class="row" style="justify-content:space-between; margin-bottom:8px; gap:8px; flex-wrap:wrap">
             <h2 style="margin:0">MINERvA HEP Track &amp; Milestones</h2>
-            <button type="button" id="minervaRefreshBtn" class="sm">Refresh</button>
+            <div class="row" style="gap:6px">
+              <button type="button" id="minervaPrintBtn" class="sm primary" title="Open printable MINERvA HEP milestones &amp; Physics reports summary">Print MINERvA Report</button>
+              <button type="button" id="minervaRefreshBtn" class="sm">Refresh</button>
+            </div>
           </div>
           <div id="minervaSummaryPills" class="pill-row" style="margin-bottom:10px"></div>
           <div class="table-wrapper" tabindex="0" role="region" aria-label="MINERvA milestones">
@@ -1278,9 +1306,12 @@
         </div>
 
         <div class="card">
-          <div class="row" style="justify-content:space-between; margin-bottom:8px">
+          <div class="row" style="justify-content:space-between; margin-bottom:8px; gap:8px; flex-wrap:wrap">
             <h2 style="margin:0">Local AI Fusion &amp; Ollama Telemetry</h2>
-            <button type="button" id="fusionRefreshBtn" class="sm">Probe Ollama</button>
+            <div class="row" style="gap:6px">
+              <button type="button" id="fusionPrintBtn" class="sm primary" title="Open printable Local AI Fusion telemetry &amp; scientific briefing">Print Briefing</button>
+              <button type="button" id="fusionRefreshBtn" class="sm">Probe Ollama</button>
+            </div>
           </div>
           <div id="fusionPills" class="pill-row" style="margin-bottom:8px"></div>
           <div id="fusionBriefing" class="hint" style="margin:0">Click Probe Ollama or open this tab to inspect local models and the latest scientific briefing.</div>
@@ -1303,6 +1334,7 @@
       <tr><td><kbd>/</kbd></td><td>Focus column search box</td></tr>
       <tr><td><kbd>1</kbd> &ndash; <kbd>5</kbd></td><td>Switch Results Inspector tabs (Overview, Models &amp; Pareto, Risk, EDA, Predictions)</td></tr>
       <tr><td><kbd>d</kbd></td><td>Toggle Dense Mode (compact TUI layout)</td></tr>
+      <tr><td><kbd>p</kbd></td><td>Print current Physics / Observatory report</td></tr>
       <tr><td><kbd>?</kbd></td><td>Open or close this shortcuts reference</td></tr>
       <tr><td><kbd>Esc</kbd></td><td>Dismiss dialog (or click outside)</td></tr>
     </tbody>

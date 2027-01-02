@@ -38,7 +38,7 @@ def _ensure_swarm_loaded() -> None:
         import acdso.swarm.coordinator  # noqa: F401
         _SWARM_IMPORTED = True
 
-from flask import Flask, jsonify, request, send_file
+from flask import Flask, Response, jsonify, request, send_file
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -458,16 +458,11 @@ def register_cli_parity_routes(
     # ------------------------------------------------------------------
     # 24/7 Swarm Daemon & Blackboard Control
     # ------------------------------------------------------------------
-    @app.get("/api/swarm/status")
-    def swarm_status() -> Any:
-        try:
-            local_root = _resolve_swarm_root(request.args.get("local_root"))
-        except ValueError as exc:
-            return jsonify(error=str(exc)), 400
-
+    def _collect_swarm_status_payload(local_root: Path) -> dict[str, Any]:
         _ensure_swarm_loaded()
+        from acdso.formal.lean_provisioner import detect_lean_astro_certifier
         from acdso.swarm.blackboard import SwarmBlackboard
-        from acdso.swarm.coordinator import get_daemon_status
+        from acdso.swarm.coordinator import calibrate_swarm_compute_defaults, get_daemon_status
 
         daemon = get_daemon_status(local_root)
         bb_path = local_root / "swarm_blackboard.sqlite3"
@@ -476,7 +471,7 @@ def register_cli_parity_routes(
         if bb_path.is_file():
             with SwarmBlackboard(bb_path) as bb:
                 snap = bb.snapshot(recent_limit=15)
-                prom_rows = bb.list_planet_candidates(limit=5, promoted_only=True)
+                prom_rows = bb.list_planet_candidates(limit=10, promoted_only=True)
                 for pr in prom_rows:
                     latest_promoted.append(
                         {
@@ -493,9 +488,6 @@ def register_cli_parity_routes(
                         }
                     )
 
-        from acdso.formal.lean_provisioner import detect_lean_astro_certifier
-        from acdso.swarm.coordinator import calibrate_swarm_compute_defaults
-
         log_path = local_root / "logs" / "swarm_daemon.log"
         tail_lines = _tail_text_file(log_path, max_lines=80)
         activity = _summarize_live_daemon_activity(daemon, tail_lines, log_path)
@@ -506,26 +498,33 @@ def register_cli_parity_routes(
         findings_clean_summary = kv_map.get("last_findings_clean_summary") if isinstance(kv_map, Mapping) else None
         compute_profile = calibrate_swarm_compute_defaults()
         lean_certifier = detect_lean_astro_certifier(REPO_ROOT / "lean")
-        return jsonify(
-            _sanitize_json(
-                {
-                    "ok": True,
-                    "local_root": str(local_root),
-                    "log_file": str(log_path),
-                    "log_exists": log_path.is_file(),
-                    "daemon": daemon,
-                    "activity": activity,
-                    "compute_profile": compute_profile,
-                    "lean_astro_certifier": lean_certifier,
-                    "latest_promoted": latest_promoted,
-                    "canary": canary_status,
-                    "canary_history": canary_history if isinstance(canary_history, list) else [],
-                    "findings_sync": findings_sync_status,
-                    "findings_clean": findings_clean_summary,
-                    "blackboard": snap,
-                }
-            )
-        )
+        return {
+            "ok": True,
+            "local_root": str(local_root),
+            "log_file": str(log_path),
+            "log_exists": log_path.is_file(),
+            "daemon": daemon,
+            "activity": activity,
+            "compute_profile": compute_profile,
+            "lean_astro_certifier": lean_certifier,
+            "latest_promoted": latest_promoted[:5],
+            "latest_promoted_all": latest_promoted,
+            "canary": canary_status,
+            "canary_history": canary_history if isinstance(canary_history, list) else [],
+            "findings_sync": findings_sync_status,
+            "findings_clean": findings_clean_summary,
+            "blackboard": snap,
+        }
+
+    @app.get("/api/swarm/status")
+    def swarm_status() -> Any:
+        try:
+            local_root = _resolve_swarm_root(request.args.get("local_root"))
+        except ValueError as exc:
+            return jsonify(error=str(exc)), 400
+        payload = _collect_swarm_status_payload(local_root)
+        payload.pop("latest_promoted_all", None)
+        return jsonify(_sanitize_json(payload))
 
     @app.post("/api/formal/provision-lean")
     def formal_provision_lean() -> Any:
@@ -543,12 +542,20 @@ def register_cli_parity_routes(
             cmd.append("--no-download")
         if bool(payload.get("force", False)):
             cmd.append("--force")
-        return _start_background_cli_job(
-            manager,
-            cmd,
-            invalidate_reports_cache,
-            queue=bool(payload.get("queue", False)),
-        )
+        want_queue = bool(payload.get("queue", False))
+        if want_queue:
+            job, qpos = manager.enqueue(cmd)
+            invalidate_reports_cache()
+            return (
+                jsonify(job_id=job.id, command=job.command, status=job.status, queue_position=qpos),
+                202 if qpos > 0 else 200,
+            )
+        try:
+            job = manager.start(cmd)
+        except RuntimeError as exc:
+            return jsonify(error=str(exc), queueable=True), 409
+        invalidate_reports_cache()
+        return jsonify(job_id=job.id, command=job.command, status=job.status, queue_position=0)
 
     @app.post("/api/swarm/start")
     def swarm_start() -> Any:
@@ -854,19 +861,16 @@ def register_cli_parity_routes(
     # ------------------------------------------------------------------
     # Planet Hunter Candidates & One-Click Deep-Vetting
     # ------------------------------------------------------------------
-    @app.get("/api/swarm/candidates")
-    def swarm_candidates() -> Any:
-        try:
-            local_root = _resolve_swarm_root(request.args.get("local_root"))
-        except ValueError as exc:
-            return jsonify(error=str(exc)), 400
-
-        filt = str(request.args.get("filter") or "all").strip().lower()
-        query = str(request.args.get("q") or "").strip().lower()
-        limit = max(1, min(request.args.get("limit", type=int, default=60), 300))
+    def _query_enriched_candidates(
+        local_root: Path,
+        *,
+        filt: str = "all",
+        query: str = "",
+        limit: int = 60,
+    ) -> list[dict[str, Any]]:
         bb_path = local_root / "swarm_blackboard.sqlite3"
         if not bb_path.is_file():
-            return jsonify(ok=True, count=0, candidates=[])
+            return []
 
         _ensure_swarm_loaded()
         from acdso.swarm.agents import format_rejection_reasons_for_display
@@ -876,7 +880,7 @@ def register_cli_parity_routes(
         novelty_filter = "NOVEL_CANDIDATE" if filt == "novel" else None
         with SwarmBlackboard(bb_path) as bb:
             raw_rows = bb.list_planet_candidates(
-                limit=limit if not query else min(300, limit * 3),
+                limit=limit if not query else min(500, limit * 3),
                 promoted_only=promoted_only,
                 novelty_status=novelty_filter,
             )
@@ -955,7 +959,19 @@ def register_cli_parity_routes(
             )
             if len(out) >= limit:
                 break
+        return out
 
+    @app.get("/api/swarm/candidates")
+    def swarm_candidates() -> Any:
+        try:
+            local_root = _resolve_swarm_root(request.args.get("local_root"))
+        except ValueError as exc:
+            return jsonify(error=str(exc)), 400
+
+        filt = str(request.args.get("filter") or "all").strip().lower()
+        query = str(request.args.get("q") or "").strip().lower()
+        limit = max(1, min(request.args.get("limit", type=int, default=60), 300))
+        out = _query_enriched_candidates(local_root, filt=filt, query=query, limit=limit)
         return jsonify(_sanitize_json({"ok": True, "count": len(out), "candidates": out}))
 
     @app.get("/api/swarm/candidates/<int:candidate_id>")
@@ -1443,3 +1459,182 @@ def register_cli_parity_routes(
                 }
             )
         )
+
+    # ------------------------------------------------------------------
+    # Printable Observatory & Physics Menu Reports (All 5 Tabs)
+    # ------------------------------------------------------------------
+    @app.get("/api/print/swarm")
+    def print_swarm() -> Any:
+        from .print_reports import render_printable_swarm_report
+
+        try:
+            local_root = _resolve_swarm_root(request.args.get("local_root"))
+        except ValueError as exc:
+            return jsonify(error=str(exc)), 400
+        payload = _collect_swarm_status_payload(local_root)
+        payload["latest_promoted"] = payload.pop("latest_promoted_all", payload.get("latest_promoted", []))
+        autoprint = request.args.get("autoprint") == "1"
+        html_doc = render_printable_swarm_report(payload, autoprint=autoprint)
+        return Response(html_doc, mimetype="text/html; charset=utf-8")
+
+    @app.get("/api/print/candidates")
+    def print_candidates() -> Any:
+        from .print_reports import render_printable_candidates_table
+
+        try:
+            local_root = _resolve_swarm_root(request.args.get("local_root"))
+        except ValueError as exc:
+            return jsonify(error=str(exc)), 400
+        filt = str(request.args.get("filter") or "all").strip().lower()
+        query = str(request.args.get("q") or "").strip().lower()
+        limit = max(1, min(request.args.get("limit", type=int, default=200), 500))
+        rows = _query_enriched_candidates(local_root, filt=filt, query=query, limit=limit)
+        autoprint = request.args.get("autoprint") == "1"
+        html_doc = render_printable_candidates_table(rows, filter_label=filt, query=query, autoprint=autoprint)
+        return Response(html_doc, mimetype="text/html; charset=utf-8")
+
+    @app.get("/api/print/candidate/<int:candidate_id>")
+    def print_candidate_audit(candidate_id: int) -> Any:
+        from .print_reports import render_printable_candidate_audit
+
+        try:
+            local_root = _resolve_swarm_root(request.args.get("local_root"))
+        except ValueError as exc:
+            return jsonify(error=str(exc)), 400
+        bb_path = local_root / "swarm_blackboard.sqlite3"
+        if not bb_path.is_file():
+            return jsonify(error="Swarm blackboard database not found."), 404
+        _ensure_swarm_loaded()
+        from acdso.swarm.blackboard import SwarmBlackboard
+
+        with SwarmBlackboard(bb_path) as bb:
+            rows = bb.list_planet_candidates(limit=1000)
+        match = next((r for r in rows if int(r.get("id") or -1) == candidate_id), None)
+        if match is None:
+            return jsonify(error=f"Candidate {candidate_id} not found."), 404
+        detail = {k: v for k, v in match.items() if k != "audit_json"}
+        autoprint = request.args.get("autoprint") == "1"
+        html_doc = render_printable_candidate_audit(detail, autoprint=autoprint)
+        return Response(html_doc, mimetype="text/html; charset=utf-8")
+
+    @app.get("/api/print/minerva")
+    def print_minerva() -> Any:
+        from .print_reports import render_printable_minerva_report
+
+        try:
+            local_root = _resolve_swarm_root(request.args.get("local_root"))
+        except ValueError as exc:
+            return jsonify(error=str(exc)), 400
+        bb_path = local_root / "swarm_blackboard.sqlite3"
+        milestones: list[dict[str, Any]] = []
+        queue_counts: dict[str, int] = {}
+        strategic_focus: Any = None
+        if bb_path.is_file():
+            _ensure_swarm_loaded()
+            from acdso.swarm.blackboard import SwarmBlackboard
+
+            with SwarmBlackboard(bb_path) as bb:
+                milestones = bb.list_minerva_milestones(limit=50)
+                snap = bb.snapshot(recent_limit=5)
+                queue_counts = dict(snap.get("queues", {}).get("minerva", {}))
+                strategic_focus = snap.get("kv_state", {}).get("minerva_strategic_focus")
+
+        reports_dir = REPO_ROOT / "reports"
+        physics_reports: list[dict[str, Any]] = []
+        if reports_dir.is_dir():
+            def _safe_mtime(p: Path) -> float:
+                try:
+                    return p.stat().st_mtime if p.is_file() else 0.0
+                except OSError:
+                    return 0.0
+
+            for fp in sorted(reports_dir.rglob("*"), key=_safe_mtime, reverse=True):
+                try:
+                    if not fp.is_file():
+                        continue
+                    rel = fp.relative_to(reports_dir).as_posix()
+                    size_bytes = int(fp.stat().st_size)
+                except OSError:
+                    continue
+                if "webui_logs" in rel.split("/") or any(part.startswith(".") for part in rel.split("/")):
+                    continue
+                low = rel.lower()
+                if any(tok in low for tok in ("minerva", "physics", "hep", "wiener", "unfold", "technote", "root6")):
+                    if fp.suffix.lower() in (".html", ".json", ".md", ".csv", ".png", ".svg"):
+                        physics_reports.append(
+                            {
+                                "path": rel,
+                                "kind": fp.suffix.lower().lstrip("."),
+                                "size": size_bytes,
+                            }
+                        )
+                        if len(physics_reports) >= 40:
+                            break
+        autoprint = request.args.get("autoprint") == "1"
+        html_doc = render_printable_minerva_report(
+            milestones,
+            queue_counts,
+            strategic_focus,
+            physics_reports,
+            autoprint=autoprint,
+        )
+        return Response(html_doc, mimetype="text/html; charset=utf-8")
+
+    @app.get("/api/print/fusion")
+    def print_fusion() -> Any:
+        from .print_reports import render_printable_fusion_report
+
+        try:
+            local_root = _resolve_swarm_root(request.args.get("local_root"))
+        except ValueError as exc:
+            return jsonify(error=str(exc)), 400
+        _ensure_swarm_loaded()
+        from acdso.swarm.llm_fusion import probe_ollama_detailed
+
+        ollama_info = probe_ollama_detailed(timeout_sec=0.4)
+        briefing: Any = None
+        bb_path = local_root / "swarm_blackboard.sqlite3"
+        if bb_path.is_file():
+            from acdso.swarm.blackboard import SwarmBlackboard
+
+            with SwarmBlackboard(bb_path) as bb:
+                briefing = bb.get_kv("fusion_strategic_briefing")
+        autoprint = request.args.get("autoprint") == "1"
+        html_doc = render_printable_fusion_report(ollama_info, briefing, autoprint=autoprint)
+        return Response(html_doc, mimetype="text/html; charset=utf-8")
+
+    @app.get("/api/print/autoresearch/<session_id>")
+    def print_autoresearch(session_id: str) -> Any:
+        from .print_reports import render_printable_autoresearch_report
+
+        try:
+            local_root = _resolve_swarm_root(request.args.get("local_root"))
+        except ValueError as exc:
+            return jsonify(error=str(exc)), 400
+        if not session_id or "/" in session_id or "\\" in session_id or ".." in session_id:
+            return jsonify(error="Invalid session_id."), 400
+        bb_path = local_root / "swarm_blackboard.sqlite3"
+        session_row: dict[str, Any] | None = None
+        trials: list[dict[str, Any]] = []
+        if bb_path.is_file():
+            _ensure_swarm_loaded()
+            from acdso.swarm.blackboard import SwarmBlackboard
+
+            with SwarmBlackboard(bb_path) as bb:
+                session_row = bb.get_autoresearch_session(session_id)
+                trials = bb.list_autoresearch_trials(session_id, limit=500)
+        tsv_path = local_root / "autoresearch" / "sessions" / session_id / "results.tsv"
+        from acdso.autoresearch.spec import read_results_tsv
+
+        tsv_rows = read_results_tsv(tsv_path) if tsv_path.is_file() else []
+        if session_row is None and not trials and not tsv_rows:
+            return jsonify(error=f"Autoresearch session '{session_id}' not found."), 404
+        merged_trials = trials if trials else tsv_rows
+        autoprint = request.args.get("autoprint") == "1"
+        html_doc = render_printable_autoresearch_report(
+            session_row,
+            merged_trials,
+            session_id=session_id,
+            autoprint=autoprint,
+        )
+        return Response(html_doc, mimetype="text/html; charset=utf-8")

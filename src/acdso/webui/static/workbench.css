@@ -2023,3 +2023,139 @@
     border: 0;
   }
 }
+
+/* ── Publication Print Stylesheet (clean paper output from any Physics/Observatory tab) ── */
+@page {
+  size: auto;
+  margin: 12mm;
+}
+
+@media print {
+  :root,
+  :root[data-theme="light"] {
+    --bg: #ffffff !important;
+    --bg-aurora: none !important;
+    --panel: #ffffff !important;
+    --panel-solid: #ffffff !important;
+    --panel-2: #f8fafc !important;
+    --line: #cbd5e1 !important;
+    --line-strong: #94a3b8 !important;
+    --text: #0f172a !important;
+    --muted: #475569 !important;
+    --accent: #0369a1 !important;
+    --shadow-card: none !important;
+    color-scheme: light !important;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    background-image: none !important;
+    color: #0f172a !important;
+    font-size: 11pt;
+  }
+
+  header {
+    position: static !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+    border-block-end: 2px solid #0f172a !important;
+    padding: 6px 0 10px !important;
+  }
+
+  header h1 {
+    background: none !important;
+    -webkit-background-clip: border-box !important;
+    background-clip: border-box !important;
+    color: #0f172a !important;
+  }
+
+  .header-tools,
+  .workspace-nav,
+  .toast-region,
+  .shortcuts-dialog,
+  .terminal-bar,
+  .progress-wrap,
+  .daemon-control-actions,
+  .cli-preset-row,
+  #form,
+  #drop,
+  button,
+  .btn,
+  .no-print {
+    display: none !important;
+  }
+
+  [hidden="until-found"],
+  [hidden] {
+    display: none !important;
+  }
+
+  main,
+  .workspace-grid {
+    display: block !important;
+    padding: 0 !important;
+  }
+
+  .card,
+  .kpi-tile,
+  .kpi-card,
+  .physics-fig-card,
+  .audit-detail-box {
+    background: #ffffff !important;
+    border: 1px solid #cbd5e1 !important;
+    box-shadow: none !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .scroll-x,
+  .table-wrapper,
+  pre.log {
+    max-block-size: none !important;
+    max-height: none !important;
+    block-size: auto !important;
+    overflow: visible !important;
+  }
+
+  table {
+    border-collapse: collapse !important;
+    inline-size: 100% !important;
+  }
+
+  thead {
+    display: table-header-group;
+  }
+
+  tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  th,
+  td {
+    border: 1px solid #cbd5e1 !important;
+    color: #0f172a !important;
+  }
+
+  th {
+    background: #f1f5f9 !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .pill,
+  .badge,
+  .gate-badge,
+  .live-pill,
+  .msg {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+    animation: none !important;
+  }
+
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

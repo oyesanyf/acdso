@@ -1240,6 +1240,7 @@
         '<td>' + reason + '</td>' +
         '<td>' +
           '<button type="button" class="sm inspect-cand-btn" data-cid="' + esc(c.id) + '">Audit</button> ' +
+          '<button type="button" class="sm print-cand-btn" data-cid="' + esc(c.id) + '" title="Print Observatory Audit Dossier">Print</button> ' +
           '<button type="button" class="sm deep-vet-row-btn" data-tic="' + esc(c.tic_id) + '">Deep-Vet</button>' +
         '</td>' +
         '</tr>';
@@ -1252,6 +1253,17 @@
         { busyLabel: 'Loading…', doneLabel: 'Opened', okToast: 'Loaded observatory audit for candidate #' + (btn.dataset.cid || '') + '.' }
       ));
     });
+    tbody.querySelectorAll('.print-cand-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const cid = btn.dataset.cid;
+        if (!cid) return;
+        const url = withRoot('/api/print/candidate/' + encodeURIComponent(cid) + '?autoprint=1');
+        if (typeof globalScope.open === 'function') globalScope.open(url, '_blank', 'noopener');
+        pulseBtn(btn, 'ok', 'Opened', 1000);
+        const fb = uiFeedback();
+        if (fb) fb.toast('Opened printable Observatory Audit for candidate #' + cid + '.', 'ok', { triggerEl: btn });
+      });
+    });
     tbody.querySelectorAll('.deep-vet-row-btn').forEach((btn) => {
       btn.addEventListener('click', () => runBtnAction(
         btn,
@@ -1262,6 +1274,7 @@
   }
 
   async function inspectCandidate(candidateId) {
+    cliState.selectedCandidateId = candidateId;
     const box = $('candidateDetailBox');
     const title = $('candidateDetailTitle');
     const summary = $('candidateDetailSummary');
@@ -1596,6 +1609,135 @@
 
   /* ── Wire Button Handlers ── */
   function bindHandlers() {
+    function openPrintWindow(url, btn, label) {
+      if (typeof globalScope.open === 'function') globalScope.open(url, '_blank', 'noopener');
+      if (btn) pulseBtn(btn, 'ok', 'Opened', 1000);
+      const fb = uiFeedback();
+      if (fb) fb.toast('Opened printable report: ' + label, 'ok', { triggerEl: btn });
+    }
+
+    if ($('globalPrintBtn')) {
+      $('globalPrintBtn').addEventListener('click', () => {
+        const ws = cliState.activeWorkspace || 'workbench';
+        if (ws === 'swarm') {
+          openPrintWindow(withRoot('/api/print/swarm?autoprint=1'), $('globalPrintBtn'), '24/7 Observatory Swarm Report');
+          return;
+        }
+        if (ws === 'candidates') {
+          const detailVisible = $('candidateDetailBox') && $('candidateDetailBox').style.display !== 'none';
+          if (detailVisible && cliState.selectedCandidateId != null) {
+            openPrintWindow(
+              withRoot('/api/print/candidate/' + encodeURIComponent(cliState.selectedCandidateId) + '?autoprint=1'),
+              $('globalPrintBtn'),
+              'Candidate #' + cliState.selectedCandidateId + ' Observatory Audit'
+            );
+            return;
+          }
+          const q = $('candSearchInput') ? String($('candSearchInput').value || '').trim() : '';
+          const url = withRoot(
+            '/api/print/candidates?filter=' + encodeURIComponent(cliState.candFilter || 'all') +
+            (q ? ('&q=' + encodeURIComponent(q)) : '') + '&autoprint=1'
+          );
+          openPrintWindow(url, $('globalPrintBtn'), 'Exoplanet Candidates Catalog');
+          return;
+        }
+        if (ws === 'autoresearch') {
+          if (cliState.selectedArSessionId) {
+            openPrintWindow(
+              withRoot('/api/print/autoresearch/' + encodeURIComponent(cliState.selectedArSessionId) + '?autoprint=1'),
+              $('globalPrintBtn'),
+              'Autoresearch Session ' + cliState.selectedArSessionId
+            );
+            return;
+          }
+          if (typeof globalScope.print === 'function') globalScope.print();
+          return;
+        }
+        if (ws === 'cli') {
+          openPrintWindow(withRoot('/api/print/minerva?autoprint=1'), $('globalPrintBtn'), 'MINERvA HEP & Physics Report');
+          return;
+        }
+        const wbState = globalScope.state;
+        if (wbState && wbState.inspectorPath) {
+          openPrintWindow(
+            '/api/print/artifact?path=' + encodeURIComponent(wbState.inspectorPath) + '&autoprint=1',
+            $('globalPrintBtn'),
+            wbState.inspectorPath
+          );
+          return;
+        }
+        if (typeof globalScope.print === 'function') {
+          pulseBtn($('globalPrintBtn'), 'ok', 'Printing…', 1000);
+          globalScope.print();
+        }
+      });
+    }
+
+    if ($('swarmPrintBtn')) {
+      $('swarmPrintBtn').addEventListener('click', () => openPrintWindow(
+        withRoot('/api/print/swarm?autoprint=1'),
+        $('swarmPrintBtn'),
+        '24/7 Observatory Swarm Report'
+      ));
+    }
+
+    if ($('candPrintTableBtn')) {
+      $('candPrintTableBtn').addEventListener('click', () => {
+        const q = $('candSearchInput') ? String($('candSearchInput').value || '').trim() : '';
+        const url = withRoot(
+          '/api/print/candidates?filter=' + encodeURIComponent(cliState.candFilter || 'all') +
+          (q ? ('&q=' + encodeURIComponent(q)) : '') + '&autoprint=1'
+        );
+        openPrintWindow(url, $('candPrintTableBtn'), 'Audited Exoplanet Candidates Table');
+      });
+    }
+
+    if ($('candidateDetailPrintBtn')) {
+      $('candidateDetailPrintBtn').addEventListener('click', () => {
+        if (cliState.selectedCandidateId == null) {
+          pulseBtn($('candidateDetailPrintBtn'), 'err', 'Select star', 1200);
+          flashMsg('candMsg', 'Click Audit on a candidate row first.', 'warn');
+          return;
+        }
+        openPrintWindow(
+          withRoot('/api/print/candidate/' + encodeURIComponent(cliState.selectedCandidateId) + '?autoprint=1'),
+          $('candidateDetailPrintBtn'),
+          'Observatory Audit #' + cliState.selectedCandidateId
+        );
+      });
+    }
+
+    if ($('arPrintSessionBtn')) {
+      $('arPrintSessionBtn').addEventListener('click', () => {
+        if (!cliState.selectedArSessionId) {
+          pulseBtn($('arPrintSessionBtn'), 'err', 'Select session', 1200);
+          flashMsg('arMsg', 'Select an Autoresearch session from the leaderboard first.', 'warn');
+          return;
+        }
+        openPrintWindow(
+          withRoot('/api/print/autoresearch/' + encodeURIComponent(cliState.selectedArSessionId) + '?autoprint=1'),
+          $('arPrintSessionBtn'),
+          'Autoresearch Session ' + cliState.selectedArSessionId
+        );
+      });
+    }
+
+    if ($('minervaPrintBtn')) {
+      $('minervaPrintBtn').addEventListener('click', () => openPrintWindow(
+        withRoot('/api/print/minerva?autoprint=1'),
+        $('minervaPrintBtn'),
+        'MINERvA HEP Track & Physics Reports'
+      ));
+    }
+
+    if ($('fusionPrintBtn')) {
+      $('fusionPrintBtn').addEventListener('click', () => openPrintWindow(
+        withRoot('/api/print/fusion?autoprint=1'),
+        $('fusionPrintBtn'),
+        'Local AI Fusion & Scientific Briefing'
+      ));
+    }
+
     if ($('swarmRefreshBtn')) {
       $('swarmRefreshBtn').addEventListener('click', () => runBtnAction(
         $('swarmRefreshBtn'),

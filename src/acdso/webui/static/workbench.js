@@ -1289,6 +1289,7 @@
       chartSvg +
       '<div class="row" style="margin:10px 0">' +
         '<a class="btn primary" href="/api/artifact?path=' + encodeURIComponent(d.csv_path) + '">Download CSV</a>' +
+        '<a class="btn sm" href="/api/print/artifact?path=' + encodeURIComponent(d.csv_path) + '&autoprint=1" target="_blank" rel="noopener">Print Forecast</a>' +
         '<button type="button" class="sm inspect-btn" data-path="' + esc(d.csv_path) + '">Inspect CSV</button>' +
         '<span class="hint" style="margin:0">' + esc(d.csv_path) + '</span>' +
       '</div>' +
@@ -2146,6 +2147,16 @@
   /* ── artifacts & 5-tab results inspector with visual analytics ─────── */
   const INSPECTABLE_KINDS = new Set(['json', 'csv']);
   const VIEWABLE_KINDS = new Set(['html', 'json', 'csv', 'txt', 'md', 'png', 'svg']);
+  const PRINTABLE_KINDS = new Set(['html', 'htm', 'json', 'csv', 'txt', 'md', 'markdown', 'png', 'jpg', 'jpeg', 'svg']);
+
+  function openPrintableUrl(url, triggerEl, label) {
+    if (!url) return;
+    if (typeof globalScope.open === 'function') {
+      globalScope.open(url, '_blank', 'noopener');
+    }
+    if (triggerEl) ACDSOFeedback.pulse(triggerEl, 'ok', 'Opened', 1100);
+    ACDSOFeedback.toast('Opened printable report: ' + (label || 'Print Preview'), 'ok', { triggerEl });
+  }
 
   function renderArtifacts(items) {
     const box = $('artifacts');
@@ -2157,10 +2168,12 @@
         const inspect = INSPECTABLE_KINDS.has(a.kind)
           ? '<button type="button" class="sm inspect-btn" data-path="' + esc(a.path) + '">Inspect</button> '
           : '';
+        const printLink = PRINTABLE_KINDS.has(a.kind)
+          ? '<a class="print-link" href="/api/print/artifact?path=' + q + '&autoprint=1" target="_blank" rel="noopener">print</a> ' : '';
         const view = VIEWABLE_KINDS.has(a.kind)
           ? '<a href="/api/artifact?path=' + q + '&inline=1" target="_blank">view</a> ' : '';
         return '<tr><td>' + esc(a.path) + '</td><td>' + fmtSize(a.size) + '</td>' +
-               '<td>' + inspect + view + '<a href="/api/artifact?path=' + q + '">download</a></td></tr>';
+               '<td>' + inspect + printLink + view + '<a href="/api/artifact?path=' + q + '">download</a></td></tr>';
       }).join('') + '</tbody></table></div>';
     box.querySelectorAll('.inspect-btn').forEach((b) => {
       b.addEventListener('click', () => inspectReport(b.dataset.path));
@@ -2257,9 +2270,12 @@
         : 0;
       const totalRowsStr = Number.isFinite(totalRowsNum) ? totalRowsNum.toLocaleString() : 'n/a';
       body.innerHTML =
-        '<div class="row" style="justify-content:space-between; margin-bottom:8px">' +
+        '<div class="row" style="justify-content:space-between; margin-bottom:8px; gap:8px; flex-wrap:wrap">' +
           '<span class="hint" style="margin:0">Showing ' + rows.length + ' of ' + totalRowsStr + ' rows</span>' +
-          '<a class="btn sm" href="/api/artifact?path=' + encodeURIComponent(d.path) + '">Download full CSV</a>' +
+          '<div class="row" style="gap:6px">' +
+            '<a class="btn primary sm" href="/api/print/artifact?path=' + encodeURIComponent(d.path) + '&autoprint=1" target="_blank" rel="noopener">Print Table</a>' +
+            '<a class="btn sm" href="/api/artifact?path=' + encodeURIComponent(d.path) + '">Download full CSV</a>' +
+          '</div>' +
         '</div>' +
         '<div class="scroll-x" tabindex="0" role="region" aria-label="CSV predictions preview" style="max-height:320px; overflow-y:auto"><table>' + head + trs + '</table></div>';
       return;
@@ -2296,8 +2312,10 @@
       ).join('');
 
       const reportLinks =
-        '<div class="row" style="gap:8px; margin:10px 0">' +
-          (htmlPath ? '<a class="btn primary sm" href="/api/artifact?path=' + encodeURIComponent(htmlPath) + '&inline=1" target="_blank">Open Full HTML Report</a>' : '') +
+        '<div class="row" style="gap:8px; margin:10px 0; flex-wrap:wrap">' +
+          '<a class="btn primary sm" href="/api/print/artifact?path=' + encodeURIComponent(d.path) + '&autoprint=1" target="_blank" rel="noopener">Print Physics Report</a>' +
+          (htmlPath ? '<a class="btn sm" href="/api/print/artifact?path=' + encodeURIComponent(htmlPath) + '&autoprint=1" target="_blank" rel="noopener">Print Full HTML</a>' : '') +
+          (htmlPath ? '<a class="btn sm" href="/api/artifact?path=' + encodeURIComponent(htmlPath) + '&inline=1" target="_blank">Open Full HTML Report</a>' : '') +
           (mdPath ? '<a class="btn sm" href="/api/artifact?path=' + encodeURIComponent(mdPath) + '&inline=1" target="_blank">View Markdown Report</a>' : '') +
           '<a class="btn sm" href="/api/artifact?path=' + encodeURIComponent(d.path) + '">Download JSON</a>' +
         '</div>';
@@ -2563,6 +2581,8 @@
     const inspect = INSPECTABLE_KINDS.has(a.kind)
       ? '<button type="button" class="sm inspect-btn" data-path="' + esc(a.path) + '">Inspect</button> '
       : '';
+    const printLink = PRINTABLE_KINDS.has(a.kind)
+      ? '<a class="print-link" href="/api/print/artifact?path=' + q + '&autoprint=1" target="_blank" rel="noopener">print</a> ' : '';
     const view = VIEWABLE_KINDS.has(a.kind)
       ? '<a href="/api/artifact?path=' + q + '&inline=1" target="_blank">view</a> ' : '';
     const when = new Date(a.modified * 1000).toLocaleString();
@@ -2574,7 +2594,7 @@
            '<td data-value="' + esc(a.modified) + '" class="hint" style="margin:0">' + when + '</td>' +
            '<td data-value="' + esc(a.run_seconds || 0) + '">' + runtime + '</td>' +
            '<td data-value="' + esc(a.size || 0) + '">' + fmtSize(a.size) + '</td>' +
-           '<td>' + inspect + view + '<a href="/api/artifact?path=' + q + '">download</a> ' +
+           '<td>' + inspect + printLink + view + '<a href="/api/artifact?path=' + q + '">download</a> ' +
            '<a href="#" class="report-delete link-danger" data-path="' + esc(a.path) + '">delete</a></td></tr>';
   }
 
@@ -2642,6 +2662,41 @@
   }
 
   if ($('compareRunsBtn')) $('compareRunsBtn').addEventListener('click', runCompareReports);
+  if ($('printCompareBtn')) {
+    $('printCompareBtn').addEventListener('click', () => {
+      const paths = Array.from(state.selectedCompare);
+      if (paths.length < 2) {
+        ACDSOFeedback.pulse($('printCompareBtn'), 'err', 'Select 2-4', 1200);
+        flash('Select 2 to 4 JSON reports first to print a comparison.', 'warn', 'reportMsg');
+        return;
+      }
+      const qs = paths.map((p) => 'path=' + encodeURIComponent(p)).join('&') + '&autoprint=1';
+      openPrintableUrl('/api/print/comparison?' + qs, $('printCompareBtn'), 'Experiment Run Comparison');
+    });
+  }
+  if ($('printInspectorBtn')) {
+    $('printInspectorBtn').addEventListener('click', () => {
+      if (state.inspectorPath) {
+        openPrintableUrl(
+          '/api/print/artifact?path=' + encodeURIComponent(state.inspectorPath) + '&autoprint=1',
+          $('printInspectorBtn'),
+          state.inspectorPath
+        );
+        return;
+      }
+      ACDSOFeedback.pulse($('printInspectorBtn'), 'err', 'Inspect a report', 1300);
+      flash('Click Inspect on any Physics, Exoplanet, or AutoML report in Report History first, or click its print link directly.', 'warn', 'inspectorMsg');
+    });
+  }
+  document.querySelectorAll('.report-quick-filter').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.report-quick-filter').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      if ($('reportFilter')) $('reportFilter').value = btn.dataset.q || '';
+      renderReportHistory();
+      ACDSOFeedback.pulse(btn, 'ok', null, 800);
+    });
+  });
   if ($('closeCompareBtn')) {
     $('closeCompareBtn').addEventListener('click', () => {
       if ($('compareCard')) $('compareCard').style.display = 'none';
@@ -2794,6 +2849,9 @@
         e.preventDefault();
         const isOn = document.body && document.body.classList.contains('dense-mode');
         setDenseMode(!isOn);
+      } else if (e.key === 'p' || e.key === 'P') {
+        const btn = $('globalPrintBtn');
+        if (btn && !btn.disabled) { e.preventDefault(); btn.click(); }
       } else if (/^[1-5]$/.test(e.key)) {
         const tabName = tabOrder[Number(e.key) - 1];
         const tabBtn = document.querySelector('.tab-btn[data-tab="' + tabName + '"]');

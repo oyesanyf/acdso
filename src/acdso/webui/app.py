@@ -3204,35 +3204,27 @@ def create_app() -> Flask:
             return jsonify(error="Job is not currently queued"), 404
         return jsonify(cancelled=True, job_id=job_id, queue=manager.list_queue())
 
-    @app.post("/api/compare-reports")
-    def compare_reports():
-        """Compare 2-4 JSON experiment reports side-by-side with baseline deltas."""
-        payload, err_resp = _json_dict_payload()
-        if err_resp is not None:
-            return err_resp
-        assert payload is not None
-
-        raw_paths = payload.get("paths")
+    def _build_comparison_payload(raw_paths: Any) -> tuple[dict[str, Any] | None, tuple[Any, int] | None]:
         if not isinstance(raw_paths, list) or not (2 <= len(raw_paths) <= 4):
-            return jsonify(error="Provide between 2 and 4 JSON report paths to compare."), 400
+            return None, (jsonify(error="Provide between 2 and 4 JSON report paths to compare."), 400)
 
         summaries: list[dict[str, Any]] = []
         for raw_p in raw_paths:
             if not isinstance(raw_p, str) or not raw_p.strip():
-                return jsonify(error="Each report path must be a non-empty string."), 400
+                return None, (jsonify(error="Each report path must be a non-empty string."), 400)
             rel = raw_p.strip()
             target, err = _resolve_report_target(rel)
             if err is not None:
-                return jsonify(error=err[0]), err[1]
+                return None, (jsonify(error=err[0]), err[1])
             assert target is not None
             if target.suffix.lower() != ".json":
-                return jsonify(error=f"Compare supports JSON reports only (got {rel})"), 400
+                return None, (jsonify(error=f"Compare supports JSON reports only (got {rel})"), 400)
             try:
                 data = json.loads(target.read_text(encoding="utf-8", errors="replace"))
             except Exception as exc:  # noqa: BLE001
-                return jsonify(error=f"Malformed JSON report '{rel}': {exc}"), 400
+                return None, (jsonify(error=f"Malformed JSON report '{rel}': {exc}"), 400)
             if not isinstance(data, dict):
-                return jsonify(error=f"Unsupported JSON report '{rel}'"), 400
+                return None, (jsonify(error=f"Unsupported JSON report '{rel}'"), 400)
             summaries.append(_summarize_json_report(rel, data))
 
         def _pick_metric_score(metrics_dict: dict[str, Any], top_metrics: dict[str, Any], sel_dict: dict[str, Any]) -> Any:
@@ -3313,7 +3305,34 @@ def create_app() -> Flask:
                     deltas[key] = None
             item["deltas"] = deltas
 
-        return jsonify(_sanitize_json_value({"baseline": base["path"], "reports": items}))
+        return _sanitize_json_value({"baseline": base["path"], "reports": items}), None
+
+    @app.post("/api/compare-reports")
+    def compare_reports():
+        """Compare 2-4 JSON experiment reports side-by-side with baseline deltas."""
+        payload, err_resp = _json_dict_payload()
+        if err_resp is not None:
+            return err_resp
+        assert payload is not None
+
+        comp, err = _build_comparison_payload(payload.get("paths"))
+        if err is not None:
+            return err
+        return jsonify(comp)
+
+    @app.get("/api/print/comparison")
+    def print_comparison():
+        """Render a publication-grade printable HTML comparison of 2-4 JSON reports."""
+        from .print_reports import render_printable_comparison_report
+
+        raw_paths = [p.strip() for p in request.args.getlist("path") if p and p.strip()]
+        comp, err = _build_comparison_payload(raw_paths)
+        if err is not None:
+            return err
+        assert comp is not None
+        autoprint = request.args.get("autoprint") == "1"
+        html_doc = render_printable_comparison_report(comp, autoprint=autoprint)
+        return Response(html_doc, mimetype="text/html; charset=utf-8")
 
     @app.post("/api/job/<job_id>/stop")
     @app.post("/api/stop/<job_id>")
@@ -3393,6 +3412,37 @@ def create_app() -> Flask:
         assert target is not None
         inline = request.args.get("inline") == "1"
         return send_file(target, as_attachment=not inline)
+
+    @app.get("/api/print/artifact")
+    def print_artifact():
+        """Render any report file under reports/ as a clean printable HTML5 page."""
+        from .print_reports import render_printable_artifact
+
+        rel = request.args.get("path", "")
+        target, err = _resolve_report_target(rel)
+        if err is not None:
+            return jsonify(error=err[0]), err[1]
+        assert target is not None
+        autoprint = request.args.get("autoprint") == "1"
+
+        summary_data: dict[str, Any] | None = None
+        if target.suffix.lower() == ".json":
+            try:
+                raw_obj = json.loads(target.read_text(encoding="utf-8", errors="replace"))
+            except Exception as exc:  # noqa: BLE001
+                return jsonify(error=f"Malformed JSON report: {exc}"), 400
+            if isinstance(raw_obj, dict):
+                summary_data = _summarize_json_report(rel, raw_obj)
+        try:
+            html_doc = render_printable_artifact(
+                rel,
+                target,
+                summary_data=summary_data,
+                autoprint=autoprint,
+            )
+        except Exception as exc:  # noqa: BLE001
+            return jsonify(error=f"Could not render printable report: {exc}"), 500
+        return Response(html_doc, mimetype="text/html; charset=utf-8")
 
     @app.delete("/api/reports")
     def reports_delete():
