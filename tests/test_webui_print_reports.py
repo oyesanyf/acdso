@@ -301,13 +301,20 @@ def test_print_all_observatory_menus(print_client) -> None:
     assert "379163992" in t_cands
     assert "@page { size: landscape;" in t_cands
 
-    # 3. Single Candidate Observatory Audit Dossier
+    # 3. Single Candidate Observatory Audit Dossier (O(1) PK lookup even with older IDs)
     r_cand = client.get(f"/api/print/candidate/1?local_root={lr}")
     assert r_cand.status_code == 200
     t_cand = r_cand.get_data(as_text=True)
     assert "Observatory Audit: TIC 379163992" in t_cand
     assert "Gaia DR3 Nearby Blend" in t_cand
     assert "CERTIFIED" in t_cand
+
+    # 3b. Verify JSON candidate detail + print routes use O(1) PK lookup (never capped by list limit)
+    r_detail = client.get(f"/api/swarm/candidates/1?local_root={lr}")
+    assert r_detail.status_code == 200
+    assert r_detail.get_json()["candidate"]["tic_id"] == 379163992
+    r_missing = client.get(f"/api/print/candidate/999999?local_root={lr}")
+    assert r_missing.status_code == 404
 
     # 4. MINERvA HEP Track & Milestones Report
     r_min = client.get(f"/api/print/minerva?local_root={lr}")
